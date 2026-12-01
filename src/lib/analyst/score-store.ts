@@ -1,6 +1,8 @@
 // On-demand scoring of analyst recommendations (POST /api/analyst/scores).
 // Same shape as src/lib/portfolio/review-store.ts: no cron, no service role;
-// the signed-in user refreshes their own rows. Uses the shared kernel so a
+// the signed-in user refreshes their own rows. One exception, same code: the Feishu
+// connector refreshes its group's simulation account through the service role
+// (POST /api/integrations/feishu/scores/refresh) before each report. Uses the shared kernel so a
 // recommendation and a portfolio decision made at the same time score alike.
 // First successful score also writes the recommendation's one-shot fill_price
 // (= base close) which the paper book uses as the hypothetical fill.
@@ -110,6 +112,14 @@ const TICKERS_PER_PAGE = 4;
 
 export async function refreshRecommendationScores(afterTicker?: string): Promise<RefreshResult> {
   const { supabase, userId } = await requireUser();
+  return refreshScoresFor(supabase, userId, afterTicker);
+}
+
+type ScoreClient = Awaited<ReturnType<typeof requireUser>>['supabase'];
+
+/** One refresh page for `userId` on `supabase`: the signed-in user's own client, or the service
+ *  role scoped to the Feishu simulation account. Every read and write is filtered by `userId`. */
+export async function refreshScoresFor(supabase: ScoreClient, userId: string, afterTicker?: string): Promise<RefreshResult> {
   const [recs, scoreRows] = await Promise.all([readAllRecommendations(supabase, userId), readAllScores(supabase, userId)]);
   const scores = new Map(scoreRows.map((s) => [s.recommendation_id, s]));
   let candidates = recs.filter((r) => needsScoring(r, scores.get(r.id)));

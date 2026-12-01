@@ -5,6 +5,8 @@ import datetime as dt
 import json
 import tempfile
 import unittest
+import urllib.error
+from unittest import mock
 from pathlib import Path
 
 import bitable
@@ -51,16 +53,25 @@ def export(trades=True):
 class FakeSources:
     """No DataGateway and no DaoPlatform by default: exercises the fallbacks."""
 
-    def __init__(self, gateway=None, fx=None, size=None, bars=None):
+    def __init__(self, gateway=None, fx=None, size=None, bars=None, refresh_error=None):
         self.gateway, self.fx, self.size = gateway or {}, fx or {}, size
         self.bars = bars if bars is not None else {
             '00300.HK': {dt.date(2026, 11, 26): 102.7, dt.date(2026, 11, 27): 103.4},
             '01810.HK': {dt.date(2026, 11, 26): 26.6},
             'NVDA': {dt.date(2026, 11, 26): 188.3},
         }
+        self.refresh_error, self.calls = refresh_error, []
+
+    def refresh_scores(self, owner):
+        assert owner == OWNER
+        self.calls.append('refresh')
+        if self.refresh_error:
+            raise self.refresh_error
+        return 1
 
     def export(self, owner):
         assert owner == OWNER
+        self.calls.append('export')
         return export()
 
     def kline_closes(self, ticker, market):
@@ -149,6 +160,38 @@ class GatherTest(unittest.TestCase):
             gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=85,USD=6.66', nav_override='1e8')
         with self.assertRaisesRegex(gather.GatherError, '持仓标的缺少收盘价'):
             gather.gather(FakeSources(bars={}), BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66', nav_override='1e8')
+
+    def test_refreshes_scores_before_reading_and_survives_a_failed_refresh(self):
+        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 1e8}
+        sources = FakeSources(size=size)
+        d = gather.gather(sources, BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
+        self.assertEqual(sources.calls, ['refresh', 'export'])
+        self.assertFalse(any(k == '评分刷新' for k, _ in d['notes']))
+        down = FakeSources(size=size, refresh_error=urllib.error.HTTPError('u', 503, 'Service Unavailable', {}, None))
+        d = gather.gather(down, BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
+        self.assertEqual(down.calls, ['refresh', 'export'])
+        self.assertTrue(any(k == '评分刷新' and '503' in v for k, v in d['notes']))
+        by = {r['id']: r for r in d['recommendations']}
+        self.assertEqual(by['c0527049']['hit'], '是')  # the saved score is still used
+
+    def test_score_refresh_pages_by_ticker_until_done(self):
+        sources = gather.Sources('https://alpha.example/', 'tok')
+        pages = [{'scored': 2, 'nextTicker': '01810.HK'}, {'scored': 1}]
+        seen = []
+
+        def fake(method, url, token=None, body=None, timeout=40):
+            seen.append((method, url, token))
+            return pages.pop(0)
+        with mock.patch.object(gather, 'http_json', fake):
+            self.assertEqual(sources.refresh_scores(OWNER), 3)
+            self.assertEqual([m for m, _, _ in seen], ['POST', 'POST'])
+            self.assertTrue(seen[0][1].startswith('https://alpha.example/api/integrations/feishu/scores/refresh?owner='))
+            self.assertTrue(seen[0][1].endswith('&afterTicker='))
+            self.assertTrue(seen[1][1].endswith('&afterTicker=01810.HK'))
+            self.assertEqual(seen[0][2], 'tok')
+            pages[:] = [{'scored': 0, 'nextTicker': 'B'}, {'scored': 0, 'nextTicker': 'A'}]
+            with self.assertRaisesRegex(ValueError, '游标'):
+                sources.refresh_scores(OWNER)
 
     def test_scheduled_run_skips_a_day_without_closes(self):
         self.assertIsNone(gather.gather(FakeSources(), BINDINGS, dt.date(2026, 11, 28), scheduled=True,
