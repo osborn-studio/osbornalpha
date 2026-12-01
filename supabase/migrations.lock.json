@@ -360,6 +360,10 @@
     {
       "file": "20261216090000_index_universe_memberships.sql",
       "sha256": "4ceaaf698393212bd8d70613fed233f1623e33a9942c8da95a2b48033105862b"
+    },
+    {
+      "file": "20261217090000_feishu_report_files.sql",
+      "sha256": "0515555e2850e570dfa01c8196db7f1885367ec29492771da90321a6083b74a2"
     }
   ]
 }
