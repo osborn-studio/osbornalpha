@@ -94,6 +94,26 @@ class Sources:
         except (urllib.error.URLError, TimeoutError, ValueError) as error:
             raise GatherError(f'正式系统导出失败：{error}') from error
 
+    def refresh_scores(self, owner, max_pages=50):
+        """Run the formal site's 刷新评分 for the simulation account, page by ticker; returns the count scored.
+
+        Scores are only computed on request, so without this the export carries whatever someone last
+        refreshed on the page. Raises URLError / TimeoutError / ValueError; the caller degrades to a note.
+        """
+        scored, cursor = 0, ''
+        for _ in range(max_pages):
+            query = urllib.parse.urlencode({'owner': owner, 'afterTicker': cursor})
+            page = http_json('POST', f'{self.origin}/api/integrations/feishu/scores/refresh?{query}', self.ingest_token,
+                             body={}, timeout=75)
+            scored += int(page.get('scored') or 0)
+            following = page.get('nextTicker')
+            if not following:
+                return scored
+            if following <= cursor:
+                raise ValueError('评分刷新的分页游标没有前进')
+            cursor = following
+        raise ValueError(f'评分刷新超过 {max_pages} 页')
+
     def kline_closes(self, ticker, market):
         if ticker not in self._kline:
             query = 'range=1y' + ('&adjust=none' if market == 'A' else '')
@@ -166,11 +186,16 @@ def gather(sources, bindings, day, *, scheduled=False, fund='1', approver='PM', 
     owner = (bindings.get('simulationAccount') or {}).get('id')
     if not owner or (bindings.get('simulationAccount') or {}).get('confirmed') is not True:
         raise GatherError('正式模拟账户未绑定')
+    notes = []
+    # Score first, then read: the export then carries every score that is due by now.
+    try:
+        sources.refresh_scores(owner)
+    except (urllib.error.URLError, TimeoutError, ValueError) as error:
+        notes.append(('评分刷新', f'生成前刷新正式系统评分失败（{error}），评分沿用正式站上次保存的结果。'))
     export = sources.export(owner)
     if scheduled and not export['recommendations']:
         return None
     labels = analyst_labels(bindings, export)
-    notes = []
 
     # securities: display code, symbol candidates, currency
     market_of = {r['ticker']: r['market'] for r in export['recommendations']}
@@ -305,7 +330,7 @@ def gather(sources, bindings, day, *, scheduled=False, fund='1', approver='PM', 
                  for p in export['positions'] if p['ticker'] in secs]
     unscored = sum(1 for r in recs if r['hit'] is None and r['score'] is None)
     if unscored:
-        notes.append(('评分', f'{unscored} 条建议尚未到判定日或尚未评分，收益、命中与评分显示「-」。'))
+        notes.append(('评分', f'{unscored} 条建议还没有评分（提出后满 5 个交易日才评分，或暂缺行情），收益、命中与评分显示「-」。'))
     notes.insert(0, ('来源', '建议、PM 决策、模拟成交与评分取自正式系统（osbornalpha），只含群内已绑定的分析师；'
                            '建议编号、成交编号为正式系统编号前 8 位。'))
     return {

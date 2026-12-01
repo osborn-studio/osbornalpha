@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as store from './store';
 import * as daily from '@/lib/scoring/daily-bars';
 import { POST } from '@/app/api/analyst/scores/route';
-import { needsScoring, buildScoreWrites, refreshRecommendationScores, KLINE_BARS } from './score-store';
+import { needsScoring, buildScoreWrites, refreshRecommendationScores, refreshScoresFor, KLINE_BARS } from './score-store';
 import type { KlineBar } from '@/lib/data/sources/eastmoney';
 import type { Recommendation, RecommendationScore } from '@/lib/supabase/database.types';
 
@@ -201,5 +201,21 @@ describe('analyst score refresh', () => {
     expect(final.nextTicker).toBeUndefined();
     expect(new Set(prices.mock.calls[1][0])).toEqual(new Set(['E', 'F']));
     expect((await refreshRecommendationScores()).skipped).toBe(7);
+  });
+
+  it('refreshes a given account on a given client without a signed-in user (Feishu connector)', async () => {
+    const call = rec({ fill_price: null, fill_date: null });
+    const saved = score({ base_close: 92, base_date: '2026-01-05' });
+    const fillQuery = { eq: vi.fn().mockReturnThis(), is: vi.fn().mockResolvedValue({ error: null }) };
+    const client = { from: vi.fn().mockReturnValue({ update: vi.fn().mockReturnValue(fillQuery) }) };
+    const signedIn = vi.spyOn(store, 'requireUser');
+    const recs = vi.spyOn(store, 'readAllRecommendations').mockResolvedValue([call]);
+    const scores = vi.spyOn(store, 'readAllScores').mockResolvedValue([saved]);
+    vi.spyOn(daily, 'fetchScoringBars').mockResolvedValue(new Map());
+    await refreshScoresFor(client as any, 'owner', '');
+    expect(signedIn).not.toHaveBeenCalled();
+    expect(recs).toHaveBeenCalledWith(client, 'owner');
+    expect(scores).toHaveBeenCalledWith(client, 'owner');
+    expect(fillQuery.eq).toHaveBeenCalledWith('user_id', 'owner');
   });
 });
