@@ -46,7 +46,11 @@ const text = value => Array.isArray(value) ? value.map(part => part?.text ?? '')
 
 function same(stored, wanted) {
   if (wanted && typeof wanted === 'object') return stored?.link === wanted.link && text(stored?.text) === wanted.text;
-  if (typeof wanted === 'number') return typeof stored === 'number' && Math.abs(stored - wanted) <= 1e-9 * Math.max(1, Math.abs(wanted));
+  if (typeof wanted === 'number') {
+    // The list API returns number fields as strings ("102.8"), so compare by value.
+    const value = typeof stored === 'string' && stored.trim() !== '' ? Number(stored) : stored;
+    return typeof value === 'number' && Number.isFinite(value) && Math.abs(value - wanted) <= 1e-9 * Math.max(1, Math.abs(wanted));
+  }
   return text(stored) === String(wanted);
 }
 

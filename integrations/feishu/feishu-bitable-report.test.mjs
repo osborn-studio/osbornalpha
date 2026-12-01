@@ -130,6 +130,10 @@ test('compares stored rich text and links with the values to write', async t => 
   await syncBitable({call: base.call, appToken: app, statePath, payload: payload([], [row])});
   const stored = [...[...base.tables.values()][0].records.values()][0];
   stored.汇总键 = [{type: 'text', text: '2026-11-27 全组'}]; // how the API returns multi-line text
+  stored['Long（%）'] = '0.0042'; // and number fields, as strings
   const counts = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([], [row])});
   assert.deepEqual(counts.每日汇总, {created: 0, updated: 0, deleted: 0});
+  stored['Long（%）'] = '0.0043';
+  const changed = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([], [row])});
+  assert.deepEqual(changed.每日汇总, {created: 0, updated: 1, deleted: 0});
 });
