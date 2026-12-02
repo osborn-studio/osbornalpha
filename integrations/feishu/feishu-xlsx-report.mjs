@@ -20,6 +20,12 @@ export const exportCommand = /^(?:请|帮我|麻烦)?\s*(?:导出|生成|发|出
 
 export const isExportCommand = text => typeof text === 'string' && exportCommand.test(text.trim());
 
+// A plain request for the group's report (「生成报告」, 「出一份全组报告」): the workflow still answers it
+// with the text group report, and the workbook card follows alongside it.
+export const reportRequest = /^(?:请|帮我|麻烦|给我)?\s*(?:生成|出|发|导出|来)\s*(?:一下|一份|一个|个|份)?\s*(?:今天的?|今日的?|最新的?)?\s*(?:全组|本群|全群|群里|群)?\s*的?\s*(?:分析|汇总|正式)?\s*报告\s*[。!！]?$/u;
+
+export const isReportRequest = text => typeof text === 'string' && reportRequest.test(text.trim());
+
 /** Beijing date (YYYY-MM-DD), weekday (1 = Monday) and minutes after midnight. */
 export function beijingClock(date) {
   const shifted = new Date(date.getTime() + 8 * 3600 * 1000);
@@ -177,12 +183,18 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
     return running;
   }
 
-  /** True when the event is a bound member asking the bot for the workbook; starts it in the background. */
+  /**
+   * Starts the workbook in the background when a bound member asks the bot for it (export command or a
+   * plain report request). True only for the export command, which the reporter answers alone; a report
+   * request returns false so the workflow still sends its text group report.
+   */
   function handle(event, bindings) {
-    if (!event?.directedToBot || event.chatId !== bindings.chatId || !isExportCommand(event.text)) return false;
+    if (!event?.directedToBot || event.chatId !== bindings.chatId) return false;
+    const exclusive = isExportCommand(event.text);
+    if (!exclusive && !isReportRequest(event.text)) return false;
     const member = Object.hasOwn(bindings.analystBySender ?? {}, event.senderId) || (bindings.approverIds ?? []).includes(event.senderId);
     if (!member) return false;
-    if (seenEvents.includes(event.eventId)) return true; // Feishu redelivery
+    if (seenEvents.includes(event.eventId)) return exclusive; // Feishu redelivery
     seenEvents.push(event.eventId);
     if (seenEvents.length > 200) seenEvents.shift();
     const at = now().getTime();
@@ -190,7 +202,7 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
       lastOnDemand = at;
       void run();
     }
-    return true;
+    return exclusive;
   }
 
   return {run, handle, outDir, ready: () => existsSync(python)};

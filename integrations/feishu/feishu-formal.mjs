@@ -41,7 +41,8 @@ export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,e
     ...(searchSecurity && {searchSecurity})});
   const stopWarmth = startFeishuModelWarmth(env);
   const close = () => { stopWarmth(); return workflow.close(); };
-  // 「@助手 导出报表」 starts the Excel report (posted by the group's custom bot) instead of a model reply.
+  // 「@助手 导出报表」 starts the Excel report (posted by the group's custom bot) instead of a model reply;
+  // 「@助手 生成报告」 starts it too, and the workflow still answers with the text group report.
   const xlsx = env.FEISHU_XLSX_REPORT_ENABLED === 'true' ? createXlsxReporter({directory,env}) : null;
   const receive = event => xlsx?.handle(event,readFeishuBindings(directory)) ? {accepted:true} : workflow.receive(event);
   if (wake) return {...workflow,receive,close,drainBackground:workflow.tickRecaps};
