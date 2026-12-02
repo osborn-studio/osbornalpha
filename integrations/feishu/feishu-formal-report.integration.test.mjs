@@ -124,13 +124,10 @@ for(const mode of ['app','webhook']){
     await workflow.close(); workflow=open();
     assert.equal(workflow.receive(visitor).duplicate,true);
     await workflow.drain();
-    const requested=reads.slice(1);
-    assert.deepEqual(requested.map(r=>r.url.searchParams.get('analyst')).sort(),['analystB','analyst_a']);
-    assert.ok(requested.every(r=>r.method==='GET' && r.url.searchParams.get('owner')===owner &&
-      r.url.searchParams.get('sections')==='recommendations,scores,trades'));
-    const published=mode==='app'?messages.at(-1).text:posts.at(-1).body.content.text;
-    assert.match(published,/全组正式报告/); assert.match(published,/暂无已评分样本/);
-    assert.equal((mode==='app'?messages:posts).length,2);
+    // The group's report is the Excel workbook; with it switched off the request reads nothing and says so.
+    assert.equal(reads.length,1);
+    assert.equal(messages.at(-1).text,'群报表暂未开启。');
+    assert.equal(messages.at(-1).formalReport,undefined);
     workflow.receive(mentionedReport(pmId,'仓位占比各自是多少','om_positions_group'));
     await workflow.drain();
     const group=mode==='app'?messages.at(-1).text:posts.at(-1).body.content.text;

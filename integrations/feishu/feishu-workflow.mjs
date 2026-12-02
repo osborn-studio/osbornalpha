@@ -86,7 +86,7 @@ function demoResult(entry) {
   return ['Demo 建议已登记 ' + entry.id, suggested, status, ...scores, rate, marketNote].filter(Boolean).join('\n');
 }
 
-export function openFeishuWorkflow(db, transaction, {register, sendMessage, syncFormal, queryFormal, queryGroupReport, extractWithModel, respondToChat, searchSecurity, navigation, config, monitor, wake, now = Date.now,
+export function openFeishuWorkflow(db, transaction, {register, sendMessage, syncFormal, queryFormal, requestWorkbook, extractWithModel, respondToChat, searchSecurity, navigation, config, monitor, wake, now = Date.now,
   classifyAssistantCommand, provisionAnalyst, registerDemoOnly, trackDemoRecap, reminderAfterMs = 30 * 60_000}) {
   db.exec(`CREATE TABLE IF NOT EXISTS feishu_workflow_events (
     seq INTEGER PRIMARY KEY, event_id TEXT NOT NULL UNIQUE, message_id TEXT NOT NULL UNIQUE,
@@ -346,7 +346,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         const prior=chatScope({chat_id:event.chatId,sender_id:event.senderId,parent_id:event.parentId,message_id:event.messageId},now()-chatWindow);
         const source=prior.sourceId && allowedRead(event.chatId,event.senderId,prior.sourceId,now()-chatWindow,current);
         const savedSections=prior.scopeSections && prior.scopeOwner===confirmedAccount(current) ? prior.scopeSections :
-          ['formal_report','group_report'].includes(source?.kind) ? source.sections : null;
+          source?.kind==='formal_report' ? source.sections : null;
         if (savedSections && (!prior.sourceId || source)) {
           const choice=reportScopeAnswer(content,current,source);
           if (choice) resumedReport={request:{...choice,sections:JSON.parse(savedSections)},sourceId:prior.sourceId};
@@ -422,8 +422,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       const result = saveEvent.run(event.eventId,event.messageId,event.chatId,event.senderId,anchor ?? null,kind,content,eventTime(event),Number(event.directedToBot === true));
       if (result.changes && kind==='group_report') {
         const stored=inputById.get(event.eventId);
-        const outcome=queuePublishedReport(stored,current);
-        if (outcome!=='report_pending') finishEvent.run(outcome,stored.seq);
+        finishEvent.run(requestGroupWorkbook(stored,current),stored.seq);
       }
       else if (result.changes && resumedReport) {
         const stored=inputById.get(event.eventId);
@@ -486,7 +485,6 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const read = readSource.get(chat,sender,id,since);
     if (!read || current.chatId !== chat) return null;
     if (read.kind === 'formal_report') return queryFormal && reportAllowed(current,sender,read.owner_id,read.analyst_key,read.group_keys) ? read : null;
-    if (read.kind === 'group_report') return JSON.parse(read.sections??'[]').includes('positions') && publishedScopeAllowed(current,read,sender) ? read : null;
     if (read.kind === 'analyst_roster') return (isApprover(current,sender) || roleFor(current,sender)) &&
       read.text === analystRosterText(current) ? read : null;
     if (read.kind === 'assistant_reply' && isApprover(current,sender) &&
@@ -513,7 +511,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const current=settings();
     const source = sourceId && allowedRead(event.chat_id,event.sender_id,sourceId,since,current);
     let readContext;
-    if (source?.kind==='formal_report' || source?.kind==='group_report') {
+    if (source?.kind==='formal_report') {
       const label=source.analyst_key && publicAnalystDirectory(current).find(row=>row.role===source.analyst_key)?.label;
       readContext={source:'formal_report',scope:source.analyst_key?'named':'all',
         ...(label && {analyst:label}),...(source.sections && {sections:JSON.parse(source.sections)})};
@@ -554,13 +552,12 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     observeSafely(()=>{
       if (!monitor.observeRead) return;
       const topic=chatScope(event,now()-chatWindow);
-      const kind=readAction==='group_report'?'group_report':readAction===null?'chat':readAction==='pending'?'assistant_reply':readAction==='analyst_roster'?'analyst_roster':'formal_report';
+      const kind=readAction===null?'chat':readAction==='pending'?'assistant_reply':readAction==='analyst_roster'?'analyst_roster':'formal_report';
       const id=stableId('feishu-reply',event.message_id,kind);
       if (readObservations.size>=256) readObservations.delete(readObservations.keys().next().value);
       readObservations.set(id,{chatId:event.chat_id,senderId:event.sender_id,messageId:event.message_id,
         threadId:readAction===null?topic.session:id,relatedThreadId:event.parent_id ? topic.session : undefined,
-        readAction,modelSelected:Boolean(modelComponent),modelComponent,
-        ...(readAction==='group_report' && {text:event.text.slice(0,1800)})});
+        readAction,modelSelected:Boolean(modelComponent),modelComponent});
     });
   }
 
@@ -588,56 +585,22 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       sourceId ?? null,component,authorized.groupKeys);
   }
 
-  function queuePublishedReport(event,current,component=null) {
+  // The group's report is the Excel/多维表格 workbook. A request for it, by any wording, starts the
+  // workbook through requestWorkbook; the custom bot posts the card when it is ready.
+  function requestGroupWorkbook(event,current) {
     if (event.directed_to_bot!==1 || current.chatId!==event.chat_id) {
-      notice(event,'chat','请在本群 @助手生成群分析报告。');
+      notice(event,'chat','请在本群 @助手导出报表。');
       return 'responded';
     }
-    const ownerId=confirmedAccount(current);
-    if (!queryGroupReport || !ownerId) {
-      notice(event,'chat','本群报告暂时无法读取正式数据。');
+    if (!requestWorkbook) {
+      notice(event,'chat','群报表暂未开启。');
       return 'responded';
     }
-    const sections=['recommendations','scores','trades'];
-    if (reportAuthorization(event,current,{sections:['positions'],everyone:true}).ownerId) sections.push('positions');
-    persistReportJob(event,{ownerId,analystKey:null,sections,
-      groupKeys:JSON.stringify(formalGroupKeys(current))},null,component);
-    if (event.kind!=='group_report') db.prepare("UPDATE feishu_workflow_events SET kind='group_report' WHERE seq=?").run(event.seq);
-    wake?.();
-    return 'report_pending';
-  }
-
-  function publishedScopeAllowed(current,scope,requester=scope?.requester_id) {
-    return Boolean(queryGroupReport && scope?.owner_id && confirmedAccount(current)===scope.owner_id &&
-      scope.analyst_key===null && scope.group_keys===JSON.stringify(formalGroupKeys(current)) &&
-      (!JSON.parse(scope.sections??'[]').includes('positions') || isApprover(current,requester)));
-  }
-
-  async function publishGroupReport(event,job) {
-    const allowed=current=>event.directed_to_bot===1 && current.chatId===event.chat_id && publishedScopeAllowed(current,job,event.sender_id);
-    let text, successful=false;
-    if (allowed(settings())) {
-      try {
-        text=await queryGroupReport({chatId:event.chat_id,expectedOwnerId:job.owner_id,analystKeys:JSON.parse(job.group_keys),
-          ...(JSON.parse(job.sections).includes('positions') && {requesterId:event.sender_id,includePositions:true})});
-        if (typeof text!=='string' || !text.trim() || text.length>10000) throw Error('Invalid group report');
-        successful=true;
-      } catch {
-        text='本次未能生成正式群分析报告，请稍后重新查询。';
-      }
+    if (!requestWorkbook({eventId:event.event_id,chatId:event.chat_id,senderId:event.sender_id})) {
+      notice(event,'chat','群报表仅限本群已绑定的分析师和 PM 导出。');
+      return 'responded';
     }
-    transaction(()=>{
-      const publish=text && allowed(settings());
-      if (publish) {
-        const id=notice(event,'group_report',text);
-        // Only the PM's positions-enabled report can be used as an authorized formal follow-up.
-        if (successful && JSON.parse(job.sections).includes('positions')) rememberRead.run(event.text.slice(0,1800),now(),id);
-        saveReportScope.run(id,event.sender_id,job.owner_id,null,job.sections,job.group_keys);
-        if (successful) scheduleReadObservation(event,'group_report',job.model_component);
-      }
-      finishEvent.run(publish?'responded':'ignored',event.seq);
-      finishReportJob.run(event.event_id);
-    });
+    return 'processed';
   }
 
   function askReportScope(event,current,message,sections,sourceId) {
@@ -976,8 +939,8 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       return 'responded';
     }
     if (tool.read==='group_report') {
-      if (!allowsGroupReportScope(event.text,current)) return clarify('群分析报告汇总本群已绑定分析师的建议、评分和关联成交。需要全组报告时请 @助手生成群分析报告。');
-      return queuePublishedReport(event,current,event.kind==='chat'?'chat':'extraction');
+      if (!allowsGroupReportScope(event.text,current)) return clarify('群报表汇总本群已绑定分析师的建议、评分、模拟成交和持仓。需要时请 @助手导出报表。');
+      return requestGroupWorkbook(event,current);
     }
     if (tool.read==='analyst_roster') {
       readNotice(event,'analyst_roster','');
@@ -1294,13 +1257,12 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       message.text=isApprover(current,sender) ? pendingList(current,sender,message.chat_question) : '只有当前群的确认人可以查看 PM 待办。';
       db.prepare('UPDATE feishu_workflow_messages SET text=? WHERE seq=?').run(message.text,message.seq);
     }
-    const report = message.kind === 'formal_report' || message.kind === 'group_report';
+    const report = message.kind === 'formal_report';
     const webhook = report && sendMessage.formalReportWebhook === true;
     if (report) {
       const scope = readReportScope.get(message.id);
-      const permitted = message.kind==='group_report' ? publishedScopeAllowed(current,scope) :
-        queryFormal && (scope ? reportAllowed(current,scope.requester_id,scope.owner_id,scope.analyst_key,scope.group_keys) :
-          message.chat_source_id!==message.id);
+      const permitted = queryFormal && (scope ? reportAllowed(current,scope.requester_id,scope.owner_id,scope.analyst_key,scope.group_keys) :
+        message.chat_source_id!==message.id);
       if (!permitted) {
         db.prepare("UPDATE feishu_workflow_messages SET status='blocked', text='', error=? WHERE seq=?")
           .run('正式报表查询已停用或成员及账户绑定已变更。',message.seq);
@@ -1362,10 +1324,6 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!observation) return;
       readObservations.delete(message.id);
       const latest=settings();
-      if (observation.readAction==='group_report') {
-        if (message.chat_id===latest.chatId && publishedScopeAllowed(latest,readReportScope.get(message.id))) monitor.observeRead(observation,latest);
-        return;
-      }
       if (observation.readAction!==null && !allowedRead(message.chat_id,observation.senderId,message.id,now()-chatWindow,latest)) return;
       const text=message.chat_question ?? db.prepare('SELECT user_text FROM feishu_chat_turns WHERE response_id=?').get(message.id)?.user_text;
       if (text) monitor.observeRead({...observation,text},latest);
@@ -1558,8 +1516,8 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!event) break;
       const job=reportJob.get(event.event_id);
       if (event.kind==='group_report') {
-        await publishGroupReport(event,job);
-        wake?.();
+        // Queued by an older connector for the retired text group report: drop it.
+        transaction(()=>{ finishEvent.run('ignored',event.seq); finishReportJob.run(event.event_id); });
         continue;
       }
       const report=await readFormalReport(event,job);

@@ -184,16 +184,15 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
   }
 
   /**
-   * True when a bound member asks the bot for the workbook (export command or a plain report request);
-   * starts it in the background, and the workflow does not answer the message.
+   * Start the workbook in the background for a bound analyst or PM of the group; false for anyone else.
+   * One run per event (Feishu redelivers) and at most one on-demand run a minute.
    */
-  function handle(event, bindings) {
-    if (!event?.directedToBot || event.chatId !== bindings.chatId) return false;
-    if (!isExportCommand(event.text) && !isReportRequest(event.text)) return false;
-    const member = Object.hasOwn(bindings.analystBySender ?? {}, event.senderId) || (bindings.approverIds ?? []).includes(event.senderId);
+  function request({eventId, chatId, senderId}, bindings) {
+    if (chatId !== bindings.chatId) return false;
+    const member = Object.hasOwn(bindings.analystBySender ?? {}, senderId) || (bindings.approverIds ?? []).includes(senderId);
     if (!member) return false;
-    if (seenEvents.includes(event.eventId)) return true; // Feishu redelivery
-    seenEvents.push(event.eventId);
+    if (seenEvents.includes(eventId)) return true;
+    seenEvents.push(eventId);
     if (seenEvents.length > 200) seenEvents.shift();
     const at = now().getTime();
     if (!running && at - lastOnDemand >= 60 * 1000) {
@@ -203,5 +202,15 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
     return true;
   }
 
-  return {run, handle, outDir, ready: () => existsSync(python)};
+  /**
+   * True when a bound member addresses the bot with the export command or a plain report request:
+   * the workbook starts and the workflow does not answer the message. Other wordings of a group report
+   * reach the workflow, which asks for the workbook through `request`.
+   */
+  function handle(event, bindings) {
+    if (!event?.directedToBot || !(isExportCommand(event.text) || isReportRequest(event.text))) return false;
+    return request(event, bindings);
+  }
+
+  return {run, handle, request, outDir, ready: () => existsSync(python)};
 }

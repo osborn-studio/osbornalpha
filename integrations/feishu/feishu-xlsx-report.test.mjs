@@ -145,6 +145,10 @@ test('a report request is answered with the workbook alone', async t => {
   assert.equal(ask(), true); // consumed: no text group report from the workflow
   assert.equal(ask(), true); // redelivery
   assert.equal(ask({eventId: 'ev2', text: '导出报表'}), true); // within a minute: not rerun
+  // The workflow asks through request() for other wordings: same group and member checks.
+  assert.equal(h.reporter.request({eventId: 'ev3', chatId: 'oc_other', senderId: 'ou_pm'}, bindings), false);
+  assert.equal(h.reporter.request({eventId: 'ev4', chatId: 'oc_bound', senderId: 'ou_stranger'}, bindings), false);
+  assert.equal(h.reporter.request({eventId: 'ev5', chatId: 'oc_bound', senderId: 'ou_analyst'}, bindings), true);
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(h.calls.python.length, 1);
 });
