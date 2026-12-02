@@ -133,16 +133,17 @@ test('recognizes a plain report request, but not questions, personal or research
     assert.ok(!isReportRequest(text), text);
 });
 
-test('a report request also starts the workbook but leaves the reply to the workflow', async t => {
+test('a report request is answered with the workbook alone', async t => {
   const h = harness(t);
   const bindings = {chatId: 'oc_bound', analystBySender: {ou_analyst: 'analyst-a'}, approverIds: ['ou_pm']};
   const ask = (over = {}) => h.reporter.handle({eventId: 'ev1', chatId: 'oc_bound', senderId: 'ou_pm', text: '生成报告', directedToBot: true, ...over}, bindings);
   assert.equal(ask({senderId: 'ou_stranger'}), false);
   assert.equal(ask({directedToBot: false}), false);
+  assert.equal(ask({text: '怎么生成报告'}), false);
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(h.calls.python.length, 0, 'only a bound member addressing the bot starts it');
-  assert.equal(ask(), false); // the workflow still answers with the text group report
-  assert.equal(ask(), false); // redelivery
+  assert.equal(ask(), true); // consumed: no text group report from the workflow
+  assert.equal(ask(), true); // redelivery
   assert.equal(ask({eventId: 'ev2', text: '导出报表'}), true); // within a minute: not rerun
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(h.calls.python.length, 1);
