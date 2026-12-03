@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateProposal, proposalSecurityQuery, summary } from './feishu-workflow-command.mjs';
+import { candidatePick, evaluateProposal, proposalSecurityQuery, summary } from './feishu-workflow-command.mjs';
 import { parseRegistration } from '../../demos/analyst-replay/registrations.mjs';
 
 const sentAt = '2025-06-16T08:30:00.000Z';
@@ -246,12 +246,70 @@ test('missing security prompts only for the ticker, preserving optional terms ac
 });
 
 test('a missing execution price can be supplied as a short reply or omitted for advice only', () => {
-  const {missing,fields} = parse('腾讯控股加仓200股，参考价447.4');
+  const {missing,fields} = parse('腾讯控股加仓200股');
   assert.deepEqual(missing,['模拟成交价']);
   const {body} = parse('446港元',fields);
-  assert.equal(body.recommendation.reference_price,447.4);
   assert.deepEqual(body.simulation,{direction:'buy',price:446,quantity:200,fee:0});
+  assert.equal(body.priceFromReference,undefined);
   assert.equal(parse('仅登记建议',fields).body.simulation,null);
+});
+
+test('a sized order that gives only a reference price fills at it, and the summary says so', () => {
+  const {missing,body} = parse('腾讯控股加仓200股，参考价447.4');
+  assert.deepEqual(missing,[]);
+  assert.equal(body.recommendation.reference_price,447.4);
+  assert.deepEqual(body.simulation,{direction:'buy',price:447.4,quantity:200,fee:0});
+  assert.equal(body.priceFromReference,true);
+  assert.match(summary(body,'12345678-0000','分析师 A',null),/200 股 × 447.4 HKD（按参考价）/);
+  // An explicit fill price supplied later replaces the reference fill and its label.
+  const draft = parse('腾讯控股加仓，参考价447.4').fields;
+  assert.equal(draft.price,undefined);
+  const advice = parse('腾讯控股持有，参考价447.4');
+  assert.equal(advice.body.simulation,null);
+  assert.equal(parse('仅登记建议',{...parse('腾讯控股加仓200股，参考价447.4').fields}).body.simulation,null);
+});
+
+test('the candidate the bot listed can be chosen in any case, inside a longer reply, or by a plain confirmation', () => {
+  const choices = [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}];
+  for (const text of ['ant','ANT','标的代码ant','ANT，模拟成交价110.76','就是这个','对，就是这个','是的','ok'])
+    assert.equal(candidatePick(text,choices)?.ticker,'ANT',text);
+  for (const text of ['anthropic','不是这个','MSFT','我再想想','就是这个吗？'])
+    assert.equal(candidatePick(text,choices),null,text);
+  assert.equal(candidatePick('ANT',choices,'MSFT'),null);
+  const two = [{ticker:'000333.SZ',market:'A',name:'美的集团'},{ticker:'00300.HK',market:'HK',name:'美的集团'}];
+  assert.equal(candidatePick('就是这个',two),null);
+  assert.equal(candidatePick('000333',two)?.ticker,'000333.SZ');
+  assert.equal(candidatePick('00300.hk',two)?.ticker,'00300.HK');
+});
+
+test('today\'s Anthropic messages reach a PM summary without asking for the code again', () => {
+  const choices = [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}];
+  const first = '我要买入anthropic 美股 100股，参考价格110.76';
+  const fields = {action:quote('buy','买入'),securityName:quote('anthropic','anthropic'),market:quote('US','美股'),
+    quantity:quote(100,'100股'),reference_price:quote(110.76,'参考价格110.76'),executionMode:quote('simulate','我要买入')};
+  const direct = evaluateProposal('A','分析师 A',first,sentAt,[],{},{intent:'proposal',fields},choices);
+  assert.deepEqual(direct.missing,[]);
+  assert.equal(direct.body.recommendation.ticker,'ANT');
+  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/ANT（Anthropic PBC Class A Common Stock） · US · 买入/);
+  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/100 股 × 110.76 USD（按参考价）/);
+  // Without a stated market the single prefix match is offered, then any of today's replies picks it.
+  const {market,...unmarked} = fields;
+  const draft = evaluateProposal('A','分析师 A','我要买入anthropic 100股，参考价格110.76',sentAt,[],{},{intent:'proposal',fields:unmarked},choices);
+  assert.deepEqual(draft.missing,['交易市场或标的代码']);
+  for (const [reply,replyFields] of [
+    ['ant',{}],
+    ['ANT，模拟成交价110.76',{price:quote(110.76,'模拟成交价110.76')}],
+    ['标的代码ant',{ticker:quote('ant','标的代码ant')}],
+    ['就是这个',{}],
+  ]) {
+    const result = evaluateProposal('A','分析师 A',reply,sentAt,[],draft.fields,{intent:'proposal',fields:replyFields},choices);
+    assert.deepEqual(result.missing,[],reply);
+    assert.equal(result.body.recommendation.ticker,'ANT',reply);
+  }
+  // A Latin query must match whole words of the listing name.
+  const partial = evaluateProposal('A','分析师 A','买入anthrop 美股 100股，参考价格110.76',sentAt,[],{},
+    {intent:'proposal',fields:{...fields,securityName:quote('anthrop','anthrop')}},choices);
+  assert.ok(partial.missing.length);
 });
 
 test('the market alone can resolve a named cross-listed stock without repeating the suggestion', () => {

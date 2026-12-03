@@ -4,6 +4,7 @@ import { parseRecommendationInput } from '../../src/lib/analyst/validate.ts';
 import { beijingInputValue } from './beijing-time.mjs';
 import { draftAwaitsQuantity, matchesShareQuantity } from './feishu-share-quantity.mjs';
 import { extractNatural, isKnownChineseSecurityName, resolveModelSecurity, resolveNamedSecurity, validateModelDate } from './feishu-natural.mjs';
+import { nonTickers } from './feishu-symbol-evidence.mjs';
 
 const actions = {buy:'买入', add:'加仓', hold:'持有', pass:'观望', trim:'减仓', sell:'卖出'};
 const actionByLabel = Object.fromEntries(Object.entries(actions).map(([key,value]) => [value,key]));
@@ -187,6 +188,42 @@ export function listingChoices(catalogue = [],market) {
   return (exact.length ? exact : catalogue).filter(item => !market || item.market === market);
 }
 
+// Short confirmations of the single listing the bot itself offered, e.g. 「就是这个」「对的」.
+const confirmation = /^(?:就是(?:这|那)?(?:个|只|一只|家)?|就(?:这|那)(?:个|只|一只|家)|是(?:的|它|这个|这只|那个|那只)?|对(?:的|呀|啊)?|没错|嗯+|好(?:的)?|可以|确认|ok|okay|yes)$/iu;
+
+function isConfirmation(text) {
+  const parts = comparable(text).replace(/[。！!.~～?？]+$/u,'').split(/[，,、\s]+/u).filter(Boolean);
+  return parts.length > 0 && parts.every(part => confirmation.test(part));
+}
+
+function mentionsTicker(text, ticker) {
+  const source = comparable(text).toUpperCase();
+  const forms = new Set([ticker]);
+  if (ticker.includes('.')) forms.add(ticker.slice(0,ticker.indexOf('.')));
+  return [...forms].some(form => form.length >= 2 && !nonTickers.has(form) &&
+    new RegExp(`(?<![A-Z0-9.])${form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![A-Z0-9])`,'u').test(source));
+}
+
+// The bot listed these candidates for the draft's security. The analyst may answer with one
+// listed code in any letter case, or confirm the only candidate. Nothing outside the list is selected.
+export function candidatePick(text, choices = [], modelTicker) {
+  if (!choices.length) return null;
+  const hits = choices.filter(item => mentionsTicker(text,item.ticker));
+  if (hits.length === 1) {
+    if (typeof modelTicker === 'string' && !mentionsTicker(modelTicker,hits[0].ticker)) return null;
+    return hits[0];
+  }
+  return !hits.length && choices.length === 1 && modelTicker == null && isConfirmation(text) ? choices[0] : null;
+}
+
+// 「anthropic」 names 「Anthropic PBC ...」: the query is the listing name's first word(s).
+function namePrefix(listingName, query) {
+  const name = comparable(listingName).toLowerCase();
+  const prefix = comparable(query).toLowerCase();
+  if (!prefix || !name.startsWith(prefix)) return false;
+  return /\p{Script=Han}$/u.test(prefix) || !/[\p{L}\p{N}]/u.test(name.charAt(prefix.length));
+}
+
 export function correctionTickerQuery(text,packet,priorFields) {
   if (!priorFields.ticker && !priorFields.securityName) return null;
   const field = modelField(comparable(text),packet,'ticker');
@@ -281,6 +318,20 @@ function interpretedFields(text, interpretation, priorFields, receivedAt, catalo
     if (exact && /^\d{1,5}$/.test(value) && (evidence === value || evidence.includes(`(${value})`))) listings.push(exact);
   }
   if (!security && !listings.length && remote.length === 1 && (marketHint || !resolveNamedSecurity(nameValue ?? '').securityName)) listings.push(remote[0]);
+  if (!listings.length && !security?.requiresListing && priorName) {
+    const pick = candidatePick(text,choices,security?.value);
+    if (pick) {
+      listings.push(pick);
+      extracted.listingName = pick.name;
+    }
+  }
+  // One listing in the stated market whose name starts with the analyst's words. The summary
+  // shows the full listing name, so the PM checks the match when approving.
+  if (!security && !listings.length && marketHint && nameValue && choices.length === 1 &&
+      choices[0].market === marketHint && namePrefix(choices[0].name,nameValue)) {
+    listings.push(choices[0]);
+    extracted.listingName = choices[0].name;
+  }
   const refiningName = priorName && name && nameValue !== priorName;
   // A second name can clarify a shorthand from the draft. Both searches must point
   // to the same listing. A prefix match alone cannot select a trade.
@@ -465,12 +516,20 @@ export function evaluateProposal(role, analystName, command, receivedAt, analyst
       `原提案的标的是 ${priorFields.ticker}。如果要换成 ${update.ticker}，请另发一条完整建议。`);
   }
   const fields = {...priorFields,...update};
+  if (update.price != null) delete fields.priceFromReference;
   if (adviceOnly || fields.executionMode === 'advice_only') {
     delete fields.price;
     delete fields.quantity;
     delete fields.fee;
+    delete fields.priceFromReference;
     fields.executionMode = 'advice_only';
   } else {
+    // A sized order with only a reference price fills at that price. The summary says so for the PM.
+    if (fields.price == null && fields.reference_price != null && fields.quantity != null &&
+        !['hold','pass'].includes(fields.action)) {
+      fields.price = fields.reference_price;
+      fields.priceFromReference = true;
+    }
     if (priorFields.currency && update.currency && priorFields.currency !== update.currency) invalid('补充价格的币种与原提案不同，请核对。');
     if (priorFields.action && update.action && buyDirection(priorFields.action) !== buyDirection(update.action) &&
         ['quantity','price','fee'].some(key => priorFields[key] != null && update[key] == null)) {
@@ -481,7 +540,7 @@ export function evaluateProposal(role, analystName, command, receivedAt, analyst
   const missing = missingLabels(fields);
   if (missing.length) return {fields,missing,body:null};
 
-  const {analyst,currency,securityName,quantity,fee,price,executionMode,...input} = fields;
+  const {analyst,currency,securityName,quantity,fee,price,executionMode,listingName,priceFromReference,...input} = fields;
   const replayHorizon = ['5d','10d'].includes(input.horizon) ? input.horizon : null;
   const result = parseRecommendationInput({...input,analyst_id:validationProfile,source_type:'manual',source_ref:undefined,
     horizon:replayHorizon ? undefined : input.horizon,confidence:input.confidence ?? 70,recommended_at:input.recommended_at ?? receivedAt});
@@ -492,19 +551,21 @@ export function evaluateProposal(role, analystName, command, receivedAt, analyst
   const simulation = quantity == null ? null : {
     direction:buyDirection(input.action) ? 'buy' : 'sell',price,quantity,fee:fee ?? 0,
   };
-  return {fields,missing,body:{recommendation,simulation,defaultConfidence:input.confidence == null}};
+  return {fields,missing,body:{recommendation,simulation,defaultConfidence:input.confidence == null,
+    ...(listingName && {listingName}),...(simulation && priceFromReference && {priceFromReference:true})}};
 }
 
-export function summary({recommendation:rec,simulation,defaultConfidence}, id, analystName, accountId) {
+export function summary({recommendation:rec,simulation,defaultConfidence,listingName,priceFromReference}, id, analystName, accountId) {
   const currency = currencyCodeOfMarket(rec.market);
-  const trade = simulation && `${simulation.direction === 'buy' ? '买入' : '卖出'} ${simulation.quantity} 股 × ${simulation.price} ${currency}，手续费 ${simulation.fee}`;
+  const trade = simulation && `${simulation.direction === 'buy' ? '买入' : '卖出'} ${simulation.quantity} 股 × ${simulation.price} ${currency}` +
+    `${priceFromReference ? '（按参考价）' : ''}，手续费 ${simulation.fee}`;
   const prices = ['reference_price','target_price','stop_loss']
     .filter(key => rec[key] != null)
     .map(key => priceLabels[key] + ' ' + rec[key]);
   return [
     `待确认提案 #${id.slice(0,8)}`,
     `分析师 ${analystName}`,
-    `${rec.ticker} · ${rec.market} · ${actions[rec.action]}`,
+    `${rec.ticker}${listingName ? `（${listingName}）` : ''} · ${rec.market} · ${actions[rec.action]}`,
     `建议时间 ${beijingInputValue(rec.recommended_at).replace('T',' ')}（北京时间）`,
     ...(prices.length ? [prices.join('｜') + '（' + currency + '）'] : []),
     ...(!defaultConfidence ? [`信心 ${rec.confidence}%`] : []),
