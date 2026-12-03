@@ -144,6 +144,21 @@ test('only a classified proposal waiting for verification gets one delayed recei
   assert.match(h.messages.at(-1).text,/待确认提案/);
 });
 
+test('a slow model call alone does not send a receipt just before a fast verification answer',async t=>{
+  let clock=Date.now();
+  const h=harness(t,{now:()=>clock,
+    extractWithModel:async()=>{clock+=8000;return {intent:'proposal',fields:{action:{value:'buy',evidence:'买入'},securityName:{value:'示例公司',evidence:'示例公司'}}};},
+    searchSecurity:async()=>[{ticker:'01999.HK',market:'HK',name:'示例公司'}],
+  });
+  h.receive(1,'买入示例公司');
+  await h.flow.drainPrimary();
+  clock+=5000;
+  await h.flow.drainReceipts();
+  await h.flow.drainProposalReplies();
+  assert.ok(h.messages.every(m=>!m.text.includes('正在核对标的')));
+  assert.match(h.messages.at(-1).text,/待确认提案/);
+});
+
 test('analyst chatter and navigation feedback produce a single useful reply each',async t=>{
   const h=harness(t,{respondToChat:async()=>'我在。',
     extractWithModel:async({text})=>text==='聊聊' ? {intent:'other',fields:{}} :
