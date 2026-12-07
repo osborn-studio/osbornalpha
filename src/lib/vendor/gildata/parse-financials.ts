@@ -42,7 +42,7 @@ export interface VendorObservation{
 }
 export interface FinancialsParse{
  canonicalSha256:string;apiNames:string[];classification:{gildataCode:string;nameZh:string;schemeLabel:string};
- periods:string[];observations:VendorObservation[];quartersAbsent?:number;
+ periods:string[];observations:VendorObservation[];quartersAbsent?:number;latestPeriod?:string|null;
 }
 interface Scope{gildataCode:string;nameZh:string;fromYear:number;toYear:number;today:string;allowAbsentQuarters?:boolean}
 const quarterEnds=['03-31','06-30','09-30','12-31'];
@@ -76,7 +76,7 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
  }));
  const present=expect.allowAbsentQuarters?[...dates.keys()].sort():[];
  const first=present[0],last=present.findLast(end=>end<=today);
- let span=0,interiorAbsent=0,leadingAbsent=0;
+ let span=0,interiorAbsent=0,outerAbsent=0;
  const periods:string[]=[];
  for(let year=fromYear;year<=toYear;year++)for(const quarter of quarterEnds){
   const end=`${year}-${quarter}`;
@@ -85,8 +85,11 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
   if(inSpan)span++;
   if(!dates.has(end)){
    if(inSpan)interiorAbsent++;
-   else if(first!==undefined&&end<first)leadingAbsent++;
-   else if(cutoff-Date.parse(end)>200*86400000)throw new GildataParseError('request_mismatch','period_missing');
+   else if(first!==undefined&&end<first)outerAbsent++;
+   else if(cutoff-Date.parse(end)>200*86400000){
+    if(!expect.allowAbsentQuarters)throw new GildataParseError('request_mismatch','period_missing');
+    outerAbsent++;
+   }
   }
   periods.push(end);
  }
@@ -106,7 +109,7 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
   }
  }
  return {canonicalSha256,apiNames,classification:{gildataCode,nameZh,schemeLabel:SCHEME_LABEL},periods,observations,
-  ...(expect.allowAbsentQuarters?{quartersAbsent:leadingAbsent+interiorAbsent}:{})};
+  ...(expect.allowAbsentQuarters?{quartersAbsent:outerAbsent+interiorAbsent,latestPeriod:present.at(-1)??null}:{})};
 }
 export function replayFinancialCell(bytes:Uint8Array,locator:Locator,metric:string):string|null{
  const {tables}=checkedTables(bytes,FINANCIALS_API_NAME,FINANCIALS_COLUMNS);

@@ -98,12 +98,16 @@ it('keeps the full grid with an old interior gap at the 20% limit',()=>{
  expect(result.observations.filter(present).map(o=>({...o,locator:null}))).toEqual(full.observations.filter(present).map(o=>({...o,locator:null})));
  for(const o of result.observations.filter(present))expect(replayFinancialCell(bytes,o.locator!,o.metric)).toBe(o.valueText);
 });
-it('rejects a lost tail after day 200 even with the opt-in',()=>{
- const bytes=lateFinancial('2025-12-31');
- expect(parseSwL1Financials(bytes,{...scope,today:'2026-07-19',allowAbsentQuarters:true}).observations.at(-1))
-  .toMatchObject({periodEnd:'2025-12-31',status:'missing',locator:null});
- expect(()=>parseSwL1Financials(bytes,{...scope,today:'2026-07-20',allowAbsentQuarters:true}))
-  .toThrow(failure('request_mismatch','period_missing'));
+it('stores an ended series on the full grid and counts only tail quarters older than 200 days',()=>{
+ const bytes=variant(financial,(b,l)=>[{...table(b,[...l.slice(0,2),...l.slice(-2)]),requested:2,returned:2,description:'synthetic'}]);
+ const result=parseSwL1Financials(bytes,{...scope,today:'2026-07-19',allowAbsentQuarters:true});
+ expect(result.periods).toEqual(parse(encode(financial.response_text)).periods);
+ const tail=result.observations.filter(o=>o.periodEnd>'2024-06-30');
+ expect(tail).toHaveLength(6*12);
+ for(const o of tail)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
+ expect(result.quartersAbsent).toBe(5);
+ expect(parseSwL1Financials(bytes,{...scope,today:'2026-07-20',allowAbsentQuarters:true}).quartersAbsent).toBe(6);
+ expect(()=>parse(bytes)).toThrow(failure('request_mismatch','period_missing'));
 });
 it('rejects more than 20% interior gaps even if they are recent',()=>{
  const bytes=variant(financial,(b,l)=>[table(b,l.filter(s=>!s.includes('2025-06-30')&&!s.includes('2025-09-30')))]);

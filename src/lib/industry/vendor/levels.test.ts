@@ -10,13 +10,13 @@ import {cnListView,cnDetailView,cnConstituentsView} from './page-read';
 
 const opts={mode:'apply',level:2,triggeredBy:'script',fromYear:2024,toYear:2025} as const;
 const dir='src/lib/vendor/gildata/fixtures/',universe=swUniverse(2).slice(0,5);
-function setup(){
+function setup(industries=universe){
  let date=new Date('2025-12-31T12:00:00Z');
  const now=()=>date;
  const empty=new Set<string>(),bad=new Set<string>();
  const gaps=new Map<string,string[]>();
  const source=fixtureGildataSource({now,resolve:r=>{
-  const name=String(r.args.industry),industry=universe.find(i=>i.nameZh===name)!;
+  const name=String(r.args.industry),industry=industries.find(i=>i.nameZh===name)!;
   if(empty.has(name))return loadFixtureBody(dir+'empty.json');
   if(bad.has(name))return 'invalid synthetic response';
   const prefix=r.templateId.endsWith('_members')?'members':'financials';
@@ -29,7 +29,7 @@ function setup(){
   part.text=JSON.stringify(inner);
   return JSON.stringify(rpc);
  }});
- return {db:memoryVendorIndustryDb(),tables:memoryTableClient(),raw:memoryVendorRawStore(),source,universe,pageSize:3,
+ return {db:memoryVendorIndustryDb(),tables:memoryTableClient(),raw:memoryVendorRawStore(),source,universe:industries,pageSize:3,
   now,setDate:(v:string)=>{date=new Date(v);},empty,bad,gaps,codeVersion:'test'};
 }
 it.each([[1,31,1],[2,134,3],[3,346,6]] as const)('plans level %i without dependencies',async(level,industries,runs_needed)=>{
@@ -107,8 +107,9 @@ it('rejects archived data that no longer parses without fetching it again',async
  expect(await runGildataMemberships(d,opts)).toMatchObject({status:'failed',counts:{fetched:2},errors:[{code:'stored_response_rejected',key:universe[0].indexCode}]});
  expect(await d.db.listRuns()).toEqual([]);
 });
-it('rejects period grids spanning a quarter boundary',async()=>{
+it('rejects period grids spanning a quarter boundary even with identical last rows',async()=>{
  const d=setup();d.setDate('2025-12-30T23:59:00Z');
+ for(const industry of universe)d.gaps.set(industry.nameZh,['2025-12-31']);
  await runGildataFinancials(d,opts);
  d.setDate('2025-12-31T12:00:00Z');
  expect(await runGildataFinancials(d,opts)).toMatchObject({status:'failed',errors:[{code:'period_grid_mismatch'}]});
@@ -125,11 +126,38 @@ it('activates across pages with one interior gap and counts reused absent quarte
  expect(missing).toHaveLength(12);
  for(const o of missing)expect(o).toMatchObject({status:'missing',missing_reason:'vendor_not_provided',value_text:null,locator:null});
 });
-it('rejects a one-quarter stale industry with the same expected calendar',async()=>{
+it('activates with an archived ended series and a one-quarter lag at exactly 20% behind',async()=>{
+ const industries=swUniverse(2).slice(0,11),d=setup(industries),[ended,lagging,absent]=industries;
+ d.setDate('2026-12-07T12:00:00Z');
+ const tail=['2024-09-30','2024-12-31','2025-03-31','2025-06-30','2025-09-30','2025-12-31'];
+ d.gaps.set(ended.nameZh,tail);d.gaps.set(lagging.nameZh,['2024-12-31','2025-12-31']);d.empty.add(absent.nameZh);
+ for(let i=0;i<3;i++){
+  const result=await runGildataFinancials(d,opts);
+  expect(result).toMatchObject({status:'success',errors:[],counts:{complete:0}});
+  expect(result.counts).not.toHaveProperty('industries_behind');
+ }
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',errors:[],counts:{complete:1,reused:9,quarters_absent:8,industries_behind:2}});
+ const run=(await d.db.activeRun('financials',2))!;
+ expect(run.coverage_summary).toEqual({industries:10,absent:1,reused:9});
+ const missing=(await d.db.observationsOfRun(run.run_id,{code:ended.indexCode})).filter(o=>tail.includes(o.period_end));
+ expect(missing).toHaveLength(6*12);
+ for(const o of missing)expect(o).toMatchObject({status:'missing',missing_reason:'vendor_not_provided',value_text:null,locator:null});
+});
+it.each([false,true])('checks one stale industry against the non-absent population (empty answer: %s)',async(hasAbsent)=>{
  const d=setup();d.gaps.set(universe[0].nameZh,['2025-12-31']);
+ if(hasAbsent)d.empty.add(universe[4].nameZh);
  expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',counts:{complete:0,industries_ok:3,quarters_absent:0,observations_missing:12}});
- expect(await runGildataFinancials(d,opts)).toMatchObject({status:'failed',errors:[{code:'period_grid_mismatch'}]});
- expect(await d.db.listRuns()).toEqual([]);
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:hasAbsent?'failed':'success',
+  errors:hasAbsent?[{code:'period_grid_mismatch'}]:[],counts:{complete:hasAbsent?0:1,industries_behind:1}});
+ expect(await d.db.listRuns()).toHaveLength(hasAbsent?0:1);
+});
+it.each([false,true])('uses the modal latest row and breaks ties toward the later date (tie: %s)',async(tie)=>{
+ const d=setup();
+ for(const industry of universe.slice(0,tie?2:3))d.gaps.set(industry.nameZh,['2025-12-31']);
+ if(tie)d.empty.add(universe[4].nameZh);
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',counts:{complete:0}});
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:tie?'failed':'success',
+  errors:tie?[{code:'period_grid_mismatch'}]:[],counts:{complete:tie?0:1,industries_behind:tie?2:0}});
 });
 it('reads the mapped level and marks every unrepresented list node missing',async()=>{
  const d=setup();d.empty.add(universe[0].nameZh);

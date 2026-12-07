@@ -16,7 +16,7 @@ import {byIndexCode,swUniverse,swMappingVersion,type SwLevel} from './sw2021-tre
 import {VendorDbError,type VendorIndustryDb} from './db';
 import {vendorFreshnessName,type Retrieval,VENDOR_DATASET_KEYS,failedReceipt,type Mode,type VendorRunKind,type Membership,type Classification,type Observation,type RetrievalInput} from './types';
 
-export const VENDOR_PAGE_CALLS=60,VENDOR_RESUME_HOURS=72,VENDOR_MAX_ABSENT_SHARE=0.2;
+export const VENDOR_PAGE_CALLS=60,VENDOR_RESUME_HOURS=72,VENDOR_MAX_ABSENT_SHARE=0.2,VENDOR_MAX_BEHIND_SHARE=0.2;
 type Industry={indexCode:string;nameZh:string;gildataCode:string};
 export function vendorPlan(level:SwLevel,industries=swUniverse(level).length){
  return {industries,planned_calls:industries,page_calls:VENDOR_PAGE_CALLS,runs_needed:level===1?1:Math.ceil(industries/VENDOR_PAGE_CALLS)};
@@ -81,15 +81,15 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
  let runId:string|null=null,periods:string[]=[];
  const templateId=`sw_l${level}_${financial?'financials':'members'}`,templateVersion=1;
  const requestFor=({nameZh}:Industry)=>financial?swFinancials(level,{nameZh,fromYear,toYear}):swMembers(level,{nameZh});
- const absent=new Set<string>(),grids=new Set<string>();
+ const absent=new Set<string>(),grids=new Set<string>(),latestCounts=new Map<string,number>();
  function parse(bytes:Uint8Array,{indexCode:code,nameZh,gildataCode}:Industry,retrieval_id:string,fetchedAt:string){
   if(financial){
    const parsed=parseSwL1Financials(bytes,{nameZh,gildataCode,fromYear,toYear,today:paged?new Date(fetchedAt).toISOString().slice(0,10):today,allowAbsentQuarters:paged});
    periods=parsed.periods;counts.periods+=periods.length;counts.quarters_absent+=parsed.quartersAbsent??0;
    if(paged){
-    const latest=parsed.observations.findLast(o=>o.metric==='member_count'&&o.locator)?.periodEnd??null;
-    // Compare the expected calendar and its latest present row, not holes before that row.
-    grids.add(canonicalJson([periods,latest]));
+    grids.add(canonicalJson(periods));
+    const latest=parsed.latestPeriod;
+    if(latest)latestCounts.set(latest,(latestCounts.get(latest)??0)+1);
    }
    const c=parsed.classification;
    classes.push({code,vendor_code:c.gildataCode,name_zh:c.nameZh,scheme_label:c.schemeLabel,level,parent_code:byIndexCode(code)!.parentCode,retrieval_id});
@@ -185,7 +185,15 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
      counts.industries_failed++;receipt.errors.push({code:'stored_response_rejected',key:industry.indexCode});
     }
    }
-   if(grids.size>1)receipt.errors.push({code:'period_grid_mismatch'});
+   let tooManyBehind=false;
+   if(financial&&!receipt.errors.length){
+    const reference=[...latestCounts].sort(([a,x],[b,y])=>y-x||b.localeCompare(a))[0]?.[0];
+    let behind=0;
+    if(reference)for(const [latest,count] of latestCounts)if(latest<reference)behind+=count;
+    counts.industries_behind=behind;
+    tooManyBehind=behind/(industries.length-absent.size)>VENDOR_MAX_BEHIND_SHARE;
+   }
+   if(grids.size>1||tooManyBehind)receipt.errors.push({code:'period_grid_mismatch'});
   }
   if(!partial&&!receipt.errors.length){
    check();
