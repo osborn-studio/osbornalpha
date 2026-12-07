@@ -290,6 +290,36 @@ const journeys = {
     const report = await getJson('/api/analyst/report');
     save(`auth-api-analyst-report-${MODE}.json`, report);
     check('GET /api/analyst/report signed out → 401 unauthenticated', report.status === 401 && report.body?.error === 'unauthenticated', `${report.status} ${JSON.stringify(report.body)}`);
+    // #345/#348: Excel/Bitable report and shared login. Ingest-gated machine routes
+    // answer 404 not_found when the flag is off (launch.sh pins it empty), before token or body are read, in both modes.
+    const exportOff = await getJson('/api/integrations/feishu/export');
+    save(`auth-api-feishu-export-${MODE}.json`, exportOff);
+    check('GET /api/integrations/feishu/export (ingest off) → 404 not_found', exportOff.status === 404 && exportOff.body?.error === 'not_found', `${exportOff.status} ${JSON.stringify(exportOff.body)}`);
+    const refresh = await fetch(BASE + '/api/integrations/feishu/scores/refresh', { method: 'POST', redirect: 'manual',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer verify-dummy-token-verify-dummy-token-00' },
+      body: JSON.stringify({}), signal: AbortSignal.timeout(60_000) });
+    let refreshBody = null; try { refreshBody = await refresh.json(); } catch {}
+    save(`auth-api-feishu-scores-refresh-${MODE}.json`, { status: refresh.status, body: refreshBody });
+    check('POST /api/integrations/feishu/scores/refresh (ingest off) → 404 not_found', refresh.status === 404 && refreshBody?.error === 'not_found', `${refresh.status} ${JSON.stringify(refreshBody)}`);
+    const reports = await fetch(BASE + '/api/integrations/feishu/reports/2026-11-27.xlsx', { method: 'PUT', redirect: 'manual',
+      headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', authorization: 'Bearer verify-dummy-token-verify-dummy-token-00' },
+      body: new Uint8Array([0x50, 0x4b, 0x03, 0x04]), signal: AbortSignal.timeout(60_000) });
+    let reportsBody = null; try { reportsBody = await reports.json(); } catch {}
+    save(`auth-api-feishu-reports-${MODE}.json`, { status: reports.status, body: reportsBody });
+    check('PUT /api/integrations/feishu/reports/2026-11-27.xlsx (ingest off) → 404 not_found', reports.status === 404 && reportsBody?.error === 'not_found', `${reports.status} ${JSON.stringify(reportsBody)}`);
+    const revoke = await fetch(BASE + '/api/integrations/feishu/shared-login/revoke', { method: 'POST', redirect: 'manual',
+      headers: { authorization: 'Bearer verify-dummy-token-verify-dummy-token-00' },
+      signal: AbortSignal.timeout(60_000) });
+    let revokeBody = null; try { revokeBody = await revoke.json(); } catch {}
+    save(`auth-api-feishu-shared-login-revoke-${MODE}.json`, { status: revoke.status, body: revokeBody });
+    check('POST /api/integrations/feishu/shared-login/revoke (ingest off) → 404 not_found', revoke.status === 404 && revokeBody?.error === 'not_found', `${revoke.status} ${JSON.stringify(revokeBody)}`);
+    // Shared login link (#345): launch.sh pins FEISHU_SHARED_LOGIN_TOKEN empty, so /auth/go/* is 404
+    // before touching auth. /auth/* is public in both modes.
+    const go = await fetch(BASE + '/auth/go/verify-dummy-token-verify-dummy-token-00', { redirect: 'manual',
+      signal: AbortSignal.timeout(60_000) });
+    const goText = await go.text().catch(() => '');
+    save(`auth-api-shared-login-go-${MODE}.json`, { status: go.status, body: goText.slice(0, 200) });
+    check('GET /auth/go/<token> (shared login off) → 404', go.status === 404, `${go.status} ${goText.slice(0, 80)}`);
     // Read-only /admin/sources (#331) is admin-only: signed out it lands on /login?next=/admin/sources in both modes
     // (gate mode: the middleware; guest mode: the page's own admin check redirects).
     await page.goto(BASE + '/admin/sources', { waitUntil: 'networkidle' });
@@ -315,7 +345,8 @@ const journeys = {
         // Research hub and topics pages (#278/#273/#275) are protected (app) pages like the rest.
         ['/intel', '/intel'], ['/intel/topics', '/intel/topics'], ['/intel/topics/ai-capex?asOf=x', '/intel/topics/ai-capex'],
         // Analyst report board (#341) is a protected (app) page.
-        ['/analyst/report', '/analyst/report']]) {
+        ['/analyst/report', '/analyst/report'],
+        ['/analyst/report/files/2026-11-27.xlsx', '/analyst/report/files/2026-11-27.xlsx']]) {
         await page.goto(BASE + from, { waitUntil: 'networkidle' });
         const u = new URL(page.url());
         check(`${from} → /login?next=${next}`, u.pathname === '/login' && u.searchParams.get('next') === next, page.url());
@@ -343,6 +374,11 @@ const journeys = {
         await loginText.isVisible().catch(() => false)
         && await page.locator('[role="alert"] a[href="/login?next=/analyst/report"]').isVisible().catch(() => false), page.url());
       await shot(page, 'auth-analyst-report-guest');
+      // Guest (gate off): /analyst/report/files/[name] (#345) reaches the route; with no Feishu account config it is 404.
+      const fileRes = await fetch(BASE + '/analyst/report/files/2026-11-27.xlsx', { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+      const fileText = await fileRes.text().catch(() => '');
+      save('auth-api-analyst-report-file-guest.json', { status: fileRes.status, body: fileText.slice(0, 200) });
+      check('guest GET /analyst/report/files/2026-11-27.xlsx → 404', fileRes.status === 404, `${fileRes.status} ${fileText.slice(0, 80)}`);
     }
     await ctx.close();
   },
