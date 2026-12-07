@@ -368,6 +368,10 @@
     {
       "file": "20261218090000_industry_tushare_sw_licence.sql",
       "sha256": "3fa09315f75051ebcf89bf8fa8335294eb20465f3d5f78986cc3b466493f88a5"
+    },
+    {
+      "file": "20261219090000_industry_vendor_levels.sql",
+      "sha256": "de971616c8735f6398f49e39f3055bf3b096bce87816d237a09ccb4cbda62e8c"
     }
   ]
 }
