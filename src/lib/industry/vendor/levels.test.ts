@@ -14,15 +14,23 @@ function setup(){
  let date=new Date('2025-12-31T12:00:00Z');
  const now=()=>date;
  const empty=new Set<string>(),bad=new Set<string>();
+ const gaps=new Map<string,string[]>();
  const source=fixtureGildataSource({now,resolve:r=>{
   const name=String(r.args.industry),industry=universe.find(i=>i.nameZh===name)!;
   if(empty.has(name))return loadFixtureBody(dir+'empty.json');
   if(bad.has(name))return 'invalid synthetic response';
   const prefix=r.templateId.endsWith('_members')?'members':'financials';
-  return loadFixtureBody(dir+prefix+'-270100.json').replaceAll('半导体',name).replaceAll('270100',industry.gildataCode);
+  const body=loadFixtureBody(dir+prefix+'-270100.json').replaceAll('半导体',name).replaceAll('270100',industry.gildataCode);
+  const absent=gaps.get(name);
+  if(prefix!=='financials'||!absent)return body;
+  const rpc=JSON.parse(body),part=rpc.result.content[0],inner=JSON.parse(part.text),block=inner.results[0];
+  const lines=block.table_markdown.split('\n').filter((line:string)=>!absent.includes(line.split('|')[4]));
+  block.table_markdown=lines.join('\n');block.requested=block.returned=lines.length-2;
+  part.text=JSON.stringify(inner);
+  return JSON.stringify(rpc);
  }});
  return {db:memoryVendorIndustryDb(),tables:memoryTableClient(),raw:memoryVendorRawStore(),source,universe,pageSize:3,
-  now,setDate:(v:string)=>{date=new Date(v);},empty,bad,codeVersion:'test'};
+  now,setDate:(v:string)=>{date=new Date(v);},empty,bad,gaps,codeVersion:'test'};
 }
 it.each([[1,31,1],[2,134,3],[3,346,6]] as const)('plans level %i without dependencies',async(level,industries,runs_needed)=>{
  for(const job of [runGildataFinancials,runGildataMemberships])
@@ -103,6 +111,23 @@ it('rejects period grids spanning a quarter boundary',async()=>{
  const d=setup();d.setDate('2025-12-30T23:59:00Z');
  await runGildataFinancials(d,opts);
  d.setDate('2025-12-31T12:00:00Z');
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'failed',errors:[{code:'period_grid_mismatch'}]});
+ expect(await d.db.listRuns()).toEqual([]);
+});
+it('activates across pages with one interior gap and counts reused absent quarters',async()=>{
+ const d=setup(),industry=universe[0],gap='2024-12-31';
+ d.gaps.set(industry.nameZh,['2024-03-31',gap]);
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',errors:[],counts:{complete:0,quarters_absent:2}});
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',errors:[],counts:{complete:1,reused:3,quarters_absent:2,observations_missing:24}});
+ const run=(await d.db.activeRun('financials',2))!;
+ expect(run.expected_grid.period_ends).toContain(gap);
+ const missing=(await d.db.observationsOfRun(run.run_id,{code:industry.indexCode})).filter(o=>o.period_end===gap);
+ expect(missing).toHaveLength(12);
+ for(const o of missing)expect(o).toMatchObject({status:'missing',missing_reason:'vendor_not_provided',value_text:null,locator:null});
+});
+it('rejects a one-quarter stale industry with the same expected calendar',async()=>{
+ const d=setup();d.gaps.set(universe[0].nameZh,['2025-12-31']);
+ expect(await runGildataFinancials(d,opts)).toMatchObject({status:'success',counts:{complete:0,industries_ok:3,quarters_absent:0,observations_missing:12}});
  expect(await runGildataFinancials(d,opts)).toMatchObject({status:'failed',errors:[{code:'period_grid_mismatch'}]});
  expect(await d.db.listRuns()).toEqual([]);
 });

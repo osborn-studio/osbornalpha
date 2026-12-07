@@ -73,7 +73,7 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
  function check(){if(remainingMs()<=0)throw new Deadline();}
  const budget={signal:wallBudget.signal,remainingMs};
  const callsBefore=source.callsMade(),counts:Record<string,number>={industries_ok:0,industries_failed:0,calls:0,bytes:0,
-  ...(financial?{periods:0,observations_ok:0,observations_missing:0}:{members:0})};
+  ...(financial?{periods:0,observations_ok:0,observations_missing:0,quarters_absent:0}:{members:0})};
  if(paged)Object.assign(counts,{industries_absent:0},apply?{covered_before:0,fetched:0,reused:0,pending:industries.length,complete:0}:{page,pages});
  if(!apply&&!paged&&db)counts.would_change=0;
  const receipt:RunnerReceipt={batchId:null,status:'dry_run',counts,errors:[]};
@@ -84,13 +84,12 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
  const absent=new Set<string>(),grids=new Set<string>();
  function parse(bytes:Uint8Array,{indexCode:code,nameZh,gildataCode}:Industry,retrieval_id:string,fetchedAt:string){
   if(financial){
-   const parsed=parseSwL1Financials(bytes,{nameZh,gildataCode,fromYear,toYear,today:paged?new Date(fetchedAt).toISOString().slice(0,10):today,allowLateStart:level!==1});
-   periods=parsed.periods;counts.periods+=periods.length;
+   const parsed=parseSwL1Financials(bytes,{nameZh,gildataCode,fromYear,toYear,today:paged?new Date(fetchedAt).toISOString().slice(0,10):today,allowAbsentQuarters:paged});
+   periods=parsed.periods;counts.periods+=periods.length;counts.quarters_absent+=parsed.quartersAbsent??0;
    if(paged){
-    const present=parsed.observations.filter(o=>o.metric==='member_count'&&o.locator).map(o=>o.periodEnd);
-    // Ignore leading gaps only in the grid comparison. Keep checking coverage after the first row.
-    const leading=present.length?periods.filter(end=>end<present[0]):[];
-    grids.add(canonicalJson([periods,[...leading,...present]]));
+    const latest=parsed.observations.findLast(o=>o.metric==='member_count'&&o.locator)?.periodEnd??null;
+    // Compare the expected calendar and its latest present row, not holes before that row.
+    grids.add(canonicalJson([periods,latest]));
    }
    const c=parsed.classification;
    classes.push({code,vendor_code:c.gildataCode,name_zh:c.nameZh,scheme_label:c.schemeLabel,level,parent_code:byIndexCode(code)!.parentCode,retrieval_id});

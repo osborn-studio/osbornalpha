@@ -107,10 +107,11 @@ How a paged refresh works (levels 2 and 3, `--apply`):
 A run assembled over several invocations spans their fetch times; the run row's `fetched_from`
 and `fetched_to` show the span.
 
-At levels 2 and 3, an industry's financial history may start later than the first requested
-quarter. Quarters before its first row stay in the shared grid and are stored as missing
-(vendor not provided). A gap after the first row is still rejected as `period_missing` if the
-missing quarter ended more than 200 days ago.
+At levels 2 and 3, quarters with no vendor row before the first row or between the first and
+last rows stay in the shared grid and are stored as missing. A missing quarter after the last
+row still fails as `period_missing` after 200 days, and the same error applies if more than 20%
+of quarters from the first through the last row are missing (`FINANCIALS_MAX_INTERIOR_ABSENT_SHARE`).
+Level 1 keeps its existing strict checks.
 
 An industry whose response is well-formed but empty is recorded with its retrieval, left out of
 the run's grid and listed in the run's `absent_codes`. On the pages its cells read "not in this
