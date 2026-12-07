@@ -68,7 +68,9 @@ describe('source catalogue routes', () => {
               // its fixed Tencent daily adapter and US Sina daily fallback on minute requests,
               // plus A/HK adjustments that differ from the fixed scoring adjustment.
               const expected = [];
-              if ((selectable || market === 'US') && adjustment !== (market === 'A' ? 'qfq' : 'none')) {
+              if (interval === 'minute' && (market === 'HK' || market === 'US')) {
+                expected.push('fallback_only_first:tencent');
+              } else if ((selectable || market === 'US') && adjustment !== (market === 'A' ? 'qfq' : 'none')) {
                 expected.push('no_capability:tencent');
               }
               if (market === 'US' && interval === 'minute') expected.push('no_capability:sina');

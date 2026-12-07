@@ -15,6 +15,7 @@ import { fetchSinaUsKline } from '@/lib/data/sources/sina';
 import { fetchSinaIntradayKline } from '@/lib/data/sources/sina-kline';
 import { fetchDatagatewayIntradayKline } from '@/lib/data/sources/datagateway-intraday';
 import { fetchTencentKline, fetchTencentUsKline } from '@/lib/data/sources/tencent';
+import { fetchTencentMinuteKline } from '@/lib/data/sources/tencent-minute';
 import { fetchTwseKline } from '@/lib/data/sources/twse';
 import {
   DATAGATEWAY_DAILY_TIMEOUT_MS,
@@ -141,6 +142,10 @@ function expectedAdjustment(market: Market, range: KlineRange, requested?: Kline
   return market === 'A' ? 'qfq' : 'none';
 }
 
+function supportsTencentMinute(market: Market, range: KlineRange): market is 'HK' | 'US' {
+  return (market === 'HK' && (range === '1d' || range === '5d')) || (market === 'US' && range === '1d');
+}
+
 export function klineProviderRoute(ticker: string, range: KlineRange, adjustment?: KlineAdjustmentSelection): KlineSourceName[] {
   const market = classifyMarket(ticker);
   const interval = KLINE_RANGE_CONFIG[range].interval;
@@ -157,7 +162,9 @@ export function klineProviderRoute(ticker: string, range: KlineRange, adjustment
   }
   if (interval === 'minute') {
     const intradayGateway = isDatagatewayIntradayConfigured() ? ['datagateway'] as const : [];
-    return market === 'A' ? [...intradayGateway, 'eastmoney', 'sina'] : [...intradayGateway, 'eastmoney'];
+    if (market === 'A') return [...intradayGateway, 'eastmoney', 'sina'];
+    if (supportsTencentMinute(market, range)) return [...intradayGateway, 'eastmoney', 'tencent'];
+    return [...intradayGateway, 'eastmoney'];
   }
   // Back-adjusted (hfq) history is only verified on Eastmoney; keep the
   // Tencent/gateway fallbacks on the qfq/none paths until they are probed.
@@ -292,6 +299,22 @@ export function providerDefinitions(request: KlineRequest, purpose: 'chart' | 's
       fetch: (signal) => fetchSinaUsKline(request.ticker, dailyLimit, signal, 12_000),
     };
     return [tencent, sina, eastmoney];
+  }
+  if (config.interval === 'minute' && supportsTencentMinute(market, request.range)) {
+    return [...intradayGateway, primary, {
+      name: 'tencent',
+      market,
+      adjustment,
+      timeoutMs: 4_800,
+      maxAttempts: 1,
+      returnsInterval: 'minute',
+      returnsGranularity: '1m',
+      // The tape supplies one price per minute, so OHLC is derived, not native.
+      fetch: (signal) => fetchTencentMinuteKline(request.ticker, market, request.range === '5d' ? '5d' : '1d', {
+        signal,
+        timeoutMs: 4_500,
+      }),
+    }];
   }
   if (config.interval === 'minute') return [...intradayGateway, primary, ...(market === 'A' ? [{
     name: 'sina' as const,
