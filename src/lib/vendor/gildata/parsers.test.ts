@@ -76,7 +76,39 @@ it('stages a missing quarter through day 200, then rejects the gap',()=>{
  for(const o of missing)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
  expect(()=>parseSwL1Financials(bytes,{...scope,today:'2026-07-20'})).toThrow(failure('request_mismatch','period_missing'));
 });
+const lateFinancial=(gap?:string)=>variant(financial,(b,l)=>[table(b,l.filter(s=>
+ !s.includes('2024-03-31')&&!s.includes('2024-06-30')&&(!gap||!s.includes(gap))))]);
+it('keeps the full grid and emits missing observations before a late start when allowed',()=>{
+ const result=parseSwL1Financials(lateFinancial(),{...scope,allowLateStart:true});
+ const full=parse(encode(financial.response_text));
+ expect(result.periods).toEqual(full.periods);
+ const leading=result.observations.filter(o=>o.periodEnd<'2024-09-30');
+ expect(leading).toHaveLength(24);
+ for(const o of leading)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
+ expect(result.observations.filter(o=>o.periodEnd>='2024-09-30')).toEqual(full.observations.filter(o=>o.periodEnd>='2024-09-30'));
+});
+it('rejects an old interior gap even when a late start is allowed',()=>{
+ expect(()=>parseSwL1Financials(lateFinancial('2024-12-31'),{...scope,allowLateStart:true}))
+  .toThrow(failure('request_mismatch','period_missing'));
+});
+it('rejects the same late start without the opt-in',()=>{
+ expect(()=>parse(lateFinancial())).toThrow(failure('request_mismatch','period_missing'));
+});
 const members=(bytes:Uint8Array)=>parseSwL1Members(bytes,scope);
+const zeroRow=(b:Block)=>({...b,requested:0,returned:0,description:'synthetic',table_markdown:''});
+it.each([['members',membership,members],['financials',financial,parse]] as const)('%s recognizes zero-row blocks as an empty response',(_kind,fixture,parser)=>{
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b)]))).toThrow(failure('request_mismatch','empty_response'));
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b),{...zeroRow(b),table_markdown:' \t\r\n'}]))).toThrow(failure('request_mismatch','empty_response'));
+});
+it.each([
+ ['zero counts with a non-empty table','parse_failed','row_count_mismatch',(b:Block)=>[{...zeroRow(b),table_markdown:b.table_markdown}]],
+ ['empty markdown with non-zero requested','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),requested:1}]],
+ ['empty markdown with non-zero returned','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),returned:1}]],
+ ['mixed zero-row and real blocks','parse_failed','malformed_table',(b:Block)=>[zeroRow(b),b]],
+ ['wrong API alongside a zero-row block','request_mismatch','unexpected_api_name',(b:Block)=>[zeroRow(b),{...zeroRow(b),api_name:'unrelated'}]],
+] as const)('rejects %s',(_case,outcome,reason,edit)=>{
+ expect(()=>members(variant(membership,edit))).toThrow(failure(outcome,reason));
+});
 it('returns six sorted codes, keeping the first locator for duplicate names',()=>{
  const bytes=variant(membership,b=>[b,b]);
  const result=members(bytes);
