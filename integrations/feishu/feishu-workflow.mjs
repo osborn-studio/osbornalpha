@@ -8,12 +8,17 @@ import { createHash } from 'node:crypto';
 import { isUuid } from '../../src/lib/portfolio/validate.ts';
 import { currencyCodeOfMarket } from '../../src/lib/utils.ts';
 import { pairingReference, validateAnalystAliases } from './feishu-pairing.mjs';
-import { correctionTickerQuery, evaluateProposal, isAdviceOnlyCommand, listingChoices, missingFields, missingLabels, modelExecutionMode, proposalSecurityQuery, summary } from './feishu-workflow-command.mjs';
+import { candidatePick, correctionTickerQuery, evaluateProposal, isAdviceOnlyCommand, listingChoices, missingFields, missingLabels, modelExecutionMode, proposalSecurityQuery, summary } from './feishu-workflow-command.mjs';
 import { beijingDateTime, marketCalendarLabel } from './beijing-time.mjs';
 
 const identifier = value => typeof value === 'string' && /^[\w:-]{1,160}$/.test(value);
 const proposalKinds = new Set(['proposal','proposal_ai','supplement','proposal_followup']);
 const recentDraftWindow = 30 * 60_000;
+// A PM reply to a summary that declines it, optionally followed by a reason.
+const rejectionCommand = /^(?:不同意|不批准|不通过|驳回|否决|拒绝)(?:[，,。.:：;；\s]+([\s\S]{1,200}))?$/u;
+// 「同意」 or 「同意 2」 (the second row of a pending list the PM replied to).
+const approvalCommand = /^同意(?:\s*(?:第\s*)?(\d{1,3})\s*(?:条|个)?)?$/u;
+const actionLabels = {buy:'买入', add:'加仓', hold:'持有', pass:'观望', trim:'减仓', sell:'卖出'};
 const chatWindow = 30 * 60_000;
 const chatUnavailable = '这次聊天模型没有返回可用答复，请稍后再试。';
 const usageHelp = '我可以登记分析建议和申请模拟成交。说出标的和动作就行，比如「我想买入英伟达」。有明确股数和每股成交价也可以一起写。整理好后，我会请 PM 确认。投资方向和成交价格由分析师提供。';
@@ -321,6 +326,36 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     simulation_status=CASE WHEN simulation_status='not_requested' THEN simulation_status ELSE 'withdrawn' END
     WHERE id=? AND approval IS NULL AND demo_status='awaiting_approval'`);
 
+  const rejectProposal = db.prepare(`UPDATE feishu_workflow_proposals SET demo_status='rejected', formal_status='rejected',
+    simulation_status=CASE WHEN simulation_status='not_requested' THEN simulation_status ELSE 'rejected' END
+    WHERE id=? AND approval IS NULL AND demo_status='awaiting_approval'`);
+  const pendingListAt = db.prepare(`SELECT text FROM feishu_workflow_messages
+    WHERE chat_id=? AND message_id=? AND kind='assistant_reply' AND status='sent'`);
+
+  function pendingProposals(current, sender) {
+    return db.prepare(`SELECT id,sender_id,role,body,summary_id FROM feishu_workflow_proposals
+      WHERE chat_id=? AND sender_id<>? AND approval IS NULL AND demo_status='awaiting_approval'
+      AND summary_id IS NOT NULL ORDER BY rowid`).all(current.chatId,sender)
+      .filter(p => roleFor(current,p.sender_id) === p.role);
+  }
+
+  // Resolve an approval that was not written under the summary itself: a reply to a pending
+  // list picks its listed row (or the only row); otherwise only a single pending proposal qualifies.
+  function approvalTarget(current, sender, parentId, row) {
+    const pending = pendingProposals(current,sender);
+    const listed = parentId && pendingListAt.get(current.chatId,parentId);
+    if (listed && listed.text.startsWith('本群待确认')) {
+      const rows = new Map();
+      for (const line of listed.text.split('\n')) {
+        const match = /^(\d+)\.\s.*\s·\s(\S+)$/u.exec(line);
+        if (match) rows.set(Number(match[1]),match[2]);
+      }
+      const id = row != null ? rows.get(Number(row)) : rows.size === 1 ? [...rows.values()][0] : null;
+      return pending.find(p => p.id === id) ?? null;
+    }
+    return row == null && pending.length === 1 ? pending[0] : null;
+  }
+
   function removeDraft(id) {
     db.prepare('DELETE FROM feishu_workflow_drafts WHERE id=?').run(id);
     db.prepare("UPDATE feishu_workflow_messages SET status='superseded' WHERE proposal_id=? AND kind='clarification' AND status='pending'").run(id);
@@ -331,7 +366,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         typeof event.text !== 'string' || event.text.length > 12_000) return {accepted:false};
     const current = settings();
     const content = event.text.trim();
-    let kind, anchor, resumedReport;
+    let kind, anchor, resumedReport, storedText = content;
     if (!content) {
       if (respondToChat && current.chatId === event.chatId && event.directedToBot === true) kind = 'greeting';
     } else if (/^\/?(?:绑定|联调)$/.test(content) && (!current.chatId || current.chatId === event.chatId)) {
@@ -352,12 +387,29 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
           if (choice) resumedReport={request:{...choice,sections:JSON.parse(savedSections)},sourceId:prior.sourceId};
         }
       }
-      if (content === '同意') {
-        if (hasParent && !ownChat && isApprover(current,event.senderId) &&
+      const approvalWords = approvalCommand.exec(content);
+      if (rejectionCommand.test(content) && hasParent && isApprover(current,event.senderId) &&
+          proposalBySummary.get(event.chatId,event.parentId)) {
+        kind = 'rejection';
+        anchor = event.parentId;
+      } else if (approvalWords) {
+        if (content === '同意' && hasParent && !ownChat && isApprover(current,event.senderId) &&
             (!publicProposal || publicProposal.summary_id === event.parentId)) {
           kind = 'approval';
           anchor = event.parentId;
-        } else if (respondToChat && !hasParent && addressed && isApprover(current,event.senderId)) kind = 'pending_approvals';
+        } else if (respondToChat && isApprover(current,event.senderId) &&
+            (hasParent ? Boolean(pendingListAt.get(event.chatId,event.parentId)) : addressed)) {
+          // Only a reply to a pending list, or a direct @ without a reply, can stand for a summary.
+          const target = approvalTarget(current,event.senderId,hasParent ? event.parentId : null,approvalWords[1]);
+          if (target) {
+            kind = 'approval';
+            anchor = target.summary_id;
+            storedText = '同意';
+          } else {
+            kind = 'pending_approvals';
+            storedText = '同意';
+          }
+        }
       } else if (event.directedToBot === true && directGroupReport(content)) {
         kind='group_report';
       } else if (resumedReport) {
@@ -406,7 +458,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
           if (hasParent) anchor = event.parentId;
         }
       }
-      if (!kind && current.demoMembershipUnavailable && !role && event.directedToBot && content !== '同意' &&
+      if (!kind && current.demoMembershipUnavailable && !role && event.directedToBot && !approvalWords &&
           !isApprover(current,event.senderId)) {
         // Returning normally would acknowledge a legitimate Demo analyst's submission as chat.
         throw Error('Demo 身份映射暂不可读，请重投本次消息。');
@@ -419,7 +471,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     }
     if (!kind) return {accepted:false};
     return transaction(() => {
-      const result = saveEvent.run(event.eventId,event.messageId,event.chatId,event.senderId,anchor ?? null,kind,content,eventTime(event),Number(event.directedToBot === true));
+      const result = saveEvent.run(event.eventId,event.messageId,event.chatId,event.senderId,anchor ?? null,kind,storedText,eventTime(event),Number(event.directedToBot === true));
       if (result.changes && kind==='group_report') {
         const stored=inputById.get(event.eventId);
         finishEvent.run(requestGroupWorkbook(stored,current),stored.seq);
@@ -702,14 +754,29 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!threaded && recent.length > 1 && (packet?.intent === 'cancel' || (packet?.intent === 'proposal' && !completeNew))) {
         return {role,packet,chooseDraft:true};
       }
-      const query = searchSecurity && packet?.intent === 'proposal' && proposalSecurityQuery(event.text,packet,priorFields);
-      if (wake && query) {
+      // A short reply such as 「ant」 or 「就是这个」 can answer the candidate list even when the model reads it as chat.
+      const answersCandidates = draft && ['help','other'].includes(packet?.intent) && !priorFields.ticker && priorFields.securityName;
+      const query = searchSecurity && (packet?.intent === 'proposal' || answersCandidates) && proposalSecurityQuery(event.text,packet,priorFields);
+      if (wake && query && packet?.intent === 'proposal') {
         // The classifier has identified a proposal. A quick summary or clarification is its own receipt.
+        // Count the wait from now: the model call already took its time, and a receipt queued with a
+        // past due time would land a moment before the answer it announces.
         const id = notice(event,'input_receipt',draft ? '收到补充，正在核对标的。' : '收到建议，正在核对标的。');
-        db.prepare('UPDATE feishu_workflow_messages SET due_at=? WHERE id=? AND attempts=0').run(startedAt+3000,id);
+        db.prepare('UPDATE feishu_workflow_messages SET due_at=? WHERE id=? AND attempts=0').run(Math.max(startedAt+3000,now()+2500),id);
       }
       const priorName = !priorFields.ticker && priorFields.securityName;
-      const lookup = name => searchSecurity(name,{includeSuggestions:true}).catch(() => []);
+      let lookupFailed = false;
+      const lookup = async name => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            return await searchSecurity(name,{includeSuggestions:true});
+          } catch (error) {
+            if (attempt) console.error('飞书证券主表查询失败：' + (error?.message ?? error));
+          }
+        }
+        lookupFailed = true;
+        return [];
+      };
       const correction = searchSecurity && packet?.intent === 'proposal' && correctionTickerQuery(event.text,packet,priorFields);
       const [catalogue,priorCatalogue,codeMatches] = await Promise.all([
         query ? lookup(query) : undefined,
@@ -717,7 +784,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         correction && correction !== query ? lookup(correction) : undefined,
       ]);
       const correctionListing = (codeMatches ?? catalogue)?.find(row=>row.ticker===correction && !row.suggestionOnly);
-      return {role,packet,draft,catalogue,priorCatalogue,correctionListing};
+      return {role,packet,draft,catalogue,priorCatalogue,correctionListing,lookupFailed};
     } catch {
       if (respondToChat && event.kind === 'proposal_ai' && !draft) return {role,chat:true};
       return {role,draft};
@@ -754,8 +821,9 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     }
     const proposedChange = packet.intent === 'proposal' && Object.keys(packet.fields ?? {}).length > 0;
     if (!cancel && !adviceOnly && packet.intent !== 'help' && !proposedChange) return 'ignored';
-    if (proposal.approval || proposal.demo_status === 'withdrawn') {
-      notice(event,'help',proposal.approval ? '这条建议已收到 PM 确认。变更请联系 PM 核对登记结果。' : '这条建议已经撤回。');
+    if (proposal.approval || ['withdrawn','rejected'].includes(proposal.demo_status)) {
+      notice(event,'help',proposal.approval ? '这条建议已收到 PM 确认。变更请联系 PM 核对登记结果。' :
+        proposal.demo_status === 'rejected' ? 'PM 未同意这条建议，它已关闭。如需调整，请重新发一条建议。' : '这条建议已经撤回。');
       return 'responded';
     }
     if (!cancel && !adviceOnly) {
@@ -791,12 +859,17 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const id = draft?.id ?? stableId('feishu-proposal',event.chat_id,origin);
     const name = displayName(current,role);
     const aliases = current.analystAliasesByRole ?? {};
-    const interpretation = inference.packet;
+    let interpretation = inference.packet;
     if (inference.chooseDraft) {
       notice(event,'help','你有几条待补充建议。请直接回复对应的追问，我就能补到那一条。');
       return 'awaiting_details';
     }
     const priorFields = draft ? JSON.parse(draft.fields) : {};
+    if (draft && ['help','other'].includes(interpretation?.intent) && interpretation.helpTopic !== 'investment' &&
+        interpretation.helpTopic !== 'usage' && !priorFields.ticker && priorFields.securityName &&
+        candidatePick(event.text,listingChoices(inference.catalogue,priorFields.market))) {
+      interpretation = {intent:'proposal',fields:{}};
+    }
     if (interpretation?.intent === 'cancel') {
       if (!groundedCancellation(event,interpretation)) return 'ignored';
       if (!draft || event.kind !== 'supplement') {
@@ -866,6 +939,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         const options = listingChoices(inference.catalogue,fields.market)
           .map(item => `${item.name ? item.name + ' ' : ''}${item.market === 'A' ? 'A 股' : item.market === 'HK' ? '港股' : '美股'} ${item.ticker}`);
         if (interpretation.fields?.ticker?.requiresListing) lines.push(`我读到了 ${interpretation.fields.ticker.value}，目前无法在证券主表中核实对应代码。请核对代码或稍后重试。`);
+        else if (inference.lookupFailed) lines.push(`证券主表这次没有响应，我没能核对「${fields.securityName ?? '该标的'}」。请稍后再回复一次，或直接回完整代码，例如 ANT、00700.HK。`);
         else if (options?.length) lines.push(`「${fields.securityName}」查到 ${options.slice(0,8).join('、')}。你指哪一只？可以直接回代码。`);
         else if (fields.securityName) lines.push(`我读到的标的是「${fields.securityName}」。可以补充上市市场，或把公司名和完整代码一起发来。`);
         else lines.push('请回复这家公司的全名、上市市场或完整股票代码。');
@@ -898,18 +972,20 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
   }
 
   function pendingList(current,sender,question) {
-    const list = db.prepare(`SELECT id,sender_id,role,body FROM feishu_workflow_proposals
-      WHERE chat_id=? AND sender_id<>? AND approval IS NULL AND demo_status='awaiting_approval'
-      AND summary_id IS NOT NULL ORDER BY rowid`).all(current.chatId,sender)
-      .filter(p => roleFor(current,p.sender_id) === p.role);
+    const list = pendingProposals(current,sender);
     if (!list.length) return '本群暂无待你确认的提案。';
     const pages = Math.ceil(list.length/15);
     const requested = Number(question.trim().match(/(?:第\s*)?(\d+)\s*页?$/)?.[1] ?? 1);
     const page = Math.min(pages,Math.max(1,requested));
     return [`本群待确认 ${list.length} 条 · 第 ${page}/${pages} 页`,
-      ...list.slice((page-1)*15,page*15).map(p => `${displayName(current,p.role) ?? p.role} · ${JSON.parse(p.body).recommendation.ticker} · ${p.id}`),
+      ...list.slice((page-1)*15,page*15).map((p,index) => {
+        const {recommendation:rec,simulation} = JSON.parse(p.body);
+        const trade = simulation ? ` ${simulation.quantity} 股` : '';
+        return `${(page-1)*15+index+1}. ${displayName(current,p.role) ?? p.role} · ${rec.ticker} ${actionLabels[rec.action] ?? rec.action}${trade} · ${p.id}`;
+      }),
       ...(page < pages ? [`发送「待办 第 ${page+1} 页」查看下一页。`] : []),
-      '请在对应的最新摘要下回复「同意」。'].join('\n');
+      list.length === 1 ? '回复这条消息「同意」即可确认，也可以在摘要下回复「同意」或「不同意」。' :
+        '回复这条消息「同意 序号」确认对应一条，也可以在摘要下回复「同意」或「不同意」。'].join('\n');
   }
 
   function queueModelRead(event,answer,current) {
@@ -1088,10 +1164,15 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         roleFor(current,event.sender_id) === interpretation.role) return 'chat_pending';
     if (event.kind === 'proposal_followup') return handleProposalFollowup(event,current,interpretation);
     if (proposalKinds.has(event.kind)) return handleProposal(event,current,interpretation);
+    if (event.kind === 'rejection') return handleRejection(event,current);
     if (event.kind !== 'approval' || event.text !== '同意' || !isApprover(current,event.sender_id)) return 'ignored';
     const proposal = proposalBySummary.get(event.chat_id,event.parent_id);
     if (!proposal || proposal.sender_id === event.sender_id || roleFor(current, proposal.sender_id) !== proposal.role) return 'ignored';
     if (proposal.approval) return 'duplicate_approval';
+    if (proposal.demo_status === 'rejected') {
+      notice(event,'help','这条提案已被驳回，不能再确认。请分析师重新提交。',proposal.id);
+      return 'responded';
+    }
     if (proposal.demo_status !== 'awaiting_approval') return 'ignored';
     const formalStatus = proposal.demo_only ? 'demo_only' : !proposal.simulation_account ? 'awaiting_account' :
       confirmedAccount(current) === proposal.simulation_account ? 'pending_formal_sync' : 'blocked';
@@ -1103,8 +1184,33 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         formalStatus === 'blocked' ? '确认时的模拟账户与摘要显示的账户不一致。' : null,proposal.id);
     if (!register && !proposal.demo_only && formalStatus !== 'pending_formal_sync') {
       notice(event,'formal_result','正式同步已暂停，请 PM 核对摘要上的模拟账户绑定后重发建议。',proposal.id);
-    } else if (wake) notice(event,'approval_receipt','已收到你的确认，登记结果会在这条提案下回复。',proposal.id);
+    } else if (wake) notice(event,'approval_receipt',`已收到你的确认（${proposalLabel(current,proposal)}），登记结果会在这条提案下回复。`,proposal.id);
     return 'processed';
+  }
+
+  function proposalLabel(current, proposal) {
+    const {recommendation:rec,simulation} = JSON.parse(proposal.body);
+    return `${displayName(current,proposal.role) ?? proposal.role} · ${rec.ticker} ${actionLabels[rec.action] ?? rec.action}` +
+      (simulation ? ` ${simulation.quantity} 股` : '');
+  }
+
+  function handleRejection(event, current) {
+    if (!isApprover(current,event.sender_id)) return 'ignored';
+    const proposal = proposalBySummary.get(event.chat_id,event.parent_id);
+    if (!proposal || proposal.sender_id === event.sender_id || roleFor(current,proposal.sender_id) !== proposal.role) return 'ignored';
+    if (proposal.approval) {
+      notice(event,'help','这条提案已经确认，不能再驳回。如需更正，请在正式系统中处理。',proposal.id);
+      return 'responded';
+    }
+    if (proposal.demo_status !== 'awaiting_approval') {
+      notice(event,'help',proposal.demo_status === 'rejected' ? '这条提案已经驳回。' : '这条提案已经撤回。',proposal.id);
+      return 'responded';
+    }
+    if (!rejectProposal.run(proposal.id).changes) return 'ignored';
+    const reason = rejectionCommand.exec(event.text.trim())?.[1]?.trim();
+    notice(event,'rejection',[`PM 未同意这条建议（${proposalLabel(current,proposal)}），已关闭，不会登记。`,
+      ...(reason ? [`PM 意见：${reason}`] : []),'如需调整，请重新发一条建议。'].join('\n'),proposal.id);
+    return 'rejected';
   }
 
   function finishProposal(proposal, status, entry, error) {
