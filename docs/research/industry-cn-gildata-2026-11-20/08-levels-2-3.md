@@ -27,7 +27,7 @@ What this establishes:
 |---|---|---|
 | (a) Industry list with parent links | **Not provided** as a list (also not on 2026-11-20, two other phrasings) | **Not provided** |
 | (b) Current constituents | Provided, one call per industry | Provided, one call per industry |
-| (c) Financial aggregates (the 12 stored metrics, every quarter end from 2016) | Provided, one call per industry | Provided, one call per industry |
+| (c) Quarterly financial aggregates (the 12 stored metrics) | Provided, one call per industry | Provided, one call per industry |
 | Vendor industry code | The Shenwan six-digit industry code (`xxyy00`), on every financial row | The Shenwan six-digit industry code (`xxyyzz`) |
 | Constituent history, weights, as-of | Not provided (unchanged from level 1) | Not provided |
 
@@ -106,6 +106,11 @@ How a paged refresh works (levels 2 and 3, `--apply`):
 
 A run assembled over several invocations spans their fetch times; the run row's `fetched_from`
 and `fetched_to` show the span.
+
+At levels 2 and 3, an industry's financial history may start later than the first requested
+quarter. Quarters before its first row stay in the shared grid and are stored as missing
+(vendor not provided). A gap after the first row is still rejected as `period_missing` if the
+missing quarter ended more than 200 days ago.
 
 An industry whose response is well-formed but empty is recorded with its retrieval, left out of
 the run's grid and listed in the run's `absent_codes`. On the pages its cells read "not in this

@@ -84,9 +84,14 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
  const absent=new Set<string>(),grids=new Set<string>();
  function parse(bytes:Uint8Array,{indexCode:code,nameZh,gildataCode}:Industry,retrieval_id:string,fetchedAt:string){
   if(financial){
-   const parsed=parseSwL1Financials(bytes,{nameZh,gildataCode,fromYear,toYear,today:paged?new Date(fetchedAt).toISOString().slice(0,10):today});
+   const parsed=parseSwL1Financials(bytes,{nameZh,gildataCode,fromYear,toYear,today:paged?new Date(fetchedAt).toISOString().slice(0,10):today,allowLateStart:level!==1});
    periods=parsed.periods;counts.periods+=periods.length;
-   if(paged)grids.add(canonicalJson([periods,parsed.observations.filter(o=>o.metric==='member_count'&&o.locator).map(o=>o.periodEnd)]));
+   if(paged){
+    const present=parsed.observations.filter(o=>o.metric==='member_count'&&o.locator).map(o=>o.periodEnd);
+    // Ignore leading gaps only in the grid comparison. Keep checking coverage after the first row.
+    const leading=present.length?periods.filter(end=>end<present[0]):[];
+    grids.add(canonicalJson([periods,[...leading,...present]]));
+   }
    const c=parsed.classification;
    classes.push({code,vendor_code:c.gildataCode,name_zh:c.nameZh,scheme_label:c.schemeLabel,level,parent_code:byIndexCode(code)!.parentCode,retrieval_id});
    for(const o of parsed.observations){

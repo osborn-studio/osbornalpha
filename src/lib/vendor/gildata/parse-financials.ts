@@ -43,7 +43,7 @@ export interface FinancialsParse{
  canonicalSha256:string;apiNames:string[];classification:{gildataCode:string;nameZh:string;schemeLabel:string};
  periods:string[];observations:VendorObservation[];
 }
-interface Scope{gildataCode:string;nameZh:string;fromYear:number;toYear:number;today:string}
+interface Scope{gildataCode:string;nameZh:string;fromYear:number;toYear:number;today:string;allowLateStart?:boolean}
 const quarterEnds=['03-31','06-30','09-30','12-31'];
 function periodStart(end:string,duration:Duration){
  if(duration==='INSTANT')return end;
@@ -73,11 +73,12 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
   if(prev&&cells.some((v,i)=>v!==prev.cells[i]))throw new GildataParseError('parse_failed','conflicting_duplicate');
   if(!prev)dates.set(end,{cells,block,row});
  }));
+ const first=expect.allowLateStart?[...dates.keys()].sort()[0]:undefined;
  const periods:string[]=[];
  for(let year=fromYear;year<=toYear;year++)for(const quarter of quarterEnds){
   const end=`${year}-${quarter}`;
   if(end>today)continue;
-  if(!dates.has(end)&&cutoff-Date.parse(end)>200*86400000)throw new GildataParseError('request_mismatch','period_missing');
+  if((first===undefined||end>=first)&&!dates.has(end)&&cutoff-Date.parse(end)>200*86400000)throw new GildataParseError('request_mismatch','period_missing');
   periods.push(end);
  }
  for(const {cells} of dates.values())for(const {metric,index} of metrics){
