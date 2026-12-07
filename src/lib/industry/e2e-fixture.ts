@@ -106,7 +106,7 @@ const CARDS=new Map<string,IssuerCard>([[ISSUER_A,{issuerId:ISSUER_A,nameZh:'贵
 function fixtureDb(now:Date):ReadDb{
  const base=stubIndustryDb({tree:TREE,runs:[RUN,SIC_RUN],cells,memberships:MEMBERS,
   freshness:[{dataset:DATASETS.industry.aggregate('sic'),status:'fresh',last_ok_at:new Date(now.getTime()-86_400_000).toISOString()},{dataset:DATASETS.industry.aggregate('sw2021'),status:'fresh',last_ok_at:new Date(now.getTime()-86_400_000).toISOString()},{dataset:DATASETS.industry.memberships('sw2021'),status:'fresh',last_ok_at:new Date(now.getTime()-86_400_000).toISOString()}]});
- return {...base,isDatasetPublic:async k=>k==='scheme:sic:sec-current'||(k==='scheme:sw2021:2021'&&await swLicensed())};
+ return {...base,isDatasetPublic:async k=>k==='scheme:sic:sec-current'||(k==='tushare:sw2021:2021'&&await swLicensed())};
 }
 export function fixtureReadDeps(now:Date,preview=false):ReadDeps{
  return {db:fixtureDb(now),unresolved:{unresolvedCount:async()=>1},issuers:async ids=>new Map(ids.flatMap(id=>CARDS.has(id)?[[id,CARDS.get(id)!] as const]:[])),
@@ -114,7 +114,7 @@ export function fixtureReadDeps(now:Date,preview=false):ReadDeps{
 }
 export function fixtureReplayDeps(now:Date):ReplayDeps{
  const db=fixtureDb(now);
- return {db:{...db,metricRunVisible:async r=>r===SIC_RUN.run_id||r===RUN.run_id&&await db.isDatasetPublic('scheme:sw2021:2021')},manifests:{get:async h=>e2eManifest(h)},
+ return {db:{...db,metricRunVisible:async r=>r===SIC_RUN.run_id||r===RUN.run_id&&await db.isDatasetPublic('tushare:sw2021:2021')},manifests:{get:async h=>e2eManifest(h)},
   recompute:async q=>{const hit=cells.find(c=>c.code===q.code&&c.period_end===q.periodEnd&&c.manifest_hash!==null);return e2eManifest(hit!.manifest_hash!);},now};
 }
 export function fixtureValuationReplayDeps():ValuationReplayDeps{

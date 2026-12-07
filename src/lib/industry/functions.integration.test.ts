@@ -86,7 +86,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
  /** Private sw2021 version: nodes A1 > A11 > A111, B1 > B11 > B111 and an internal licence row. */
  const version=async()=>{
   const v=`t${hex(4)}`;
-  await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`scheme:sw2021:${v}`]);
+  await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`tushare:sw2021:${v}`]);
   await q(`insert into public.industry_classifications(scheme,version,code,level,name_zh,parent_code) values
    ('sw2021',$1,'A1',1,'甲',null),('sw2021',$1,'B1',1,'乙',null),('sw2021',$1,'A11',2,'甲一','A1'),('sw2021',$1,'B11',2,'乙一','B1'),('sw2021',$1,'A111',3,'甲一一','A11'),('sw2021',$1,'B111',3,'乙一一','B11')`,[v]);
   return v;
@@ -145,7 +145,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
  },60000);
 
  it('set_industry_dataset_license records its audit row in the same transaction: a failing audit insert rolls the switch back',async()=>{
-  const v=await version();const key=`scheme:sw2021:${v}`;
+  const v=await version();const key=`tushare:sw2021:${v}`;
   const user=randomUUID();await q(`insert into auth.users(id,email) values($1,$2)`,[user,`${user}@example.test`]);
   await q(`select public.set_industry_dataset_license($1,'public',$2,'owner decision')`,[key,user]);
   expect(await one(`select status v from public.industry_dataset_licenses where dataset_key=$1`,[key])).toBe('public');
@@ -188,7 +188,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
    expect(await apply(b,iss,v,three(rec.id),[rec.id],c)).toMatchObject({inserted:3});
    expect(await one(`select public.record_industry_source_resolution_error($1::uuid[],'{"code":"x"}'::jsonb) v`,[[rec.id]],c)).toBe(0);   // already resolved
    const svcUser=randomUUID();await q(`insert into auth.users(id,email) values($1,$2)`,[svcUser,`${svcUser}@example.test`]);
-   await c.query(`select public.set_industry_dataset_license($1,'internal',$2,null)`,[`scheme:sw2021:${v}`,svcUser]);
+   await c.query(`select public.set_industry_dataset_license($1,'internal',$2,null)`,[`tushare:sw2021:${v}`,svcUser]);
    const e=await begin(b,c);
    expect(await observe(e,[markRow(t,'2')],'marks',c)).toEqual({inserted:1,duplicates:0,superseded:0});
    expect(await one(`select public.retry_industry_fetch_event($1) v`,[e],c)).toBe(2);
@@ -392,7 +392,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
   const v=await version();const b=await batch();const m=await manifest();
   const r=await createRun(v,b);await stage(r.run_id,cells(m,0));
   expect((await q(`select updated_at from public.industry_metrics where run_id=$1`,[r.run_id])).every(x=>x.updated_at===null)).toBe(true);
-  await q(`update public.industry_dataset_licenses set status='public' where dataset_key=$1`,[`scheme:sw2021:${v}`]);
+  await q(`update public.industry_dataset_licenses set status='public' where dataset_key=$1`,[`tushare:sw2021:${v}`]);
   expect(await asRole('anon',async c=>Number((await c.query(`select count(*) n from public.industry_metrics where run_id=$1`,[r.run_id])).rows[0].n))).toBe(0);
   await activate(r.run_id);
   expect(await asRole('anon',async c=>Number((await c.query(`select count(*) n from public.industry_metrics where run_id=$1`,[r.run_id])).rows[0].n))).toBe(2);
@@ -404,7 +404,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
   await refused(q(`update public.industry_metrics set value=5 where run_id=$1`,[r.run_id]));
   await refused(q(`update public.industry_metrics set updated_at=now() where run_id=$1`,[r.run_id]));
   await refused(q(`delete from public.industry_metrics where run_id=$1`,[r.run_id]));
-  await q(`update public.industry_dataset_licenses set status='internal' where dataset_key=$1`,[`scheme:sw2021:${v}`]);
+  await q(`update public.industry_dataset_licenses set status='internal' where dataset_key=$1`,[`tushare:sw2021:${v}`]);
  });
 
  it('U6 across UTC midnight: a run created before midnight that reads a correction after it activates with updated_at after midnight',async()=>{
@@ -510,9 +510,9 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
   expect((await fails(q(`select public.publish_industry_valuations($1)`,[r1]))).message).toBe('run_not_building');
   const {activated_at}=await one(`select public.activate_industry_valuation_run($1) v`,[r1]);
   expect(await one(`select bool_and(updated_at=$2::timestamptz) v from public.industry_valuations where run_id=$1`,[r1,activated_at])).toBe(true);
-  await q(`update public.industry_dataset_licenses set status='public' where dataset_key=$1`,[`scheme:sw2021:${v}`]);
+  await q(`update public.industry_dataset_licenses set status='public' where dataset_key=$1`,[`tushare:sw2021:${v}`]);
   expect(await asRole('anon',async c=>Number((await c.query(`select count(*) n from public.industry_valuations where run_id=$1 and published`,[r1])).rows[0].n))).toBe(24);
-  await q(`update public.industry_dataset_licenses set status='internal' where dataset_key=$1`,[`scheme:sw2021:${v}`]);
+  await q(`update public.industry_dataset_licenses set status='internal' where dataset_key=$1`,[`tushare:sw2021:${v}`]);
   // pairs_mismatch: a valuation row without its pair
   const bad=await create();await stageV(bad,rows,k.pairsFor(rows).slice(1));
   expect((await fails(q(`select public.publish_industry_valuations($1)`,[bad]))).message).toBe('pairs_mismatch');
@@ -675,7 +675,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
  });
 
  it('GC race (Codex round 1 #4): candidate claimed → a run reuses the hash → registration and staging are refused; a stage holding the row first makes GC skip it',async()=>{
-  const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','test')`,[`scheme:sw2021:${v}`]);
+  const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','test')`,[`tushare:sw2021:${v}`]);
   const b=randomUUID();await q(`insert into public.ingest_batches(batch_id,producer,dataset) values($1,'t','industry.test')`,[b]);
   const run=async()=>(await one(`select public.create_industry_metric_run($1::jsonb) v`,[JSON.stringify({scheme:'sw2021',version:v,level:2,facts_as_of:'2025-03-31',knowledge_date:'2025-03-31',history_class:'reconstruction',method_version:'m',config_hash:'c',formula_version:'f',code_version:'x',expected_grid:{codes:['A1'],period_ends:['2024-12-31'],metrics:['member_count']},fingerprint_at:'2026-11-06T00:00:00Z',reused_from_run:null,batch_id:b})])).run_id as string;
   const row=(h:string)=>JSON.stringify([{code:'A1',metric:'member_count',period_start:'2024-12-31',period_end:'2024-12-31',duration:'INSTANT',status:'ok',missing_reason:null,value:'1',unit:'count',n_members:1,n_with_data:1,n_unresolved:0,manifest_hash:h}]);
@@ -704,7 +704,7 @@ describe.skipIf(!enabled)('I-0 industry functions on real PostgreSQL',()=>{
   await q(`select public.fail_industry_run('aggregate',$1,'test')`,[r1]);await q(`select public.fail_industry_run('aggregate',$1,'test')`,[r2]);
  });
  it('GC claim re-checks references after taking the locks (Codex review P1): staging that commits between the candidate snapshot and the row lock leaves the hash unclaimed',async()=>{
-  const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','test')`,[`scheme:sw2021:${v}`]);
+  const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','test')`,[`tushare:sw2021:${v}`]);
   const b=randomUUID();await q(`insert into public.ingest_batches(batch_id,producer,dataset) values($1,'t','industry.test')`,[b]);
   const run=(await one(`select public.create_industry_metric_run($1::jsonb) v`,[JSON.stringify({scheme:'sw2021',version:v,level:2,facts_as_of:'2025-03-31',knowledge_date:'2025-03-31',history_class:'reconstruction',method_version:'m',config_hash:'c',formula_version:'f',code_version:'x',expected_grid:{codes:['A1'],period_ends:['2024-12-31'],metrics:['member_count']},fingerprint_at:'2026-11-06T00:00:00Z',reused_from_run:null,batch_id:b})])).run_id as string;
   const h=hex(32);await q(`select public.put_industry_manifest($1,'aggregate',5)`,[h]);
@@ -758,7 +758,7 @@ async function pgHarness():Promise<IndustryContractHarness>{
   issuer:async()=>{const id=randomUUID();await q(`insert into public.issuers(issuer_id,canonical_name_zh) values($1,'行业契约测试')`,[id]);return id;},
   batch:async()=>{const id=randomUUID();await q(`insert into public.ingest_batches(batch_id,producer,dataset) values($1,'industry-test','industry.test')`,[id]);return id;},
   ticker:async()=>{const t=`ZZ${hex(4).toUpperCase()}`;await q(`insert into public.stocks_universe(ticker,name,market) values($1,'Industry Contract','A')`,[t]);return t;},
-  version:async()=>{const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`scheme:sw2021:${v}`]);return v;},
+  version:async()=>{const v=`t${hex(4)}`;await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`tushare:sw2021:${v}`]);return v;},
   factScope:async(issuer,rev)=>{await q(`insert into public.fact_sync_scope(issuer_id,market,fetch_key,state_rev) values($1,'CN','x',$2)`,[issuer,rev]);},
   ageManifest:async(hash,seconds)=>{await q(`update public.industry_manifests set created_at=created_at-make_interval(secs=>$2) where manifest_hash=$1`,[hash,seconds]);},
   close:async()=>{await pool.end();},

@@ -2,7 +2,7 @@
 import type {SourceDrawerInput,SourceDrawerPayload,DrawerRow} from '@/components/research-ui/source-drawer/types';
 import {unifiedState} from '@/components/research-ui/states';
 import {formatMetricValue,formatMoney,formatValuation,type Locale} from '@/lib/industry/display';
-import {schemeDatasetKey,SCHEME_VERSION} from '@/lib/industry/licenses';
+import {schemeReadKey,SCHEME_VERSION} from '@/lib/industry/licenses';
 import industryMessages from '../../../messages/en/industries.json';
 import type {DrawerPayload,VendorDrawerPayload} from './drawer-model';
 import {coverageOf,factEvidenceUrl} from './drawer-model';
@@ -27,7 +27,7 @@ export function adaptSourceDrawer(p:Exclude<DrawerPayload,VendorDrawerPayload>,l
  const header=aggregate?p.header:null;
  const c=p.cell;
  const period=aggregate?p.cell.periodEnd:p.cell.tradeDate;
- const dataset=schemeDatasetKey(p.scheme,SCHEME_VERSION[p.scheme]);
+ const dataset=schemeReadKey(p.scheme,SCHEME_VERSION[p.scheme]);
  const payload:SourceDrawerPayload={kind,identity,source:{publisher:t(p.scheme==='sic'?'sources.edgar_companyfacts':'sources.tushare_statements'),adapter:p.scheme==='sic'?'SEC submissions / EDGAR companyfacts':'Tushare',url:null,locator:aggregate?`${p.code}:${p.cell.metric}:${p.cell.duration}`:`${p.code}:${p.cell.metric}`,evidence_sha256:c.manifestHash},times:{period,available_at:c.updatedAt??'',ingested_at:null},transform:{code_version:header?.codeVersion??null,mapping_version:null,method_version:header?.methodVersion??(!aggregate?p.methodVersion??null:null)},licence:{status:p.preview?'internal':'public',note_key:'drawer.licenceNote'},attribution_key:'drawer.attribution',links:{module_href:industryPath(p.scheme,p.code)}};
  const coverage=aggregate?coverageOf(p.cell):{n:c.nWithData,d:c.nMembers===null||c.nUnresolved===null?null:c.nMembers+c.nUnresolved};
  const source=[row('run','drawer.runId',header?.runId??(!aggregate?p.runId:null)),row('scheme','controls.scheme',t(`schemes.${p.scheme}`)),row('code','table.code',p.code),row('cell','drawer.concept',t(`metrics.${c.metric}`)),row('coverage','table.coverage',`${coverage.n??'—'}/${coverage.d??'—'}`),row('unresolved','detail.unresolved',String(c.nUnresolved??'—'))];

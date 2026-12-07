@@ -23,14 +23,14 @@ describe('POST /api/admin/industries/licenses',()=>{
   mocks.setLicense.mockResolvedValue(undefined);
  });
  it('writes through setDatasetLicense (the SQL function audits atomically), then revalidates the industries tag',async()=>{
-  const res=await post({dataset_key:'scheme:sw2021:2021',status:'public',note:'owner decision A 2026-11-10'},{'content-type':'application/json','origin':'https://alpha.example'});
+  const res=await post({dataset_key:'tushare:sw2021:2021',status:'public',note:'owner decision A 2026-11-10'},{'content-type':'application/json','origin':'https://alpha.example'});
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({dataset_key:'scheme:sw2021:2021',status:'public'});
-  expect(mocks.setLicense).toHaveBeenCalledWith('scheme:sw2021:2021','public',ADMIN,'owner decision A 2026-11-10');
+  expect(await res.json()).toEqual({dataset_key:'tushare:sw2021:2021',status:'public'});
+  expect(mocks.setLicense).toHaveBeenCalledWith('tushare:sw2021:2021','public',ADMIN,'owner decision A 2026-11-10');
   expect(mocks.from).not.toHaveBeenCalled();   // no separate audit write
   expect(mocks.revalidate).toHaveBeenCalledWith('industries');
   expect(mocks.setLicense.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]);
-  expect(forget).toHaveBeenCalledWith('scheme:sw2021:2021');
+  expect(forget).toHaveBeenCalledWith('tushare:sw2021:2021');
  });
  it('a failed switch (including its atomic audit) answers 500 and neither revalidates nor forgets views',async()=>{
   mocks.setLicense.mockRejectedValueOnce(new Error('audit insert failed'));

@@ -43,6 +43,10 @@ it('keeps failed reads distinct from empty reads', () => {
   expect(view.datasets.every(d => d.freshness === 'unreadable' && d.lastSuccess === 'unreadable')).toBe(true);
   expect(view.tiles.stale).toBeNull();
   expect(view.tiles.unconfirmed).toBeNull();
+  expect(view.industryRows.map(r => r.key).sort()).toEqual([
+    'marks:tushare-daily_basic', 'official:tushare-sw_daily', 'scheme:sic:sec-current',
+    'scheme:sw2021:2021', 'tushare:sw2021:2021', 'vendor:gildata:industry-financials',
+  ]);
   expect(view.catalogue).toHaveLength(SOURCE_CATALOG.length);
   const empty = buildAdminView(readRouting(), reads);
   expect(empty.tiles.stale).toBe(DQ_DATASET_INVENTORY.length);
@@ -51,7 +55,8 @@ it('keeps failed reads distinct from empty reads', () => {
 it('resolves stored licences by catalogue pointer and counts individual unconfirmed records', () => {
   const view = buildAdminView(readRouting(), {
     freshness:[{ dataset:'facts.cn', status:'fresh', last_ok_at:'2026-11-24T09:00:00Z' }],
-    industry:[{ dataset_key:'scheme:sw2021:2021', status:'internal', decided_at:null }],
+    industry:[{ dataset_key:'scheme:sw2021:2021', status:'public', decided_at:null },
+      { dataset_key:'tushare:sw2021:2021', status:'internal', decided_at:null }],
     judgments:{
       'macro_snapshot×macro_workbench':{ status:'confirmed', confirmed_at:'2026-11-24', confirmed_by:'fixture', evidence:'fixture' },
       'financial_fact×edgar':{ status:'unverified', confirmed_at:null, confirmed_by:null, evidence:null },

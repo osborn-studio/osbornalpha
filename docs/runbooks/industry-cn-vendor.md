@@ -33,8 +33,6 @@ The SW2021 pages (`/intel/industries?scheme=sw2021`, the industry page and its c
 
 There is no flag and no deploy involved. The only write path is the SQL function `public.set_industry_dataset_license(p_key, p_status, p_by, p_note)`. It updates the row and writes the `industry.license_set` row of `research_audit_log` (from, to, note) in the same transaction. `p_by` is the id of the administrator making the decision; `p_note` should name the decision. Do not update the table directly.
 
-Before opening, read design note section 2.3: `scheme:sw2021:2021` also opens the older Tushare-based `/api/industries?scheme=sw2021` routes, without sign-in and with cached answers.
-
 **Open.** The scheme row goes through the admin route, which calls the function and then drops the cached classification trees. Signed in as an administrator, from the site's own origin:
 
 ```sh
@@ -42,7 +40,7 @@ curl -X POST "$SITE/api/admin/industries/licenses" -H 'content-type: application
   -d '{"dataset_key":"scheme:sw2021:2021","status":"public","note":"owner decision 2026-11-26: SW2021 pages open to signed-in users"}'
 ```
 
-The admin route accepts only the four keys in `src/lib/industry/licenses.ts`, so the vendor row is set by calling the function in SQL with the service or owner role:
+The admin route accepts only the keys in `src/lib/industry/licenses.ts`, so the vendor row is set by calling the function in SQL with the service or owner role:
 
 ```sql
 select public.set_industry_dataset_license('vendor:gildata:industry-financials', 'public', '<administrator user id>', 'owner decision 2026-11-26: SW2021 pages open to signed-in users');
@@ -56,6 +54,10 @@ Check: `select dataset_key, status, decided_by, decided_at from public.industry_
 select public.set_industry_dataset_license('vendor:gildata:industry-financials', 'internal', '<administrator user id>', '<reason>');
 ```
 
-To close the Tushare-based `/api/industries?scheme=sw2021` routes as well, set `scheme:sw2021:2021` back to `internal` through the admin route (same call as above with `"status":"internal"`); it revalidates the `industries` cache tag, and CDN copies of earlier answers can persist until they expire.
-
 Each call leaves one audit row: `select created_at, actor, detail from public.research_audit_log where action = 'industry.license_set' order by created_at desc limit 5;`
+
+## Tushare Shenwan API rollout
+
+Keep `tushare:sw2021:2021` at `internal` for the sign-in-free Shenwan API. Signed-in Gildata pages continue to use `scheme:sw2021:2021` and `vendor:gildata:industry-financials`.
+
+After merge, apply `20261218090000_industry_tushare_sw_licence.sql` to production before the new code goes live or immediately afterward. If code ships first, fresh Tushare SW2021 requests return `403 unlicensed` while the row is missing. Direct database reads still use the old policies until migration, and earlier CDN responses can persist until expiry.

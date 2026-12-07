@@ -93,7 +93,7 @@ describe('memorySources',()=>{
   expect(await s.freshness('macro.fred',ctx.now)).toEqual({dataset:'macro.fred',status:'fresh',checked_at:'2026-11-15T00:00:00.000Z'});
  });
  it('distinguishes an absent industry run from an absent cell and selects active generations',async()=>{
-  const s=memorySources({industry:{cells:[{key:cellKey,...cell}],publicDatasets:['scheme:sic:sec-current','scheme:sw2021:2021-pub']}});
+  const s=memorySources({industry:{cells:[{key:cellKey,...cell}],publicDatasets:['scheme:sic:sec-current','tushare:sw2021:2021-pub']}});
   expect(await s.industry.cell(cellKey)).toEqual(cell);
   expect(await s.industry.cell({...cellKey,code:'0000'})).toMatchObject({run:cell.run,row:null});
   expect(await s.industry.datasetPublic('sw2021','2021')).toBe(false);
