@@ -1,6 +1,6 @@
 ---
 name: verify-osbornalpha
-description: Drive the real osbornalpha (stock-monitor) Next.js app locally and prove behavior with evidence — web UI over headless Chrome/CDP (landing + i18n, guest watchlist search/add, Portfolio K-line, guest Macro Workbench allocation template + research footer + strategy-off tab row, shared research chain, /intel research hub cards + Topics switched-off state incl. topic summary admin POSTs, signed-out refusals of admin-only /admin/sources and the Gildata industry vendor API/cron) and its HTTP APIs (/api/quote, /api/search, auth gate). Use when you changed osbornalpha and need to show a user-facing feature works, when reviewing a PR head, or when something "looks off" in the running app.
+description: Drive the real osbornalpha (stock-monitor) Next.js app locally and prove behavior with evidence — web UI over headless Chrome/CDP (landing + i18n, guest watchlist search/add, Portfolio K-line, guest Macro Workbench allocation template + research footer + strategy-off tab row, shared research chain, /intel research hub cards + Topics switched-off state incl. topic summary admin POSTs, signed-out refusals of admin-only /admin/sources and the Gildata industry vendor API/cron) and its HTTP APIs (/api/quote, /api/search, auth gate), plus the Feishu group connector offline (`导出报表` / report requests → Excel workbook card, PM 同意 approvals) via scripts/feishu.sh. Use when you changed osbornalpha and need to show a user-facing feature works, when reviewing a PR head, or when something "looks off" in the running app.
 ---
 
 # verify-osbornalpha
@@ -70,6 +70,17 @@ Journeys (guest: all seven; gate: landing, quote-api, auth-gate). Each is a feat
 | `macro` | `features/macro-workbench.md` | CDP browser (guest only) |
 | `intel-hub` | `features/research-hub-topics.md` | CDP browser + HTTP (guest only) |
 
+### Feishu connector (separate from the app)
+
+`integrations/feishu` is a Node connector, not a page. It has its own harness and does not need `launch.sh`, Chrome or a running app:
+
+```bash
+$S/feishu.sh                                    # the checkout this skill lives in (Node 22, node_modules, python3 venv)
+OSB_FEISHU_ROOT=/path/to/pr-head $S/feishu.sh   # verify a PR head (symlink node_modules into the worktree)
+```
+
+It runs the real workflow and the real Excel generator against a loopback formal site, captures the custom-bot card instead of posting it, and never sends anything to a real Feishu group. Feature file: `features/feishu-report.md`. About 3 minutes; exit 1 on any failed check; checks for behaviour the checkout does not contain are SKIP, not pass.
+
 Harness facts:
 - `drive.mjs` loads `@playwright/test` from the repo's `node_modules` and calls `chromium.connectOverCDP('http://127.0.0.1:$OSB_CDP_PORT')`. Each journey opens a **fresh browser context**, which is a brand-new guest with empty `localStorage`.
 - Selectors are the app's own user-facing handles: button names (`📋 看板`, `📊 表格`, `＋ 加入股票`), the search placeholder `/代码 \/ 名称/`, result buttons named `<name> … <ticker>`, `a[href="/stock/<ticker>"]` cards, the post-add panel `aria-label="已开始监控 <ticker>"`, `data-testid="kline-chart"`, and K-line range buttons `1D … 1Y`. Strings come from `messages/zh/*.json` / `messages/en/*.json`. When copy changes, update the selector from there.
@@ -110,8 +121,9 @@ Kills only what launch started: it reads `next.pid` / `chrome.pid`, and since la
 | `scripts/drive.mjs` | `node $S/drive.mjs <journey…\|all>` | run journeys, write evidence + `results-<mode>.json`; exit 1 on any failed check |
 | `scripts/cleanup.sh` | `$S/cleanup.sh` | stop our processes, keep evidence |
 | `scripts/verify.sh` | `[OSB_MODE=gate] $S/verify.sh [journey…\|all]` | all of the above in one go |
+| `scripts/feishu.sh` + `feishu-drive.mjs` | `[OSB_FEISHU_ROOT=<checkout>] $S/feishu.sh` | Feishu connector: venv check, run the offline workflow + Excel scenarios, write `feishu-results.json`; exit 1 on any failed check |
 
-Env overrides: `OSB_PORT`, `OSB_CDP_PORT`, `OSB_RUN_DIR`, `OSB_EVIDENCE_ROOT`, `OSB_EVIDENCE_DIR` (drive only), `OSB_NODE22_BIN`, `OSB_CHROME`, `OSB_MODE`.
+Env overrides: `OSB_PORT`, `OSB_CDP_PORT`, `OSB_RUN_DIR`, `OSB_EVIDENCE_ROOT`, `OSB_EVIDENCE_DIR` (drive only), `OSB_NODE22_BIN`, `OSB_CHROME`, `OSB_MODE`; Feishu only: `OSB_FEISHU_ROOT`, `OSB_FEISHU_VENV`.
 
 ## Limits (what this skill cannot prove locally)
 
@@ -119,7 +131,7 @@ Env overrides: `OSB_PORT`, `OSB_CDP_PORT`, `OSB_RUN_DIR`, `OSB_EVIDENCE_ROOT`, `
 - Disclosure facts / issuer public reads (`/api/facts/[ticker]`, `/api/facts/[ticker]/metrics`, `/api/filings/[ticker]`, `/api/entities/resolve`) need a migrated Supabase with issuers + financial facts seeded (see `docs/runbooks/data-foundation.md`). Guest/gate launch strips or fakes Supabase, so `getAnonSupabase()` fails closed — do not invent a local drive. #104 enabled the CN sync path (Tushare fixtures, cron) but did not make these reads driveable locally. Deprecated `/api/financials/[ticker]` needs `TUSHARE_TOKEN` and points successors at `/api/facts/{ticker}`. Ops cron `POST /api/cron/facts-sync` (US+CN) needs the cron secret and is not a user journey.
 - Analyst workspace and the Feishu simulation import (#316–#320): `/analyst` pages, recommendation/receipt times in Beijing time, paginated score refresh with skip reasons, the switched-on `POST /api/integrations/feishu/simulation` and its migration all need a signed-in user over a migrated Supabase (plus the ingest token / owner / analyst env for the import); only the switched-off 404 is driven (`auth-gate`). The local `demos/analyst-replay` Feishu connector / demo is not a product surface.
 - Admin-only data-source and Chinese-industry vendor surfaces (#322–#332): the `/admin/sources` page content (source catalogue, routing checks, freshness, licences — #325/#331), the Gildata vendor read `GET /api/admin/industries/vendor` with data and its admin-only page read layer (#332), the SW2021 Chinese industry pages with vendor data and the public vendor replay (#333/#335; guest only shows the licence-pending notice, driven in `auth-gate`), and a switched-on vendor sync (`INDUSTRY_CN_VENDOR_ENABLED=1` + `GILDATA_API_KEY` + `CRON_SECRET`, migration locked in #328; the `job_disabled` 403 branch needs a cron secret, which launch pins empty) all need an admin session over a migrated Supabase. Only the signed-out refusals are driven (`auth-gate`): `/admin/sources` → `/login?next=/admin/sources`, vendor API 403 `unlicensed`, vendor cron 503 `cron_unavailable`.
-- Analyst report board with data and the switched-on Feishu overview (#338/#339/#341): need a signed-in owner of the bound Feishu group, the `FEISHU_SIMULATION_*` env and a migrated Supabase; only the signed-out / switched-off states are driven (`auth-gate`). Excel/Bitable simulation report with shared login (#345, migration locked in #346; score refresh before the report #348): switched-on formal export, report upload/download, `/auth/go/[token]` shared login, shared-login revoke and `POST /api/integrations/feishu/scores/refresh` need the ingest flag / `FEISHU_SHARED_LOGIN_TOKEN` / connector token, a signed-in simulation account and a migrated Supabase (plus storage); only the switched-off 404s, unconfigured `/auth/go` 404, guest file 404 and gate login redirect are driven (`auth-gate`). The `integrations/feishu/` xlsx/bitable report scripts are connector/demo tooling, not product surfaces. CSI 300 / STAR 50 facts-scope universes (#336/#337/#340) are cron/admin-only.
+- Analyst report board with data and the switched-on Feishu overview (#338/#339/#341): need a signed-in owner of the bound Feishu group, the `FEISHU_SIMULATION_*` env and a migrated Supabase; only the signed-out / switched-off states are driven (`auth-gate`). Excel/Bitable simulation report with shared login (#345, migration locked in #346; score refresh before the report #348): switched-on formal export, report upload/download, `/auth/go/[token]` shared login, shared-login revoke and `POST /api/integrations/feishu/scores/refresh` need the ingest flag / `FEISHU_SHARED_LOGIN_TOKEN` / connector token, a signed-in simulation account and a migrated Supabase (plus storage); only the switched-off 404s, unconfigured `/auth/go` 404, guest file 404 and gate login redirect are driven (`auth-gate`). The connector side of that report is driven offline by `scripts/feishu.sh` (`features/feishu-report.md`): export command, report requests, score refresh before the report, upload and card. Not provable here: a real Feishu group and custom bot, the real LLM, DataGateway / DaoPlatform inputs, the Bitable sync and the scheduled 16:30 run. CSI 300 / STAR 50 facts-scope universes (#336/#337/#340) are cron/admin-only.
 - DataGateway/Wind quotes need `DATAGATEWAY_*`. Without them the quote chain falls back to Eastmoney/Sina/Tencent, which is what these journeys exercise.
 - Market data is live, so prices differ run to run. Checks assert shape and presence, not values.
 
