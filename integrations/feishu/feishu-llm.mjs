@@ -21,7 +21,7 @@ const textFields = new Set([...contextText, 'analyst', 'rationale', 'thesis_ref'
 const numericFields = new Set(['reference_price', 'target_price', 'stop_loss', 'confidence', 'price', 'quantity', 'fee']);
 const readAnalystRoster = '<read_analyst_roster>';
 const readInstructions = `按语义选择只读工具。群分析师名单用 {"read":"analyst_roster"}。PM 现在要确认哪些提案用 {"read":"pending"}。查正式记录用 {"read":"formal_report","sections":["scores"],"scope":"named","subject":"程舒"}。
-任何成员要求生成本群综合报告用 {"read":"group_report"}；个人明细按所查项目取数。
+任何成员要求生成本群综合报告或报表用 {"read":"group_report"}，助手会发送本群的 Excel 报表；个人明细按所查项目取数。
 sections 只选需要的项目：recommendations 为已经登记的建议，scores 为评分、命中率与样本，trades 为关联成交；positions 为分析师建议所产生的当前持仓与按成本占比，例如 PM 问「各自的仓位占比」返回 {"read":"formal_report","sections":["positions"],"scope":"all"}。可多选。scope 必填：查本人用 self，明确指名用 named 并用 subject 给出原文署名；接着查刚才那人、上一份报表或未说明对象用 context，交给系统核实和追问。明确要求全组用 all，范围是本群已绑定的正式分析师。除 named 外省略 subject，禁止提供账号、ID、任意筛选条件。
 readContext 是系统核实的上一份正式报表的查询对象和项目，即使显示零条也保留对象。接着问那个人的另一种记录时，选择新项目并使用 scope=context，不用询问那个人是谁，不能从一项没有记录推断另一项也没有。用户问已经显示的数值才直接解释。
 readContext.source 为 report_scope_question 时，助手正在等对方选择报表对象。若用户答复查询范围，继续用 formal_report 和原 sections，将用户选择填入 scope。若用户改问别的事情，按新问题回答。
@@ -266,7 +266,7 @@ const cloudContextGuidance = '\n本轮只带当前消息和有限的结构化上
 const cloudChatGuidance = '\n整个回答必须是单个 JSON 对象。询问待办、登记过的建议、评分、命中率、成交、仓位或名单时只返回对应的 read 工具。' +
   '索取页面或问如何进入页面用 navigation，不知道引用的标的时用 target=context 并省略 ticker，本地会结合群内原回执。' +
   '例如“我手头还有哪些事得我点头？”返回 {"read":"pending"}；无论有没有待办，你都没拿到记录，只有工具能给出实际结果。' +
-  '索取群报告或未指定对象的整份报告用 {"read":"group_report"}。查询某项具体指标缺少对象时返回 scope=context 的 formal_report。普通聊天、流程说明返回 {"reply":"一句自然的答复"}。reply 里禁止报告私人业务记录、姓名、数量、分数或状态。';
+  '索取群报告、群报表或未指定对象的整份报告用 {"read":"group_report"}（发送本群 Excel 报表）。查询某项具体指标缺少对象时返回 scope=context 的 formal_report。普通聊天、流程说明返回 {"reply":"一句自然的答复"}。reply 里禁止报告私人业务记录、姓名、数量、分数或状态。';
 
 function mayFailOver(error) {
   if (!(error instanceof ModelFailure)) return false;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {beijingClock, createXlsxReporter, isExportCommand, reportCard} from './feishu-xlsx-report.mjs';
+import {beijingClock, createXlsxReporter, isExportCommand, isReportRequest, reportCard} from './feishu-xlsx-report.mjs';
 
 const hook = {mode: 'webhook', chatId: 'oc_bound', url: 'https://open.feishu.cn/open-apis/bot/v2/hook/fixture-123456'};
 const groups = [
@@ -122,6 +122,33 @@ test('only bound members addressing the bot start a report, once per event and m
   assert.equal(ask(), true);
   assert.equal(ask(), true); // redelivery of the same event
   assert.equal(ask({eventId: 'ev2', senderId: 'ou_pm'}), true); // within a minute: acknowledged, not rerun
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(h.calls.python.length, 1);
+});
+
+test('recognizes a plain report request, but not questions, personal or research reports', () => {
+  for (const text of ['生成报告', '生成一份报告', '出个报告', '生成全组报告', '发一下最新的群报告', '请生成报告。', '来份报告'])
+    assert.ok(isReportRequest(text), text);
+  for (const text of ['怎么生成报告', '生成我的报告', '生成研究报告', '生成小米的报告', '不要生成报告', '报告', '生成报表', ''])
+    assert.ok(!isReportRequest(text), text);
+});
+
+test('a report request is answered with the workbook alone', async t => {
+  const h = harness(t);
+  const bindings = {chatId: 'oc_bound', analystBySender: {ou_analyst: 'analyst-a'}, approverIds: ['ou_pm']};
+  const ask = (over = {}) => h.reporter.handle({eventId: 'ev1', chatId: 'oc_bound', senderId: 'ou_pm', text: '生成报告', directedToBot: true, ...over}, bindings);
+  assert.equal(ask({senderId: 'ou_stranger'}), false);
+  assert.equal(ask({directedToBot: false}), false);
+  assert.equal(ask({text: '怎么生成报告'}), false);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(h.calls.python.length, 0, 'only a bound member addressing the bot starts it');
+  assert.equal(ask(), true); // consumed: no text group report from the workflow
+  assert.equal(ask(), true); // redelivery
+  assert.equal(ask({eventId: 'ev2', text: '导出报表'}), true); // within a minute: not rerun
+  // The workflow asks through request() for other wordings: same group and member checks.
+  assert.equal(h.reporter.request({eventId: 'ev3', chatId: 'oc_other', senderId: 'ou_pm'}, bindings), false);
+  assert.equal(h.reporter.request({eventId: 'ev4', chatId: 'oc_bound', senderId: 'ou_stranger'}, bindings), false);
+  assert.equal(h.reporter.request({eventId: 'ev5', chatId: 'oc_bound', senderId: 'ou_analyst'}, bindings), true);
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(h.calls.python.length, 1);
 });
