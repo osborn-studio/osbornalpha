@@ -1,4 +1,5 @@
 // Mutable in-memory evidence sources (topic spec 2026-11-16 §4.1; plan T2.3–T2.7).
+import {storedSchemeReadKey} from '@/lib/industry/licenses';
 import type {FactRow} from '@/lib/facts/types';
 import type {ObservationRow} from '@/lib/macro/types';
 import type {CitationInfo,EvidenceSources,FactEligibility,FactInfo,IndustryCell,IndustryCellKey,JudgmentSource,MacroRetrieval,MacroSeriesInfo} from './sources';
@@ -20,7 +21,7 @@ const sameCell=(a:Omit<IndustryCellKey,'run_id'>,b:Omit<IndustryCellKey,'run_id'
 const sameFact=(a:FactRow,b:FactRow)=>a.issuer_id===b.issuer_id&&a.market===b.market&&a.concept===b.concept
  &&a.duration===b.duration&&a.consolidation===b.consolidation&&a.unit===b.unit;
 
-/** Omitted groups are empty. Dataset flags use `scheme:<scheme>:<version>` keys, including fixture-only versions. */
+/** Omitted groups are empty. Dataset flags include fixture-only versions. */
 export function memorySources(input:MemorySourcesInput={}):EvidenceSources&{seed:MemorySourcesSeed}{
  const seed:MemorySourcesSeed={
   macro:{rows:[],series:[],retrievals:[],...input.macro},industry:{cells:[],publicDatasets:[],...input.industry},
@@ -46,7 +47,7 @@ export function memorySources(input:MemorySourcesInput={}):EvidenceSources&{seed
     const run=seed.industry.cells.find(c=>c.key.run_id===key.run_id)?.run;
     return run?{run,row:null,label:{zh:'',en:''}}:null;
    },
-   async datasetPublic(scheme,version){return seed.industry.publicDatasets.includes(`scheme:${scheme}:${version}`);},
+   async datasetPublic(scheme,version){return seed.industry.publicDatasets.includes(storedSchemeReadKey(scheme,version));},
    async activeCell(scheme,version,level,key){
     const run=activeRun(scheme,version,level);if(!run||!run.activated_at)return null;
     const row=seed.industry.cells.find(c=>c.key.run_id===run.run_id&&sameCell(c.key,key))?.row;

@@ -12,7 +12,7 @@ import {supabaseFactsDb} from '../facts/db';
 import {getAdminSupabase} from '../supabase/admin';
 import {getAnonSupabase} from '../supabase/anon';
 import {supabaseIndustryDb} from './db';
-import {schemeDatasetKey} from './licenses';
+import {schemeReadKey} from './licenses';
 import {supabaseManifestStore} from './manifest';
 import {buildCellManifest} from './run-aggregation';
 // E2E fixture mode (Task 20): synthetic deps under INDUSTRY_E2E_FIXTURES=1 outside production only.
@@ -30,7 +30,7 @@ const loose=(sb:unknown)=>sb as Loose;
 
 function cachedTree(db:IndustryDb):ReadDb['classificationTree']{
  return async(scheme,version)=>{
-  if(!await db.isDatasetPublic(schemeDatasetKey(scheme,version)))return db.classificationTree(scheme,version);
+  if(!await db.isDatasetPublic(schemeReadKey(scheme,version)))return db.classificationTree(scheme,version);
   return unstable_cache(()=>db.classificationTree(scheme,version),['industry-tree',scheme,version],{tags:['industries'],revalidate:3600})();
  };
 }

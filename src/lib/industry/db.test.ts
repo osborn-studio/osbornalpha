@@ -10,7 +10,7 @@ import type {TableClient} from '../db/table-client';
 import type {ScopeRow} from '../facts/types';
 import {IndustryDbError,metricRunFromTable,STAGE_CHUNK,supabaseIndustryDb,toIndustryDbError} from './db';
 import {cell,industryDbContract,mark,newRun,nodes,sha,sourceInput,threeRows} from './db-contract';
-import {DATASET_KEYS,DEFAULT_LICENSES,isDatasetKey,isLicensedStatus,schemeDatasetKey} from './licenses';
+import {DATASET_KEYS,DEFAULT_LICENSES,isDatasetKey,isLicensedStatus,schemeReadKey} from './licenses';
 import {memoryIndustryDb,mulDecimalText,trimScale} from './memory-industry-db';
 import type {SchemeVersion,ValuationCellRow,ValuationRunRow} from './types';
 
@@ -25,7 +25,7 @@ industryDbContract('memoryIndustryDb contract',async()=>{
  let offset=0;
  const make=async(table:string,key:string,value:string)=>{await tables.insert(table,{[key]:value});return value;};
  return {db,tables:db.tables,actor:async()=>randomUUID(),issuer:()=>make('issuers','issuer_id',randomUUID()),batch:()=>make('ingest_batches','batch_id',randomUUID()),ticker:()=>make('stocks_universe','ticker',`ZZ${hex(4).toUpperCase()}`),
-  version:async()=>{const v=`t${hex(4)}`;db.seedLicense(`scheme:sw2021:${v}`,'internal');return v;},
+  version:async()=>{const v=`t${hex(4)}`;db.seedLicense(`tushare:sw2021:${v}`,'internal');return v;},
   factScope:async(i,rev)=>{scope.set(i,rev);},
   ageManifest:async(_hash,seconds)=>{offset+=seconds*1000;db.setNow(new Date(Date.now()+offset).toISOString());}};
 });
@@ -38,12 +38,13 @@ it('SQL run normalisation preserves optional snapshot grid keys without adding k
 });
 
 describe('licences',()=>{
- it('four dataset keys with the migration defaults; scheme keys only for the loaded versions',()=>{
-  expect(DATASET_KEYS).toEqual(['scheme:sw2021:2021','scheme:sic:sec-current','marks:tushare-daily_basic','official:tushare-sw_daily']);
+ it('five dataset keys with the migration defaults; scheme keys only for the loaded versions',()=>{
+  expect(DATASET_KEYS).toEqual(['scheme:sw2021:2021','tushare:sw2021:2021','scheme:sic:sec-current','marks:tushare-daily_basic','official:tushare-sw_daily']);
+  expect(DEFAULT_LICENSES['tushare:sw2021:2021']).toBe('internal');
   expect(DATASET_KEYS.filter(k=>DEFAULT_LICENSES[k]==='public')).toEqual(['scheme:sic:sec-current']);
-  expect(schemeDatasetKey('sw2021','2021')).toBe('scheme:sw2021:2021');
-  expect(schemeDatasetKey('sic','sec-current')).toBe('scheme:sic:sec-current');
-  expect(()=>schemeDatasetKey('sw2021','sec-current')).toThrow('invalid_scheme_version');
+  expect(schemeReadKey('sw2021','2021')).toBe('tushare:sw2021:2021');
+  expect(schemeReadKey('sic','sec-current')).toBe('scheme:sic:sec-current');
+  expect(()=>schemeReadKey('sw2021','sec-current')).toThrow('invalid_scheme_version');
   expect(isDatasetKey('marks:tushare-daily_basic')).toBe(true);expect(isDatasetKey('scheme:sw2014:2014')).toBe(false);
   expect(isLicensedStatus('public')).toBe(true);expect(isLicensedStatus('open')).toBe(false);
  });
@@ -69,7 +70,7 @@ describe('memoryIndustryDb specifics',()=>{
   expect(trimScale('10.500')).toBe('10.5');expect(trimScale('-0.0')).toBe('0');expect(trimScale('007')).toBe('7');
  });
  it('activation uses the injected clock; rows and run share one instant',async()=>{
-  const db=memoryIndustryDb();const v=`t${hex(3)}`;db.seedLicense(`scheme:sw2021:${v}`,'internal');
+  const db=memoryIndustryDb();const v=`t${hex(3)}`;db.seedLicense(`tushare:sw2021:${v}`,'internal');
   db.setNow('2026-11-06T23:59:59.000Z');
   await db.upsertClassifications('b',nodes(v));
   const {runId}=await db.createMetricRun(newRun(v,'b',{expected_grid:{codes:['A1'],period_ends:['2024-12-31'],metrics:['member_count']}}));
@@ -209,7 +210,7 @@ describe('supabaseIndustryDb',()=>{
   expect(calls.at(-1)).toEqual({fn:'upsert_industry_source_memberships',args:{p_batch:'b',p_rows:[{...src}]}});
   expect(await db.freshness()).toEqual([{dataset:'industry.agg.sw2021',status:'fresh',last_ok_at:'2026-11-06T00:00:00.000Z'}]);
   await db.failRun('valuation','r','x');expect(calls.at(-1)).toEqual({fn:'fail_industry_run',args:{p_kind:'valuation',p_run:'r',p_reason:'x'}});
-  await db.setDatasetLicense('scheme:sw2021:2021','public','admin@x',null);expect(calls.at(-1)).toEqual({fn:'set_industry_dataset_license',args:{p_key:'scheme:sw2021:2021',p_status:'public',p_by:'admin@x',p_note:null}});
+  await db.setDatasetLicense('tushare:sw2021:2021','public','admin@x',null);expect(calls.at(-1)).toEqual({fn:'set_industry_dataset_license',args:{p_key:'tushare:sw2021:2021',p_status:'public',p_by:'admin@x',p_note:null}});
   expect(await db.registerManifest(sha(),'aggregate',10)).toBe(true);expect(calls.at(-1)!.fn).toBe('put_industry_manifest');
   await db.pruneRuns(12);expect(calls.at(-1)).toEqual({fn:'prune_industry_runs',args:{p_keep:12}});
  });

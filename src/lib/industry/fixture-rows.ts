@@ -2,6 +2,7 @@
 // Row builders and an in-memory read-side IndustryDb shared by the read-side unit tests (Task 15–19)
 // and the E2E fixture mode (Task 20). All values are synthetic layout data; production reads never
 // use this module (public-deps.ts only reaches it under INDUSTRY_E2E_FIXTURES=1 outside production).
+import {storedSchemeReadKey} from './licenses';
 import {withUsIndustryTypes} from './types-us';
 import type {IndustryMetricReaderBoundary} from './types-us';
 import type {FactRow} from '../facts/types';
@@ -83,7 +84,7 @@ export const manifestOf=(p:Partial<AggregateManifest>={}):AggregateManifest=>({
 export interface StubData{public?:ReadonlySet<string>;tree?:ClassificationRow[];runs?:MetricRunRow[];cells?:MetricCellRow[];memberships?:MembershipRow[];freshness?:FreshnessRow[];valuationRuns?:ValuationRunRow[];valuations?:ValuationCellRow[]}
 /** Read-side IndustryDb over arrays; `public` plays the RLS licence gate (default: both schemes public). */
 export function stubIndustryDb(d:StubData):ReadDb&IndustryMetricReaderBoundary{
- const pub=d.public??new Set(['scheme:sw2021:2021','scheme:sic:sec-current']);
+ const pub=d.public??new Set(['tushare:sw2021:2021','scheme:sic:sec-current']);
  const runs=d.runs??[],cells=d.cells??[],members=d.memberships??[];
  const db:ReadDb={
   isDatasetPublic:async k=>pub.has(k),
@@ -91,7 +92,7 @@ export function stubIndustryDb(d:StubData):ReadDb&IndustryMetricReaderBoundary{
   freshness:async()=>d.freshness??[],
   activeMetricRun:async(s,v,l)=>runs.find(r=>r.scheme===s&&r.version===v&&r.level===l&&r.status==='active')??null,
   metricRun:async id=>runs.find(r=>r.run_id===id)??null,
-  metricRunVisible:async id=>{const r=runs.find(x=>x.run_id===id);return !!r&&r.status==='active'&&pub.has(`scheme:${r.scheme}:${r.version}`);},
+  metricRunVisible:async id=>{const r=runs.find(x=>x.run_id===id);return !!r&&r.status==='active'&&pub.has(storedSchemeReadKey(r.scheme,r.version));},
   metricRowsOfRun:async(id,f={})=>cells.filter(c=>c.run_id===id&&(!f.codes||f.codes.includes(c.code))&&(!f.metrics||f.metrics.includes(c.metric))&&(!f.periodEnds||f.periodEnds.includes(c.period_end))&&(!f.durations||f.durations.includes(c.duration))),
   activeValuationRun:async(s,v,l)=>(d.valuationRuns??[]).find(r=>r.scheme===s&&r.version===v&&r.level===l&&r.status==='active')??null,
   publishedValuations:async(id,f)=>(d.valuations??[]).filter(r=>r.run_id===id&&r.published&&(!f.codes||f.codes.includes(r.code))&&(!f.from||r.trade_date>=f.from)&&(!f.to||r.trade_date<=f.to)),

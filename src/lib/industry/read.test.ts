@@ -29,9 +29,9 @@ beforeEach(()=>{vi.mocked(replayFromManifest).mockImplementation(m=>({cells:m.ce
 
 describe('industryListView',()=>{
  it('unlicensed: answers before reading anything else (RLS would return 0 rows anyway)',async()=>{
-  const db=stubIndustryDb({public:new Set(),tree:TREE});
+  const db=stubIndustryDb({public:new Set(['scheme:sw2021:2021']),tree:TREE});
   const spy=vi.spyOn(db,'classificationTree');
-  expect(await industryListView(readDepsOf(db),listQ)).toEqual({state:'unlicensed',datasetKey:'scheme:sw2021:2021'});
+  expect(await industryListView(readDepsOf(db),listQ)).toEqual({state:'unlicensed',datasetKey:'tushare:sw2021:2021'});
   expect(spy).not.toHaveBeenCalled();
  });
  it('admin preview skips the licence gate and says so',async()=>{
@@ -93,6 +93,9 @@ describe('industryDetailView',()=>{
  const members=[membershipRow(),membershipRow({membership_id:'m2',issuer_id:ISSUER_B,valid_from:'2019-01-01',available_date:'2019-01-01',valid_to:'2026-09-29',valid_to_available_date:'2026-09-29'}),
   membershipRow({membership_id:'m3',issuer_id:'cccccccc-0000-4000-8000-000000000003',valid_from:'2026-01-05',available_date:'2026-01-05',valid_to:'2026-12-31',valid_to_available_date:'2026-12-31'})];
  const q={scheme:'sw2021' as const,version:'2021' as const,code:'801120.SI',metrics:['gross_margin' as const],durations:null,window:'5y' as const};
+ it('withholds Tushare data when only the vendor scheme row is public',async()=>{
+  expect(await industryDetailView(readDepsOf(stubIndustryDb({public:new Set(['scheme:sw2021:2021'])})),q)).toEqual({state:'unlicensed',datasetKey:'tushare:sw2021:2021'});
+ });
  it('unknown code → unknown_industry',async()=>{
   expect(await industryDetailView(readDepsOf(stubIndustryDb({tree:TREE})),{...q,code:'999999.SI'})).toEqual({state:'unknown_industry'});
  });
@@ -123,6 +126,9 @@ describe('constituentsView',()=>{
  const members=[membershipRow(),membershipRow({membership_id:'m-l2',level:2,code:'801124.SI'}),membershipRow({membership_id:'m-l3',level:3,code:'850111.SI'}),
   membershipRow({membership_id:'m-b',issuer_id:ISSUER_B,valid_from:'2014-02-21',available_date:'2014-02-21'})];
  const q={scheme:'sw2021' as const,version:'2021' as const,code:'801120.SI',on:'2026-11-03',page:1,pageSize:1};
+ it('withholds Tushare data when only the vendor scheme row is public',async()=>{
+  expect(await constituentsView(readDepsOf(stubIndustryDb({public:new Set(['scheme:sw2021:2021'])})),q)).toEqual({state:'unlicensed',datasetKey:'tushare:sw2021:2021'});
+ });
  it('pages members by (valid_from, issuer), adds names, L1>L2>L3 path, latest annual facts; unresolved is a count only',async()=>{
   const readFacts=vi.fn(async()=>({stateRev:3,truncated:false,rows:[factRow({period_end:'2024-12-31',period_start:'2024-01-01',fact_id:'old'}),factRow(),factRow({concept:'net_income_parent',fact_id:'ni',value_text:'86228000000'}),factRow({duration:'3M',fact_id:'q'})]}));
   const v=await constituentsView(readDepsOf(stubIndustryDb({tree:TREE,memberships:members}),{
@@ -157,9 +163,9 @@ describe('issuerIndustriesView',()=>{
   expect(await issuerIndustriesView(readDepsOf(stubIndustryDb({tree:TREE}),{issuers}),{issuerId:ISSUER_B,on:'2026-11-03'})).toEqual({state:'unknown_issuer'});
  });
  it('public schemes only; the scheme list says which are public',async()=>{
-  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({public:new Set(['scheme:sic:sec-current']),tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'});
+  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({public:new Set(['scheme:sw2021:2021','scheme:sic:sec-current']),tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'});
   if(v.state!=='ok')throw new Error(v.state);
-  expect(v.schemes.map(s=>[s.scheme,s.public])).toEqual([['sw2021',false],['sic',true]]);
+  expect(v.schemes.map(s=>[s.datasetKey,s.public])).toEqual([['tushare:sw2021:2021',false],['scheme:sic:sec-current',true]]);
   expect(v.industries.map(i=>[i.scheme,i.currentOnly,i.path.map(n=>n.code)])).toEqual([['sic',true,['3674']]]);
  });
  it('SW path L1>L2 with since = the deepest level',async()=>{
@@ -178,7 +184,7 @@ describe('replayView (spec §9 authorization order and per-cell filtering)',()=>
  const q={scheme:'sw2021' as const,version:'2021' as const,code:'801120.SI',runId:RUN_ID,metric:'gross_margin' as const,duration:null,periodEnd:'2025-12-31',mode:'original' as const};
  it('unlicensed → unknown_run (run not visible) → scheme mismatch → unknown_cell (absent / missing status), manifest never read',async()=>{
   const d=deps();
-  expect(await replayView(deps({},{public:new Set()}),q)).toEqual({state:'unlicensed',datasetKey:'scheme:sw2021:2021'});
+  expect(await replayView(deps({},{public:new Set(['scheme:sw2021:2021'])}),q)).toEqual({state:'unlicensed',datasetKey:'tushare:sw2021:2021'});
   expect(await replayView(deps({},{runs:[runRow({status:'failed'})]}),q)).toEqual({state:'unknown_run'});
   expect(await replayView(d,{...q,scheme:'sic',version:'sec-current'})).toEqual({state:'unknown_run'});   // the run is sw2021
   expect(await replayView(d,{...q,code:'801080.SI'})).toEqual({state:'unknown_cell'});
@@ -233,12 +239,13 @@ describe('valuationReplayView',()=>{
  it('unpublished cell → unknown_cell; officialValue only when the official dataset is public',async()=>{
   const officialValue=vi.fn(async()=>'24.6');
   const db=(pub:string[])=>stubIndustryDb({public:new Set(pub),valuationRuns:[run],valuations:[valuationRow(),valuationRow({trade_date:'2026-10-23',published:false})]});
-  expect(await valuationReplayView({db:db(['scheme:sw2021:2021']),officialValue},{...q,tradeDate:'2026-10-23'})).toEqual({state:'unknown_cell'});
-  const internal=await valuationReplayView({db:db(['scheme:sw2021:2021']),officialValue},q);
+  expect(await valuationReplayView({db:db(['scheme:sw2021:2021']),officialValue},q)).toEqual({state:'unlicensed',datasetKey:'tushare:sw2021:2021'});
+  expect(await valuationReplayView({db:db(['tushare:sw2021:2021']),officialValue},{...q,tradeDate:'2026-10-23'})).toEqual({state:'unknown_cell'});
+  const internal=await valuationReplayView({db:db(['tushare:sw2021:2021']),officialValue},q);
   expect(internal).toMatchObject({state:'ok',kind:'valuation',replay:'deferred_i3'});
   expect('officialValue' in internal).toBe(false);
   expect(officialValue).not.toHaveBeenCalled();
-  expect(await valuationReplayView({db:db(['scheme:sw2021:2021','official:tushare-sw_daily']),officialValue},q)).toMatchObject({officialValue:'24.6'});
+  expect(await valuationReplayView({db:db(['tushare:sw2021:2021','official:tushare-sw_daily']),officialValue},q)).toMatchObject({officialValue:'24.6'});
  });
 });
 

@@ -32,7 +32,7 @@ import ConstituentsPage from './[scheme]/[code]/constituents/page';
 
 const node={code:'801120.SI',nameZh:'食品饮料',nameEn:null,parentCode:null,level:1};
 const render=async(search:Record<string,string>={})=>renderToStaticMarkup(await IndustriesPage({searchParams:Promise.resolve(search)}));
-beforeEach(()=>{state.locale='en';state.view={state:'empty',kind:'aggregate',datasetKey:'scheme:sw2021:2021',preview:false,freshness:'missing',nodes:[node]};});
+beforeEach(()=>{state.locale='en';state.view={state:'empty',kind:'aggregate',datasetKey:'tushare:sw2021:2021',preview:false,freshness:'missing',nodes:[node]};});
 
 describe('base industry navigation without aggregate publication',()=>{
   it('preserves SIC current-only navigation and observed counts',async()=>{

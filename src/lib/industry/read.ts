@@ -14,7 +14,7 @@ import {canonicalDecimal} from '../facts/json-numbers';
 import type {FactRow,FactsDb,Market} from '../facts/types';
 import {cellDisplay,cellDisplaySic} from './display';
 import type {CellDisplay} from './display';
-import {schemeDatasetKey} from './licenses';
+import {schemeReadKey} from './licenses';
 import {isMemberAt} from './memberships';
 import {CONFIG_HASH,METHOD_CONFIG,METHOD_VERSION,cellSpecs} from './method';
 import {cellSpecsUs,isUsMethodVersion,methodConfigUs,usPickRule} from './method-us';
@@ -147,7 +147,7 @@ function latestPerKey(b:ValuationBlock):ValuationBlock{
 const daysBefore=(today:string,n:number)=>new Date(Date.parse(`${today}T00:00:00Z`)-n*86_400_000).toISOString().slice(0,10);
 
 export async function industryListView(deps:ReadDeps,q:ListQuery):Promise<ListView>{
- const datasetKey=schemeDatasetKey(q.scheme,q.version);
+ const datasetKey=schemeReadKey(q.scheme,q.version);
  if(!await licensed(deps,datasetKey))return {state:'unlicensed',datasetKey};
  const [tree,fresh]=await Promise.all([deps.db.classificationTree(q.scheme,q.version),deps.db.freshness()]);
  const today=utcDate(deps.now);
@@ -182,7 +182,7 @@ async function currentMembers(deps:ReadDeps,q:{scheme:Scheme;version:SchemeVersi
 const seriesOrder=(a:PublicCell,b:PublicCell)=>cmp(a.metric,b.metric)||cmp(a.duration,b.duration)||cmp(a.periodEnd,b.periodEnd);
 
 export async function industryDetailView(deps:ReadDeps,q:DetailQuery):Promise<DetailView>{
- const datasetKey=schemeDatasetKey(q.scheme,q.version);
+ const datasetKey=schemeReadKey(q.scheme,q.version);
  if(!await licensed(deps,datasetKey))return {state:'unlicensed',datasetKey};
  const tree=await deps.db.classificationTree(q.scheme,q.version);
  const row=tree.find(n=>n.code===q.code);
@@ -231,7 +231,7 @@ function pathOf(rows:MembershipRow[],on:string,knownBy:string,tree:Map<string,Cl
 }
 
 export async function constituentsView(deps:ReadDeps,q:ConstituentsQuery):Promise<ConstituentsView>{
- const datasetKey=schemeDatasetKey(q.scheme,q.version);
+ const datasetKey=schemeReadKey(q.scheme,q.version);
  if(!await licensed(deps,datasetKey))return {state:'unlicensed',datasetKey};
  const tree=await deps.db.classificationTree(q.scheme,q.version);
  const row=tree.find(n=>n.code===q.code);
@@ -260,7 +260,7 @@ export async function constituentsView(deps:ReadDeps,q:ConstituentsQuery):Promis
 export async function issuerIndustriesView(deps:ReadDeps,q:{issuerId:string;on:string}):Promise<IssuerIndustriesView>{
  const today=utcDate(deps.now);
  if(!(await deps.issuers([q.issuerId],today)).has(q.issuerId))return {state:'unknown_issuer'};
- const schemes=await Promise.all((['sw2021','sic'] as const).map(async scheme=>{const version=SCHEME_VERSION[scheme];const datasetKey=schemeDatasetKey(scheme,version);return {scheme,version,datasetKey,public:await licensed(deps,datasetKey)};}));
+ const schemes=await Promise.all((['sw2021','sic'] as const).map(async scheme=>{const version=SCHEME_VERSION[scheme];const datasetKey=schemeReadKey(scheme,version);return {scheme,version,datasetKey,public:await licensed(deps,datasetKey)};}));
  const industries:IssuerIndustry[]=[];
  for(const s of schemes){
   if(!s.public)continue;
@@ -367,7 +367,7 @@ export const isEmptyDiff=(d:ReplayDiff)=>d.members.added.length+d.members.remove
 
 /** Spec §9 authorization order: dataset public → run visible (active, same scheme/version) → cell exists and is ok; only then the private manifest. */
 export async function replayView(deps:ReplayDeps,q:ReplayQuery):Promise<ReplayResult>{
- const datasetKey=schemeDatasetKey(q.scheme,q.version);
+ const datasetKey=schemeReadKey(q.scheme,q.version);
  if(!await deps.db.isDatasetPublic(datasetKey))return {state:'unlicensed',datasetKey};
  if(!await deps.db.metricRunVisible(q.runId))return {state:'unknown_run'};
  const run=await deps.db.metricRun(q.runId);
@@ -408,7 +408,7 @@ export type ValuationReplayResult=
  * only when the official dataset is public; the manifest replay of valuations is the deferred I-3 work.
  */
 export async function valuationReplayView(deps:ValuationReplayDeps,q:{scheme:Scheme;version:SchemeVersion;code:string;runId:string;metric:ValuationMetric;tradeDate:string}):Promise<ValuationReplayResult>{
- const datasetKey=schemeDatasetKey(q.scheme,q.version);
+ const datasetKey=schemeReadKey(q.scheme,q.version);
  if(!await deps.db.isDatasetPublic(datasetKey))return {state:'unlicensed',datasetKey};
  const rows=(await deps.db.publishedValuations(q.runId,{codes:[q.code],from:q.tradeDate,to:q.tradeDate}))
   .filter(r=>r.scheme===q.scheme&&r.version===q.version&&r.code===q.code&&r.trade_date===q.tradeDate&&r.metric===q.metric&&r.published&&r.status==='ok'&&r.value!==null);

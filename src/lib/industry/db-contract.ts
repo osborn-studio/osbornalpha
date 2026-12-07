@@ -4,7 +4,7 @@
 // rules later tasks rely on are exactly the SQL functions' rules. Not a test file: it registers
 // describe/it only when called. Isolation on the shared test database: classification nodes,
 // memberships and runs use a private version per scenario (harness.version(), which also registers
-// an internal licence key 'scheme:sw2021:<version>'); source records use random ts_code and l1_code;
+// an internal licence key 'tushare:sw2021:<version>'); source records use random ts_code and l1_code;
 // marks use harness tickers. The four real licence rows are only read, never changed.
 // Counting convention (apply_observations): a mark input with status 'quarantined' is stored as evidence and counted in
 // `inserted` (the result has no separate count); it never becomes current.
@@ -25,7 +25,7 @@ export interface IndustryContractHarness{
  issuer():Promise<string>;batch():Promise<string>;
  /** A stocks_universe ticker no other test uses. */
  ticker():Promise<string>;
- /** A fresh private classification version; its licence key 'scheme:sw2021:<version>' exists and is internal. */
+ /** A fresh private classification version; its licence key 'tushare:sw2021:<version>' exists and is internal. */
  version():Promise<string>;
  /** fact_sync_scope row (issuer, 'CN') with the given state_rev. */
  factScope(issuer:string,stateRev:number):Promise<void>;
@@ -111,7 +111,7 @@ export function industryDbContract(label:string,setup:()=>Promise<IndustryContra
 
   it('licences: the SIC dataset is public by migration; a private key toggles; unknown keys and statuses are refused',async()=>{
    expect(await db.isDatasetPublic('scheme:sic:sec-current')).toBe(true);
-   const v=await h.version();const key=`scheme:sw2021:${v}` as DatasetKey;
+   const v=await h.version();const key=`tushare:sw2021:${v}` as DatasetKey;
    expect(await db.isDatasetPublic(key)).toBe(false);
    const who=await h.actor();
    await db.setDatasetLicense(key,'public',who,null);expect(await db.isDatasetPublic(key)).toBe(true);
@@ -431,7 +431,7 @@ export function industryDbContract(label:string,setup:()=>Promise<IndustryContra
    expect(await code(db.setMetricRunCoverage(r1.runId,{}))).toBe('run_not_building');
    expect(await code(db.failRun('aggregate',r1.runId,'x'))).toBe('illegal_transition');
    expect(await db.metricRunVisible(r1.runId)).toBe(false);                                     // licence internal
-   await db.setDatasetLicense(`scheme:sw2021:${v}` as DatasetKey,'public',await h.actor(),null);
+   await db.setDatasetLicense(`tushare:sw2021:${v}` as DatasetKey,'public',await h.actor(),null);
    expect(await db.metricRunVisible(r1.runId)).toBe(true);
    expect(await db.metricRunVisible(r2.runId)).toBe(false);                                     // building
    // r2 regresses one issuer of one cell → dependency_regression; restaged → activates and supersedes r1
@@ -455,7 +455,7 @@ export function industryDbContract(label:string,setup:()=>Promise<IndustryContra
    expect(await db.metricRun(r3.runId)).toMatchObject({status:'failed',coverage_summary:{failure_reason:'obsolete_run'}});
    expect(await code(db.failRun('aggregate',r3.runId,'again'))).toBe('illegal_transition');
    expect(await code(db.activateMetricRun(randomUUID()))).toBe('unknown');
-   await db.setDatasetLicense(`scheme:sw2021:${v}` as DatasetKey,'internal',await h.actor(),null);
+   await db.setDatasetLicense(`tushare:sw2021:${v}` as DatasetKey,'internal',await h.actor(),null);
   });
 
   it('marks: free_share is part of the content — a free_share revision is a new observation; null is allowed',async()=>{

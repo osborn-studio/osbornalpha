@@ -23,7 +23,7 @@ describe('GET /api/entities/[issuerId]/industries',()=>{
   expect(res.status).toBe(200);
   const body=await res.json();
   expect(body.industries.map((i:{scheme:string;currentOnly:boolean})=>[i.scheme,i.currentOnly])).toEqual([['sic',true]]);
-  expect(body.schemes).toEqual([{scheme:'sw2021',version:'2021',datasetKey:'scheme:sw2021:2021',public:false},{scheme:'sic',version:'sec-current',datasetKey:'scheme:sic:sec-current',public:true}]);
+  expect(body.schemes).toEqual([{scheme:'sw2021',version:'2021',datasetKey:'tushare:sw2021:2021',public:false},{scheme:'sic',version:'sec-current',datasetKey:'scheme:sic:sec-current',public:true}]);
  });
  it('400 bad uuid or future on; 404 unknown issuer',async()=>{
   expect((await (await get('not-a-uuid')).json()).error.code).toBe('invalid_parameter:issuerId');

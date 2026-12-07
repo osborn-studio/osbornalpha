@@ -18,6 +18,7 @@
 // Decimal strings are
 // stored as given (callers pass canonical decimals); market_cap is close × total_share with
 // PostgreSQL's result scale (sum of the input scales).
+import {storedSchemeReadKey} from './licenses';
 import {DATASETS} from '../dq/datasets';
 import {withUsIndustryTypes} from './types-us';
 import type {IndustryDbBoundary} from './types-us';
@@ -572,7 +573,7 @@ export function memoryIndustryDb(opts:{tables?:TableClient;facts?:Pick<FactsDb,'
    return rows.map(r=>({dataset:String(r.dataset),status:r.status as FreshnessRow['status'],last_ok_at:r.last_ok_at===null||r.last_ok_at===undefined?null:new Date(String(r.last_ok_at)).toISOString()}))
     .sort((a,b)=>cmp(a.dataset,b.dataset));
   },
-  async metricRunVisible(run){const r=st.runs.get(run);return !!r&&r.status==='active'&&st.licences.get(`scheme:${r.scheme}:${r.version}`)==='public';},
+  async metricRunVisible(run){const r=st.runs.get(run);return !!r&&r.status==='active'&&st.licences.get(storedSchemeReadKey(r.scheme,r.version))==='public';},
   async unresolvedCount(q){return distinctTsCodes(unresolvedOf(q));},
   async unresolvedOf(q){return unresolvedOf(q);},
  };

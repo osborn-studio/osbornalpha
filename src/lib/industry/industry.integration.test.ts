@@ -19,6 +19,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 
 const enabled=!!process.env.S4_TEST_STATE;
 const MIGRATION='supabase/migrations/20261111090000_industry_research.sql';
+const TUSHARE_MIGRATION='supabase/migrations/20261218090000_industry_tushare_sw_licence.sql';
 const PROTECTED=['industry_metric_runs','industry_metrics','industry_valuation_runs','industry_valuations','industry_valuation_pairs','industry_run_dependencies','industry_manifests',
  'security_marks','industry_official_valuations','industry_fetch_events','industry_observation_receipts','issuer_industry_memberships','industry_source_memberships'];
 const TABLES=[...PROTECTED,'industry_classifications','industry_dataset_licenses','industry_sync_scope','industry_security_delistings'];
@@ -40,7 +41,7 @@ describe.skipIf(!enabled)('I-0 industry research migration on real PostgreSQL',(
  /** A private sw2021 version with nodes A1 > A11 and B1, and its own internal licence row. */
  const version=async()=>{
   const v=`t${hex(4)}`;
-  await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`scheme:sw2021:${v}`]);
+  await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'internal','industry-test')`,[`tushare:sw2021:${v}`]);
   await q(`insert into public.industry_classifications(scheme,version,code,level,name_zh,parent_code) values('sw2021',$1,'A1',1,'甲',null),('sw2021',$1,'B1',1,'乙',null),('sw2021',$1,'A11',2,'甲一','A1')`,[v]);
   return v;
  };
@@ -82,12 +83,14 @@ describe.skipIf(!enabled)('I-0 industry research migration on real PostgreSQL',(
   expect(await one(`select count(*)::int v from pg_indexes where schemaname='public' and tablename='issuers' and indexdef like '%cninfo_org_id%'`)).toBe(1);
   const fresh=await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!,'utf8')).adminUrl);
   try{
-   expect((await fresh.pool.query(`select dataset_key,status from public.industry_dataset_licenses where dataset_key=any($1) order by dataset_key`,[['scheme:sw2021:2021','scheme:sic:sec-current','marks:tushare-daily_basic','official:tushare-sw_daily']])).rows)
-    .toEqual([{dataset_key:'marks:tushare-daily_basic',status:expect.any(String)},{dataset_key:'official:tushare-sw_daily',status:'internal'},{dataset_key:'scheme:sic:sec-current',status:'public'},{dataset_key:'scheme:sw2021:2021',status:'internal'}]);
+   expect((await fresh.pool.query(`select dataset_key,status from public.industry_dataset_licenses where dataset_key=any($1) order by dataset_key`,[['tushare:sw2021:2021','scheme:sw2021:2021','scheme:sic:sec-current','marks:tushare-daily_basic','official:tushare-sw_daily']])).rows)
+    .toEqual([{dataset_key:'marks:tushare-daily_basic',status:expect.any(String)},{dataset_key:'official:tushare-sw_daily',status:'internal'},{dataset_key:'scheme:sic:sec-current',status:'public'},{dataset_key:'scheme:sw2021:2021',status:'internal'},{dataset_key:'tushare:sw2021:2021',status:'internal'}]);
    const d='industry.test-'+hex(4);
    await fresh.pool.query(`insert into public.dq_freshness(dataset,expected_cadence,status) values($1,'weekly','missing')`,[d]);
    expect((await fails(fresh.pool.query(`insert into public.dq_freshness(dataset,expected_cadence,status) values($1,'hourly','missing')`,[d+'x']))).message).toMatch(/dq_freshness_expected_cadence_check/);
-   await expect(replayFiles(fresh.pool,[MIGRATION,MIGRATION])).resolves.toBeUndefined();
+   await fresh.pool.query(`update public.industry_dataset_licenses set status='public' where dataset_key='tushare:sw2021:2021'`);
+   await expect(replayFiles(fresh.pool,[MIGRATION,MIGRATION,TUSHARE_MIGRATION,TUSHARE_MIGRATION])).resolves.toBeUndefined();
+   expect((await fresh.pool.query(`select status from public.industry_dataset_licenses where dataset_key='tushare:sw2021:2021'`)).rows).toEqual([{status:'public'}]);
    expect((await fresh.pool.query(`select status v from public.industry_dataset_licenses where dataset_key='scheme:sic:sec-current'`)).rows[0].v).toBe('public');
   }finally{await fresh.drop();}
  },60000);
@@ -205,7 +208,7 @@ describe.skipIf(!enabled)('I-0 industry research migration on real PostgreSQL',(
  },60000);
 
  it('licence gate with real roles: internal → public → internal; only ok memberships, active runs, rows of active runs and published valuations; anon and authenticated alike',async()=>{
-  const v=await version();const key=`scheme:sw2021:${v}`;const b=await batch();const iss=await issuer();
+  const v=await version();const key=`tushare:sw2021:${v}`;const b=await batch();const iss=await issuer();
   await membership(iss,v,b);
   const qm=await membership(iss,v,b,{code:'A11',level:2});
   await q(`update public.issuer_industry_memberships set status='quarantined' where membership_id=$1`,[qm]);
@@ -231,8 +234,11 @@ describe.skipIf(!enabled)('I-0 industry research migration on real PostgreSQL',(
     visible:(await c.query(`select public.industry_metric_run_visible($1) a,public.industry_metric_run_visible($2) f,public.industry_valuation_run_visible($3) vr`,[active,failed,vr])).rows[0],
    };
   });
+  const vendorKey=`scheme:sw2021:${v}`;
+  await q(`insert into public.industry_dataset_licenses(dataset_key,status,decided_by) values($1,'public','industry-test')`,[vendorKey]);
   const none={classes:0,members:0,runs:0,metrics:0,vruns:0,vals:0,visible:{a:false,f:false,vr:false}};
   for(const role of ['anon','authenticated'])expect({role,...await counts(role)}).toEqual({role,...none});
+  await setLicence(vendorKey,'internal');
   await setLicence(key,'public');
   for(const role of ['anon','authenticated'])expect({role,...await counts(role)}).toEqual({role,classes:3,members:1,runs:1,metrics:1,vruns:1,vals:1,visible:{a:true,f:false,vr:true}});
   await setLicence(key,'internal');
@@ -252,7 +258,7 @@ describe.skipIf(!enabled)('I-0 industry research migration on real PostgreSQL',(
  });
 
  it('scheme public and official internal: no relation readable by anon carries an official value',async()=>{
-  const v=await version();await setLicence(`scheme:sw2021:${v}`,'public');const b=await batch();const e=await fetchEvent(b);
+  const v=await version();await setLicence(`tushare:sw2021:${v}`,'public');const b=await batch();const e=await fetchEvent(b);
   const marker='987654.321987';
   const off=randomUUID();
   await q(`insert into public.industry_official_valuations(observation_id,scheme,version,code,trade_date,metric,fetch_event_id,value,observed_at,source,upstream,raw_hash,batch_id) values($1,'sw2021',$2,'A1','2024-12-31','pe',$3,$4,now(),'tushare:sw_daily','swsresearch','h',$5)`,[off,v,e,marker,b]);

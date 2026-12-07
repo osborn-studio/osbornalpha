@@ -32,11 +32,11 @@ describe('GET /api/industries',()=>{
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({scheme:'sic',version:'sec-current',level:1,metric:'revenue_sum',duration:'12M'});
  });
- it('403 unlicensed with no-store when the scheme dataset is not public',async()=>{
-  mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({public:new Set(),tree:TREE}),{now}));
-  const res=await get('');
+ it.each([['sw2021','tushare:sw2021:2021'],['sic','scheme:sic:sec-current']])('403 names the %s read key when only the vendor scheme row is public',async(scheme,key)=>{
+  mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({public:new Set(['scheme:sw2021:2021']),tree:TREE}),{now}));
+  const res=await get('scheme='+scheme);
   expect(res.status).toBe(403);
-  expect((await res.json()).error.code).toBe('unlicensed');
+  expect((await res.json()).error).toEqual({code:'unlicensed',message:`dataset ${key} is not public`});
   expect(res.headers.get('cache-control')).toBe('no-store');
  });
  it('empty (no active run) is 200 with runId null and no-store',async()=>{

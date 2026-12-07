@@ -77,6 +77,8 @@ return vendor rows.
 
 ### 2.3 What the scheme row also opens
 
+2026-12-06 update: migration `20261218090000` separates the Tushare read key. See the [vendor runbook](../../runbooks/industry-cn-vendor.md#tushare-shenwan-api-rollout) for the current rule.
+
 `scheme:sw2021:2021` is shared with the older Tushare-based SW2021 read model. Setting it to
 `public` also makes `GET /api/industries?scheme=sw2021` and the per-industry routes under
 `/api/industries/sw2021/` answer instead of `403 unlicensed`. Those routes need no sign-in and

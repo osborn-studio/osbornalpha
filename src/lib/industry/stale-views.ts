@@ -3,7 +3,7 @@
 // key it was read under. Per instance, bounded (200), expiring (2 h). page-data.ts serves an entry only
 // after re-confirming the dataset is public; the admin licence switch calls forgetViews(key) so a revoke
 // drops every remembered view of that dataset at once (Codex plan audit round 1 #2).
-import type {DatasetKey} from './types';
+import type {DatasetKey} from './licenses';
 
 export const STALE_MAX_MS=2*3_600_000;
 const MAX_REMEMBERED=200;
