@@ -45,7 +45,7 @@ INDUSTRY_CN_VENDOR_ENABLED=1 node --env-file="$HOME/.config/osbornalpha/secrets.
 INDUSTRY_CN_VENDOR_ENABLED=1 node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 3 --apply
 ```
 
-Each apply fetches up to 60 uncovered industries. `pending` counts industries still needing an accepted response. A successful partial page archives evidence and leaves the active run and freshness in place. `complete:1` means the full level was activated or matched the active run. `industries_absent` counts well-formed empty answers, including reused absences. These codes are recorded in `expected_grid.absent_codes`. More than 20% absent fails the refresh.
+Each apply fetches up to 60 uncovered industries. `pending` counts industries still needing an accepted response. A successful partial page archives evidence and leaves the active run and freshness in place. `complete:1` means the full level was activated or matched the active run. `industries_absent` counts well-formed empty answers, including reused absences. Both an envelope with no result blocks and one containing only blocks with the expected API name, zero requested and returned rows, and blank table markdown count as well-formed empty answers. These codes are recorded in `expected_grid.absent_codes`. More than 20% absent fails the refresh.
 
 At levels 2 and 3, an industry's financial history may start later than the first requested quarter. Quarters before its first row stay in the shared grid and are stored as missing (vendor not provided). A gap after the first row is still rejected as `period_missing` if the missing quarter ended more than 200 days ago.
 

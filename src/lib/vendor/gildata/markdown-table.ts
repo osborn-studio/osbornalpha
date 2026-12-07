@@ -19,8 +19,8 @@ export function parseMarkdownTable(md:string):{header:string[];rows:string[][]}{
 }
 export function checkedTables(bytes:Uint8Array,apiName:string,columns:readonly string[]){
  const {blocks,canonicalSha256}=decodeGildataBody(bytes);
- if(!blocks.length)throw new GildataParseError('request_mismatch','empty_response');
  if(blocks.some(b=>b.apiName!==apiName))throw new GildataParseError('request_mismatch','unexpected_api_name');
+ if(blocks.every(b=>b.requested===0&&b.returned===0&&!b.tableMarkdown.trim()))throw new GildataParseError('request_mismatch','empty_response');
  const tables=blocks.map(b=>{
   const {rows,header}=parseMarkdownTable(b.tableMarkdown);
   if(header.length!==columns.length||header.some((h,i)=>h!==columns[i]))throw new GildataParseError('parse_failed','unexpected_columns');

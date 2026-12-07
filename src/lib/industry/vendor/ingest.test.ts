@@ -34,6 +34,31 @@ it('activates memberships once, retains each retrieval and refuses partial apply
  expect(await d.db.listRuns()).toHaveLength(1);
  expect(await d.db.listRetrievals(10)).toHaveLength(2);
 });
+const emptyMembersBody=(zeroRow:boolean)=>{
+ const rpc=JSON.parse(loadFixtureBody('src/lib/vendor/gildata/fixtures/empty.json')),part=rpc.result.content[0];
+ if(zeroRow)part.text=JSON.stringify({code:0,results:[{api_name:'行业成分股',requested:0,returned:0,description:'synthetic',table_markdown:''}]});
+ return JSON.stringify(rpc);
+};
+it('archives a zero-row membership answer as absent and completes the paged level-2 apply',async()=>{
+ const d=setup(),universe=swUniverse(2).slice(0,5),absent=universe[0];
+ const source=fixtureGildataSource({now:d.now,resolve:r=>{
+  const industry=universe.find(i=>i.nameZh===r.args.industry)!;
+  return industry===absent?emptyMembersBody(true):loadFixtureBody('src/lib/vendor/gildata/fixtures/members-270100.json')
+   .replaceAll('半导体',industry.nameZh);
+ }});
+ const paged={...d,source,universe,pageSize:3},level2={...opts,level:2} as const;
+ expect(await runGildataMemberships(paged,level2)).toMatchObject({status:'success',errors:[],counts:{complete:0,pending:2,industries_absent:1}});
+ expect(await d.db.listRetrievals(10)).toContainEqual(expect.objectContaining({outcome:'request_mismatch',outcome_reason:'empty_response'}));
+ expect(await runGildataMemberships(paged,level2)).toMatchObject({status:'success',errors:[],counts:{complete:1,pending:0,industries_absent:1,reused:3}});
+ expect(await d.db.activeRun('memberships',2)).toMatchObject({expected_grid:{codes:universe.slice(1).map(i=>i.indexCode),absent_codes:[absent.indexCode]}});
+ expect(d.tables.rows('dq_quarantine')).toEqual([]);
+});
+it.each([['no blocks',false],['a zero-row block',true]] as const)('fails level-1 membership apply with %s',async(_form,zeroRow)=>{
+ const d=setup(),universe=d.universe.slice(0,1),source=fixtureGildataSource({now:d.now,resolve:()=>emptyMembersBody(zeroRow)});
+ expect(await runGildataMemberships({...d,source,universe},opts)).toMatchObject({status:'failed',counts:{industries_failed:1},
+  errors:[{code:'request_mismatch:empty_response',key:universe[0].indexCode}]});
+ expect(await d.db.listRuns()).toEqual([]);expect(d.tables.rows('dq_quarantine')).toHaveLength(1);
+});
 it('retains rejected bytes and quarantine references, without exposing body text',async()=>{
  const d=setup(),source=fixtureGildataSource({resolve:()=>'sensitive invalid body'});
  const receipt=await runGildataFinancials({...d,source},opts);

@@ -95,6 +95,20 @@ it('rejects the same late start without the opt-in',()=>{
  expect(()=>parse(lateFinancial())).toThrow(failure('request_mismatch','period_missing'));
 });
 const members=(bytes:Uint8Array)=>parseSwL1Members(bytes,scope);
+const zeroRow=(b:Block)=>({...b,requested:0,returned:0,description:'synthetic',table_markdown:''});
+it.each([['members',membership,members],['financials',financial,parse]] as const)('%s recognizes zero-row blocks as an empty response',(_kind,fixture,parser)=>{
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b)]))).toThrow(failure('request_mismatch','empty_response'));
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b),{...zeroRow(b),table_markdown:' \t\r\n'}]))).toThrow(failure('request_mismatch','empty_response'));
+});
+it.each([
+ ['zero counts with a non-empty table','parse_failed','row_count_mismatch',(b:Block)=>[{...zeroRow(b),table_markdown:b.table_markdown}]],
+ ['empty markdown with non-zero requested','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),requested:1}]],
+ ['empty markdown with non-zero returned','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),returned:1}]],
+ ['mixed zero-row and real blocks','parse_failed','malformed_table',(b:Block)=>[zeroRow(b),b]],
+ ['wrong API alongside a zero-row block','request_mismatch','unexpected_api_name',(b:Block)=>[zeroRow(b),{...zeroRow(b),api_name:'unrelated'}]],
+] as const)('rejects %s',(_case,outcome,reason,edit)=>{
+ expect(()=>members(variant(membership,edit))).toThrow(failure(outcome,reason));
+});
 it('returns six sorted codes, keeping the first locator for duplicate names',()=>{
  const bytes=variant(membership,b=>[b,b]);
  const result=members(bytes);
