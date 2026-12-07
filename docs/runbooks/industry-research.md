@@ -81,7 +81,7 @@ node --import tsx scripts/industry/sync.ts --job load-a-share \
 
 | 决策 | 当前默认（本计划按此实施） | 改变时要做的事 |
 |---|---|---|
-| A Tushare 转载数据授权 | `scheme:sw2021:2021`、`marks:tushare-daily_basic`、`official:tushare-sw_daily` = `internal`；`scheme:sic:sec-current` = `public` | 按 §4 授权开关流程逐个数据集切换 |
+| A Tushare 转载数据授权 | `tushare:sw2021:2021`、`marks:tushare-daily_basic`、`official:tushare-sw_daily` = `internal`；`scheme:sic:sec-current` = `public` | 按 §4 授权开关流程逐个数据集切换 |
 | B 首发方案 | 两者都做；授权后默认 `sw2021` | 无代码改动（列表页默认 `scheme=sw2021`，未授权时显示 SIC 入口） |
 | C 积分/估值发布 | 估值不发布 | I-3 另立计划 |
 | D 未校准判断展示 | 只显示类别标签 + 徽标 + 可证伪条件；无分数/百分比/颜色等级 | `src/lib/industry/judgment-contract.ts::judgmentCardView` |
@@ -106,7 +106,7 @@ node --import tsx scripts/industry/sync.ts --job load-a-share \
 
 **撤回（public → internal）必须按这个顺序**：
 
-1. `POST … {"dataset_key":"scheme:sw2021:2021","status":"internal","note":"<原因>"}`（RLS 立即对 anon/authenticated 返回 0 行）。
+1. `POST … {"dataset_key":"tushare:sw2021:2021","status":"internal","note":"<原因>"}`（RLS 立即对 anon/authenticated 返回 0 行）。
 2. 路由已调用 `revalidateTag('industries')`（分类树缓存失效）；确认响应 200。
 3. 验证（anon key，0 行即正确）：
    `curl -s "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/industry_classifications?select=code&scheme=eq.sw2021&limit=1" -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY"` → `[]`；
@@ -115,7 +115,7 @@ node --import tsx scripts/industry/sync.ts --job load-a-share \
 
 公开（internal → public）只需第 1、2 步，并在 PR/实施记录写明 owner 决策 A 的依据。`official:tushare-sw_daily` 公开只影响 `/replay` 估值格的 `officialValue` 字段（官方值永不进入任何公共表或清单）。
 
-估值可见性只由 scheme 授权门控（`scheme:sw2021:2021` 等）；估值用到的 `marks:tushare-daily_basic` 的授权必须在 I-3 上线前单独复核（此前估值区恒"未启用"，不依赖它）。
+估值可见性只由 scheme 授权门控（`tushare:sw2021:2021` 等）；估值用到的 `marks:tushare-daily_basic` 的授权必须在 I-3 上线前单独复核（此前估值区恒"未启用"，不依赖它）。
 
 ## 5. 核对项与未核对事项
 
@@ -158,7 +158,7 @@ env -u NEXT_PUBLIC_SUPABASE_URL -u NEXT_PUBLIC_SUPABASE_ANON_KEY -u SUPABASE_SER
 1. `GET /api/admin/industries/replay?runId=&code=&periodEnd=` 取完整清单与逐格 `reproduced`。
 2. 若清单不可读（桶对象缺失）：确认 `industry_manifests` 索引行仍在，GC 是否误删（`gc_industry_manifest_candidates` 只列未被引用的哈希）。
 3. 若值不同：`replayFromManifest` 与 `computeAggregateCell` 不一致是代码缺陷。已激活的坏 run 不能被"冻结"（激活 run 只能被取代），按下列步骤撤下并替换，**不要直接改表**：
-   1. 立即撤下：`POST /api/admin/industries/licenses`，body `{"dataset_key":"scheme:sw2021:2021","status":"internal","note":"<原因>"}`（admin 会话，同源 JSON）；写审计日志并自动 `revalidateTag('industries')`，公共读立即变为 `unlicensed`。
+   1. 立即撤下：`POST /api/admin/industries/licenses`，body `{"dataset_key":"tushare:sw2021:2021","status":"internal","note":"<原因>"}`（admin 会话，同源 JSON）；写审计日志并自动 `revalidateTag('industries')`，公共读立即变为 `unlicensed`。
    2. 保留证据：该 run 与其清单原样保留，不删除、不改状态。
    3. 开缺陷单、修复代码，运行经验证的替代聚合并激活，确认新 run 的回放 `reproduced`。
    4. 复原：再次 `POST /api/admin/industries/licenses`，`status:'public'`。

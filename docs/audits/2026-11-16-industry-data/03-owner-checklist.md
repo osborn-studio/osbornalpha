@@ -43,6 +43,8 @@ $RUN --job memberships-sw --apply       # SW2021 tree (expect 31/134/346), sourc
 POST /api/admin/industries/licenses  {"dataset_key":"scheme:sw2021:2021","status":"public","note":"<document, signer, date>"}
 ```
 
+2026-12-06 update: after migration `20261218090000`, use `tushare:sw2021:2021` for a Tushare Shenwan decision. The key in the historical example above now gates the Gildata pages.
+
 `marks:tushare-daily_basic` and `official:tushare-sw_daily` are reviewed separately and only matter once H is decided.
 
 ## E — A-share facts universe

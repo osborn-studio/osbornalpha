@@ -113,7 +113,7 @@ function unsupportedReportFilters(text,residual) {
 }
 
 function rosterSelection(text,source,config) {
-  if (!source?.text || !['analyst_roster','formal_report','group_report'].includes(source.kind)) return null;
+  if (!source?.text || !['analyst_roster','formal_report'].includes(source.kind)) return null;
   const directory=publicAnalystDirectory(config);
   const entries=source.text.split('\n').slice(1).flatMap(line=>{
     const label=line.replace(/ · 仅 Demo$/u,'');
@@ -177,8 +177,8 @@ export function groundFormalRead(tool,text,config,{ownRole,source,history=[],pro
     if (!labels || !labels.some(label=>typeof label==='string' && label.normalize('NFKC').toLowerCase()===normalized)) return unclear;
   }
   if (selected) return scoped(selected);
-  // A follow-up to an authorized group report may retain that exact scope.
-  if (tool.scope==='context' && ['formal_report','group_report'].includes(source?.kind) && source.analyst_key===null &&
+  // A follow-up to an authorized whole-group formal report may retain that exact scope.
+  if (tool.scope==='context' && source?.kind==='formal_report' && source.analyst_key===null &&
       !/[他她]|那(?:一)?位|这(?:一)?位|哪(?:一)?位/u.test(text)) {
     return {...scoped(null),everyone:true};
   }

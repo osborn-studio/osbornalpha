@@ -3,7 +3,7 @@ import {orderSicRows} from "./row-model";
 import {describe,expect,it} from 'vitest';
 import {rowVisible,swLicencePending} from './row-model';
 
-const schemes=(swPublic:boolean)=>[{scheme:'sw2021' as const,version:'2021' as const,datasetKey:'scheme:sw2021:2021' as never,public:swPublic},{scheme:'sic' as const,version:'sec' as never,datasetKey:'scheme:sic:sec' as never,public:true}];
+const schemes=(swPublic:boolean)=>[{scheme:'sw2021' as const,version:'2021' as const,datasetKey:'tushare:sw2021:2021' as never,public:swPublic},{scheme:'sic' as const,version:'sec' as never,datasetKey:'scheme:sic:sec' as never,public:true}];
 describe('IndustryRow model',()=>{
  it('licence pending: A-share with a non-public SW scheme only',()=>{
   expect(swLicencePending('600519.SH',{schemes:schemes(false)})).toBe(true);

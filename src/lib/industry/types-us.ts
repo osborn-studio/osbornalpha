@@ -2,6 +2,8 @@
 import {IndustryDbError as PinnedIndustryDbError} from './types';
 import type {FactsBatchReader} from '../facts/read-batch';
 import type * as Pinned from './types';
+import type {DatasetKey} from './licenses';
+export type {DatasetKey} from './licenses';
 export * from './types';
 
 export type AggMetricAny=Pinned.AggMetric|'net_margin';
@@ -21,7 +23,9 @@ export type ManifestCell=Omit<Pinned.ManifestCell,'metric'>&{metric:AggMetricAny
 export type ManifestRole=Omit<Pinned.ManifestRole,'metric'|'reason'>&{metric:AggMetricAny;reason?:RoleReasonAny};
 export type AggregateManifest=Omit<Pinned.AggregateManifest,'roles'|'cells'>&{roles:ManifestRole[];cells:ManifestCell[]};
 export type ManifestStore=Omit<Pinned.ManifestStore,'get'>&{get(hash:string):Promise<AggregateManifest>};
-export type IndustryDb=Omit<Pinned.IndustryDb,'createMetricRun'|'stageMetricRows'|'activeMetricRun'|'metricRun'|'metricRowsOfRun'>&{
+export type IndustryDb=Omit<Pinned.IndustryDb,'setDatasetLicense'|'isDatasetPublic'|'createMetricRun'|'stageMetricRows'|'activeMetricRun'|'metricRun'|'metricRowsOfRun'>&{
+ setDatasetLicense(key:DatasetKey,status:Pinned.LicenseStatus,by:string,note:string|null):Promise<void>;
+ isDatasetPublic(key:DatasetKey):Promise<boolean>;
  createMetricRun(row:NewMetricRun):Promise<{runId:string;generation:number}>;
  stageMetricRows(run:string,rows:StagedMetricCell[]):Promise<number>;
  activeMetricRun(scheme:Pinned.Scheme,version:Pinned.SchemeVersion,level:number):Promise<MetricRunRow|null>;

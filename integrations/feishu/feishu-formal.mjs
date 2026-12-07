@@ -36,13 +36,16 @@ export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,e
   const queryFormal=reportConfig?.chatId===config.chatId ? createFormalReader(env) : undefined;
   // Site links in every reply open as the simulation account once FEISHU_SHARED_LOGIN_URL is set.
   const send = withSiteLinks(makeReportSender(sendMessage,reportConfig),createSiteLinks(env));
+  // The group's report is the Excel/多维表格 workbook, posted by the group's custom bot. 「@助手 导出报表」
+  // and 「@助手 生成报告」 start it before any model reply; other wordings the workflow reads as a group
+  // report request it through requestWorkbook.
+  const xlsx = env.FEISHU_XLSX_REPORT_ENABLED === 'true' ? createXlsxReporter({directory,env}) : null;
+  const requestWorkbook = xlsx ? event => xlsx.request(event,readFeishuBindings(directory)) : undefined;
   const workflow = openFeishuRuntime(directory,{assistantEnv:env,wake,navigation:createFeishuNavigation(env),sendMessage:send,
     queryFormal,syncFormal,extractWithModel:extractor,respondToChat:chat,
-    ...(searchSecurity && {searchSecurity})});
+    ...(searchSecurity && {searchSecurity}),...(requestWorkbook && {requestWorkbook})});
   const stopWarmth = startFeishuModelWarmth(env);
   const close = () => { stopWarmth(); return workflow.close(); };
-  // 「@助手 导出报表」 starts the Excel report (posted by the group's custom bot) instead of a model reply.
-  const xlsx = env.FEISHU_XLSX_REPORT_ENABLED === 'true' ? createXlsxReporter({directory,env}) : null;
   const receive = event => xlsx?.handle(event,readFeishuBindings(directory)) ? {accepted:true} : workflow.receive(event);
   if (wake) return {...workflow,receive,close,drainBackground:workflow.tickRecaps};
   if (env.OSBORN_FEISHU_LOCAL_ASSISTANT === 'true') {

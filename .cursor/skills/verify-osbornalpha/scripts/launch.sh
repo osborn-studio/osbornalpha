@@ -48,13 +48,15 @@ fi
 # TOPICS_ENABLED / TOPICS_E2E_FIXTURES are pinned empty so a dotenv cannot switch topics on or
 # into the synthetic Playwright fixture mode (which needs only "no Supabase", i.e. guest mode):
 # topics stay off, so /intel/topics 404s and research-chain step 05 / hub card 05 are "not served".
-# FEISHU_SIMULATION_INGEST_ENABLED is pinned empty so the Feishu simulation import (#317) stays off:
-# POST /api/integrations/feishu/simulation answers 404 not_found and the middleware never skips the gate for it.
+# FEISHU_SIMULATION_INGEST_ENABLED is pinned empty so the Feishu simulation import (#317) and the later
+# Excel/Bitable report machine routes (#345/#348: export, report upload, shared-login revoke, score refresh)
+# stay off and answer 404 not_found; the middleware never skips the gate for them.
+# FEISHU_SHARED_LOGIN_TOKEN is pinned empty so /auth/go/[token] (#345) answers 404 before touching auth.
 # INDUSTRY_CN_VENDOR_ENABLED / GILDATA_API_KEY are pinned empty so the admin-only Gildata industry ingestion (#324)
 # stays off and never calls the vendor, and CRON_SECRET is pinned empty so no cron route can be triggered from this
 # instance: GET /api/cron/industry-vendor-sync answers 503 cron_unavailable whatever a dotenv says.
 ENV_ARGS=("NEXT_PUBLIC_SUPABASE_URL=$SB_URL" "NEXT_PUBLIC_SUPABASE_ANON_KEY=$SB_ANON_KEY"
-  SUPABASE_SERVICE_ROLE_KEY= MACRO_JUDGMENTS_ENABLED= MACRO_STRATEGY_ENABLED= TOPICS_ENABLED= TOPICS_E2E_FIXTURES= FEISHU_SIMULATION_INGEST_ENABLED= INDUSTRY_CN_VENDOR_ENABLED= GILDATA_API_KEY= CRON_SECRET= NEXT_TELEMETRY_DISABLED=1)
+  SUPABASE_SERVICE_ROLE_KEY= MACRO_JUDGMENTS_ENABLED= MACRO_STRATEGY_ENABLED= TOPICS_ENABLED= TOPICS_E2E_FIXTURES= FEISHU_SIMULATION_INGEST_ENABLED= FEISHU_SHARED_LOGIN_TOKEN= INDUSTRY_CN_VENDOR_ENABLED= GILDATA_API_KEY= CRON_SECRET= NEXT_TELEMETRY_DISABLED=1)
 
 cd "$REPO_ROOT"
 setsid env "${ENV_ARGS[@]}" npx next dev -p "$OSB_PORT" > "$OSB_RUN_DIR/next.log" 2>&1 < /dev/null &

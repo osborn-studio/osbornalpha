@@ -275,7 +275,7 @@ function klineSignal(timeoutMs: number, externalSignal?: AbortSignal): AbortSign
   return externalSignal ? AbortSignal.any([deadline, externalSignal]) : deadline;
 }
 
-async function tencentKlineRequest(url: string, signal: AbortSignal): Promise<Response> {
+export async function tencentKlineRequest(url: string, signal: AbortSignal): Promise<Response> {
   const response = await fetch(url, {
     headers: {
       Referer: 'https://gu.qq.com/',
@@ -324,11 +324,10 @@ export async function fetchTencentKline(
   return fetchTencentHistory(target, limit, klineSignal(timeoutMs, externalSignal));
 }
 
-/** Resolve Tencent's exchange suffix first. An unqualified US ticker has no usable daily history. */
-export async function fetchTencentUsKline(ticker: string, limit: number, externalSignal?: AbortSignal, timeoutMs = 6000) {
+/** Resolve the exchange-qualified symbol required by Tencent's US chart endpoints. */
+export async function resolveTencentUsSymbol(ticker: string, signal: AbortSignal): Promise<string | null> {
   const code = ticker.trim().toUpperCase().replace(/[-/]/g, '.');
   if (code.length > 10 || !/^[A-Z][A-Z0-9]*(?:\.[A-Z0-9]+)?$/.test(code)) return null;
-  const signal = klineSignal(timeoutMs, externalSignal);
   const response = await tencentKlineRequest(`https://qt.gtimg.cn/q=us${code}`, signal);
   const raw = iconv.decode(Buffer.from(await response.arrayBuffer()), 'gbk');
   const quote = raw.trim().match(/^v_us([A-Z0-9.]+)="([^"]*)";?$/);
@@ -336,7 +335,14 @@ export async function fetchTencentUsKline(ticker: string, limit: number, externa
   const listing = quote[2].split('~')[2];
   const suffix = listing?.match(/\.(OQ|N|AM)$/);
   if (!suffix || listing.slice(0, suffix.index) !== code) return null;
+  return `us${listing}`;
+}
+
+export async function fetchTencentUsKline(ticker: string, limit: number, externalSignal?: AbortSignal, timeoutMs = 6000) {
+  const signal = klineSignal(timeoutMs, externalSignal);
+  const symbol = await resolveTencentUsSymbol(ticker, signal);
+  if (!symbol) return null;
   return fetchTencentHistory({
-    symbol: `us${listing}`, adjustment: 'none', mode: 'bfq', dataKey: 'day', volumeMultiplier: 1,
+    symbol, adjustment: 'none', mode: 'bfq', dataKey: 'day', volumeMultiplier: 1,
   }, limit, signal);
 }

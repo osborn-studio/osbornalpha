@@ -6,7 +6,7 @@ import {seriesById} from '@/lib/macro/series-registry';
 import {datasetOf} from '@/lib/macro/freshness';
 import {supabaseIndustryDb} from '@/lib/industry/db';
 import {publicCell,runHeader} from '@/lib/industry/read';
-import {schemeDatasetKey} from '@/lib/industry/licenses';
+import {schemeReadKey} from '@/lib/industry/licenses';
 import type {AggMetric,SchemeVersion} from '@/lib/industry/types';
 import {factRowFromTable,filingFromTable,supabaseFactsDb} from '@/lib/facts/db';
 import type {FactRow} from '@/lib/facts/types';
@@ -55,7 +55,7 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
      row:row?{status:row.status,missing_reason:row.missingReason,value_text:row.value,unit:row.unit,duration:row.duration,n_members:row.nMembers,n_with_data:row.nWithData}:null,
      label:{zh:node?.name_zh??key.code,en:node?.name_en??node?.name_zh??key.code}};
    },
-   datasetPublic:(scheme,version)=>industry.isDatasetPublic(schemeDatasetKey(scheme,version as SchemeVersion)),
+   datasetPublic:(scheme,version)=>industry.isDatasetPublic(schemeReadKey(scheme,version as SchemeVersion)),
    async activeCell(scheme,version,level,key){
     const run=await industry.activeMetricRun(scheme,version as SchemeVersion,level);if(!run?.activated_at)return null;
     const row=(await metricRows(run.run_id,key)).find(r=>r.period_start===key.period_start);

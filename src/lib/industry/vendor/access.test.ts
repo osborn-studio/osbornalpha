@@ -22,3 +22,9 @@ it.each([
  expect(isAdmin).toHaveBeenCalledTimes(Number(!allPublic&&valid(first)&&valid(second)));
  if(valid(first)&&valid(second))expect(licenceStatus.mock.invocationCallOrder[1]).toBeLessThan((allPublic?isSignedIn:isAdmin).mock.invocationCallOrder[0]);
 });
+
+it.each(['internal','public'])('serves signed-in users independently of the %s Tushare licence',async status=>{
+ const licenceStatus=vi.fn(async(key:string)=>key==='tushare:sw2021:2021'?status:'public');
+ expect(await vendorAccess({licenceStatus,isSignedIn:async()=>true,isAdmin:async()=>false})).toBe('public');
+ expect(licenceStatus.mock.calls.flat()).toEqual(['scheme:sw2021:2021','vendor:gildata:industry-financials']);
+});

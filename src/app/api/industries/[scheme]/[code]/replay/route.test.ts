@@ -23,7 +23,7 @@ describe('GET /api/industries/[scheme]/[code]/replay',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();replayLimiter.reset();
   mocks.get.mockResolvedValue(manifestOf());mocks.recompute.mockResolvedValue(manifestOf());mocks.official.mockResolvedValue('24.6');
-  setPublic(['scheme:sw2021:2021']);
+  setPublic(['tushare:sw2021:2021']);
  });
  it('original: filtered manifest, replayed cell, reproduced=true, max-age=3600',async()=>{
   const res=await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2025-12-31`);
@@ -45,7 +45,7 @@ describe('GET /api/industries/[scheme]/[code]/replay',()=>{
  it('authorization order: 403 unlicensed, 404 unknown_run, 404 unknown_cell (missing / absent), manifest untouched',async()=>{
   setPublic([]);
   expect((await (await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2025-12-31`)).json()).error.code).toBe('unlicensed');
-  setPublic(['scheme:sw2021:2021']);
+  setPublic(['tushare:sw2021:2021']);
   const unknownRun=await get(`runId=00000000-0000-4000-8000-000000000000&metric=gross_margin&periodEnd=2025-12-31`);
   expect(unknownRun.status).toBe(404);expect((await unknownRun.json()).error.code).toBe('unknown_run');
   expect((await (await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2024-12-31`)).json()).error.code).toBe('unknown_cell');
@@ -58,7 +58,7 @@ describe('GET /api/industries/[scheme]/[code]/replay',()=>{
   expect(internal).toMatchObject({kind:'valuation',replay:'deferred_i3',cell:{value:'24.8'}});
   expect(internal).not.toHaveProperty('officialValue');
   expect(mocks.official).not.toHaveBeenCalled();
-  setPublic(['scheme:sw2021:2021','official:tushare-sw_daily']);
+  setPublic(['tushare:sw2021:2021','official:tushare-sw_daily']);
   expect(await (await get(`runId=${VAL_RUN}&metric=pe_ttm&tradeDate=2026-10-30`)).json()).toMatchObject({officialValue:'24.6'});
  });
  it('parameters: runId uuid, exactly one of periodEnd/tradeDate, metric required, valuation original only',async()=>{

@@ -55,7 +55,7 @@ describe('loadView',()=>{
   expect((await loadView('e',down,{...SW,now:new Date(NOW.getTime()+2*3_600_000+1),deps:deps()})).view).toBeNull();
   await loadView('s',async()=>({state:'ok',v:'sw'}),{...SW,now:NOW,deps:deps()});
   await loadView('c',async()=>({state:'ok',v:'sic'}),{scheme:'sic',now:NOW,deps:deps()});
-  forgetViews('scheme:sw2021:2021');
+  forgetViews('tushare:sw2021:2021');
   expect((await loadView('s',down,{...SW,now:NOW,deps:deps()})).view).toBeNull();
   expect((await loadView('c',down,{scheme:'sic',now:NOW,deps:deps()})).view).toEqual({state:'ok',v:'sic'});
   spy.mockRestore();

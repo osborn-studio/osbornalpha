@@ -7,7 +7,7 @@
 // dataset's licence is re-checked as public right now; a failed or negative check fails closed and
 // forgets the whole dataset (spec §4.8: a revoked licence never keeps serving old numbers).
 import {isAdminViewer} from './admin-viewer';
-import {schemeDatasetKey} from './licenses';
+import {schemeReadKey} from './licenses';
 import {adminReadDeps,publicReadDeps} from './public-deps';
 import {defaultMetric,durationsForScheme,metricsForScheme,SCHEME_VERSION,utcDate} from './read';
 import type {ConstituentsQuery,DetailQuery,ListQuery,ReadDeps,Window} from './read';
@@ -23,7 +23,7 @@ const DEFAULT_DEPS:PageDeps={publicDeps:publicReadDeps,adminDeps:adminReadDeps,i
 
 export async function loadView<T extends {state:string}>(key:string,build:(deps:ReadDeps)=>Promise<T>,opts:{scheme:Scheme;now?:Date;deps?:PageDeps}):Promise<PageLoad<T>>{
  const now=opts.now??new Date();const d=opts.deps??DEFAULT_DEPS;
- const datasetKey=schemeDatasetKey(opts.scheme,SCHEME_VERSION[opts.scheme]);
+ const datasetKey=schemeReadKey(opts.scheme,SCHEME_VERSION[opts.scheme]);
  const closed:PageLoad<T>={view:null,error:'read_failed',staleAt:null,preview:false};
  try{
   const view=await build(d.publicDeps(now));

@@ -10,8 +10,7 @@ import {revalidateTag} from 'next/cache';
 import {NextResponse} from 'next/server';
 import {AdminForbidden,AdminUnauthenticated,requireAdminUser} from '@/lib/admin/auth';
 import {supabaseIndustryDb} from '@/lib/industry/db';
-import {DATASET_KEYS,isLicensedStatus} from '@/lib/industry/licenses';
-import type {DatasetKey} from '@/lib/industry/types';
+import {isDatasetKey,isLicensedStatus} from '@/lib/industry/licenses';
 import {getAdminSupabase} from '@/lib/supabase/admin';
 import {forgetViews} from '@/lib/industry/stale-views';
 
@@ -27,10 +26,10 @@ export async function POST(request:Request){
   if(origin!==null&&origin!==new URL(request.url).origin)return NextResponse.json({error:'forbidden_origin'},{status:403,headers:NO_STORE});
   const body:unknown=await request.json().catch(()=>null);
   const b=(body??{}) as {dataset_key?:unknown;status?:unknown;note?:unknown};
-  if(typeof b.dataset_key!=='string'||!(DATASET_KEYS as readonly string[]).includes(b.dataset_key))return NextResponse.json({error:'invalid_dataset_key'},{status:400,headers:NO_STORE});
+  if(!isDatasetKey(b.dataset_key))return NextResponse.json({error:'invalid_dataset_key'},{status:400,headers:NO_STORE});
   if(typeof b.status!=='string'||!isLicensedStatus(b.status))return NextResponse.json({error:'invalid_status'},{status:400,headers:NO_STORE});
   if(b.note!==undefined&&b.note!==null&&(typeof b.note!=='string'||b.note.length>MAX_NOTE))return NextResponse.json({error:'invalid_note'},{status:400,headers:NO_STORE});
-  const key=b.dataset_key as DatasetKey,status=b.status,note=typeof b.note==='string'?b.note:null;
+  const key=b.dataset_key,status=b.status,note=typeof b.note==='string'?b.note:null;
   const admin=getAdminSupabase();
   await supabaseIndustryDb(admin).setDatasetLicense(key,status,user.id,note);
   revalidateTag('industries');
