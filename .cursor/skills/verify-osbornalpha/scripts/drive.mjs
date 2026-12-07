@@ -178,9 +178,11 @@ const journeys = {
         } catch {}
       }
       if (u.pathname === `/api/kline/${T}`) {
-        let bars = null, error = null;
-        try { const b = await r.json(); bars = b.bars?.length ?? null; error = b.error ?? null; } catch {}
-        klines.push({ range: u.searchParams.get('range'), status: r.status(), bars, ...(error ? { error } : {}) });
+        let bars = null, error = null, meta = null;
+        try { const b = await r.json(); bars = b.bars?.length ?? null; error = b.error ?? null; meta = b.meta ?? null; } catch {}
+        // source / fallbackUsed / cacheStatus say which provider drew the bars (#355: HK 1D/5D fall back to Tencent's minute tape).
+        const via = meta ? { source: meta.source ?? null, fallbackUsed: meta.fallbackUsed ?? null, cacheStatus: meta.cacheStatus ?? null } : {};
+        klines.push({ range: u.searchParams.get('range'), status: r.status(), bars, ...via, ...(error ? { error } : {}) });
       }
     });
     const target = `${BASE}/portfolio?s=${T}`;
@@ -193,13 +195,13 @@ const journeys = {
       await chart.locator('canvas').first().waitFor({ timeout: 30_000 }).catch(() => {});
       const drawn = await chart.locator('canvas').first().isVisible().catch(() => false);
       // The canvas exists only when the default 1D series has bars (KlineChart.tsx). If it is missing, wait (bounded) for
-      // the 1D response and say why: 503 provider_unavailable = HK minute bars have one source (Eastmoney push2his, no
-      // fallback without DATAGATEWAY_* intraday config) and it was unreachable. Still a FAIL, never skipped.
+      // the 1D response and say why: 503 provider_unavailable = every HK 1D minute provider failed (without DATAGATEWAY_*
+      // intraday config: Eastmoney push2his, then Tencent's minute tape since #355). Still a FAIL, never skipped.
       for (let i = 0; !drawn && i < 15 && !klines.some((k) => k.range === '1d'); i++) await page.waitForTimeout(1000);
       const d1 = klines.find((k) => k.range === '1d');
       const upstream = !drawn && d1?.status === 503 && d1?.error === 'provider_unavailable';
-      check('chart canvas drawn', drawn, drawn ? '' : upstream
-        ? 'upstream unavailable: /api/kline/00700.HK?range=1d → 503 provider_unavailable (Eastmoney push2his is the only HK 1D source; not a pass)'
+      check('chart canvas drawn', drawn, drawn ? (d1 ? `1D via ${d1.source ?? '?'} fallbackUsed=${d1.fallbackUsed} cache=${d1.cacheStatus ?? '?'}` : '') : upstream
+        ? 'upstream unavailable: /api/kline/00700.HK?range=1d → 503 provider_unavailable (Eastmoney push2his and the Tencent minute-tape fallback both failed; not a pass)'
         : `no canvas; 1D response ${JSON.stringify(d1 ?? 'never seen')}`, { upstream });
       const focus = page.locator('main').getByText(/Tencent|腾讯/).filter({ visible: true });
       check('live Tencent quote received with a positive price', liveQuote !== null);
@@ -342,6 +344,9 @@ const journeys = {
         ['/portfolio?s=00700.HK&s=NVDA', '/portfolio'],
         ['/intel/industries?metric=roe&scheme=sw2021&token=x', '/intel/industries?scheme=sw2021&metric=roe'],
         ['/en/intel/industries?view=table&level=9', '/intel/industries?view=table'],
+        // #353 Shenwan levels 2/3: `level=3` survives; the new list selectors `sector` / `page` / `basis` are not allowlisted and are dropped.
+        ['/intel/industries?scheme=sw2021&level=3&sector=801080.SI&page=2&basis=quarter', '/intel/industries?scheme=sw2021&level=3'],
+        ['/intel/industries/sw2021/801081.SI?metric=roe_avg', '/intel/industries/sw2021/801081.SI'],
         // Research hub and topics pages (#278/#273/#275) are protected (app) pages like the rest.
         ['/intel', '/intel'], ['/intel/topics', '/intel/topics'], ['/intel/topics/ai-capex?asOf=x', '/intel/topics/ai-capex'],
         // Analyst report board (#341) is a protected (app) page.
@@ -364,6 +369,17 @@ const journeys = {
       await page.goto(BASE + '/intel/industries?scheme=sw2021', { waitUntil: 'networkidle' });
       check('guest /intel/industries?scheme=sw2021 shows the licence-pending notice', await page.getByText('中国行业数据授权待确认').first().isVisible(), page.url());
       await shot(page, 'auth-industries-sw2021-guest');
+      // Shenwan levels 2 and 3 (#353): the level list (`level=2|3`), a level-2 / level-3 detail and a level-2 constituents
+      // page share the same withheld state — the notice, and neither the industry name nor numbers (withheld is identical for every code).
+      for (const [path, name, tag] of [['/intel/industries?scheme=sw2021&level=2', null, 'l2-list'], ['/intel/industries?scheme=sw2021&level=3', null, 'l3-list'],
+        ['/intel/industries/sw2021/801081.SI', '半导体', 'l2-detail'], ['/intel/industries/sw2021/850812.SI', '分立器件', 'l3-detail'],
+        ['/intel/industries/sw2021/801081.SI/constituents', '半导体', 'l2-constituents']]) {
+        const resp = await page.goto(BASE + path, { waitUntil: 'networkidle' });
+        const notice = await page.getByText('中国行业数据授权待确认').first().isVisible();
+        const leaked = name ? await page.getByText(name, { exact: true }).count() : 0;
+        check(`guest ${path} (#353) shows the licence-pending notice${name ? `, not the name ${name}` : ''}`, resp?.status() === 200 && notice && leaked === 0, `${resp?.status()} notice=${notice} nameHits=${leaked} ${page.url()}`);
+        await shot(page, `auth-industries-sw2021-${tag}-guest`);
+      }
       // Guest (gate off): /analyst/report (#341) renders, its API answers 401, and the page asks to sign in with a link back.
       // Not networkidle: the dev server keeps a connection open on this client page; wait for the alert instead.
       await page.goto(BASE + '/analyst/report', { waitUntil: 'domcontentloaded', timeout: 120_000 });
