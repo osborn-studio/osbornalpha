@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   decorateCachedResolution,
   klineProviderRoute,
+  providerDefinitions,
   resolveScoringKline,
   KlineReliabilityEngine,
   KlineResolutionError,
@@ -495,6 +496,66 @@ describe('scoring provider failover', () => {
   });
 });
 
+describe('Tencent minute chart failover', () => {
+  beforeEach(() => {
+    vi.stubEnv('DATAGATEWAY_INTRADAY_KLINE_ENABLED', undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['00700.HK', '1d', 'minute/query', 'hk00700'],
+    ['00700.HK', '5d', 'day/query', 'hk00700'],
+    ['AAPL', '1d', 'UsMinute/query', 'usAAPL.OQ'],
+  ] as const)('serves %s %s from Tencent when Eastmoney drops connections', async (ticker, range, endpoint, symbol) => {
+    const us = ticker === 'AAPL';
+    const session = {
+      date: '20260814',
+      data: us ? ['0930 10 100', '0931 11 130'] : ['0930 10 100 1000.000', '0931 11 130 1330.000'],
+    };
+    const fetch = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname === 'push2his.eastmoney.com') throw new TypeError('fetch failed');
+      if (input === 'https://qt.gtimg.cn/q=usAAPL') return new Response('v_usAAPL="200~Apple~AAPL.OQ";');
+      if (url.hostname !== 'web.ifzq.gtimg.cn' || url.pathname !== `/appstock/app/${endpoint}`
+        || url.searchParams.get('code') !== symbol) throw new Error(`Unexpected URL ${input}`);
+      const data = range === '5d' ? [
+        session,
+        { date: '20260813', data: ['0930 9 40 360.000', '1205 9 40 360.000'] },
+      ] : session;
+      return Response.json({ code: 0, data: { [symbol]: { data } } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const engine = new KlineReliabilityEngine({ now: () => NOW, sleep: async () => {} });
+
+    const result = await engine.resolve({ ticker, range });
+    expect(fetch.mock.calls[0][0]).toContain('push2his.eastmoney.com');
+    expect(result).toMatchObject({ source: 'tencent', adjustment: 'intraday', fallbackUsed: true });
+    expect(result.warnings).toContain('fallback_used');
+    if (range === '5d') {
+      expect(result.bars.map((bar) => bar.time)).toEqual(['2026-08-13 09:30', '2026-08-14 09:30']);
+      expect(result.bars.at(-1)).toMatchObject({ open: 10, high: 11, low: 10, close: 11, volume: 130 });
+    } else {
+      expect(result.bars.map((bar) => bar.time)).toEqual(['2026-08-14 09:30', '2026-08-14 09:31']);
+      expect(result.bars[1].volume).toBe(30);
+    }
+  });
+
+  it('still reports provider_unavailable on US 5D without calling Tencent', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      expect(url).toContain('push2his.eastmoney.com');
+      throw new TypeError('fetch failed');
+    });
+    vi.stubGlobal('fetch', fetch);
+    await expect(new KlineReliabilityEngine({ now: () => NOW }).resolve({ ticker: 'AAPL', range: '5d' }))
+      .rejects.toMatchObject({ code: 'provider_unavailable', status: 503 });
+    expect(fetch.mock.calls.map(([url]) => new URL(url).hostname)).toEqual(Array(3).fill('push2his.eastmoney.com'));
+  });
+});
+
 describe('provider route matrix', () => {
   const originalBaseUrl = process.env.DATAGATEWAY_BASE_URL;
   const originalApiKey = process.env.DATAGATEWAY_API_KEY;
@@ -523,10 +584,11 @@ describe('provider route matrix', () => {
     ['600519.SH', '1y', 'hfq', ['eastmoney']],
     ['00700.HK', '1y', 'hfq', ['eastmoney']],
     ['NVDA', '1y', 'hfq', ['eastmoney', 'sina']],
-    ['00700.HK', '1d', undefined, ['eastmoney']],
-    ['00700.HK', '5d', undefined, ['eastmoney']],
+    ['00700.HK', '1d', undefined, ['eastmoney', 'tencent']],
+    ['00700.HK', '5d', undefined, ['eastmoney', 'tencent']],
     ['00700.HK', '1y', undefined, ['eastmoney', 'tencent']],
-    ['NVDA', '1d', undefined, ['eastmoney']],
+    ['NVDA', '1d', undefined, ['eastmoney', 'tencent']],
+    ['NVDA', '5d', undefined, ['eastmoney']],
     ['NVDA', '6m', undefined, ['eastmoney', 'sina']],
     ['NVDA', '5y', undefined, ['eastmoney', 'sina']],
     ['NVDA', 'all', undefined, ['eastmoney', 'sina']],
@@ -542,6 +604,7 @@ describe('provider route matrix', () => {
     ['005930.KS', '5y', undefined, []],
   ] as const)('routes %s %s only to verified historical providers', (ticker, range, adjustment, expected) => {
     expect(klineProviderRoute(ticker, range, adjustment)).toEqual(expected);
+    expect(providerDefinitions({ ticker, range, adjustment }).map(({ name }) => name)).toEqual(expected);
   });
 
   it('prefers complete OHLCV feeds and keeps Datagateway as a daily fallback', () => {
@@ -559,6 +622,16 @@ describe('provider route matrix', () => {
       expect(klineProviderRoute('7203.T', '1d')).toEqual([]);
       expect(klineProviderRoute('600519.SH', '1d')).toEqual(['datagateway', 'eastmoney', 'sina']);
       expect(klineProviderRoute('600519.SH', '5d')).toEqual(['datagateway', 'eastmoney', 'sina']);
+      for (const [ticker, range, fallback] of [
+        ['00700.HK', '1d', ['tencent']],
+        ['00700.HK', '5d', ['tencent']],
+        ['AAPL', '1d', ['tencent']],
+        ['AAPL', '5d', []],
+      ] as const) {
+        const expected = ['datagateway', 'eastmoney', ...fallback];
+        expect(klineProviderRoute(ticker, range)).toEqual(expected);
+        expect(providerDefinitions({ ticker, range }).map(({ name }) => name)).toEqual(expected);
+      }
     } finally {
       if (base === undefined) delete process.env.DATAGATEWAY_BASE_URL;
       else process.env.DATAGATEWAY_BASE_URL = base;
