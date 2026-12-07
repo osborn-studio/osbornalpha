@@ -3,10 +3,10 @@ import {dateParam,intParam,QueryError,readParams} from '../../facts/public-route
 import type {VendorRawStore} from '../../vendor/raw-store';
 import {FINANCIAL_METRICS,replayFinancialCell} from '../../vendor/gildata/parse-financials';
 import type {VendorIndustryDb} from './db';
-import {byIndexCode} from './sw2021-gildata-codes';
+import {byIndexCode} from './sw2021-tree';
 import {VENDOR_DATASET_KEYS,type Run,type Retrieval} from './types';
 export class VendorNotFound extends Error{constructor(){super('not_found');}}
-const views={grid:['metric','period_end'],replay:['code','metric','duration','period_end'],runs:[],classifications:[],memberships:['code'],observations:['code','metric','from','to'],retrievals:['limit']} as const;
+const views={grid:['level','metric','period_end'],replay:['code','metric','duration','period_end'],runs:['level'],classifications:['level'],memberships:['code'],observations:['code','metric','from','to'],retrievals:['limit']} as const;
 
 function header({run_id,kind,generation,activated_at,parser_version,mapping_version,content_hash,dataset_key}:Run){
  return {run_id,kind,generation,activated_at,parser_version,mapping_version,content_hash,dataset_key,origin:'vendor_reported',history_class:'reconstruction'};
@@ -21,8 +21,11 @@ export async function readVendorAdmin(url:URL,{db,tables,raw}:{db:VendorIndustry
  const view=rawView as keyof typeof views,allowed=['view',...views[view]];
  for(const key of url.searchParams.keys())if(!allowed.includes(key))throw new QueryError(key);
  const params=readParams(url,allowed);
+ const level=intParam(params,'level',1,3);
+ if(params.has('level')&&String(level)!==params.get('level'))throw new QueryError('level');
+ const selectedLevel=level as 1|2|3;
  if(view==='runs'){
-  const runs=await db.listRuns(undefined,50);
+  const runs=await db.listRuns(undefined,50,selectedLevel);
   const licenses=(await Promise.all(['scheme:sw2021:2021',...VENDOR_DATASET_KEYS].map(dataset_key=>tables.select('industry_dataset_licenses',{dataset_key})))).flat();
   return {run:null,rows:runs.map(r=>({...r,...header(r)})),licenses};
  }
@@ -42,7 +45,7 @@ export async function readVendorAdmin(url:URL,{db,tables,raw}:{db:VendorIndustry
  if(view==='replay'&&!['INSTANT','YTD','TTM'].includes(duration??''))throw new QueryError('duration');
  const from=dateParam(params,'from'),to=dateParam(params,'to');
  if(from&&to&&from>to)throw new QueryError('to');
- const run=await db.activeRun(view==='memberships'?'memberships':'financials');
+ const run=await db.activeRun(view==='memberships'?'memberships':'financials',byIndexCode(code)?.level??selectedLevel);
  if(view==='replay'){
   if(!run)throw new VendorNotFound();
   const rows=await db.observationsOfRun(run.run_id,{code,metric,from:period,to:period});

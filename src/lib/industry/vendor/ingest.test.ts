@@ -16,7 +16,7 @@ it('plans without fetching, previews the full grid without writes',async()=>{
  const d=setup();
  const writes=[vi.spyOn(d.raw,'put'),vi.spyOn(d.db,'recordRetrieval'),vi.spyOn(d.db,'createRun'),
  vi.spyOn(d.tables,'insert'),vi.spyOn(d.tables,'select'),vi.spyOn(d.tables,'update'),vi.spyOn(d.tables,'upsert')];
- expect((await runGildataFinancials(d,{...opts,mode:'plan'})).counts).toEqual({industries:2,planned_calls:2});
+ expect((await runGildataFinancials(d,{...opts,mode:'plan'})).counts).toEqual({level:1,industries:2,planned_calls:2,page_calls:60,runs_needed:1});
  expect(d.source.callsMade()).toBe(0);
  const preview=await runGildataFinancials(d,{...opts,mode:'dry-run'});
  expect(preview).toMatchObject({status:'dry_run',counts:{calls:2,industries_ok:2,periods:16,would_change:1}});
@@ -86,4 +86,11 @@ it('preserves the active generation after mixed outcomes and quarantines only ev
  expect(await d.db.activeRun('financials')).toEqual(previous);
  expect(Object.keys(d.tables.rows('dq_quarantine')[0].payload as object).sort()).toEqual(['index_code','outcome','reason','retrieval_id','sha256']);
  expect(await d.db.listRuns('financials')).toHaveLength(1);
+});
+
+it('preserves both original level-1 fixture hashes',async()=>{
+ const d=setup();
+ await runGildataFinancials(d,opts);await runGildataMemberships(d,opts);
+ expect((await d.db.activeRun('financials',1))?.content_hash).toBe('2fa4e9ed12d33f643d52fbf7c957e09debc508e372d895e09e77aa48734f1746');
+ expect((await d.db.activeRun('memberships',1))?.content_hash).toBe('68b5431d6cd1b79e225fb8db00429a7568f81a92afde180edfe23f836b327c8c');
 });

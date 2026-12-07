@@ -469,9 +469,23 @@
     "ocf_to_revenue": "经营现金净流量 / 营业收入",
     "revenue_yoy": "营收同比"
   },
+  "cnLevels": {
+    "detailScope": "申万 2021 {level}行业 · 上级行业：{parent}",
+    "sector": "一级行业",
+    "all": "全部",
+    "parent": "上级行业",
+    "children": "下级行业",
+    "open": "打开",
+    "absent": "{n} 个行业供应商无返回",
+    "page": "第 {page} / {pages} 页 · {from}–{to} / {total}",
+    "unloaded": "该层级尚未载入",
+    "unloadedNote": "名称和链接来自公开分类。该层级首次财务运行激活后显示成分数。",
+    "emptyTitle": "该层级暂无数据",
+    "empty": "申万 2021 {level}尚无已激活的供应商运行。可切换层级，或在首次完整运行激活后查看。"
+  },
   "cnList": {
-    "scope": "申万一级 · {n} 个行业 · {basis}。",
-    "detailScope": "申万 2021 一级行业。中文名来自分类来源；英文名取自仓库里人工审过的对照表，不做运行时机器翻译。",
+    "scope": "申万{level} · {n} 个行业 · {basis}。",
+    "detailScope": "申万 2021 {level}行业。中文名来自分类来源；英文名取自仓库里人工审过的对照表，不做运行时机器翻译。",
     "membersScope": "成分归属是事实，但历史只从首次观察日起。",
     "preview": "内部预览",
     "withheld": "受限",

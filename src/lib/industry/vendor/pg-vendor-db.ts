@@ -15,6 +15,11 @@ export function pgVendorIndustryDb(pool:Pool){
     and metric=any($2::text[]) and period_end=any($3::date[]) order by code,period_end,metric,duration`,
     values:[id,metrics,periodEnds],types:typeParsers})).rows;
   },
+  async retrievalsForTemplate({templateId,templateVersion,since}){
+   return (await pool.query({text:`select * from public.vendor_retrievals where query_template_id=$1
+    and query_template_version=$2 and fetched_at >= $3 order by fetched_at desc,retrieval_id`,
+    values:[templateId,templateVersion,since],types:typeParsers})).rows;
+  },
   async retrievalsByIds(ids){
    return (await pool.query({text:'select * from public.vendor_retrievals where retrieval_id=any($1::uuid[])',values:[ids],types:typeParsers})).rows;
   }

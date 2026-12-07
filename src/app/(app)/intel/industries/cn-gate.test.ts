@@ -8,6 +8,7 @@ import {memoryTableClient} from '@/lib/db/memory-table-client';
 import {memoryVendorIndustryDb} from '@/lib/industry/vendor/db';
 import {fixtureDirSource} from '@/lib/industry/vendor/fixtures-dir';
 import {runGildataFinancials,runGildataMemberships} from '@/lib/industry/vendor/ingest';
+import {swUniverse} from '@/lib/industry/vendor/sw2021-tree';
 import {SW2021_L1_GILDATA} from '@/lib/industry/vendor/sw2021-gildata-codes';
 import {memoryVendorRawStore} from '@/lib/vendor/raw-store';
 import List from './page';
@@ -59,8 +60,8 @@ it.each(['non-admin','licence missing','scheme:sw2021:2021','vendor:gildata:indu
  if(failure==='licence throws')vi.spyOn(tables,'select').mockRejectedValue(Error('licence'));
  const touched=vi.fn(()=>{throw Error('withheld vendor read')});
  deps.db=new Proxy(db,{get:touched});
- for(const requestCode of [code,'unknown!']){
-  for(const {html,props} of await renderPages(requestCode)){
+ for(const [requestCode,level] of [[code,'1'],['801081.SI','2'],['850812.SI','3'],['unknown!','3']]){
+  for(const {html,props} of await renderPages(requestCode,{level})){
    expect(html.toLowerCase()).toContain('withheld');
    expect(html).not.toMatch(/data-source-button|<table|animate-pulse/);
    for(const marker of markers)expect(html+props).not.toContain(marker);
@@ -137,5 +138,48 @@ it('renders public empty pages without the preview notice',async()=>{
  vi.spyOn(db,'activeRun').mockResolvedValue(null);
  for(const {html} of await renderPages()){
   expect(html).toContain('data-state="empty"');expect(html).not.toMatch(/data-state="adminPreview"|internal preview/i);
+ }
+});
+
+it.each(['0','02','4','bad'])('uses Level 1 for invalid level %s',async level=>{
+ const tree=await List({searchParams:Promise.resolve({scheme:'sw2021',level,sector:code,page:'2'})});
+ expect(tree.props).toMatchObject({view:{level:1,total:31,page:1,sector:null}});
+});
+
+it.each([['2','801081.SI'],['3','850812.SI']])('keeps Level %s selected on empty pages',async(level,requestCode)=>{
+ const pages=await renderPages(requestCode,{level,page:'99',sector:code,period:'2025-12-31'});
+ for(const {html} of pages){
+  expect(html).toContain('data-state="empty"');
+  expect(html).not.toContain('data-state="error"');
+  const switcher=html.match(/<div role="group"[^>]*aria-label="Level"[^>]*>(.*?)<\/div>/s)?.[1];
+  expect(switcher).toMatch(new RegExp('aria-current="true"[^>]*>Level '+level+'<'));
+  expect(switcher).not.toMatch(/sector=|period=|page=/);
+  for(const n of [1,2,3])expect(switcher).toContain('level='+n);
+ }
+});
+
+it('renders the filtered list in both displays and links each breadcrumb to its industry',async()=>{
+ const child='801081.SI';
+ deps.db=memoryVendorIndustryDb();
+ const ingest={db:deps.db,tables,raw:memoryVendorRawStore(),codeVersion:'gate-test',now:()=>deps.now,
+  source:fixtureDirSource('src/lib/vendor/gildata/fixtures'),universe:swUniverse(2).filter(i=>i.indexCode===child)};
+ for(const job of [runGildataFinancials,runGildataMemberships]){
+  expect((await job(ingest,{level:2,mode:'apply',triggeredBy:'script',fromYear:2024,toYear:2025})).status).toBe('success');
+ }
+ for(const mode of ['heatmap','table']){
+  const [list,detail,members]=await renderPages(child,{level:'2',sector:code,page:'2',view:mode});
+  expect(list.html).toContain('Parent industry</th>');
+  expect(list.html).toContain('133 industries not returned by the vendor');
+  expect(list.html).toContain('Page 1 / 1');
+  const menu=list.html.match(/<details[^>]*><summary[^>]*><span[^>]*>Sector<.*?<\/details>/s)?.[0]??'';
+  expect(menu.match(/<a /g)).toHaveLength(32);
+  expect(menu).not.toContain('page=');
+  for(const page of [detail,members]){
+   const nav=page.html.match(/<nav[^>]*>(.*?)<\/nav>/s)?.[1].replaceAll('<!-- -->','');
+   expect(nav).toContain('/sw2021/'+code);
+   expect(nav).toContain('Electronics · Level 1');
+   expect(nav).toContain('/sw2021/'+child);
+   expect(nav).toContain(' · Level 2');
+  }
  }
 });

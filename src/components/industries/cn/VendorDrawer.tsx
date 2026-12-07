@@ -35,7 +35,7 @@ function Replay({payload,onClose,formId}:{payload:Observation;onClose:()=>void;f
  return <form id={formId} onSubmit={event=>{event.preventDefault();if(available&&!pending)void replay();}} className="space-y-2">
   <div className="flex flex-wrap gap-2">
    <button type="submit" disabled={!available||pending} className={`${action} text-accent disabled:opacity-60`}>{t('replay')}</button>
-   <a href="#vendor-run" onClick={onClose} className={action}>{t('thisRun')}</a>
+   <a href={payload.runHref??'#vendor-run'} onClick={onClose} className={action}>{t('thisRun')}</a>
   </div>
   <p className="text-xs text-text-dim">{t(available?'replayNote':'noReplay')}</p>
   <p role="status" aria-busy={pending} className="font-mono text-xs tabular-nums">{pending?t('checking'):message}</p>

@@ -17,7 +17,7 @@ export async function GET(request:Request){
  if(!codeVersion)return errorResponse('code_version_unavailable','Code version unavailable',503);
  try{
   const deps=productionVendorDeps({codeVersion,mode,env:process.env});
-  const {batchId,status,counts,errors}=await runVendorJob(job,deps,{mode,triggeredBy:'cron',deadlineMs:270000});
+  const {batchId,status,counts,errors}=await runVendorJob(job,deps,{mode,level:1,triggeredBy:'cron',deadlineMs:270000});
   return Response.json({receipt:{batchId,status,counts,errors:errors.map(({code,key})=>({code,key}))}},{headers:{'Cache-Control':'no-store'}});
  }catch{return errorResponse('sync_failed','Vendor sync failed',500);}
 }

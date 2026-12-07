@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Industry research Shenwan levels 2 and 3</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+<link rel="stylesheet" href="/_blob/64aacd73a73d78af6311172313e6f989">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column">
+<main class="wrap">
+<div class="adm" role="note"><span>This artboard draws only what changes against the confirmed level-1 design: the level switch, the sector filter and parent column, paging, the level path and the "Sub-industries" section on the detail page, and the empty state of a level with no run. Everything else (run bar, heatmap encoding, source drawer, states) is Cn-List / Cn-Detail unchanged.</span></div>
+
+<span class="cap">A · List · level switch and sector filter</span>
+<div class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 14px">
+<span class="cap">Vendor run</span><span class="m">[run_id]</span><span class="chip">Generation 1</span><span class="chip">Activated <span class="m">2026-12-08T02:10:00+08:00</span></span><span class="chip"><span class="m">133</span> industries · <span class="m">10</span> fiscal years</span><span class="chip warn"><span class="dot w"></span><span class="m">1</span> industries not returned by the vendor</span><span class="st recon">Reconstructed</span><span class="org"><i></i>Vendor-reported</span>
+<span class="sub" style="flex-basis:100%">Shenwan 2021 · level 2 · 134 industries · annual</span>
+</div>
+<div class="row">
+<label class="field">Level<span class="seg"><a href="#0">Level 1</a><a href="#1" class="on" aria-current="true">Level 2</a><a href="#2">Level 3</a></span></label><label class="field">Sector<span class="seg"><a href="#0" class="on" aria-current="true">All</a><a href="#1">Industry 05</a><a href="#2">Industry 06</a><a href="#3">…</a></span></label><label class="field">Metric<span class="seg"><a href="#0" class="on" aria-current="true">Revenue YoY</a><a href="#1">Parent net profit YoY</a><a href="#2">Gross margin</a><a href="#3">ROE</a></span></label><label class="field">Basis<span class="seg"><a href="#0" class="on" aria-current="true">Annual</a><a href="#1">Quarter-end</a></span></label>
+<span class="tiny" style="flex-basis:100%">Level, sector filter and page are links (query parameters level / sector / page) and can be bookmarked. The filter lists level-1 industries only: level 2 filters by direct parent, level 3 by its level-1 ancestor. 50 industries per page; changing level returns to page 1 and clears the filter.</span>
+</div>
+
+<span class="cap">B · List · level 2 (table equivalent, excerpt)</span>
+<section class="card" aria-labelledby="lv-b">
+<div class="row"><h2 id="lv-b" class="h2">Revenue YoY · Annual</h2><span class="tag fact">Fact</span><span class="org"><i></i>Vendor-reported</span><span class="chip">Derived · <span class="m">yoy/1</span></span></div>
+<div class="tw"><table class="t" style="table-layout:fixed">
+<thead><tr><th style="width:230px">Industry</th><th style="width:150px">Parent industry</th><th style="width:70px" class="r">Members</th><th class="r">FY2022</th><th class="r">FY2023</th><th class="r">FY2024</th><th class="r">FY2025</th></tr></thead>
+<tbody><tr><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa"><span class="m fog">80101x.SI</span> Industry 05-01</a></td><td><a href="Cn-Detail-en.dc.html">Industry 05</a></td><td class="m r"><a href="Cn-Drawer-en.dc.html" class="src">27</a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>no prior period</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc n2">−6.0%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n1">−0.8%</a></td></tr><tr><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa"><span class="m fog">80102x.SI</span> Industry 05-02</a></td><td><a href="Cn-Detail-en.dc.html">Industry 05</a></td><td class="m r"><a href="Cn-Drawer-en.dc.html" class="src">34</a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>no prior period</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n1">−0.8%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p3">+18.9%</a></td></tr><tr><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa"><span class="m fog">80103x.SI</span> Industry 05-03</a></td><td><a href="Cn-Detail-en.dc.html">Industry 05</a></td><td class="m r"><span class="st miss">Missing</span></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>not in this run</small></a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>not in this run</small></a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>not in this run</small></a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>not in this run</small></a></td></tr><tr><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa"><span class="m fog">80104x.SI</span> Industry 05-04</a></td><td><a href="Cn-Detail-en.dc.html">Industry 06</a></td><td class="m r"><a href="Cn-Drawer-en.dc.html" class="src">48</a></td><td><a href="Cn-States.dc.html" class="hc na">Missing<small>no prior period</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc p3">+18.9%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n2">−6.0%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td></tr></tbody></table></div>
+<div class="row"><span class="tiny">Page 1 / 3 · 1–50 of 134</span><span class="sp"></span><span class="btn" aria-disabled="true" style="opacity:.5">Previous</span><a href="#page-2" class="btn">Next</a></div>
+<span class="tiny">One new column, "Parent industry", linking to the parent page. Rows are sorted by industry code, so siblings sit together. When the vendor returned nothing for an industry the row stays and every cell reads "Missing · not in this run"; nothing is filled in or hidden.</span>
+</section>
+
+<span class="cap">C · Detail · level path and title (level-2 industry)</span>
+<div class="ph">
+<div class="col" style="gap:2px">
+<span class="tiny"><a href="Cn-List.dc.html">Industry research</a> / <a href="Cn-List.dc.html">Shenwan 2021</a> / <a href="Cn-Detail.dc.html">Industry 05</a> <span class="fog">· Level 1</span> / Industry 05-02 <span class="fog">· Level 2</span></span>
+<h1 class="h1"><span class="m fog" style="font-size:16px">80102x.SI</span> Industry 05-02</h1>
+<span class="sub">Shenwan 2021 level-2 industry · parent: <a href="Cn-Detail.dc.html">Industry 05</a></span>
+</div>
+<span class="sp"></span><span class="st recon">Reconstructed</span><span class="tag fact">Fact</span>
+<div class="row" style="flex-basis:100%"><a href="Cn-Constituents.dc.html" class="btn">Constituents <span class="m">34</span></a></div>
+</div>
+<span class="tiny">Each step of the path is a link: scheme → level 1 → level 2 → level 3. Parent links come from the public Shenwan 2021 classification, not from the vendor; each run stores the parent code per industry, so it replays with the run.</span>
+
+<span class="cap">D · Detail · sub-industries</span>
+<section class="card" aria-labelledby="lv-d">
+<div class="row"><h2 id="lv-d" class="h2">Sub-industries <span class="en"></span></h2><span class="chip">Level 3 · <span class="m">3</span></span><span class="tag fact">Fact</span><span class="org"><i></i>Vendor-reported</span><span class="sp"></span><a href="Cn-List.dc.html" class="btn">Level 3 · Industry 05 →</a></div>
+<div class="tw"><table class="t"><thead><tr><th style="width:140px">Code</th><th>Industry</th><th class="r" style="width:260px">Members</th><th style="width:90px"></th></tr></thead><tbody><tr><td class="m">85021x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-01</a></td><td class="r"><a href="Cn-Drawer-en.dc.html" class="src">13</a></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr><tr><td class="m">85022x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-02</a></td><td class="r"><a href="Cn-Drawer-en.dc.html" class="src">17</a></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr><tr><td class="m">85023x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-03</a></td><td class="r"><a href="Cn-Drawer-en.dc.html" class="src">21</a></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr></tbody></table></div><span class="tiny">A level-1 page lists its level-2 industries, a level-2 page its level-3 industries; a level-3 page has no such section. Member counts come from the child level's own run; a count opens the source drawer.</span>
+</section>
+<section class="card" aria-labelledby="lv-d2">
+<div class="row"><h2 id="lv-d2" class="h2">Sub-industries</h2><span class="chip">Level 3 · <span class="m">3</span></span><span class="st miss">When the child level has no run</span></div>
+<div class="tw"><table class="t"><thead><tr><th style="width:140px">Code</th><th>Industry</th><th class="r" style="width:260px">Members</th><th style="width:90px"></th></tr></thead><tbody><tr><td class="m">85021x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-01</a></td><td class="r"><span class="st miss">Missing · level not loaded yet</span></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr><tr><td class="m">85022x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-02</a></td><td class="r"><span class="st miss">Missing · level not loaded yet</span></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr><tr><td class="m">85023x.SI</td><td><a href="Cn-Detail-en.dc.html" style="color:#fafafa">Industry 05-02-03</a></td><td class="r"><span class="st miss">Missing · level not loaded yet</span></td><td><a href="Cn-Detail-en.dc.html" class="btn">Open</a></td></tr></tbody></table></div><span class="tiny">Names and links are still listed (public classification); the member count reads "Missing · level not loaded yet". Following a link shows the empty state in E, not an error page.</span>
+</section>
+
+<span class="cap">E · Empty state · no active run for this level</span>
+<div class="row"><label class="field">Level<span class="seg"><a href="#0">Level 1</a><a href="#1">Level 2</a><a href="#2" class="on" aria-current="true">Level 3</a></span></label></div>
+<section class="card" role="status">
+<div class="row"><h2 class="h2">No data for this level yet</h2><span class="st miss">Missing</span></div>
+<span class="sub">Shenwan 2021 level 3 has no active vendor run. The level switch still works; levels 1 and 2 are not affected. Figures appear once the first complete run is activated; partial results are never shown.</span>
+<div class="row"><a href="IndustrySic.dc.html" class="btn">Switch to SIC · US</a></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

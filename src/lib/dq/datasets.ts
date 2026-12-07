@@ -6,6 +6,7 @@
 // cadence from inventoryEntry.
 import type {SourceId} from '../sources/catalog';
 import type {ListedSource} from '../documents/types';
+import type {SwLevel} from '../industry/vendor/sw2021-tree';
 import type {Scheme} from '../industry/types';
 import type {Market} from '../facts/types';
 import type {Cadence} from './freshness';
@@ -35,6 +36,10 @@ export const DATASETS={
  reconcile:(p:ReconcilePairId)=>`reconcile.${p}` as const,
  calendar:(m:Market)=>(m==='US'?'dq.calendar.us':'dq.calendar.cn') as 'dq.calendar.us'|'dq.calendar.cn',
 } as const;
+export function vendorFreshnessName(kind:keyof typeof DATASETS.gildata,level:SwLevel){
+ const base=DATASETS.gildata[kind];
+ return level===1?base:`${base}.l${level}`;
+}
 export interface DatasetEntry{
  dataset:string;
  producer:string;
@@ -94,8 +99,8 @@ export const DQ_DATASET_INVENTORY:readonly DatasetEntry[]=[
  {dataset:DATASETS.industry.marks,producer:'industry-marks',cadence:'weekly',source:'tushare'},
  // Official revisions are quarantined by the RPC itself. There is no separate batch or freshness writer.
  {dataset:DATASETS.industry.official,producer:'apply_observations',cadence:'event',source:'tushare'},
- {dataset:DATASETS.gildata.memberships,producer:'industry-vendor-gildata',cadence:'weekly',source:'gildata'},
- {dataset:DATASETS.gildata.financials,producer:'industry-vendor-gildata',cadence:'weekly',source:'gildata'},
+ ...(['memberships','financials'] as const).flatMap(kind=>([1,2,3] as const).map(level=>
+  ({dataset:vendorFreshnessName(kind,level),producer:'industry-vendor-gildata',cadence:'weekly' as const,source:'gildata' as const}))),
  {dataset:DATASETS.documents.sync('edgar'),producer:'documents-sync',cadence:'daily',source:'sec'},
  {dataset:DATASETS.documents.sync('cninfo'),producer:'documents-sync',cadence:'daily',source:'cninfo'},
  {dataset:DATASETS.documents.sync('hkexnews'),producer:'documents-sync',cadence:'daily',source:'hkexnews'},

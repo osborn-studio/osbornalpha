@@ -1,9 +1,10 @@
 /**
- * node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job gildata-industry-financials [--plan|--apply] [--l1 801080.SI]... [--from-year 2016] [--to-year 2026] [--fixtures <dir>]
+ * node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job gildata-industry-financials [--plan|--apply] [--level 1|2|3] [--code <indexCode>]... [--page <n>|--resume-hours <n>] [--from-year 2016] [--to-year 2026] [--fixtures <dir>]
  * Default dry-run calls the vendor and writes nothing.
  */
 import {resolveCodeVersion} from '../../src/lib/facts/deps';
 import {parseVendorSyncArgs,productionVendorDeps,runVendorJob,vendorJobGate} from '../../src/lib/industry/vendor/jobs';
+import {vendorPlan} from '../../src/lib/industry/vendor/ingest';
 import {failedReceipt} from '../../src/lib/industry/vendor/types';
 import type {RunnerReceipt} from '../../src/lib/industry/jobs';
 
@@ -23,6 +24,7 @@ async function main(){
    process.exitCode=receipt.status==='failed'?1:0;
   }
  }catch{receipt=failedReceipt(args?'vendor_sync_failed':'invalid_arguments');process.exitCode=args?1:2;}
- console.log(JSON.stringify({mode:args?.mode??null,job:args?.job??null,codeVersion,calls:receipt.counts.calls??0,receipt}));
+ console.log(JSON.stringify({mode:args?.mode??null,job:args?.job??null,level:args?.level??null,
+  ...(args?.mode==='plan'?{levels:{1:vendorPlan(1),2:vendorPlan(2),3:vendorPlan(3)}}:{}),codeVersion,calls:receipt.counts.calls??0,receipt}));
 }
 void main();

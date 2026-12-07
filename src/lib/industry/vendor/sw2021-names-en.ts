@@ -1,3 +1,5 @@
+import {SW2021_L2_NAME_EN} from './sw2021-names-en-l2';
+import {SW2021_L3_NAME_EN} from './sw2021-names-en-l3';
 export const SW2021_L1_NAME_EN:Readonly<Record<string,string>>={
  '801010.SI':'Agriculture, Forestry, Animal Husbandry & Fishery',
  '801030.SI':'Basic Chemicals',
@@ -31,3 +33,4 @@ export const SW2021_L1_NAME_EN:Readonly<Record<string,string>>={
  '801970.SI':'Environmental Protection',
  '801980.SI':'Beauty & Personal Care',
 };
+export const swNameEn=(code:string)=>SW2021_L1_NAME_EN[code]??SW2021_L2_NAME_EN[code]??SW2021_L3_NAME_EN[code];

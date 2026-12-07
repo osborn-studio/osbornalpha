@@ -4,7 +4,7 @@ import {createPacer,PacerError,sha256Hex,sleep,type Pacer} from '../../facts/pro
 import type {Budget} from '../../facts/types';
 import {canonicalRequest,VendorError,type VendorRequest,type VendorSource} from '../source';
 import {redactSecret} from './redact';
-import {swL1Financials,swL1Members} from './templates';
+import {swFinancials,swMembers} from './templates';
 
 export const GILDATA_VENDOR='gildata',GILDATA_PRODUCT='datamap-mcp';
 export const GILDATA_ENDPOINT='https://api.gildata.com/mcp-servers/aidata-assistant-srv-tool';
@@ -15,12 +15,14 @@ class RetryableError extends VendorError{}
 
 function reviewedRequest(r:VendorRequest):VendorRequest{
  const {industry,from_year,to_year}=r.args;
- if(typeof industry==='string'){
+ const match=/^sw_l([123])_(members|financials)$/.exec(r.templateId);
+ if(match&&typeof industry==='string'){
+  const level=Number(match[1]) as 1|2|3;
   let expected:VendorRequest|undefined;
-  if(r.templateId==='sw_l1_members')expected=swL1Members({nameZh:industry});
-  if(r.templateId==='sw_l1_financials'&&typeof from_year==='number'&&typeof to_year==='number')
-   expected=swL1Financials({nameZh:industry,fromYear:from_year,toYear:to_year});
-  if(expected&&expected.tool===r.tool&&expected.query===r.query&&expected.templateVersion===r.templateVersion
+  if(match[2]==='members')expected=swMembers(level,{nameZh:industry});
+  if(match[2]==='financials'&&typeof from_year==='number'&&typeof to_year==='number')
+   expected=swFinancials(level,{nameZh:industry,fromYear:from_year,toYear:to_year});
+  if(expected&&expected.templateId===r.templateId&&expected.tool===r.tool&&expected.query===r.query&&expected.templateVersion===r.templateVersion
    &&Object.keys(expected.args).length===Object.keys(r.args).length)return expected;
  }
  throw new VendorError('vendor_unavailable','invalid_template_args');

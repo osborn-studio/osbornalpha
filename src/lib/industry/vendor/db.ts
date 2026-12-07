@@ -1,3 +1,4 @@
+import type {SwLevel} from './sw2021-tree';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {callRpc,selectAll,supabaseTableClient,type TableClient,type Row} from '../../db/table-client';
 import type {VendorRunKind,Run,RunInput,Retrieval,RetrievalInput,Classification,Membership,Observation,ObservationQuery} from './types';
@@ -8,7 +9,7 @@ export {VendorDbError} from './types';
 /** SEAM — lifecycle stage is OUR judgment (method `industry_lifecycle_stage@v1`, spec §7), never vendor data. A later judgments PR
  * reads facts through this reader; nothing in this module stores, computes or returns a stage. */
 export interface VendorObservationReader{
- activeRun(kind:'financials'):Promise<Run|null>;
+ activeRun(kind:'financials',level?:SwLevel):Promise<Run|null>;
  observationsOfRun(runId:string,query:ObservationQuery):Promise<Observation[]>;
 }
 export interface VendorIndustryDb extends VendorObservationReader{
@@ -20,14 +21,15 @@ export interface VendorIndustryDb extends VendorObservationReader{
  stageObservations(id:string,rows:Observation[]):Promise<void>;
  activateRun(id:string):Promise<Record<string,number>>;
  failRun(id:string,code:string):Promise<void>;
- activeRun(kind:VendorRunKind):Promise<Run|null>;
- listRuns(kind?:VendorRunKind,limit?:number):Promise<Run[]>;
+ activeRun(kind:VendorRunKind,level?:SwLevel):Promise<Run|null>;
+ listRuns(kind?:VendorRunKind,limit?:number,level?:SwLevel):Promise<Run[]>;
  classificationsOfRun(id:string):Promise<Classification[]>;
  membershipsOfRun(id:string,code:string):Promise<Membership[]>;
+ retrievalsForTemplate(q:{templateId:string;templateVersion:number;since:string}):Promise<Retrieval[]>;
  listRetrievals(limit:number):Promise<Retrieval[]>;
  retrievalsByIds(ids:string[]):Promise<Retrieval[]>;
 }
-export function vendorDbFromTables(tables:TableClient,reads:Pick<VendorIndustryDb,'observationsOfRun'|'observationsGrid'|'retrievalsByIds'>):VendorIndustryDb{
+export function vendorDbFromTables(tables:TableClient,reads:Pick<VendorIndustryDb,'observationsOfRun'|'observationsGrid'|'retrievalsByIds'|'retrievalsForTemplate'>):VendorIndustryDb{
  async function rpc<T>(fn:string,args:Row):Promise<T>{
   try{return await callRpc(tables,fn,args) as T;}
   catch(e){
@@ -44,8 +46,8 @@ export function vendorDbFromTables(tables:TableClient,reads:Pick<VendorIndustryD
   stageClassifications:(id,rows)=>stage(id,'classifications',rows),stageMemberships:(id,rows)=>stage(id,'memberships',rows),
   stageObservations:(id,rows)=>stage(id,'observations',rows),activateRun:id=>rpc('activate_industry_vendor_run',{p_run:id}),
   failRun:(id,code)=>rpc('fail_industry_vendor_run',{p_run:id,p_code:code}),
-  async activeRun(kind){return (await tables.select('industry_vendor_runs',{kind,status:'active'},{limit:1}))[0] as Run??null;},
-  listRuns:(kind,limit=50)=>tables.select('industry_vendor_runs',kind?{kind}:{},{limit,orderBy:'generation',desc:true}) as Promise<Run[]>,
+  async activeRun(kind,level=1){return (await tables.select('industry_vendor_runs',{kind,level,status:'active'},{limit:1}))[0] as Run??null;},
+  listRuns:(kind,limit=50,level)=>tables.select('industry_vendor_runs',{...(kind?{kind}:{}),...(level?{level}:{})},{limit,orderBy:'generation',desc:true}) as Promise<Run[]>,
   classificationsOfRun:id=>selectAll(tables,'industry_vendor_classifications',{run_id:id},'code') as Promise<Classification[]>,
   membershipsOfRun:(id,code)=>selectAll(tables,'industry_vendor_memberships',{run_id:id,code},'security_code') as Promise<Membership[]>,
   ...reads,
@@ -79,6 +81,18 @@ export function supabaseVendorIndustryDb(admin:SupabaseClient):VendorIndustryDb{
     if(error)throw new VendorDbError('vendor_db_failed');
     rows.push(...(data??[]) as Observation[]);
     if(!data||data.length<500)return rows;
+   }
+  },
+  async retrievalsForTemplate({templateId,templateVersion,since}){
+   const rows:Retrieval[]=[];
+   for(;;){
+    const {data,error}=await admin.from('vendor_retrievals').select('*').eq('query_template_id',templateId)
+     .eq('query_template_version',templateVersion).gte('fetched_at',since)
+     .order('fetched_at',{ascending:false}).order('retrieval_id').range(rows.length,rows.length+499);
+    if(error)throw new VendorDbError('vendor_db_failed');
+    if(!data?.length)return rows;
+    rows.push(...data as Retrieval[]);
+    if(data.length<500)return rows;
    }
   },
   async retrievalsByIds(ids){

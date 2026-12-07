@@ -5,9 +5,9 @@ import {decCmp} from '../decimal';
 import {vendorAccess} from './access';
 import type {VendorIndustryDb} from './db';
 import {deriveYoy,YOY_FORMULA_ID,type MissingReason} from './derive';
-import {byIndexCode} from './sw2021-gildata-codes';
-import {SW2021_L1_NAME_EN} from './sw2021-names-en';
-import {FRESHNESS,type Run,type Observation,type Membership} from './types';
+import {ancestorsOf,byIndexCode,childrenOf,swUniverse,type SwLevel} from './sw2021-tree';
+import {swNameEn} from './sw2021-names-en';
+import {vendorFreshnessName,type Run,type Observation,type Membership} from './types';
 export type {MissingReason} from './derive';
 
 export type VendorPageDeps={db:VendorIndustryDb;tables:TableClient;isSignedIn:()=>Promise<boolean>;isAdmin:()=>Promise<boolean>;now:Date};
@@ -22,16 +22,20 @@ export type RunHeader={licence:'public'|'internal';runId:string;kind:Run['kind']
 export type VendorCell={code:string;metric:string;duration:Observation['duration'];periodEnd:string;unit:'cny_10k'|'pct'|'count';
  status:'ok'|'missing';valueText:string|null;missingReason:MissingReason|null;source:VendorSource|null;
  derived:null|{formula:typeof YOY_FORMULA_ID;inputs:[VendorCell,VendorCell|null];memberSetChanged:boolean|null;memberCounts:{previous:string|null;current:string|null}}};
-export type VendorNode={code:string;nameZh:string;nameEn:string;vendorCode:string;members:VendorCell|null};
+type Industry=NonNullable<ReturnType<typeof byIndexCode>>;
+type NamedIndustry={code:string;nameZh:string;nameEn:string};
+type Ancestor=NamedIndustry&{level:SwLevel};
+type Children={level:2|3;loaded:boolean;header:RunHeader|null;nodes:(NamedIndustry&{members:VendorCell|null})[]};
+export type VendorNode={parent:NamedIndustry|null;level:SwLevel;parentCode:string|null;inRun:boolean;code:string;nameZh:string;nameEn:string;vendorCode:string;members:VendorCell|null};
 export type ConstituentRow={securityCode:string;securityName:string;source:VendorSource};
 export type VendorFreshness=Record<Run['kind'],{status:FreshnessStatus;lastOkAt:string|null}>;
 type Active={state:'ok';header:RunHeader;freshness:VendorFreshness};
 type Inactive={state:'withheld'}|{state:'empty';licence:RunHeader['licence']};
 type UnknownIndustry={state:'unknown_industry'};
-export type CnListView=Inactive|(Active&{nodes:VendorNode[];periodEnds:string[];cells:VendorCell[]});
-export type CnDetailView=Inactive|UnknownIndustry|(Active&{node:VendorNode;latest:VendorCell[];series:VendorCell[];
+export type CnListView=Inactive|(Active&{level:SwLevel;sector:string|null;sectors:NamedIndustry[];total:number;page:number;pageSize:number;absent:number;nodes:VendorNode[];periodEnds:string[];cells:VendorCell[]});
+export type CnDetailView=Inactive|UnknownIndustry|(Active&{ancestors:Ancestor[];children:Children|null;node:VendorNode;latest:VendorCell[];series:VendorCell[];
  constituents:{header:RunHeader;total:number;preview:ConstituentRow[]}|null});
-export type CnConstituentsView=Inactive|UnknownIndustry|(Active&{node:VendorNode;total:number;page:number;pageSize:number;rows:ConstituentRow[]});
+export type CnConstituentsView=Inactive|UnknownIndustry|(Active&{ancestors:Ancestor[];node:VendorNode;total:number;page:number;pageSize:number;rows:ConstituentRow[]});
 
 export async function vendorPageLicence(deps:VendorPageDeps){
  const access=await vendorAccess({isSignedIn:deps.isSignedIn,isAdmin:deps.isAdmin,licenceStatus:async dataset_key=>{
@@ -45,9 +49,9 @@ function header(r:Run,licence:RunHeader['licence']):RunHeader{
   parserVersion:r.parser_version,mappingVersion:r.mapping_version,codeVersion:r.code_version,contentHash:r.content_hash,
   datasetKey:r.dataset_key,origin:'vendor_reported',historyClass:'reconstruction'};
 }
-async function freshness({tables,now}:VendorPageDeps):Promise<VendorFreshness>{
+async function freshness({tables,now}:VendorPageDeps,level:SwLevel):Promise<VendorFreshness>{
  async function stamp(kind:Run['kind']){
-  const [row]=await freshnessOf(tables,now,FRESHNESS[kind]);
+  const [row]=await freshnessOf(tables,now,vendorFreshnessName(kind,level));
   return {status:row?.status??'missing',lastOkAt:typeof row?.last_ok_at==='string'?row.last_ok_at:null};
  }
  const [financials,memberships]=await Promise.all([stamp('financials'),stamp('memberships')]);
@@ -93,8 +97,15 @@ function cells(rows:Observation[],sourceOf:SourceOf,run:Run){
    derived:{formula:YOY_FORMULA_ID,inputs:[cur,base],memberCounts:{previous:b.valueText,current:a.valueText},memberSetChanged:a.valueText!==null&&b.valueText!==null?decCmp(a.valueText,b.valueText)!==0:null}};
  };
 }
-function node(code:string,nameZh:string,vendorCode:string,members:VendorCell|null):VendorNode{
- return {code,nameZh,vendorCode,nameEn:SW2021_L1_NAME_EN[code],members};
+function named({indexCode:code,nameZh}:Industry):NamedIndustry{
+ return {code,nameZh,nameEn:swNameEn(code)};
+}
+function ancestors(code:string){
+ return ancestorsOf(code).map(i=>({...named(i),level:i.level}));
+}
+function node(industry:Industry,inRun:boolean,members:VendorCell|null):VendorNode{
+ const {gildataCode:vendorCode,level,parentCode}=industry;
+ return {...named(industry),vendorCode,level,parentCode,parent:parentCode?named(byIndexCode(parentCode)!):null,inRun,members};
 }
 function memberRows(rows:Membership[],sourceOf:SourceOf):ConstituentRow[]{
  return rows.map(r=>({securityCode:r.security_code,securityName:r.security_name,source:sourceOf(r)}));
@@ -103,21 +114,43 @@ function sortedMembers(db:VendorIndustryDb,run:Run,code:string){
  return db.membershipsOfRun(run.run_id,code).then(rows=>rows.sort((a,b)=>a.security_code.localeCompare(b.security_code)));
 }
 
-export async function cnListView(deps:VendorPageDeps,q:{metric:ListMetric;basis:Basis;periods?:number}):Promise<CnListView>{
+export async function cnListView(deps:VendorPageDeps,q:{level?:SwLevel;sector?:string;page?:number;metric:ListMetric;basis:Basis;periods?:number}):Promise<CnListView>{
  const licence=await vendorPageLicence(deps);
  if(licence==='withheld')return {state:'withheld'};
- const {db}=deps,run=await db.activeRun('financials');
+ const {db}=deps,run=await db.activeRun('financials',q.level??1);
  if(!run)return {state:'empty',licence};
  const periodEnds=ends(run,q.basis).slice(-positive(q.periods,10,12)),latest=ends(run,'quarter').at(-1);
  const dates=new Set(periodEnds),derived=q.metric==='revenue_yoy';
  if(derived)for(const end of periodEnds)dates.add(prior(end));
  if(latest)dates.add(latest);
- const [classes,rows,registry]=await Promise.all([db.classificationsOfRun(run.run_id),
-  db.observationsGrid(run.run_id,{metrics:[derived?'revenue_cum':q.metric,'member_count'],periodEnds:[...dates]}),freshness(deps)]);
- const cell=cells(rows,await sources(db,rows),run);
- const nodes=classes.map(c=>node(c.code,c.name_zh,c.vendor_code,latest?cell(c.code,'member_count',latest):null));
- return {state:'ok',header:header(run,licence),freshness:registry,nodes,periodEnds,
+ const level=run.level,universe=swUniverse(level),sectors=swUniverse(1).map(named);
+ const sector=level===1?null:sectors.find(s=>s.code===q.sector)?.code??null;
+ const filtered=sector?universe.filter(i=>ancestorsOf(i.indexCode)[0]?.indexCode===sector):universe;
+ const total=filtered.length,pageSize=level===1?universe.length:50;
+ const page=positive(q.page,1,Math.max(1,Math.ceil(total/pageSize)));
+ const industries=filtered.slice((page-1)*pageSize,page*pageSize);
+ const present=new Set(run.expected_grid.codes);
+ const wanted=new Set(industries.filter(i=>present.has(i.indexCode)).map(i=>i.indexCode));
+ const [rows,registry]=await Promise.all([
+  wanted.size?db.observationsGrid(run.run_id,{metrics:[derived?'revenue_cum':q.metric,'member_count'],periodEnds:[...dates]}):[],freshness(deps,level)]);
+ const included=rows.filter(r=>wanted.has(r.code));
+ const cell=cells(included,await sources(db,included),run);
+ const nodes=industries.map(i=>node(i,present.has(i.indexCode),latest?cell(i.indexCode,'member_count',latest):null));
+ return {state:'ok',header:header(run,licence),freshness:registry,nodes,periodEnds,level,sector,sectors,total,page,pageSize,
+  absent:universe.filter(i=>!present.has(i.indexCode)).length,
   cells:nodes.flatMap(n=>periodEnds.map(end=>cell(n.code,q.metric,end)))};
+}
+async function subIndustries(db:VendorIndustryDb,industry:Industry,licence:RunHeader['licence']):Promise<Children|null>{
+ if(industry.level===3)return null;
+ const level=industry.level===1?2:3,children=childrenOf(industry.indexCode);
+ const run=await db.activeRun('financials',level);
+ const latest=run&&ends(run,'quarter').at(-1);
+ const grid=run&&latest?await db.observationsGrid(run.run_id,{metrics:['member_count'],periodEnds:[latest]}):[];
+ const codes=new Set(children.map(i=>i.indexCode));
+ const rows=grid.filter(r=>codes.has(r.code));
+ const cell=run&&latest?cells(rows,await sources(db,rows),run):null;
+ return {level,loaded:!!run,header:run?header(run,licence):null,
+  nodes:children.map(i=>({...named(i),members:cell&&latest?cell(i.indexCode,'member_count',latest):null}))};
 }
 const latestMetrics=['revenue_cum','revenue_yoy','net_income_parent_cum','net_income_parent_yoy','gross_margin','roe_avg'] as const;
 export async function cnDetailView(deps:VendorPageDeps,q:{code:string;metric:DetailMetric;basis:Basis;window:'5y'|'10y'|'all'}):Promise<CnDetailView>{
@@ -125,17 +158,19 @@ export async function cnDetailView(deps:VendorPageDeps,q:{code:string;metric:Det
  if(licence==='withheld')return {state:'withheld'};
  const industry=byIndexCode(q.code);
  if(!industry)return {state:'unknown_industry'};
- const {db}=deps,run=await db.activeRun('financials');
+ const {db}=deps,run=await db.activeRun('financials',industry.level);
  if(!run)return {state:'empty',licence};
- const [rows,memberships]=await Promise.all([db.observationsOfRun(run.run_id,{code:q.code}),db.activeRun('memberships')]);
+ const inRun=run.expected_grid.codes.includes(q.code);
+ const [rows,memberships,children,registry]=await Promise.all([inRun?db.observationsOfRun(run.run_id,{code:q.code}):[],
+  db.activeRun('memberships',industry.level),subIndustries(db,industry,licence),freshness(deps,industry.level)]);
  const members=memberships?await sortedMembers(db,memberships,q.code):[],preview=members.slice(0,5);
  const sourceOf=await sources(db,[...rows,...preview]),cell=cells(rows,sourceOf,run);
  const annual=ends(run,'annual').at(-1),last=ends(run,'quarter').at(-1);
  const count=last?cell(q.code,'member_count',last):null;
  const dates=ends(run,q.basis),end=dates.at(-1);
  const cutoff=end&&q.window!=='all'?String(Number(end.slice(0,4))-(q.window==='5y'?5:10))+end.slice(4):'';
- return {state:'ok',header:header(run,licence),freshness:await freshness(deps),
-  node:node(q.code,industry.nameZh,industry.gildataCode,count),latest:[...(annual?latestMetrics.map(m=>cell(q.code,m,annual)):[]),...(count?[count]:[])],
+ return {state:'ok',header:header(run,licence),freshness:registry,ancestors:ancestors(q.code),children,
+  node:node(industry,inRun,count),latest:[...(annual?latestMetrics.map(m=>cell(q.code,m,annual)):[]),...(count?[count]:[])],
   series:dates.filter(d=>d>cutoff).map(d=>cell(q.code,q.metric,d)),
   constituents:memberships?{header:header(memberships,licence),total:members.length,preview:memberRows(preview,sourceOf)}:null};
 }
@@ -144,15 +179,15 @@ export async function cnConstituentsView(deps:VendorPageDeps,q:{code:string;page
  if(licence==='withheld')return {state:'withheld'};
  const industry=byIndexCode(q.code);
  if(!industry)return {state:'unknown_industry'};
- const {db}=deps,run=await db.activeRun('memberships');
+ const {db}=deps,run=await db.activeRun('memberships',industry.level);
  if(!run)return {state:'empty',licence};
- const [members,financials]=await Promise.all([sortedMembers(db,run,q.code),db.activeRun('financials')]);
+ const [members,financials]=await Promise.all([sortedMembers(db,run,q.code),db.activeRun('financials',industry.level)]);
  const last=financials&&ends(financials,'quarter').at(-1);
  const counts=financials&&last?await db.observationsOfRun(financials.run_id,{code:q.code,metric:'member_count',from:last,to:last}):[];
  const pageSize=positive(q.pageSize,50,200),lastPage=Math.max(1,Math.ceil(members.length/pageSize));
  const page=positive(q.page,1,lastPage),offset=(page-1)*pageSize;
  const slice=members.slice(offset,offset+pageSize),sourceOf=await sources(db,[...counts,...slice]);
- return {state:'ok',header:header(run,licence),freshness:await freshness(deps),total:members.length,page,pageSize,
-  node:node(q.code,industry.nameZh,industry.gildataCode,financials&&last&&counts.length?cells(counts,sourceOf,financials)(q.code,'member_count',last):null),
+ return {state:'ok',header:header(run,licence),freshness:await freshness(deps,run.level),ancestors:ancestors(q.code),total:members.length,page,pageSize,
+  node:node(industry,run.expected_grid.codes.includes(q.code),financials&&last&&counts.length?cells(counts,sourceOf,financials)(q.code,'member_count',last):null),
   rows:memberRows(slice,sourceOf)};
 }

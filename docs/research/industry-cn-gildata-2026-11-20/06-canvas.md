@@ -152,3 +152,5 @@ Message keys the copy implies (zh and en are both on the canvas): `states.vendor
 - Admin page `/api/admin/industries/vendor` (fetch events, quarantine): not in this task's scope.
 - Method document and judgment history pages: owned by the judgment framework canvas.
 - Release 2 (our own aggregation) screens, beyond the "computed" origin tag and the drawer slot.
+
+2026-12-06 — Section 7 adds `Cn-Levels`, `Cn-Levels-en`, `M-Cn-Levels` and `M-Cn-Levels-en`. The level control now offers Levels 1, 2 and 3, superseding the original Level 1-only note.

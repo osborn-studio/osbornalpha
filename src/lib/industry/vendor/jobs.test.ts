@@ -14,3 +14,14 @@ it('defaults to dry-run and supports repeated mapped industries and fixture dire
 it.each([[],['--job','bad'],['--job',job,'--plan','--apply'],['--job',job,'--from-year','2025'],
  ['--job',job,'--l1','no'],['--job',job,'--fixtures'],['--job','gildata-industry-financials','--from-year','2026','--to-year','2024']])
  ('rejects malformed args %#',(...argv)=>expect(()=>parseVendorSyncArgs(argv)).toThrow());
+
+it('validates levels, codes, paging and resume independently of flag order',()=>{
+ const parse=(...args:string[])=>parseVendorSyncArgs(['--job',job,...args]);
+ expect(parse('--code','801081.SI','--code','801083.SI','--page','2','--level','2')).toMatchObject({level:2,page:2,codes:['801081.SI','801083.SI']});
+ expect(parse('--apply','--level','2').resumeHours).toBe(72);
+ for(const n of [0,1,72])expect(parse('--resume-hours',String(n),'--apply','--level','3').resumeHours).toBe(n);
+ for(const n of ['-1','73','1.5','x'])expect(()=>parse('--apply','--level','2','--resume-hours',n)).toThrow('invalid_arguments');
+ for(const args of [['--level','4'],['--level','2','--l1','801080.SI'],['--level','2','--code','801080.SI'],
+  ['--page','1'],['--resume-hours','0'],['--level','2','--resume-hours','0'],['--level','3','--page','0'],['--level','2','--apply','--page','1'],
+  ['--level','2','--plan','--page','1'],['--apply','--resume-hours','0'],['--level','2','--code','801081.SI','--apply']])expect(()=>parse(...args)).toThrow('invalid_arguments');
+});
