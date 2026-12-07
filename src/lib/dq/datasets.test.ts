@@ -2,7 +2,7 @@
 import {readFileSync,readdirSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe,it,expect} from 'vitest';
-import {FRESHNESS} from '../industry/vendor/types';
+import {vendorFreshnessName} from '../industry/vendor/types';
 import {REGISTRY as methodologies} from '../judgments/registry';
 import {SOURCE_CATALOG} from '../sources/catalog';
 import {CADENCES} from './freshness';
@@ -53,7 +53,7 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
  it('covers every leaf and each supported family member',()=>{
   const leaves=(value:unknown):string[]=>typeof value==='string'?[value]:
    value&&typeof value==='object'?Object.values(value).flatMap(leaves):[];
-  const expanded=[...leaves(DATASETS),...RECONCILE_PAIR_IDS.map(DATASETS.reconcile),
+  const expanded=[...leaves(DATASETS),...([2,3] as const).flatMap(l=>[vendorFreshnessName('memberships',l),vendorFreshnessName('financials',l)]),...RECONCILE_PAIR_IDS.map(DATASETS.reconcile),
    ...methodologies.map(m=>DATASETS.judgments.produce(m.id)),
    ...(['US','CN'] as const).flatMap(m=>[DATASETS.facts(m),DATASETS.calendar(m)]),
    ...(['sw2021','sic'] as const).flatMap(s=>[DATASETS.industry.aggregate(s),DATASETS.industry.memberships(s),DATASETS.industry.classifications(s)]),
@@ -71,15 +71,17 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
    'industry.agg.sw2021','industry.agg.sic','industry.sw2021.memberships','industry.sic.memberships',
    'industry.sw2021.classifications','industry.sic.classifications','industry.sw2021.source','industry.marks','industry.official',
    'vendor.gildata.industry.members.sw2021','vendor.gildata.industry.fin.sw2021',
+   'vendor.gildata.industry.members.sw2021.l2','vendor.gildata.industry.members.sw2021.l3',
+   'vendor.gildata.industry.fin.sw2021.l2','vendor.gildata.industry.fin.sw2021.l3',
    'universe.csi300','universe.star50','issuers.a_stock','issuers.a_stock.targeted','facts.hk','documents.edgar','documents.cninfo','documents.hkexnews',
    'documents.upload','documents.extract','documents.candidates','broker_research',
   ];
   expect([...DQ_DATASET_NAMES].sort()).toEqual(expected.sort());
-  expect(DQ_DATASET_NAMES).toHaveLength(51);
+  expect(DQ_DATASET_NAMES).toHaveLength(55);
  });
  it('matches the Gildata owner datasets and their weekly batch producer',()=>{
   const entries=DQ_DATASET_INVENTORY.filter(e=>e.source==='gildata');
-  expect(entries.map(e=>e.dataset).sort()).toEqual(Object.values(FRESHNESS).sort());
+  expect(entries.map(e=>e.dataset).sort()).toEqual(([1,2,3] as const).flatMap(l=>[vendorFreshnessName('memberships',l),vendorFreshnessName('financials',l)]).sort());
   for(const entry of entries)expect(entry).toMatchObject({producer:'industry-vendor-gildata',cadence:'weekly'});
  });
  it('identifies the catalogued sources and registered upstream datasets',()=>{

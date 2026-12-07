@@ -1,5 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {vendorPageDeps} from './page-deps';
+import {cnDetailView} from './page-read';
+import {vendorCellPayload,vendorReplayUrl,readReplayResult} from '../../../components/industries/drawer-model';
 import {GET} from '../../../app/api/industries/vendor/replay/route';
 const mocks=vi.hoisted(()=>({select:vi.fn(),raw:vi.fn(),db:vi.fn(),cookies:vi.fn(),signedIn:vi.fn(),admin:vi.fn()}));
 vi.mock('next/headers',()=>({cookies:mocks.cookies}));
@@ -41,6 +43,10 @@ it('serves replay for both fixture viewers and enforces replay parameters',async
   const result=await get(query,200);
   expect(Object.keys(result).sort()).toEqual(['match','observation','replayed_text','run','source']);
   expect(result.match).toBe(true);
+  for(const [code,id] of [['801081.SI','sw_l2_financials'],['850812.SI','sw_l3_financials']]){
+   const replay=await get(query.replace('801080.SI',code),200);
+   expect(replay).toMatchObject({match:true,source:{template:{id}}});
+  }
  }
  for(const extra of ['view=replay','other=1'])await get(query+'&'+extra,400);
  expect((await get(query.replace('2025','2001'),404)).error.code).toBe('not_found');
@@ -50,4 +56,18 @@ it('keeps unexpected failures private',async()=>{
  mocks.select.mockResolvedValue([{status:'public'}]);mocks.signedIn.mockResolvedValue(true);
  mocks.db.mockImplementation(()=>{throw Error('private detail');});
  expect(await get(query,500)).toEqual({error:{code:'read_failed',message:'Vendor read failed'}});
+});
+
+it.each(['801080.SI','801081.SI'])('replays a child count from the drawer on %s against the child run',async code=>{
+ vi.stubEnv('INDUSTRY_E2E_FIXTURES','1');vi.stubEnv('NODE_ENV','test');
+ for(const key of ['VERCEL','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'])vi.stubEnv(key,'');
+ mocks.cookies.mockResolvedValue({get:()=>({value:'public'})});
+ const view=await cnDetailView(await vendorPageDeps(),{code,metric:'gross_margin',basis:'annual',window:'all'});
+ if(view.state!=='ok'||!view.children?.header)throw Error('expected loaded children');
+ const child=view.children.nodes.find(n=>n.members?.status==='ok')!;
+ const payload=vendorCellPayload(child.nameEn,child.members!,view.children.header);
+ if(payload.kind!=='vendor_observation')throw Error(payload.kind);
+ expect(payload.header.runId).not.toBe(view.header.runId);
+ const result=await get(vendorReplayUrl(payload.cell).split('?')[1],200);
+ expect(readReplayResult(result,payload.header.runId)).toEqual({match:true,text:payload.cell.valueText});
 });

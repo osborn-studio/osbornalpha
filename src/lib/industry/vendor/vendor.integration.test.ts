@@ -15,8 +15,10 @@ import {runGildataFinancials,runGildataMemberships} from './ingest';
 import {fixtureDirSource} from './fixtures-dir';
 import {pgVendorIndustryDb} from './pg-vendor-db';
 import {SW2021_L1_GILDATA} from './sw2021-gildata-codes';
+import {swUniverse} from './sw2021-tree';
 
 const migration='supabase/migrations/20261214090000_industry_vendor_gildata.sql';
+const levelsMigration='supabase/migrations/20261219090000_industry_vendor_levels.sql';
 const tables=['vendor_evidence_objects','vendor_retrievals','industry_vendor_runs','industry_vendor_classifications','industry_vendor_memberships','industry_vendor_observations'];
 const functions=['record_vendor_retrieval(jsonb)','create_industry_vendor_run(jsonb)','stage_industry_vendor_rows(uuid,text,jsonb)','activate_industry_vendor_run(uuid)','fail_industry_vendor_run(uuid,text)','industry_vendor_rows_frozen()'];
 describe.skipIf(!process.env.S4_TEST_STATE)('private Gildata storage',()=>{
@@ -31,7 +33,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('private Gildata storage',()=>{
    'select * from pg_policies where tablename=any($1) order by tablename,policyname',
    'select pg_get_triggerdef(oid) from pg_trigger where not tgisinternal and tgrelid::regclass::text=any($1) order by 1'
   ].map(async sql=>(await fresh.pool.query(sql,[tables])).rows));
-  const before=await schema();await replayFiles(fresh.pool,[migration,migration]);expect(await schema()).toEqual(before);
+  const before=await schema();await replayFiles(fresh.pool,[migration,migration,levelsMigration,levelsMigration]);expect(await schema()).toEqual(before);
  });
  it('exposes only service reads and the five service RPCs',async()=>{
   for(const role of ['anon','authenticated','service_role']){
@@ -110,6 +112,27 @@ describe.skipIf(!process.env.S4_TEST_STATE)('private Gildata storage',()=>{
   await db.activateRun(newer.run_id);
   await expect(db.activateRun(older.run_id)).rejects.toMatchObject({code:'obsolete_run'});
  },60000);
+ it('stages parent codes, enforces parent presence and activates independent levels with absent grid entries',async()=>{
+  const db=pgVendorIndustryDb(fresh.pool),raw=memoryVendorRawStore(),tables=pgTableClient(fresh.pool);
+  const opts={mode:'apply',triggeredBy:'script',fromYear:2024,toYear:2025} as const;
+  for(const level of [2,3] as const){
+   const universe=swUniverse(level).filter(i=>i.gildataCode===(level===2?'270100':'270102'));
+   const deps={db,raw,tables,now:()=>new Date(),source:fixtureDirSource('src/lib/vendor/gildata/fixtures'),universe,codeVersion:'test'};
+   expect(await runGildataFinancials(deps,{...opts,level})).toMatchObject({status:'success',counts:{complete:1}});
+   const run=(await db.activeRun('financials',level))!,code=universe[0].indexCode;
+   const [row]=await db.classificationsOfRun(run.run_id);
+   expect(row).toMatchObject({level,parent_code:universe[0].parentCode,code});
+   const staged=await db.createRun({...run,run_id:randomUUID(),expected_grid:{...run.expected_grid,absent_codes:[swUniverse(level)[0].indexCode]}});
+   for(const invalid of [{...row,parent_code:null},{...row,level:1 as const}]){
+    await expect(db.stageClassifications(staged.run_id,[invalid])).rejects.toThrow();
+   }
+   await db.stageClassifications(staged.run_id,[row]);
+   await db.stageObservations(staged.run_id,await db.observationsOfRun(run.run_id,{code}));
+   await db.activateRun(staged.run_id);
+  }
+  expect(await db.activeRun('financials',2)).toMatchObject({level:2,status:'active'});
+  expect(await db.activeRun('financials',3)).toMatchObject({level:3,status:'active'});
+ });
 });
 
 describe.skipIf(!process.env.S4_TEST_STATE)('vendor page reads on PG17',()=>{
@@ -141,7 +164,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('vendor page reads on PG17',()=>{
   const [list,detail,members]=await views(deps);
   if(list.state!=='ok'||detail.state!=='ok'||members.state!=='ok')throw Error('expected active views');
   expect(list.freshness).toMatchObject({financials:{status:'fresh'},memberships:{status:'fresh'}});
-  expect(list.nodes).toHaveLength(2);expect(members.total).toBe(6);
+  expect(list.nodes.filter(n=>n.inRun)).toHaveLength(2);expect(members.total).toBe(6);
   const hashes=new Set((await fresh.pool.query('select sha256 from vendor_evidence_objects')).rows.map(r=>r.sha256));
   async function verify(cell:VendorCell){
    if(cell.derived){for(const input of cell.derived.inputs)if(input)await verify(input);}

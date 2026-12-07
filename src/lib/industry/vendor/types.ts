@@ -1,13 +1,16 @@
+import type {SwLevel} from './sw2021-tree';
+import {DATASETS} from '../../dq/datasets';
 import type {RunnerReceipt} from '../jobs';
 import type {VendorObservation} from '../../vendor/gildata/parse-financials';
 
 export const VENDOR_DATASET_KEYS=['vendor:gildata:industry-financials'] as const;
-export const FRESHNESS={memberships:'vendor.gildata.industry.members.sw2021',financials:'vendor.gildata.industry.fin.sw2021'} as const;
+export const FRESHNESS=DATASETS.gildata;
 export type VendorRunKind=keyof typeof FRESHNESS;
+export {vendorFreshnessName} from '../../dq/datasets';
 export type Mode='plan'|'dry-run'|'apply';
-export type Grid={codes:string[];period_ends?:string[];metrics?:{metric:string;duration:VendorObservation['duration']}[]};
+export type Grid={codes:string[];absent_codes?:string[];period_ends?:string[];metrics?:{metric:string;duration:VendorObservation['duration']}[]};
 export type RunInput={
- run_id?:string;vendor:string;product:string;kind:VendorRunKind;dataset_key:string;scheme:'sw2021';version:'2021';level:1;
+ run_id?:string;vendor:string;product:string;kind:VendorRunKind;dataset_key:string;scheme:'sw2021';version:'2021';level:SwLevel;
  parser_version:string;mapping_version:string;query_template_id:string;query_template_version:number;code_version:string;
  expected_grid:Grid;content_hash:string;coverage_summary:Record<string,number>;fetched_from:string;fetched_to:string;batch_id:string|null;
 };
@@ -19,7 +22,7 @@ export type Retrieval={
  outcome:'ok'|'parse_failed'|'request_mismatch';outcome_reason:string|null;
 };
 export type RetrievalInput=Retrieval&{object_path:string;content_type:string;byte_length:number};
-export type Classification={code:string;vendor_code:string;name_zh:string;scheme_label:string;level:number;retrieval_id:string};
+export type Classification={code:string;vendor_code:string;name_zh:string;scheme_label:string;level:SwLevel;parent_code:string|null;retrieval_id:string};
 export type Membership={code:string;security_code:string;security_name:string;retrieval_id:string;locator:{block:number;row:number}};
 export type Observation={code:string;metric:string;period_start:string;period_end:string;duration:VendorObservation['duration'];
  status:'ok'|'missing';missing_reason:VendorObservation['missingReason'];value_text:string|null;unit:string;vendor_as_of:null;

@@ -73,6 +73,9 @@
 | 韩股 | Korea | G3 市场标签；货币符号 ₩ |
 | 台股 | Taiwan | G3 市场标签；货币符号 NT$ |
 | 数据源未接入 | Data source not connected | G3 JP/KR 占位态（market.stock.sourcePending） |
+| 一级 / 二级 / 三级 | Level 1 / Level 2 / Level 3 | 申万行业分类层级 |
+| 上级行业 | Parent industry | 直接上级 |
+| 下级行业 | Sub-industries | 直接下级列表 |
 
 ## 使用规则
 

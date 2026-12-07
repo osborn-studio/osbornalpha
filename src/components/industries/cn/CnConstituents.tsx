@@ -24,6 +24,17 @@ export function MembershipTable({rows,node,header}:{rows:ConstituentRow[];node:V
  </table>;
 }
 
+export function CnPager({page,pages,href,summary}:{page:number;pages:number;href:(p:number)=>string;summary?:string}){
+ const t=useTranslations('industries');
+ const target=summary?'inline-flex min-h-11 min-w-11 items-center justify-center':undefined;
+ return <nav aria-label={t('cnConstituents.pages')} className="ml-auto flex flex-wrap items-center gap-3 text-xs">
+  {summary&&<span className="font-mono">{summary}</span>}
+  {page>1?<Link className={target} href={href(page-1)}>{t('controls.prev')}</Link>:<span aria-disabled="true" className="text-text-dim">{t('controls.prev')}</span>}
+  {!summary&&<span className="font-mono">{page} / {pages}</span>}
+  {page<pages?<Link className={target} href={href(page+1)}>{t('controls.next')}</Link>:<span aria-disabled="true" className="text-text-dim">{t('controls.next')}</span>}
+ </nav>;
+}
+
 export function CnConstituents({view,search}:{view:Extract<CnConstituentsView,{state:'ok'}>;search:Search}) {
  const t=useTranslations('industries');
  const {node,rows,total,page,pageSize,header}=view;
@@ -35,11 +46,7 @@ export function CnConstituents({view,search}:{view:Extract<CnConstituentsView,{s
    <div className="mb-3 flex flex-wrap items-center gap-3">
     <h2 className="font-semibold">{t('page.constituents')}</h2>
     {total>0 && <p className="text-xs text-text-dim">{t('cnConstituents.rowCount',{total,from:(page-1)*pageSize+1,to:Math.min(total,page*pageSize)})}</p>}
-    <nav aria-label={t('cnConstituents.pages')} className="ml-auto flex items-center gap-3 text-xs">
-     {page>1?<Link href={href(page-1)}>{t('controls.prev')}</Link>:<span aria-disabled="true" className="text-text-dim">{t('controls.prev')}</span>}
-     <span className="font-mono">{page} / {pages}</span>
-     {page<pages?<Link href={href(page+1)}>{t('controls.next')}</Link>:<span aria-disabled="true" className="text-text-dim">{t('controls.next')}</span>}
-    </nav>
+    <CnPager page={page} pages={pages} href={href}/>
    </div>
    {rows.length?<MembershipTable rows={rows} node={node} header={header}/>:<p className="text-sm text-text-dim">{t('cnConstituents.noRows')}</p>}
   </section>

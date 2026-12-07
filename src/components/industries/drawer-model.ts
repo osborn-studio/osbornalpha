@@ -8,12 +8,12 @@ import type {AggregateManifest,ManifestCell,Scheme} from '@/lib/industry/types-u
 import type {RunHeader as VendorRunHeader,VendorCell,ConstituentRow} from '@/lib/industry/vendor/page-read';
 
 export type VendorDrawerPayload =
- | {kind:'vendor_observation';nodeName:string;header:VendorRunHeader;cell:VendorCell}
+ | {kind:'vendor_observation';runHref?:string;nodeName:string;header:VendorRunHeader;cell:VendorCell}
  | {kind:'vendor_derived';nodeName:string;header:VendorRunHeader;cell:VendorCell;derived:NonNullable<VendorCell['derived']>}
  | {kind:'vendor_membership';nodeName:string;header:VendorRunHeader;row:ConstituentRow};
 
-export function vendorCellPayload(nodeName:string,cell:VendorCell,header:VendorRunHeader):VendorDrawerPayload {
- return cell.derived ? {kind:'vendor_derived',nodeName,cell,header,derived:cell.derived} : {kind:'vendor_observation',nodeName,cell,header};
+export function vendorCellPayload(nodeName:string,cell:VendorCell,header:VendorRunHeader,runHref?:string):VendorDrawerPayload {
+ return cell.derived ? {kind:'vendor_derived',nodeName,cell,header,derived:cell.derived} : {kind:'vendor_observation',nodeName,cell,header,runHref};
 }
 export function vendorMembershipPayload(nodeName:string,row:ConstituentRow,header:VendorRunHeader):VendorDrawerPayload {
  return {kind:'vendor_membership',nodeName,row,header};

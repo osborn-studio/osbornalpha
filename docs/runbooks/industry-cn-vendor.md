@@ -21,6 +21,34 @@ INDUSTRY_CN_VENDOR_ENABLED=1 node --import tsx scripts/industry/vendor-sync.ts -
 
 A failed fetch or parse leaves the previous active generation in place. Apply retains captured bytes and retrievals, records parser rejections in quarantine, finishes the batch and records the freshness attempt. A staging or activation failure leaves a failed generation for inspection. Unchanged snapshots record a successful batch and freshness without advancing the generation.
 
+## Levels 2 and 3
+
+Apply migration `20261219090000_industry_vendor_levels.sql` and deploy the level-aware reader **before the first level-2 or level-3 apply**. The older reader selects an active run by kind alone. Level 1 commands stay unchanged and use 31 calls per job.
+
+Memberships and financials refresh independently, in either order. Each job needs 134 calls at level 2 (three invocations) or 346 at level 3 (six invocations), before retries. To plan both jobs and preview page `k` at each level, set `k` from 1 to the number of invocations for that level.
+
+```sh
+k=1
+for job in gildata-memberships gildata-industry-financials; do
+  node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 2 --plan
+  node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 2 --page "$k"
+  node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 3 --plan
+  node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 3 --page "$k"
+done
+```
+
+Choose either job and repeat the command for the desired level until the receipt reports `"complete":1`.
+
+```sh
+job=gildata-industry-financials  # or gildata-memberships
+INDUSTRY_CN_VENDOR_ENABLED=1 node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 2 --apply
+INDUSTRY_CN_VENDOR_ENABLED=1 node --env-file="$HOME/.config/osbornalpha/secrets.env" --import tsx scripts/industry/vendor-sync.ts --job "$job" --level 3 --apply
+```
+
+Each apply fetches up to 60 uncovered industries. `pending` counts industries still needing an accepted response. A successful partial page archives evidence and leaves the active run and freshness in place. `complete:1` means the full level was activated or matched the active run. `industries_absent` counts well-formed empty answers, including reused absences. These codes are recorded in `expected_grid.absent_codes`. More than 20% absent fails the refresh.
+
+Paged apply at levels 2 and 3 reuses matching requests from the last 72 hours by default. Set `--resume-hours <n>` to an integer from 0 through 72. Zero skips the archive for that invocation. After `period_grid_mismatch` or to restart a refresh, choose a window that excludes the last retrieval of the previous attempt and includes the first page of the new attempt. For example, once the old attempt is over an hour old, use `--resume-hours 1` on every invocation and finish all pages within an hour of the first. Alternatively, wait for the previous attempt to age out of the default window.
+
 ## Opening and closing the pages
 
 The SW2021 pages (`/intel/industries?scheme=sw2021`, the industry page and its constituents) and the drawer's replay (`/api/industries/vendor/replay`) read two rows of `industry_dataset_licenses` on every request:

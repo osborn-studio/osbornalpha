@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>行业研究 申万 二级与三级</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+<link rel="stylesheet" href="/_blob/64aacd73a73d78af6311172313e6f989">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column">
+<main class="wrap">
+<div class="adm" role="note"><span>本画板只画相对已确认一级设计的改动：层级切换、上级筛选与上级列、分页、详情的层级路径与“下级行业”区、某层级尚无运行时的空状态。其余（运行条、热力图编码、来源抽屉、状态）沿用 Cn-List / Cn-Detail，不重画。</span></div>
+
+<span class="cap">A · 列表 · 层级切换与上级筛选</span>
+<div class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 14px">
+<span class="cap">供应商运行</span><span class="m">[run_id]</span><span class="chip">第 1 代</span><span class="chip">激活 <span class="m">2026-12-08T02:10:00+08:00</span></span><span class="chip"><span class="m">133</span> 个行业 · <span class="m">10</span> 个年度</span><span class="chip warn"><span class="dot w"></span><span class="m">1</span> 个行业供应商无返回</span><span class="st recon">重建口径</span><span class="org"><i></i>供应商口径</span>
+<span class="sub" style="flex-basis:100%">申万 2021 · 二级 · 134 个行业 · 年度</span>
+</div>
+<div class="row">
+<label class="field">层级<span class="seg"><a href="#0">一级</a><a href="#1" class="on" aria-current="true">二级</a><a href="#2">三级</a></span></label><label class="field">一级行业<span class="seg"><a href="#0" class="on" aria-current="true">全部</a><a href="#1">行业 05</a><a href="#2">行业 06</a><a href="#3">…</a></span></label><label class="field">指标<span class="seg"><a href="#0" class="on" aria-current="true">营收同比</a><a href="#1">归母净利同比</a><a href="#2">毛利率</a><a href="#3">ROE</a></span></label><label class="field">口径<span class="seg"><a href="#0" class="on" aria-current="true">年度</a><a href="#1">季度末</a></span></label>
+<span class="tiny" style="flex-basis:100%">层级、一级行业筛选、页码都是链接（查询参数 level / sector / page），可收藏。筛选只列一级行业：二级按直接上级筛，三级按所属一级筛。每页 50 个行业；换层级时回到第 1 页并清掉筛选。</span>
+</div>
+
+<span class="cap">B · 列表 · 二级（表格等价视图节选）</span>
+<section class="card" aria-labelledby="lv-b">
+<div class="row"><h2 id="lv-b" class="h2">营收同比 · 年度</h2><span class="tag fact">事实</span><span class="org"><i></i>供应商口径</span><span class="chip">本站推算 · <span class="m">yoy/1</span></span></div>
+<div class="tw"><table class="t" style="table-layout:fixed">
+<thead><tr><th style="width:230px">行业</th><th style="width:150px">上级行业</th><th style="width:70px" class="r">成分</th><th class="r">FY2022</th><th class="r">FY2023</th><th class="r">FY2024</th><th class="r">FY2025</th></tr></thead>
+<tbody><tr><td><a href="Cn-Detail.dc.html" style="color:#fafafa"><span class="m fog">80101x.SI</span> 行业 05-01</a></td><td><a href="Cn-Detail.dc.html">行业 05</a></td><td class="m r"><a href="Cn-Drawer.dc.html" class="src">27</a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>无对比期</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc n2">−6.0%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n1">−0.8%</a></td></tr><tr><td><a href="Cn-Detail.dc.html" style="color:#fafafa"><span class="m fog">80102x.SI</span> 行业 05-02</a></td><td><a href="Cn-Detail.dc.html">行业 05</a></td><td class="m r"><a href="Cn-Drawer.dc.html" class="src">34</a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>无对比期</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n1">−0.8%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p3">+18.9%</a></td></tr><tr><td><a href="Cn-Detail.dc.html" style="color:#fafafa"><span class="m fog">80103x.SI</span> 行业 05-03</a></td><td><a href="Cn-Detail.dc.html">行业 05</a></td><td class="m r"><span class="st miss">缺失</span></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>未在本次运行中</small></a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>未在本次运行中</small></a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>未在本次运行中</small></a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>未在本次运行中</small></a></td></tr><tr><td><a href="Cn-Detail.dc.html" style="color:#fafafa"><span class="m fog">80104x.SI</span> 行业 05-04</a></td><td><a href="Cn-Detail.dc.html">行业 06</a></td><td class="m r"><a href="Cn-Drawer.dc.html" class="src">48</a></td><td><a href="Cn-States.dc.html" class="hc na">缺失<small>无对比期</small></a></td><td><a href="Cn-Drawer.dc.html" class="hc p3">+18.9%</a></td><td><a href="Cn-Drawer.dc.html" class="hc n2">−6.0%</a></td><td><a href="Cn-Drawer.dc.html" class="hc p2">+11.3%</a></td></tr></tbody></table></div>
+<div class="row"><span class="tiny">第 1 / 3 页 · 1–50 / 134</span><span class="sp"></span><span class="btn" aria-disabled="true" style="opacity:.5">上一页</span><a href="#page-2" class="btn">下一页</a></div>
+<span class="tiny">新增一列“上级行业”，链接到上级详情。行按行业代码排序，所以同一上级的行相邻。供应商对某个行业没有返回时，该行保留，所有格写“缺失 · 未在本次运行中”，不补数、不隐藏。</span>
+</section>
+
+<span class="cap">C · 详情 · 层级路径与标题（二级行业）</span>
+<div class="ph">
+<div class="col" style="gap:2px">
+<span class="tiny"><a href="Cn-List.dc.html">行业研究</a> / <a href="Cn-List.dc.html">申万 2021</a> / <a href="Cn-Detail.dc.html">行业 05</a> <span class="fog">· 一级</span> / 行业 05-02 <span class="fog">· 二级</span></span>
+<h1 class="h1"><span class="m fog" style="font-size:16px">80102x.SI</span> 行业 05-02</h1>
+<span class="sub">申万 2021 二级行业 · 上级：<a href="Cn-Detail.dc.html">行业 05</a></span>
+</div>
+<span class="sp"></span><span class="st recon">重建口径</span><span class="tag fact">事实</span>
+<div class="row" style="flex-basis:100%"><a href="Cn-Constituents.dc.html" class="btn">成分 <span class="m">34</span></a></div>
+</div>
+<span class="tiny">路径逐级可点：方案 → 一级 → 二级 → 三级。上下级关系取自公开的申万 2021 分类表，不是供应商返回的；运行里逐条存了上级代码，可随运行重放。</span>
+
+<span class="cap">D · 详情 · 下级行业</span>
+<section class="card" aria-labelledby="lv-d">
+<div class="row"><h2 id="lv-d" class="h2">下级行业 <span class="en">Sub-industries</span></h2><span class="chip">三级 · <span class="m">3</span></span><span class="tag fact">事实</span><span class="org"><i></i>供应商口径</span><span class="sp"></span><a href="Cn-List.dc.html" class="btn">三级 · 行业 05 →</a></div>
+<div class="tw"><table class="t"><thead><tr><th style="width:140px">代码</th><th>行业</th><th class="r" style="width:260px">成分</th><th style="width:90px"></th></tr></thead><tbody><tr><td class="m">85021x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-01</a></td><td class="r"><a href="Cn-Drawer.dc.html" class="src">13</a></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr><tr><td class="m">85022x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-02</a></td><td class="r"><a href="Cn-Drawer.dc.html" class="src">17</a></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr><tr><td class="m">85023x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-03</a></td><td class="r"><a href="Cn-Drawer.dc.html" class="src">21</a></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr></tbody></table></div><span class="tiny">一级详情列它的二级，二级详情列它的三级，三级详情没有这一区。成分数取自下一级自己的运行；点击数字打开来源抽屉。</span>
+</section>
+<section class="card" aria-labelledby="lv-d2">
+<div class="row"><h2 id="lv-d2" class="h2">下级行业</h2><span class="chip">三级 · <span class="m">3</span></span><span class="st miss">下一级尚无运行时</span></div>
+<div class="tw"><table class="t"><thead><tr><th style="width:140px">代码</th><th>行业</th><th class="r" style="width:260px">成分</th><th style="width:90px"></th></tr></thead><tbody><tr><td class="m">85021x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-01</a></td><td class="r"><span class="st miss">缺失 · 该层级尚未载入</span></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr><tr><td class="m">85022x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-02</a></td><td class="r"><span class="st miss">缺失 · 该层级尚未载入</span></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr><tr><td class="m">85023x.SI</td><td><a href="Cn-Detail.dc.html" style="color:#fafafa">行业 05-02-03</a></td><td class="r"><span class="st miss">缺失 · 该层级尚未载入</span></td><td><a href="Cn-Detail.dc.html" class="btn">打开</a></td></tr></tbody></table></div><span class="tiny">名称与链接照常列出（来自公开分类），成分数写“缺失 · 该层级尚未载入”。点进去是 E 的空状态，不是错误页。</span>
+</section>
+
+<span class="cap">E · 空状态 · 该层级没有激活的运行</span>
+<div class="row"><label class="field">层级<span class="seg"><a href="#0">一级</a><a href="#1">二级</a><a href="#2" class="on" aria-current="true">三级</a></span></label></div>
+<section class="card" role="status">
+<div class="row"><h2 class="h2">该层级暂无数据</h2><span class="st miss">缺失</span></div>
+<span class="sub">申万 2021 三级还没有激活的供应商运行。层级切换仍然可用；一级与二级不受影响。数字在首次完整运行激活后出现，不显示部分结果。</span>
+<div class="row"><a href="IndustrySic.dc.html" class="btn">改看 SIC · 美股</a></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -469,9 +469,23 @@
     "ocf_to_revenue": "Operating cash flow / revenue",
     "revenue_yoy": "Revenue YoY"
   },
+  "cnLevels": {
+    "detailScope": "Shenwan 2021 · {level} · Parent industry: {parent}",
+    "sector": "Sector",
+    "all": "All",
+    "parent": "Parent industry",
+    "children": "Sub-industries",
+    "open": "Open",
+    "absent": "{n} industries not returned by the vendor",
+    "page": "Page {page} / {pages} · {from}–{to} of {total}",
+    "unloaded": "level not loaded yet",
+    "unloadedNote": "Names and links come from the public classification. Member counts appear when this level’s first financial run is activated.",
+    "emptyTitle": "No data for this level yet",
+    "empty": "Shenwan 2021 · {level} has no active vendor run. Choose another level or return after the first complete run is activated."
+  },
   "cnList": {
-    "scope": "SW level 1 · {n} industries · {basis}.",
-    "detailScope": "A Shenwan 2021 level-1 industry. The Chinese name comes from the classification source; the English name comes from a reviewed table in the repository, not machine translation at run time.",
+    "scope": "SW {level} · {n} industries · {basis}.",
+    "detailScope": "A Shenwan 2021 {level} industry. The Chinese name comes from the classification source; the English name comes from a reviewed table in the repository, not machine translation at run time.",
     "membersScope": "Membership is a fact, but its history only starts at the first observation.",
     "preview": "internal preview",
     "withheld": "withheld",

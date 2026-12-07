@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>行业研究 申万 二级与三级</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+<link rel="stylesheet" href="/_blob/64aacd73a73d78af6311172313e6f989">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="width:390px;min-height:1500px;display:flex;flex-direction:column">
+<main class="mbody" style="flex:1">
+<span class="cap">A · 列表 · 层级切换与上级筛选</span>
+<div class="row" style="gap:6px"><span class="seg"><a href="#l1" style="min-height:44px">一级</a><a href="#l2" class="on" aria-current="true" style="min-height:44px">二级</a><a href="#l3" style="min-height:44px">三级</a></span></div>
+<label class="field" style="width:100%">一级行业<select class="inp" style="min-height:44px;width:100%"><option>全部</option><option>行业 05</option></select></label>
+<span class="tiny">第 1 / 3 页 · 1–50 / 134</span>
+<section class="card" style="padding:10px;gap:0">
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa">行业 05-01</a><span class="sp"></span><a href="M-Cn-Drawer.dc.html" class="src">+18.9%</a></span><span class="tiny">上级行业 · <a href="M-Cn-Detail.dc.html">行业 05</a> · <span class="m">80101x.SI</span></span></div>
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa">行业 05-02</a><span class="sp"></span><a href="M-Cn-Drawer.dc.html" class="src">−6.0%</a></span><span class="tiny">上级行业 · <a href="M-Cn-Detail.dc.html">行业 05</a> · <span class="m">80102x.SI</span></span></div>
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa">行业 05-03</a><span class="sp"></span><span class="st miss">缺失 · 未在本次运行中</span></span><span class="tiny">上级行业 · <a href="M-Cn-Detail.dc.html">行业 05</a> · <span class="m">80103x.SI</span></span></div>
+</section>
+<div class="row"><span class="btn" aria-disabled="true" style="min-height:44px;flex:1;opacity:.5">上一页</span><a href="#p2" class="btn" style="min-height:44px;flex:1">下一页</a></div>
+
+<span class="cap">C · 详情 · 层级路径与标题（二级行业）</span>
+<div class="col" style="gap:4px"><span class="tiny"><a href="M-Cn-List.dc.html">行业研究</a> / <a href="M-Cn-Detail.dc.html">行业 05</a> / 二级</span>
+<h1 class="h1">行业 05-02</h1><span class="m tiny">80102x.SI</span></div>
+
+<span class="cap">D · 详情 · 下级行业</span>
+<section class="card" style="padding:10px;gap:0"><span class="row"><span class="h2">下级行业</span><span class="chip">三级 · <span class="m">3</span></span></span>
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa;min-height:44px;display:flex;align-items:center">行业 05-02-01</a><span class="sp"></span><span class="tiny">成分</span> <a href="M-Cn-Drawer.dc.html" class="src">13</a></span></div>
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa;min-height:44px;display:flex;align-items:center">行业 05-02-02</a><span class="sp"></span><span class="tiny">成分</span> <a href="M-Cn-Drawer.dc.html" class="src">17</a></span></div>
+<div class="mcard"><span class="row"><a href="M-Cn-Detail.dc.html" style="color:#fafafa;min-height:44px;display:flex;align-items:center">行业 05-02-03</a><span class="sp"></span><span class="st miss">缺失 · 该层级尚未载入</span></span></div>
+</section>
+
+<span class="cap">E · 空状态 · 该层级没有激活的运行</span>
+<section class="card" role="status" style="padding:10px"><span class="h2">该层级暂无数据</span><span class="sub">申万 2021 三级还没有激活的供应商运行。层级切换仍然可用；一级与二级不受影响。数字在首次完整运行激活后出现，不显示部分结果。</span><a href="M-Industry.dc.html" class="btn" style="min-height:44px">改看 SIC · 美股</a></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

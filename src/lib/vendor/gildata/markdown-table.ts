@@ -24,6 +24,8 @@ export function checkedTables(bytes:Uint8Array,apiName:string,columns:readonly s
  const tables=blocks.map(b=>{
   const {rows,header}=parseMarkdownTable(b.tableMarkdown);
   if(header.length!==columns.length||header.some((h,i)=>h!==columns[i]))throw new GildataParseError('parse_failed','unexpected_columns');
+  if(b.returned!==null&&b.returned!==rows.length)throw new GildataParseError('parse_failed','row_count_mismatch');
+  if(b.requested!==b.returned)throw new GildataParseError('request_mismatch','truncated_response');
   return rows;
  });
  return {canonicalSha256,apiNames:[apiName],tables};

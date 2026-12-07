@@ -9,7 +9,7 @@ import {memoryVendorIndustryDb,supabaseVendorIndustryDb} from './db';
 import {fixtureDirSource} from './fixtures-dir';
 import {runGildataFinancials,runGildataMemberships} from './ingest';
 import type {VendorPageDeps} from './page-read';
-import {SW2021_L1_GILDATA} from './sw2021-gildata-codes';
+import {swUniverse} from './sw2021-tree';
 import {VENDOR_DATASET_KEYS} from './types';
 
 async function seedFixtures(){
@@ -24,12 +24,15 @@ async function seedFixtures(){
   return createRun({...run,run_id});
  };
  const deps={db,tables,raw,now:()=>new Date(),codeVersion:'synthetic-fixture',
-  source:fixtureDirSource('src/lib/vendor/gildata/fixtures'),
-  universe:SW2021_L1_GILDATA.filter(row=>['270000','480000'].includes(row.gildataCode))};
+  source:fixtureDirSource('src/lib/vendor/gildata/fixtures')};
  const opts={mode:'apply',triggeredBy:'script',fromYear:2024,toYear:2025} as const;
- for(const ingest of [runGildataFinancials,runGildataMemberships]){
-  const result=await ingest(deps,opts);
-  if(result.status!=='success')throw Error('vendor_fixture_failed');
+ for(const level of [1,2,3] as const){
+  const codes={1:['270000','480000'],2:['270100','270200'],3:['270102','270103']}[level];
+  const universe=swUniverse(level).filter(r=>codes.includes(r.gildataCode));
+  for(const ingest of [runGildataFinancials,runGildataMemberships]){
+   const result=await ingest({...deps,universe},{...opts,level});
+   if(result.status!=='success')throw Error('vendor_fixture_failed');
+  }
  }
  return {db,tables,raw};
 }

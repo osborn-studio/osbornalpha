@@ -7,6 +7,7 @@ import {cnListView,cnDetailView,cnConstituentsView} from './page-read';
 import {memoryVendorIndustryDb} from './db';
 import {runGildataFinancials,runGildataMemberships} from './ingest';
 import {fixtureDirSource} from './fixtures-dir';
+import {swUniverse,childrenOf} from './sw2021-tree';
 import {SW2021_L1_GILDATA} from './sw2021-gildata-codes';
 const code='801080.SI',list={metric:'revenue_yoy',basis:'annual',periods:1} as const;
 const detail={code,metric:'revenue_yoy',basis:'annual',window:'5y'} as const;
@@ -43,7 +44,8 @@ it('reads fixture cells with both input sources and a single evidence batch per 
  deps.now=new Date('2026-11-26Z');
  const lookup=vi.spyOn(deps.db,'retrievalsByIds');
  const result=await cnListView(deps,list);
- expect(result).toMatchObject({state:'ok',periodEnds:['2025-12-31'],nodes:[{code,nameEn:'Electronics',members:{source:{vendor:'gildata'}}}],
+ if(result.state!=='ok')throw Error(result.state);
+ expect({...result,nodes:result.nodes.filter(n=>n.code===code),cells:result.cells.filter(c=>c.code===code)}).toMatchObject({state:'ok',periodEnds:['2025-12-31'],nodes:[{code,nameEn:'Electronics',members:{source:{vendor:'gildata'}}}],
   freshness:{financials:{status:'error',lastOkAt:now.toISOString()},memberships:{status:'missing',lastOkAt:null}},cells:[{metric:'revenue_yoy',status:'ok',source:null,
    derived:{formula:'yoy/1',memberSetChanged:true,memberCounts:{previous:expect.any(String),current:expect.any(String)},inputs:[{periodEnd:'2025-12-31',source:{vendor:'gildata'}},{periodEnd:'2024-12-31',source:{vendor:'gildata'}}]}}]});
  expect(lookup).toHaveBeenCalledTimes(1);
@@ -68,7 +70,7 @@ it('reads fixture cells with both input sources and a single evidence batch per 
  for(const [periods,length] of [[undefined,10],[20,12]] as const){
   const l=await cnListView(deps,{metric:'roe_avg',basis:'annual',periods});
   if(l.state!=='ok')throw Error(l.state);
-  expect(l.cells).toHaveLength(length);expect(l.periodEnds.every(end=>end.endsWith('-12-31'))).toBe(true);
+  expect(l.cells).toHaveLength(31*length);expect(l.periodEnds.every(end=>end.endsWith('-12-31'))).toBe(true);
   expect(l.cells[0]).toMatchObject({status:'missing',valueText:null,missingReason:'not_in_run'});
  }
  const history=await cnDetailView(deps,detail);
@@ -102,8 +104,60 @@ it.each(['scheme:sw2021:2021','vendor:gildata:industry-financials'])('withholds 
   });
   const touched=vi.fn(()=>{throw Error('vendor read');});
   deps.db=new Proxy(deps.db,{get:touched});
-  for(const view of await Promise.all([cnListView(deps,list),cnDetailView(deps,detail),cnConstituentsView(deps,{code})]))
-   expect(view).toEqual({state:'withheld'});
+  for(const level of [1,2,3] as const){
+   const code=swUniverse(level)[0].indexCode;
+   for(const view of await Promise.all([cnListView(deps,{...list,level}),cnDetailView(deps,{...detail,code}),cnConstituentsView(deps,{code})]))
+    expect(view).toEqual({state:'withheld'});
+  }
   expect(touched).not.toHaveBeenCalled();
  }
+});
+
+it('pages the mapping before constructing cells and resolves parents and counts across runs',async()=>{
+ const deps=await setup(),sector=code,child='801081.SI',leaf='850812.SI';
+ const ingest={...deps,now:()=>now,codeVersion:'test',source:fixtureDirSource('src/lib/vendor/gildata/fixtures'),raw:memoryVendorRawStore()};
+ const opts={mode:'apply',triggeredBy:'script',fromYear:2024,toYear:2025} as const;
+ for(const level of [2,3] as const){
+  const universe=swUniverse(level).filter(i=>i.indexCode===(level===2?child:leaf));
+  if(level===3){
+   const d=await cnDetailView(deps,{...detail,code:child});
+   if(d.state!=='ok')throw Error(d.state);
+   expect(d.children).toMatchObject({level:3,loaded:false,header:null});
+   expect(d.children?.nodes.map(i=>[i.code,i.members])).toEqual(childrenOf(child).map(i=>[i.indexCode,null]));
+  }
+  for(const job of [runGildataFinancials,runGildataMemberships])
+   expect((await job({...ingest,universe},{...opts,level})).status).toBe('success');
+ }
+ const evidence=vi.spyOn(deps.db,'retrievalsByIds');
+ const page=await cnListView(deps,{...list,level:2,page:999,sector:child});
+ if(page.state!=='ok')throw Error(page.state);
+ expect(page).toMatchObject({level:2,total:134,absent:133,page:3,pageSize:50,sector:null});
+ expect(page.sectors).toHaveLength(31);
+ expect(page.nodes.map(n=>n.code)).toEqual(swUniverse(2).slice(100).map(i=>i.indexCode));
+ expect(page.cells.map(c=>c.code)).toEqual(page.nodes.map(n=>n.code));
+ expect(evidence).toHaveBeenLastCalledWith([]);
+ for(const level of [2,3] as const){
+  const filtered=await cnListView(deps,{...list,level,sector,page:999});
+  if(filtered.state!=='ok')throw Error(filtered.state);
+  const expected=level===2?childrenOf(sector):childrenOf(sector).flatMap(i=>childrenOf(i.indexCode));
+  expect(filtered).toMatchObject({sector,page:1,total:expected.length});
+  expect(filtered.nodes.map(n=>n.code)).toEqual(swUniverse(level).filter(i=>expected.some(e=>e.indexCode===i.indexCode)).map(i=>i.indexCode));
+  expect(filtered.nodes.find(n=>n.inRun)?.parent?.code).toBe(level===2?sector:child);
+ }
+ const grid=vi.spyOn(deps.db,'observationsGrid');
+ const d=await cnDetailView(deps,{...detail,code:child});
+ if(d.state!=='ok')throw Error(d.state);
+ const childRun=await deps.db.activeRun('financials',3);
+ expect(d.ancestors.map(a=>a.code)).toEqual([sector]);
+ expect(d.children).toMatchObject({level:3,loaded:true,header:{runId:childRun!.run_id}});
+ const count=d.children?.nodes.find(n=>n.code===leaf)?.members;
+ expect(count).toMatchObject({code:leaf,metric:'member_count',status:'ok',source:{template:{id:'sw_l3_financials'}}});
+ expect(grid.mock.calls).toEqual([[childRun!.run_id,{metrics:['member_count'],periodEnds:[count!.periodEnd]}]]);
+ expect(await cnDetailView(deps,{...detail,code:leaf})).toMatchObject({ancestors:[{code:sector,level:1},{code:child,level:2}],children:null});
+ const missing=await cnDetailView(deps,{...detail,code:swUniverse(2)[0].indexCode});
+ if(missing.state!=='ok')throw Error(missing.state);
+ expect(missing.node.inRun).toBe(false);
+ expect([...missing.latest,...missing.series].every(c=>c.status==='missing'&&c.missingReason==='not_in_run')).toBe(true);
+ expect(await cnConstituentsView(deps,{code:child})).toMatchObject({ancestors:[{code:sector}],rows:expect.arrayContaining([
+  expect.objectContaining({source:expect.objectContaining({template:{id:'sw_l2_members',version:1}})})])});
 });

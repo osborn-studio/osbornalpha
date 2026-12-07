@@ -130,3 +130,24 @@ denominator`). The drawer lists both inputs, each opening its own vendor-observa
 
 Fixtures and tests use the synthetic Gildata fixtures in `src/lib/vendor/gildata/fixtures/`
 and invented rows only. No real vendor figure appears in code, tests, docs or PR text.
+
+## Levels 2 and 3 (2026-12-06)
+
+On `/intel/industries?scheme=sw2021`, `level=1|2|3` selects the classification level.
+Missing or invalid levels select Level 1. A valid Level 1 index code in `sector` filters
+Level 2 by direct parent and Level 3 by Level 1 ancestor. Level 1 ignores the filter.
+Invalid sector codes show the whole level. Level 1 shows all 31 industries on one page.
+At Levels 2 and 3, `page` selects 50 rows in mapping order and clamps to the available range.
+Changing level clears sector, page and period. Changing sector clears page.
+
+Detail and constituents use `/intel/industries/sw2021/[code]` and its `/constituents`
+suffix for all 511 mapped codes. The code determines the run level. Breadcrumb links follow
+the public classification. Child member counts open the source drawer for the child’s
+financial run. When that run is unavailable, child names and links remain available.
+The licence gate, run bar, grid displays, series, membership table, drawer and replay
+reuse the Level 1 design and access rules.
+
+[Canvas section 7](https://claude.ai/artifact/SUEMb6xw32UReg6vEEtzYg) adds
+`Cn-Levels`, `Cn-Levels-en`, `M-Cn-Levels` and `M-Cn-Levels-en`.
+The sector filter uses the existing LinkMenu dropdown to accommodate the 31 sectors
+where the artboard sketches a segment.

@@ -34,7 +34,7 @@ export function memoryVendorIndustryDb():VendorIndustryDb{
    evidence.set(r.sha256,object_path);if(!prev)retrievals.set(r.retrieval_id,structuredClone(r));return r.retrieval_id;
   },
   async createRun(p){
-   const generation=1+Math.max(0,...runs.filter(r=>r.kind===p.kind).map(r=>r.generation));
+   const generation=1+Math.max(0,...runs.filter(r=>r.kind===p.kind&&r.level===p.level).map(r=>r.generation));
    const run_id=p.run_id??randomUUID();runs.push({...structuredClone(p),run_id,generation,status:'building',activated_at:null,failure_code:null});
    return {run_id,generation};
   },
@@ -42,7 +42,7 @@ export function memoryVendorIndustryDb():VendorIndustryDb{
   async stageMemberships(id,rows){stage(id,rows,members,r=>r.code+'/'+r.security_code);},
   async stageObservations(id,rows){stage(id,rows,obs,obsKey);},
   async activateRun(id){
-   const run=building(id),prev=runs.find(r=>r.kind===run.kind&&r.status==='active');
+   const run=building(id),prev=runs.find(r=>r.kind===run.kind&&r.level===run.level&&r.status==='active');
    if(prev&&prev.generation>=run.generation)throw new VendorDbError('obsolete_run');
    const {codes,metrics,period_ends}=run.expected_grid;
    const c=classes.get(id)??[],m=members.get(id)??[],o=obs.get(id)??[];
@@ -59,8 +59,8 @@ export function memoryVendorIndustryDb():VendorIndustryDb{
    return {memberships:m.length,classifications:c.length,observations:o.length};
   },
   async failRun(id,code){const run=building(id);if(!/^[a-z_]{1,64}$/.test(code))throw new VendorDbError('invalid_failure_code');run.status='failed';run.failure_code=code;},
-  async activeRun(kind){return structuredClone(runs.find(r=>r.kind===kind&&r.status==='active')??null);},
-  async listRuns(kind,limit=50){return structuredClone(runs.filter(r=>!kind||r.kind===kind).sort((a,b)=>b.generation-a.generation).slice(0,limit));},
+  async activeRun(kind,level=1){return structuredClone(runs.find(r=>r.kind===kind&&r.level===level&&r.status==='active')??null);},
+  async listRuns(kind,limit=50,level){return structuredClone(runs.filter(r=>(!kind||r.kind===kind)&&(!level||r.level===level)).sort((a,b)=>b.generation-a.generation).slice(0,limit));},
   async classificationsOfRun(id){return structuredClone(classes.get(id)??[]);},
   async membershipsOfRun(id,code){return structuredClone((members.get(id)??[]).filter(r=>r.code===code));},
   async observationsOfRun(id,q){return structuredClone((obs.get(id)??[]).filter(r=>r.code===q.code&&(!q.metric||r.metric===q.metric)&&(!q.from||r.period_end>=q.from)&&(!q.to||r.period_end<=q.to)));},
@@ -68,6 +68,10 @@ export function memoryVendorIndustryDb():VendorIndustryDb{
    const rows=(obs.get(id)??[]).filter(r=>metrics.includes(r.metric)&&periodEnds.includes(r.period_end));
    return structuredClone(rows.sort((a,b)=>a.code.localeCompare(b.code)||a.period_end.localeCompare(b.period_end)||
     a.metric.localeCompare(b.metric)||a.duration.localeCompare(b.duration)));
+  },
+  async retrievalsForTemplate({templateId,templateVersion,since}){
+   return structuredClone([...retrievals.values()].filter(r=>r.query_template_id===templateId&&r.query_template_version===templateVersion&&Date.parse(r.fetched_at)>=Date.parse(since))
+    .sort((a,b)=>Date.parse(b.fetched_at)-Date.parse(a.fetched_at)||a.retrieval_id.localeCompare(b.retrieval_id)));
   },
   async listRetrievals(limit){return structuredClone([...retrievals.values()].reverse().sort((a,b)=>b.fetched_at.localeCompare(a.fetched_at)).slice(0,limit));},
   async retrievalsByIds(ids){return structuredClone([...new Set(ids)].flatMap(id=>retrievals.get(id)??[]));},
