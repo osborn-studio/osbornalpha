@@ -1,0 +1,352 @@
+#!/usr/bin/env node
+// Feishu connector driver (integrations/feishu). Drives the REAL connector workflow the way a Feishu group does:
+// normalised group messages go in through createFormalFeishuWorkflow().receive(); what the group would see comes
+// out through sendMessage and the custom-bot webhook. The outside world is replaced at its edges only:
+//   - formal site  -> a loopback HTTP server (export, scores/refresh, report upload, kline, search, simulation)
+//   - Feishu       -> sendMessage capture + a fetch guard that records the custom-bot webhook POST and refuses every
+//                     other non-loopback request (nothing is ever sent to a real Feishu group)
+//   - LLM          -> canned extractWithModel/respondToChat (a real model cannot be driven offline: blocked, see SKILL.md)
+// The Excel workbook itself is produced by the real Python generator (xlsx-report/run.py) in a venv.
+//
+// Usage: node --import tsx feishu-drive.mjs          (cwd = the checkout to verify, with node_modules; Node 22)
+// Env:   OSB_FEISHU_ROOT   checkout to verify (default cwd)
+//        OSB_FEISHU_PY     python with openpyxl + formulas (feishu.sh sets this up)
+//        OSB_EVIDENCE_DIR  where results.json / the workbook copies go
+// Exit code: 0 only if no check failed. Checks for behaviour a checkout does not contain yet are SKIPped, never passed.
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const ROOT = resolve(process.env.OSB_FEISHU_ROOT ?? process.cwd());
+const PY = process.env.OSB_FEISHU_PY;
+const EVIDENCE = process.env.OSB_EVIDENCE_DIR ?? mkdtempSync(join(tmpdir(), 'osb-feishu-evidence-'));
+mkdirSync(EVIDENCE, {recursive: true});
+if (!PY || !existsSync(PY)) { console.error('feishu-drive: OSB_FEISHU_PY missing (run scripts/feishu.sh)'); process.exit(2); }
+const feishu = file => join(ROOT, 'integrations/feishu', file);
+const load = file => import(pathToFileURL(feishu(file)).href);
+const {createFormalFeishuWorkflow} = await load('feishu-formal.mjs');
+const workflowSource = readFileSync(feishu('feishu-workflow.mjs'), 'utf8');
+const xlsxSource = readFileSync(feishu('feishu-xlsx-report.mjs'), 'utf8');
+// Behaviour that lands with the open Feishu PRs. Once they are on main these probes are always true: delete them.
+const HAS = {
+  reportRequestIsWorkbook: workflowSource.includes('requestGroupWorkbook') && xlsxSource.includes('isReportRequest'), // #350
+  approvalByNumber: workflowSource.includes('pendingListAt'),                                                         // #351
+};
+
+const OWNER = '11111111-2222-4333-8444-555555555555';
+const CHAT = 'oc_verify_fixture', BOT = 'ou_verify_bot', PM = 'ou_verify_pm', ANALYST_A = 'ou_verify_analyst_a',
+  ANALYST_B = 'ou_verify_analyst_b', VISITOR = 'ou_verify_visitor';
+const TOKEN = 'loopback-verify-token-not-a-credential';
+const HOOK = 'https://open.feishu.cn/open-apis/bot/v2/hook/verify-fixture-hook';
+const REC_A = '4cfcddf4-0000-4000-8000-00000000000b';
+
+const results = [];
+function check(name, pass, detail = '') {
+  results.push({name, status: pass ? 'pass' : 'fail', detail});
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${!pass && detail ? '\n      ' + detail : ''}`);
+}
+function skip(name, why) { results.push({name, status: 'skip', detail: why}); console.log(`SKIP  ${name}  (${why})`); }
+const text = value => typeof value === 'string' ? value : JSON.stringify(value);
+
+// ---------- loopback formal site ----------
+const exportFixture = () => ({ownerId: OWNER,
+  analysts: [{key: 'analyst-a', analystId: 'x', displayName: 'analyst-a'}, {key: 'analyst-b', analystId: 'y', displayName: 'analyst-b'}],
+  recommendations: [
+    {id: REC_A, analystKey: 'analyst-a', ticker: '00300.HK', market: 'HK', action: 'buy', recommendedAt: '2026-11-26T07:57:05Z',
+     createdAt: '2026-11-26T08:00:44Z', withdrawnAt: null, referencePrice: null, targetPrice: null, stopLoss: null, confidence: 70,
+     horizon: null, rationale: null, adopted: true, decidedAt: '2026-11-26T08:00:44Z', score: null},
+    {id: '9f00aa11-0000-4000-8000-00000000000c', analystKey: 'analyst-a', ticker: '01810.HK', market: 'HK', action: 'buy',
+     recommendedAt: '2026-11-24T07:51:07Z', createdAt: '2026-11-24T07:51:49Z', withdrawnAt: null, referencePrice: null,
+     targetPrice: 30, stopLoss: null, confidence: 70, horizon: 'mid', rationale: '', adopted: false, decidedAt: null,
+     score: {hit: true, score: 14.7, forward5dPct: 3.1, forward20dPct: null, forward60dPct: null}},
+    {id: '9f00aa11-0000-4000-8000-00000000000d', analystKey: 'analyst-b', ticker: 'NVDA', market: 'US', action: 'sell',
+     recommendedAt: '2026-11-25T14:00:00Z', createdAt: '2026-11-25T14:01:00Z', withdrawnAt: '2026-11-25T15:00:00Z',
+     referencePrice: 180, targetPrice: null, stopLoss: null, confidence: null, horizon: 'short', rationale: '到价',
+     adopted: true, decidedAt: '2026-11-25T14:30:00Z', score: null}],
+  trades: [{id: '2279fcd0-0000-4000-8000-00000000000e', recommendationId: REC_A, analystKey: 'analyst-a', ticker: '00300.HK',
+    direction: 'buy', price: 102.8, quantity: 100, fee: 5, currency: 'HKD', executedAt: '2026-11-26T08:00:44Z'}],
+  positions: [{ticker: '00300.HK', shares: 100, avgCost: 102.85, realizedPnl: 0, currency: 'HKD', attributedOnly: true}]});
+
+function bars() {  // one flat bar per calendar day for 400 days, so any report date has a close
+  const out = [], end = Math.floor(Date.now() / 86400000) * 86400;
+  for (let i = 400; i >= 0; i--) out.push({time: end - i * 86400 + 4 * 3600, close: 100});
+  return out;
+}
+
+function startSite() {
+  const site = {log: [], uploads: [], simulations: [], refreshFails: false, rejectUpload: false};
+  const authed = req => req.headers.authorization === 'Bearer ' + TOKEN;
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    site.log.push({method: req.method, path: url.pathname, query: url.search, authed: authed(req)});
+    const json = (status, value) => { res.writeHead(status, {'content-type': 'application/json'}); res.end(JSON.stringify(value)); };
+    const p = url.pathname;
+    if (p.startsWith('/api/kline/')) return json(200, {bars: bars()});
+    if (p === '/api/search') return json(200, {results: [{t: '00300.HK', n: '美的集团'}]});
+    if (!authed(req)) return json(401, {error: 'unauthorized'});
+    if (req.method === 'GET' && p === '/api/integrations/feishu/export') {
+      return url.searchParams.get('owner') === OWNER ? json(200, exportFixture()) : json(403, {error: 'owner_mismatch'});
+    }
+    if (req.method === 'POST' && p === '/api/integrations/feishu/scores/refresh') {
+      return site.refreshFails ? json(500, {error: 'refresh_failed'}) : json(200, {scored: 1, nextTicker: null});
+    }
+    if (req.method === 'PUT' && p.startsWith('/api/integrations/feishu/reports/')) {
+      if (site.rejectUpload) return json(500, {error: 'storage_unavailable'});
+      const name = decodeURIComponent(p.split('/').pop());
+      site.uploads.push({name, body, type: req.headers['content-type']});
+      return json(200, {path: '/analyst/report/files/' + name});
+    }
+    if (req.method === 'POST' && p === '/api/integrations/feishu/simulation') {
+      const payload = JSON.parse(body.toString('utf8'));
+      site.simulations.push(payload);
+      const n = site.simulations.length;
+      return json(200, {recommendationId: `91000000-0000-4000-8000-0000000000${10 + n}`,
+        decisionId: `91000000-0000-4000-8000-0000000000${20 + n}`, tradeId: `91000000-0000-4000-8000-0000000000${30 + n}`});
+    }
+    return json(404, {error: 'not_found'});
+  });
+  server.listen(0, '127.0.0.1');
+  return once(server, 'listening').then(() => {
+    site.origin = 'http://127.0.0.1:' + server.address().port;
+    site.close = () => new Promise(done => server.close(done));
+    return site;
+  });
+}
+
+// ---------- fetch guard: loopback passes, the fixture webhook is captured, everything else is refused ----------
+const realFetch = globalThis.fetch;
+const webhook = {posts: [], refused: []};
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input?.url ?? input));
+  if (url.hostname === '127.0.0.1') return realFetch(input, init);
+  if (url.href === HOOK) { webhook.posts.push(JSON.parse(init.body)); return Response.json({code: 0}); }
+  webhook.refused.push(url.origin);
+  throw Error('verify: refusing non-loopback request to ' + url.origin);
+};
+
+// ---------- scenario helpers ----------
+function setup(site, {delivery = true, enabled = true, bindings = {}} = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'osb-feishu-run-'));
+  writeFileSync(join(dir, 'feishu-bindings.json'), JSON.stringify({chatId: CHAT, approverIds: [PM],
+    analystBySender: {[ANALYST_A]: 'analyst-a', [ANALYST_B]: 'analyst-b'},
+    analystNamesByRole: {'analyst-a': 'analyst-a', 'analyst-b': 'analyst-b'},
+    analystAliasesByRole: {'analyst-a': ['示例分析师甲'], 'analyst-b': ['示例分析师乙']},
+    simulationAccount: {id: OWNER, confirmed: true}, ...bindings}), {mode: 0o600});
+  if (delivery) writeFileSync(join(dir, 'feishu-report-delivery.json'), JSON.stringify({mode: 'webhook', chatId: CHAT, url: HOOK}), {mode: 0o600});
+  const env = {PATH: process.env.PATH, FEISHU_DATA_DIR: dir, FEISHU_RUNTIME_DIR: dir, FEISHU_SIMULATION_ORIGIN: site.origin,
+    FEISHU_SIMULATION_INGEST_TOKEN: TOKEN, FEISHU_REPORT_PYTHON: PY, FEISHU_REPORT_OUT_DIR: join(dir, 'out'),
+    FEISHU_REPORT_FX: 'HKD=0.85,USD=6.66', FEISHU_REPORT_NAV: '200000000@fixture', ...(enabled && {FEISHU_XLSX_REPORT_ENABLED: 'true'})};
+  const messages = [];
+  return {dir, env, messages, site,
+    sendMessage: async message => { messages.push(message); return {messageId: 'om_sent_' + messages.length}; }};
+}
+let seq = 0;
+const event = (senderId, content, extra = {}) => { seq += 1; return {eventId: 'event_v' + seq, messageId: 'om_v' + seq, chatId: CHAT,
+  senderId, createdAt: new Date().toISOString(), text: content, directedToBot: true, ...extra}; };
+const waitFor = async (predicate, ms = 150000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await predicate()) return true; await new Promise(r => setTimeout(r, 250)); }
+  return false;
+};
+const open = (s, extra = {}) => createFormalFeishuWorkflow({env: s.env, sendMessage: s.sendMessage,
+  extractWithModel: async () => { throw Error('unexpected model extraction'); },
+  respondToChat: async () => { throw Error('unexpected chat model call'); },
+  searchSecurity: async () => { throw Error('unexpected security search'); }, ...extra});
+const sheetNames = file => JSON.parse(execFileSync(PY, ['-c',
+  'import sys,json,openpyxl;print(json.dumps(openpyxl.load_workbook(sys.argv[1]).sheetnames,ensure_ascii=False))', file], {encoding: 'utf8'}));
+const noteCells = file => execFileSync(PY, ['-c',
+  'import sys,openpyxl;ws=openpyxl.load_workbook(sys.argv[1])["说明"];print("\\n".join(" ".join(str(c) for c in r if c) for r in ws.iter_rows(values_only=True)))', file], {encoding: 'utf8'});
+const cards = () => webhook.posts.filter(p => p.msg_type === 'interactive');
+const buttonLabels = card => card.card.body.elements.filter(e => e.tag === 'button').map(e => e.text.content);
+const reset = site => { site.log.length = 0; site.uploads.length = 0; site.simulations.length = 0; webhook.posts.length = 0; };
+
+// One report run: send `content` as `sender`, wait for the custom-bot card, return what happened.
+async function reportRun(site, content, {sender = PM, ...options} = {}) {
+  reset(site);
+  const s = setup(site, options);
+  const flow = open(s);
+  const e = event(sender, content);
+  const accepted = flow.receive(e);
+  await flow.drain();
+  const arrived = await waitFor(() => webhook.posts.length > 0 && (options.expectNoCard ? true : cards().length > 0));
+  const run = {s, flow, e, accepted, arrived, uploadsAtCard: site.uploads.length};
+  return run;
+}
+const finish = async run => { await run.flow.close(); rmSync(run.s.dir, {recursive: true, force: true}); };
+
+async function drive() {
+  const site = await startSite();
+  try {
+    // ---- 1. 「导出报表」: workbook generated, stored on the formal site, card posted, workflow stays silent ----
+    {
+      const run = await reportRun(site, '导出报表');
+      const card = cards()[0];
+      const upload = site.uploads[0];
+      check('export command → one workbook uploaded with the ingest token and xlsx content type',
+        run.arrived && site.uploads.length === 1 && upload?.type?.includes('spreadsheetml') && upload.body.subarray(0, 2).toString() === 'PK' &&
+        site.log.filter(l => l.method === 'PUT').every(l => l.authed), JSON.stringify(site.log.map(l => l.method + ' ' + l.path)));
+      const names = upload ? (() => { const f = join(EVIDENCE, 'feishu-export.xlsx'); writeFileSync(f, upload.body); return sheetNames(f); })() : [];
+      check('workbook has summary, Trade, 建议台账 and 说明 sheets', ['summary', 'Trade', '建议台账', '说明'].every(n => names.includes(n)), JSON.stringify(names));
+      check('card to the custom bot: title, 下载 Excel + 打开正式站 buttons, download link on the formal site',
+        card && card.card.header.title.content.startsWith('飞书模拟组合报告') && buttonLabels(card).join() === '下载 Excel,打开正式站' &&
+        card.card.body.elements.find(e => e.tag === 'button').behaviors[0].default_url.startsWith(site.origin + '/analyst/report/files/'),
+        card ? JSON.stringify(buttonLabels(card)) : 'no card');
+      const order = site.log.filter(l => /scores\/refresh|feishu\/export/.test(l.path)).map(l => l.path.split('/').pop());
+      check('scores are refreshed before the formal export is read (#348)', order[0] === 'refresh' && order.includes('export'), order.join(','));
+      check('the request is answered by the workbook only: no workflow reply, no proposal, nothing refused by the guard',
+        run.s.messages.length === 0 && run.flow.view().proposals.length === 0 && webhook.refused.length === 0 && run.accepted?.accepted === true,
+        JSON.stringify({messages: run.s.messages.map(m => m.text), refused: webhook.refused}));
+      // redelivery of the same Feishu event must not start a second run
+      const before = site.uploads.length;
+      run.flow.receive(run.e);
+      await new Promise(r => setTimeout(r, 1500));
+      check('redelivered event does not generate a second workbook', site.uploads.length === before, `uploads ${before} → ${site.uploads.length}`);
+      await finish(run);
+    }
+
+    // ---- 2. score refresh failure: card still goes out and the 说明 sheet says the saved scores were used ----
+    {
+      site.refreshFails = true;
+      const run = await reportRun(site, '导出报表');
+      site.refreshFails = false;
+      const f = join(EVIDENCE, 'feishu-refresh-failed.xlsx');
+      if (site.uploads[0]) writeFileSync(f, site.uploads[0].body);
+      check('score refresh failure still sends the workbook, with the 说明 note about saved scores',
+        run.arrived && cards().length === 1 && site.uploads[0] && /评分沿用正式站上次保存的结果/.test(noteCells(f)), `cards ${cards().length}`);
+      await finish(run);
+    }
+
+    // ---- 3. formal site refuses the workbook: no card with a dead download link ----
+    {
+      site.rejectUpload = true;
+      const run = await reportRun(site, '导出报表', {expectNoCard: true});
+      await new Promise(r => setTimeout(r, 3000));
+      site.rejectUpload = false;
+      check('a failed upload posts no 下载 Excel card', cards().length === 0, `cards ${cards().length}`);
+      await finish(run);
+    }
+
+    // ---- 4. #350: report requests of any wording get the workbook ----
+    const wordings = [
+      ['analyst', ANALYST_A, '生成一份报告'],                 // regex fast path
+      ['PM', PM, '帮我出一份全组分析报告'],                    // regex fast path, longer wording
+      ['PM', PM, '看看全组的分析报告'],                        // not matched by the fast path: reaches the workflow
+    ];
+    for (const [who, sender, content] of wordings) {
+      const name = `「${content}」from a bound ${who} → the Excel workbook card`;
+      if (!HAS.reportRequestIsWorkbook) { skip(name, 'report-request→workbook is not in this checkout (#350)'); continue; }
+      const run = await reportRun(site, content, {sender});
+      check(name, run.arrived && cards().length === 1 && site.uploads.length === 1 && run.s.messages.length === 0 &&
+        !site.log.some(l => l.path.endsWith('/overview')), `cards ${cards().length} uploads ${site.uploads.length} messages ${JSON.stringify(run.s.messages.map(m => m.text))}`);
+      await finish(run);
+    }
+    {
+      const name = 'text group report is retired: a report request never reads /overview or posts a text report';
+      if (!HAS.reportRequestIsWorkbook) skip(name, '#350 not in this checkout');
+      else {
+        const run = await reportRun(site, '生成一份报告', {sender: PM});
+        check(name, !site.log.some(l => l.path.endsWith('/overview')) && webhook.posts.every(p => p.msg_type === 'interactive'), JSON.stringify(webhook.posts.map(p => p.msg_type)));
+        await finish(run);
+      }
+    }
+    {
+      const name = 'a group member who is not a bound analyst or PM gets a refusal and no workbook';
+      if (!HAS.reportRequestIsWorkbook) skip(name, '#350 not in this checkout');
+      else {
+        reset(site);
+        const s = setup(site), flow = open(s);
+        flow.receive(event(VISITOR, '看看全组的分析报告'));
+        await flow.drain();
+        await new Promise(r => setTimeout(r, 1500));
+        check(name, site.uploads.length === 0 && webhook.posts.length === 0 && s.messages.at(-1)?.text === '群报表仅限本群已绑定的分析师和 PM 导出。', JSON.stringify(s.messages.map(m => m.text)));
+        await finish({flow, s});
+      }
+    }
+    {
+      const name = 'report requests with the workbook switched off answer 群报表暂未开启。 and read nothing';
+      if (!HAS.reportRequestIsWorkbook) skip(name, '#350 not in this checkout');
+      else {
+        reset(site);
+        const s = setup(site, {enabled: false}), flow = open(s);
+        flow.receive(event(PM, '看看全组的分析报告'));
+        await flow.drain();
+        check(name, s.messages.at(-1)?.text === '群报表暂未开启。' && site.log.length === 0 && webhook.posts.length === 0, JSON.stringify(s.messages.map(m => m.text)));
+        await finish({flow, s});
+      }
+    }
+
+    // ---- 5. #351: PM approvals the group already gave (canned model; real model blocked) ----
+    const order = (name, code, tickerName) => `建议｜分析师：${name}｜${code}｜加仓｜100股｜模拟成交价：40港元`;
+    const quote = (value, evidence = String(value)) => ({value, evidence});
+    const canned = new Map([
+      [order('示例分析师甲', '01810.HK'), {intent: 'proposal', fields: {ticker: quote('01810.HK'), action: quote('add', '加仓'),
+        analyst: quote('analyst-a', '分析师：示例分析师甲'), quantity: quote(100, '100股'), price: quote(40, '模拟成交价：40港元')}}],
+      [order('示例分析师甲', '00700.HK'), {intent: 'proposal', fields: {ticker: quote('00700.HK'), action: quote('add', '加仓'),
+        analyst: quote('analyst-a', '分析师：示例分析师甲'), quantity: quote(100, '100股'), price: quote(40, '模拟成交价：40港元')}}],
+    ]);
+    const extractWithModel = async ({text: t}) => canned.get(t) ?? {intent: 'other', fields: {}};
+    const submit = (flow, code, id) => flow.receive(event(ANALYST_A, order('示例分析师甲', code)));
+    const approvalFlow = async () => { reset(site); const s = setup(site, {delivery: false, enabled: false});
+      return {s, flow: open(s, {extractWithModel, respondToChat: async () => '我在。', searchSecurity: async () => [], wake: () => {}})}; };
+    const names = {
+      single: 'a bare PM 同意 approves the only pending summary and names it (#351)',
+      list: 'with two pending summaries a bare 同意 lists them and registers nothing (#351)',
+      number: '同意 2 as a reply to that list approves only the second summary (#351)',
+      reject: 'PM 不同意 closes the summary with the reason; a later 同意 cannot register it (#351)',
+    };
+    if (!HAS.approvalByNumber) for (const n of Object.values(names)) skip(n, 'approval-by-number is not in this checkout (#351)');
+    else {
+      {
+        const {s, flow} = await approvalFlow();
+        submit(flow, '01810.HK'); await flow.drain();
+        const summaries = s.messages.length;
+        flow.receive(event(PM, '同意')); await flow.drain();
+        check(names.single, summaries === 1 && site.simulations.length === 1 && s.messages.some(m => /已收到你的确认（.*01810\.HK/.test(m.text)),
+          JSON.stringify({sims: site.simulations.length, messages: s.messages.map(m => m.text.slice(0, 80))}));
+        await finish({flow, s});
+      }
+      {
+        const {s, flow} = await approvalFlow();
+        submit(flow, '01810.HK'); submit(flow, '00700.HK'); await flow.drain();
+        flow.receive(event(PM, '同意')); await flow.drain();
+        const list = s.messages.at(-1);
+        check(names.list, /本群待确认 2 条/.test(list.text) && /同意 序号/.test(list.text) && site.simulations.length === 0, list.text.slice(0, 160));
+        const listId = 'om_sent_' + s.messages.length;
+        flow.receive(event(PM, '同意 2', {parentId: listId, directedToBot: false})); await flow.drain();
+        const sim = site.simulations[0];
+        check(names.number, site.simulations.length === 1 && /00700/.test(text(sim)) && !/01810/.test(text(sim)), JSON.stringify(site.simulations.map(x => text(x).slice(0, 120))));
+        await finish({flow, s});
+      }
+      {
+        const {s, flow} = await approvalFlow();
+        submit(flow, '01810.HK'); await flow.drain();
+        flow.receive(event(PM, '不同意，价格太高', {parentId: 'om_sent_1', directedToBot: false})); await flow.drain();
+        const closed = s.messages.at(-1).text;
+        flow.receive(event(PM, '同意', {parentId: 'om_sent_1', directedToBot: false})); await flow.drain();
+        check(names.reject, /PM 未同意这条建议/.test(closed) && /PM 意见：价格太高/.test(closed) && site.simulations.length === 0 &&
+          /已被驳回/.test(s.messages.at(-1).text), JSON.stringify(s.messages.map(m => m.text.slice(0, 60))));
+        await finish({flow, s});
+      }
+    }
+    check('nothing left the machine: the guard refused no non-loopback request', webhook.refused.length === 0, JSON.stringify(webhook.refused));
+  } finally {
+    await site.close();
+    globalThis.fetch = realFetch;
+  }
+}
+
+try { await drive(); } catch (error) {
+  check('driver ran to completion', false, String(error?.stack ?? error).slice(0, 600));
+}
+const sha = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], {cwd: ROOT, encoding: 'utf8'}).trim(); } catch { return null; } })();
+writeFileSync(join(EVIDENCE, 'feishu-results.json'), JSON.stringify({checkout: ROOT, sha, probes: HAS, results}, null, 1));
+const count = status => results.filter(r => r.status === status).length;
+console.log(`\nfeishu: ${count('pass')} passed, ${count('fail')} failed, ${count('skip')} skipped (not in this checkout); checkout ${sha?.slice(0, 12)}; evidence ${EVIDENCE}`);
+process.exit(count('fail') ? 1 : 0);

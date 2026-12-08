@@ -3,7 +3,7 @@ import { evaluateProposal } from './feishu-workflow-command.mjs';
 const stateNames = {
   awaiting_approval:'等待 PM 确认', pending:'等待处理', not_requested:'未请求', awaiting_account:'尚未绑定',
   pending_formal_sync:'等待正式回执', registered:'已登记', uncertain:'回执待核实', blocked:'已暂停',
-  failed:'失败', withdrawn:'已撤回', sent:'已送达', superseded:'已替换', demo_only:'仅开通 Demo',
+  failed:'失败', withdrawn:'已撤回', rejected:'PM 未同意', sent:'已送达', superseded:'已替换', demo_only:'仅开通 Demo',
 };
 
 export function proposalStatus(proposal, notifications, approverLabel) {
@@ -12,7 +12,7 @@ export function proposalStatus(proposal, notifications, approverLabel) {
   const body = JSON.parse(proposal.body);
   const lines = [
     `提案 ${proposal.id} · 第 ${proposal.revision} 版 · ${body.recommendation.ticker}`,
-    '审批：' + (proposal.approval ? '已确认 · ' + approverLabel : label(proposal.demo_status === 'withdrawn' ? 'withdrawn' : 'awaiting_approval')),
+    '审批：' + (proposal.approval ? '已确认 · ' + approverLabel : label(['withdrawn','rejected'].includes(proposal.demo_status) ? proposal.demo_status : 'awaiting_approval')),
     'Demo 建议：' + status(proposal.demo_status,proposal.demo_id),
     '正式建议：' + status(proposal.formal_status,proposal.formal_id),
     '正式模拟成交：' + status(proposal.simulation_status,proposal.trade_id),
