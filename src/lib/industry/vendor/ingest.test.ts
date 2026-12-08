@@ -2,12 +2,13 @@ import {expect,it,vi} from 'vitest';
 import {memoryTableClient} from '../../db/memory-table-client';
 import {memoryVendorRawStore} from '../../vendor/raw-store';
 import {VendorError} from '../../vendor/source';
-import {fixtureGildataSource} from '../../vendor/gildata/fixture-source';
+import {fixtureGildataSource,loadFixtureBody} from '../../vendor/gildata/fixture-source';
 import {GildataParseError} from '../../vendor/gildata/envelope';
 import {fixtureDirSource} from './fixtures-dir';
 import {memoryVendorIndustryDb,VendorDbError} from './db';
 import {runGildataFinancials,runGildataMemberships} from './ingest';
 import {SW2021_L1_GILDATA} from './sw2021-gildata-codes';
+import {swUniverse} from './sw2021-tree';
 const setup=()=>({db:memoryVendorIndustryDb(),tables:memoryTableClient(),raw:memoryVendorRawStore(),
  source:fixtureDirSource('src/lib/vendor/gildata/fixtures'),codeVersion:'test',now:()=>new Date('2026-11-24Z'),
  universe:SW2021_L1_GILDATA.filter(x=>['270000','480000'].includes(x.gildataCode))});
@@ -32,6 +33,31 @@ it('activates memberships once, retains each retrieval and refuses partial apply
  expect(await runGildataMemberships(d,opts)).toMatchObject({status:'success',counts:{unchanged:1}});
  expect(await d.db.listRuns()).toHaveLength(1);
  expect(await d.db.listRetrievals(10)).toHaveLength(2);
+});
+const emptyMembersBody=(zeroRow:boolean)=>{
+ const rpc=JSON.parse(loadFixtureBody('src/lib/vendor/gildata/fixtures/empty.json')),part=rpc.result.content[0];
+ if(zeroRow)part.text=JSON.stringify({code:0,results:[{api_name:'行业成分股',requested:0,returned:0,description:'synthetic',table_markdown:''}]});
+ return JSON.stringify(rpc);
+};
+it('archives a zero-row membership answer as absent and completes the paged level-2 apply',async()=>{
+ const d=setup(),universe=swUniverse(2).slice(0,5),absent=universe[0];
+ const source=fixtureGildataSource({now:d.now,resolve:r=>{
+  const industry=universe.find(i=>i.nameZh===r.args.industry)!;
+  return industry===absent?emptyMembersBody(true):loadFixtureBody('src/lib/vendor/gildata/fixtures/members-270100.json')
+   .replaceAll('半导体',industry.nameZh);
+ }});
+ const paged={...d,source,universe,pageSize:3},level2={...opts,level:2} as const;
+ expect(await runGildataMemberships(paged,level2)).toMatchObject({status:'success',errors:[],counts:{complete:0,pending:2,industries_absent:1}});
+ expect(await d.db.listRetrievals(10)).toContainEqual(expect.objectContaining({outcome:'request_mismatch',outcome_reason:'empty_response'}));
+ expect(await runGildataMemberships(paged,level2)).toMatchObject({status:'success',errors:[],counts:{complete:1,pending:0,industries_absent:1,reused:3}});
+ expect(await d.db.activeRun('memberships',2)).toMatchObject({expected_grid:{codes:universe.slice(1).map(i=>i.indexCode),absent_codes:[absent.indexCode]}});
+ expect(d.tables.rows('dq_quarantine')).toEqual([]);
+});
+it.each([['no blocks',false],['a zero-row block',true]] as const)('fails level-1 membership apply with %s',async(_form,zeroRow)=>{
+ const d=setup(),universe=d.universe.slice(0,1),source=fixtureGildataSource({now:d.now,resolve:()=>emptyMembersBody(zeroRow)});
+ expect(await runGildataMemberships({...d,source,universe},opts)).toMatchObject({status:'failed',counts:{industries_failed:1},
+  errors:[{code:'request_mismatch:empty_response',key:universe[0].indexCode}]});
+ expect(await d.db.listRuns()).toEqual([]);expect(d.tables.rows('dq_quarantine')).toHaveLength(1);
 });
 it('retains rejected bytes and quarantine references, without exposing body text',async()=>{
  const d=setup(),source=fixtureGildataSource({resolve:()=>'sensitive invalid body'});
@@ -78,7 +104,6 @@ it('preserves the active generation after mixed outcomes and quarantines only ev
  const d=setup();
  await runGildataFinancials(d,opts);
  const previous=await d.db.activeRun('financials');
- const {loadFixtureBody}=await import('../../vendor/gildata/fixture-source');
  const source=fixtureGildataSource({resolve:()=>loadFixtureBody('src/lib/vendor/gildata/fixtures/financials-270000.json')});
  const result=await runGildataFinancials({...d,source},opts);
  expect(result).toMatchObject({status:'failed',counts:{industries_ok:1,industries_failed:1},errors:[{code:'request_mismatch:industry_mismatch',key:'801780.SI'}]});
@@ -86,6 +111,30 @@ it('preserves the active generation after mixed outcomes and quarantines only ev
  expect(await d.db.activeRun('financials')).toEqual(previous);
  expect(Object.keys(d.tables.rows('dq_quarantine')[0].payload as object).sort()).toEqual(['index_code','outcome','reason','retrieval_id','sha256']);
  expect(await d.db.listRuns('financials')).toHaveLength(1);
+});
+
+it('completes a paged level-2 apply with an archived late start but rejects the same response at level 1',async()=>{
+ const d=setup(),universe=swUniverse(2).slice(0,2),late=universe[0];
+ const template=loadFixtureBody('src/lib/vendor/gildata/fixtures/financials-270100.json');
+ const rpc=JSON.parse(template),part=rpc.result.content[0],inner=JSON.parse(part.text),block=inner.results[0];
+ block.table_markdown=block.table_markdown.split('\n').filter((line:string)=>!line.includes('2024-03-31')).join('\n');
+ block.requested--;block.returned--;part.text=JSON.stringify(inner);
+ const lateBody=JSON.stringify(rpc);
+ const source=fixtureGildataSource({now:d.now,resolve:r=>{
+  const industry=universe.find(i=>i.nameZh===r.args.industry)!;
+  return (industry===late?lateBody:template).replaceAll('半导体',industry.nameZh).replaceAll('270100',industry.gildataCode);
+ }});
+ const paged={...d,source,universe,pageSize:1},level2={...opts,level:2} as const;
+ expect(await runGildataFinancials(paged,level2)).toMatchObject({status:'success',errors:[],counts:{pending:1,complete:0}});
+ expect(await runGildataFinancials(paged,level2)).toMatchObject({status:'success',errors:[],counts:{pending:0,complete:1,reused:1}});
+ const run=(await d.db.activeRun('financials',2))!;
+ const leading=(await d.db.observationsOfRun(run.run_id,{code:late.indexCode})).filter(o=>o.period_end==='2024-03-31');
+ expect(leading).toHaveLength(12);
+ for(const o of leading)expect(o).toMatchObject({status:'missing',missing_reason:'vendor_not_provided',value_text:null,locator:null});
+ const l1=d.universe[0],strictSource=fixtureGildataSource({now:d.now,resolve:()=>
+  lateBody.replaceAll('半导体',l1.nameZh).replaceAll('270100',l1.gildataCode)});
+ expect(await runGildataFinancials({...d,source:strictSource,universe:[l1]},opts)).toMatchObject({status:'failed',
+  errors:[{code:'request_mismatch:period_missing',key:l1.indexCode}]});
 });
 
 it('preserves both original level-1 fixture hashes',async()=>{

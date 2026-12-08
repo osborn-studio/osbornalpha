@@ -76,7 +76,67 @@ it('stages a missing quarter through day 200, then rejects the gap',()=>{
  for(const o of missing)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
  expect(()=>parseSwL1Financials(bytes,{...scope,today:'2026-07-20'})).toThrow(failure('request_mismatch','period_missing'));
 });
+const lateFinancial=(gap?:string)=>variant(financial,(b,l)=>[table(b,l.filter(s=>
+ !s.includes('2024-03-31')&&!s.includes('2024-06-30')&&(!gap||!s.includes(gap))))]);
+it('keeps the full grid and emits missing observations before a late start when allowed',()=>{
+ const result=parseSwL1Financials(lateFinancial(),{...scope,allowAbsentQuarters:true});
+ const full=parse(encode(financial.response_text));
+ expect(result.periods).toEqual(full.periods);
+ const leading=result.observations.filter(o=>o.periodEnd<'2024-09-30');
+ expect(leading).toHaveLength(24);
+ for(const o of leading)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
+ expect(result.observations.filter(o=>o.periodEnd>='2024-09-30')).toEqual(full.observations.filter(o=>o.periodEnd>='2024-09-30'));
+});
+it('keeps the full grid with an old interior gap at the 20% limit',()=>{
+ const gap='2025-03-31',bytes=variant(financial,(b,l)=>[table(b,l.filter(s=>!s.includes(gap)&&!s.includes('2024-03-31')&&!s.includes('2024-06-30')&&!s.includes('2024-09-30')))]);
+ const result=parseSwL1Financials(bytes,{...scope,allowAbsentQuarters:true}),full=parse(encode(financial.response_text));
+ expect(result.periods).toEqual(full.periods);
+ const missing=result.observations.filter(o=>o.periodEnd===gap);
+ expect(missing).toHaveLength(12);
+ for(const o of missing)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
+ const present=(o:{periodEnd:string})=>o.periodEnd>='2024-12-31'&&o.periodEnd!==gap;
+ expect(result.observations.filter(present).map(o=>({...o,locator:null}))).toEqual(full.observations.filter(present).map(o=>({...o,locator:null})));
+ for(const o of result.observations.filter(present))expect(replayFinancialCell(bytes,o.locator!,o.metric)).toBe(o.valueText);
+});
+it('stores an ended series on the full grid and counts only tail quarters older than 200 days',()=>{
+ const bytes=variant(financial,(b,l)=>[{...table(b,[...l.slice(0,2),...l.slice(-2)]),requested:2,returned:2,description:'synthetic'}]);
+ const result=parseSwL1Financials(bytes,{...scope,today:'2026-07-19',allowAbsentQuarters:true});
+ expect(result.periods).toEqual(parse(encode(financial.response_text)).periods);
+ const tail=result.observations.filter(o=>o.periodEnd>'2024-06-30');
+ expect(tail).toHaveLength(6*12);
+ for(const o of tail)expect(o).toMatchObject({locator:null,status:'missing',missingReason:'vendor_not_provided',valueText:null});
+ expect(result.quartersAbsent).toBe(5);
+ expect(parseSwL1Financials(bytes,{...scope,today:'2026-07-20',allowAbsentQuarters:true}).quartersAbsent).toBe(6);
+ expect(()=>parse(bytes)).toThrow(failure('request_mismatch','period_missing'));
+});
+it('rejects more than 20% interior gaps even if they are recent',()=>{
+ const bytes=variant(financial,(b,l)=>[table(b,l.filter(s=>!s.includes('2025-06-30')&&!s.includes('2025-09-30')))]);
+ expect(()=>parseSwL1Financials(bytes,{...scope,today:'2025-12-31',allowAbsentQuarters:true}))
+  .toThrow(failure('request_mismatch','period_missing'));
+});
+it('rejects an old interior gap without the opt-in',()=>{
+ const bytes=variant(financial,(b,l)=>[table(b,l.filter(s=>!s.includes('2024-12-31')))]);
+ expect(()=>parse(bytes))
+  .toThrow(failure('request_mismatch','period_missing'));
+});
+it('rejects the same late start without the opt-in',()=>{
+ expect(()=>parse(lateFinancial())).toThrow(failure('request_mismatch','period_missing'));
+});
 const members=(bytes:Uint8Array)=>parseSwL1Members(bytes,scope);
+const zeroRow=(b:Block)=>({...b,requested:0,returned:0,description:'synthetic',table_markdown:''});
+it.each([['members',membership,members],['financials',financial,parse]] as const)('%s recognizes zero-row blocks as an empty response',(_kind,fixture,parser)=>{
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b)]))).toThrow(failure('request_mismatch','empty_response'));
+ expect(()=>parser(variant(fixture,b=>[zeroRow(b),{...zeroRow(b),table_markdown:' \t\r\n'}]))).toThrow(failure('request_mismatch','empty_response'));
+});
+it.each([
+ ['zero counts with a non-empty table','parse_failed','row_count_mismatch',(b:Block)=>[{...zeroRow(b),table_markdown:b.table_markdown}]],
+ ['empty markdown with non-zero requested','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),requested:1}]],
+ ['empty markdown with non-zero returned','parse_failed','malformed_table',(b:Block)=>[{...zeroRow(b),returned:1}]],
+ ['mixed zero-row and real blocks','parse_failed','malformed_table',(b:Block)=>[zeroRow(b),b]],
+ ['wrong API alongside a zero-row block','request_mismatch','unexpected_api_name',(b:Block)=>[zeroRow(b),{...zeroRow(b),api_name:'unrelated'}]],
+] as const)('rejects %s',(_case,outcome,reason,edit)=>{
+ expect(()=>members(variant(membership,edit))).toThrow(failure(outcome,reason));
+});
 it('returns six sorted codes, keeping the first locator for duplicate names',()=>{
  const bytes=variant(membership,b=>[b,b]);
  const result=members(bytes);

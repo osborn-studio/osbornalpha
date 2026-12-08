@@ -2,6 +2,7 @@
 import {GildataParseError} from './envelope';
 import {checkedTables} from './markdown-table';
 export const FINANCIALS_API_NAME='行业财务分析',FINANCIALS_PARSER_VERSION='gildata-sw-l1-financials/1',SCHEME_LABEL='申万行业分类';
+export const FINANCIALS_MAX_INTERIOR_ABSENT_SHARE=0.2;
 export const FINANCIALS_COLUMNS=[
  '行业代码','行业名称','行业分类','截止日期',
  '上市证券数量(只)','行业营业收入TTM(万元)','行业营业收入(万元)','行业营业成本(万元)',
@@ -41,9 +42,9 @@ export interface VendorObservation{
 }
 export interface FinancialsParse{
  canonicalSha256:string;apiNames:string[];classification:{gildataCode:string;nameZh:string;schemeLabel:string};
- periods:string[];observations:VendorObservation[];
+ periods:string[];observations:VendorObservation[];quartersAbsent?:number;latestPeriod?:string|null;
 }
-interface Scope{gildataCode:string;nameZh:string;fromYear:number;toYear:number;today:string}
+interface Scope{gildataCode:string;nameZh:string;fromYear:number;toYear:number;today:string;allowAbsentQuarters?:boolean}
 const quarterEnds=['03-31','06-30','09-30','12-31'];
 function periodStart(end:string,duration:Duration){
  if(duration==='INSTANT')return end;
@@ -73,13 +74,26 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
   if(prev&&cells.some((v,i)=>v!==prev.cells[i]))throw new GildataParseError('parse_failed','conflicting_duplicate');
   if(!prev)dates.set(end,{cells,block,row});
  }));
+ const present=expect.allowAbsentQuarters?[...dates.keys()].sort():[];
+ const first=present[0],last=present.findLast(end=>end<=today);
+ let span=0,interiorAbsent=0,outerAbsent=0;
  const periods:string[]=[];
  for(let year=fromYear;year<=toYear;year++)for(const quarter of quarterEnds){
   const end=`${year}-${quarter}`;
   if(end>today)continue;
-  if(!dates.has(end)&&cutoff-Date.parse(end)>200*86400000)throw new GildataParseError('request_mismatch','period_missing');
+  const inSpan=first!==undefined&&last!==undefined&&end>=first&&end<=last;
+  if(inSpan)span++;
+  if(!dates.has(end)){
+   if(inSpan)interiorAbsent++;
+   else if(first!==undefined&&end<first)outerAbsent++;
+   else if(cutoff-Date.parse(end)>200*86400000){
+    if(!expect.allowAbsentQuarters)throw new GildataParseError('request_mismatch','period_missing');
+    outerAbsent++;
+   }
+  }
   periods.push(end);
  }
+ if(span&&interiorAbsent/span>FINANCIALS_MAX_INTERIOR_ABSENT_SHARE)throw new GildataParseError('request_mismatch','period_missing');
  for(const {cells} of dates.values())for(const {metric,index} of metrics){
   const value=cells[index],pattern=metric==='member_count'?/^\d+$/:/^-?\d+(\.\d+)?$/;
   if(value!=='-'&&!pattern.test(value))throw new GildataParseError('parse_failed','invalid_number');
@@ -94,7 +108,8 @@ export function parseSwL1Financials(bytes:Uint8Array,expect:Scope):FinancialsPar
     locator:source?{block:source.block,row:source.row,column}:null});
   }
  }
- return {canonicalSha256,apiNames,classification:{gildataCode,nameZh,schemeLabel:SCHEME_LABEL},periods,observations};
+ return {canonicalSha256,apiNames,classification:{gildataCode,nameZh,schemeLabel:SCHEME_LABEL},periods,observations,
+  ...(expect.allowAbsentQuarters?{quartersAbsent:outerAbsent+interiorAbsent,latestPeriod:present.at(-1)??null}:{})};
 }
 export function replayFinancialCell(bytes:Uint8Array,locator:Locator,metric:string):string|null{
  const {tables}=checkedTables(bytes,FINANCIALS_API_NAME,FINANCIALS_COLUMNS);
