@@ -181,6 +181,24 @@ export function marketTimezone(market: Market): string {
   return 'Asia/Shanghai';
 }
 
+const wallClockFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Formats an instant as a timezone's calendar date and wall clock. */
+export function formatKlineWallClock(instant: Date, timezone: string): string {
+  let format = wallClockFormats.get(timezone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    wallClockFormats.set(timezone, format);
+  }
+  const parts = format.formatToParts(instant);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')}`;
+}
+
 /**
  * Converts source calendar strings to a deterministic UTC chart coordinate.
  * The coordinate preserves the provider's clock labels and is not treated as
@@ -202,7 +220,7 @@ export function marketSessionWindows(market: Market): Array<[string, string]> {
 
 export function isWithinMarketSession(time: string, market: Market): boolean {
   const clock = time.slice(11, 16);
-  if (!/^\d{2}:\d{2}$/.test(clock)) return true;
+  if (!/^\d{2}:\d{2}$/.test(clock)) return false;
   return marketSessionWindows(market).some(([start, end]) => clock >= start && clock <= end);
 }
 

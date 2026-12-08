@@ -233,3 +233,9 @@ DataGateway 当前依赖本机 Mac、Tailscale Funnel 和本机 Wind。Mac 休�
 模式：REST 快照 + 30～60 秒缓存，不是推送
 建议：由服务端调用；浏览器跨域需服务端增加 CORS 白名单
 ```
+
+## 10. 分钟 K 线时钟
+
+`GET /api/kline/{ticker}?range=1d`（或 `5d`）按交易所本地时间选取常规交易时段。东方财富美股分钟线的北京时间标签在校验前转换为纽约时间（含夏令时）；港股、A 股及日线以上的标签不做此转换。若某个来源没有可用的常规时段分钟线，服务端会尝试下一个来源。超出当前时间一分钟的分钟线会在聚合前丢弃。
+
+`coverageStart`、`coverageEnd` 和 `asOf` 使用 `meta.timezone` 标注的交易所本地时间。`bars[].time` 仍是将该本地时钟编码为 UTC 秒数的图表坐标，不代表成交的绝对 UTC 时刻。

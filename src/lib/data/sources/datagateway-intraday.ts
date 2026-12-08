@@ -8,7 +8,7 @@
  */
 
 import type { Market } from '@/lib/supabase/database.types';
-import { marketTimezone } from '@/lib/chart/kline';
+import { formatKlineWallClock, marketTimezone } from '@/lib/chart/kline';
 import { KlineProviderError, type SourceKlineBar } from '@/lib/data/kline/types';
 import { datagatewayConfig, datagatewayWireSymbol, isDatagatewayIntradayConfigured } from './datagateway';
 
@@ -41,16 +41,6 @@ function timestamp(value: unknown): Date | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime()) ? parsed : null;
-}
-
-function localMinute(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  }).formatToParts(date);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
 
 function localDay(date: Date, timezone: string): string {
@@ -90,7 +80,7 @@ function aggregate(rows: JsonRecord[], timezone: string): SourceKlineBar[] {
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   let previousCumulative: number | null = null;
   for (const item of sorted) {
-    const key = localMinute(item.date, timezone);
+    const key = formatKlineWallClock(item.date, timezone).slice(0, 16);
     const previous = buckets.get(key);
     const volumeDelta = item.cumulative !== null && previousCumulative !== null
       ? Math.max(0, item.cumulative - previousCumulative)

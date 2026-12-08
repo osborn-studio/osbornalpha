@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn() }));
 vi.mock('@/lib/data/kline/reliability', async (importOriginal) => {
@@ -6,7 +6,8 @@ vi.mock('@/lib/data/kline/reliability', async (importOriginal) => {
   return { ...actual, resolveKline: mocks.resolve };
 });
 
-import { KlineResolutionError } from '@/lib/data/kline/reliability';
+import { KlineReliabilityEngine, KlineResolutionError } from '@/lib/data/kline/reliability';
+import { fetchEastmoneyKline } from '@/lib/data/sources/eastmoney';
 import { GET } from './route';
 
 const ctx = (ticker: string) => ({ params: Promise.resolve({ ticker }) });
@@ -37,6 +38,41 @@ describe('GET /api/kline/[ticker]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.resolve.mockResolvedValue(resolution());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    { season: 'winter', start: '2026-12-08T22:31:00Z', now: '2026-12-08T16:00:00Z', day: '2026-12-08', end: '11:00', count: 90 },
+    { season: 'summer', start: '2026-07-14T21:31:00Z', now: '2026-07-14T16:00:00Z', day: '2026-07-14', end: '12:00', count: 150 },
+  ])('serves one New York session across Beijing midnight in $season', async ({ start, now, day, end, count }) => {
+    // Use UTC as an arithmetic grid to generate synthetic Beijing wall-clock labels.
+    const klines = Array.from({ length: count }, (_, index) => {
+      const label = new Date(Date.parse(start) + index * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+      return `${label},10,11,12,9,100`;
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(`cb(${JSON.stringify({ data: { klines } })});`)));
+    const engine = new KlineReliabilityEngine({
+      providersFor: ({ ticker }) => [{
+        name: 'eastmoney', market: 'US', adjustment: 'intraday', returnsInterval: 'minute',
+        returnsGranularity: '1m', timeoutMs: 1_000, maxAttempts: 1,
+        fetch: (signal) => fetchEastmoneyKline(ticker, '1', count, { signal }),
+      }],
+      now: () => new Date(now),
+    });
+    mocks.resolve.mockImplementationOnce((request) => engine.resolve(request));
+
+    const response = await GET(new Request('https://example.test/api/kline/AAPL?range=1d'), ctx('AAPL'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.bars).toHaveLength(count);
+    expect(body.meta).toMatchObject({
+      source: 'eastmoney', fallbackUsed: false, timezone: 'America/New_York',
+      returnedBars: count, availableBars: count, coverageStart: `${day} 09:31`,
+      coverageEnd: `${day} ${end}`, asOf: `${day} ${end}`,
+    });
+    // API time is the existing chart coordinate, not the absolute trade instant.
+    expect(body.bars[0].time).toBe(Date.parse(`${day}T09:31:00Z`) / 1_000);
+    expect(body.bars.at(-1).time).toBe(Date.parse(`${day}T${end}:00Z`) / 1_000);
   });
 
   it('maps the public 1D range to the reliability layer and complete metadata', async () => {
