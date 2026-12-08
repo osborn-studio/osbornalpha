@@ -70,7 +70,7 @@ so a run can be replayed with the tree it was built with.
 
 ## 3. Calls and the per-run ceiling
 
-One call per industry per dataset.
+One planned call per industry per dataset, before retries or alternate wording.
 
 | Level | Industries | Calls, constituents | Calls, financials | Full refresh of both |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ One call per industry per dataset.
 
 The client ceiling stays at 80 dispatched calls per run (`GILDATA_MAX_CALLS_PER_RUN`), retries
 included. It is not raised. Levels 2 and 3 are fetched in pages of at most 60 industries per
-invocation, which leaves 20 calls for retries:
+invocation, which leaves 20 calls for retries and alternate wording:
 
 | Level | Invocations per dataset | Invocations for both |
 |---|---|---|
@@ -91,14 +91,14 @@ invocation, which leaves 20 calls for retries:
 How a paged refresh works (levels 2 and 3, `--apply`):
 
 1. Each invocation looks up the responses already archived for this level and query template
-   within the resume window (default 72 hours), fetches the next 60 industries that have none, archives
-   each response and records the retrieval, exactly as level 1 does.
+   within the resume window (default 72 hours), fetches the next 60 uncovered industries, and
+   archives each new response and records its retrieval.
 2. While industries remain, the invocation ends with `pending > 0` and creates no run. Nothing
    becomes visible.
 3. The final invocation re-reads and parses the archived successes it reuses. It combines
    those rows with the newly parsed responses and records known empty answers in the grid.
    It stages and activates one run for the whole level when the content has changed.
-4. A failed call or a rejected response fails that invocation only; the next one resumes with
+4. A failed call or an unhandled rejection fails that invocation only; the next one resumes with
    what is archived. `--resume-hours <n>` sets the window from 0 through 72 hours. Zero skips the
    archive for that invocation. After `period_grid_mismatch` or to restart, use a window on
    every invocation that excludes the previous attempt and retains all pages of the new one,
@@ -124,6 +124,15 @@ the run's grid and listed in the run's `absent_codes`. On the pages its cells re
 run". If more than a fifth of a level comes back empty the run is refused, since that points at
 a changed query behaviour rather than at missing industries. Level 1 keeps the strict rule: any
 empty answer fails the run.
+
+At levels 2 and 3, if the membership query returns another interface, the ingest tries the
+allowlisted version 2 wording (`申万行业分类<level><name>的行业成分股`) once. Only `行业成分股`
+can supply membership rows, and each row points to the retrieval with its actual template
+version. If both wordings return another interface, the industry is omitted from the grid's
+`codes` and listed separately in `expected_grid.wrong_interface_codes`. The receipt reports
+`industries_wrong_interface`, and more than 20% blocks activation with `too_many_wrong_interface`.
+The resume window reuses each wrong-interface answer by request identity, regardless of
+response bytes. The pages show the same missing constituents state as for an empty answer.
 
 Level 1 is unchanged: one invocation, no resume, same templates, same parser and mapping
 versions, so the existing level-1 runs stay comparable.

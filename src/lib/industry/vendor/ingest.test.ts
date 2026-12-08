@@ -59,6 +59,89 @@ it.each([['no blocks',false],['a zero-row block',true]] as const)('fails level-1
   errors:[{code:'request_mismatch:empty_response',key:universe[0].indexCode}]});
  expect(await d.db.listRuns()).toEqual([]);expect(d.tables.rows('dq_quarantine')).toHaveLength(1);
 });
+function wrongMembersBody(price=1){
+ const rpc=JSON.parse(emptyMembersBody(false));
+ rpc.result.content[0].text=JSON.stringify({code:0,results:[
+  {api_name:'指数成分股',requested:1,returned:1,description:'synthetic',
+   table_markdown:`|聚源代码|指数名称|指数成分股代码|指数成分股名称|权重(%)|收盘价(元)|纳入日期|
+|---|---|---|---|---|---|---|
+|1|虚构指数|999999|虚构指数样本|1|${price}|2026-01-01|`},
+  {api_name:'成分股行业分布',requested:1,returned:1,description:'synthetic',
+   table_markdown:'|聚源代码|指数名称|行业分类标准|行业名称|行业代码|成分个数|\n|---|---|---|---|---|---|\n|1|虚构指数|虚构标准|虚构行业|999999|1|'},
+ ]});
+ return JSON.stringify(rpc);
+}
+const level3={...opts,level:3} as const;
+const members3=(name:string)=>loadFixtureBody('src/lib/vendor/gildata/fixtures/members-270102.json').replaceAll('分立器件',name);
+it('stores only membership rows from the alternate wording and links them to its version-2 evidence',async()=>{
+ const d=setup(),universe=swUniverse(3).slice(0,1),[industry]=universe;
+ const source=fixtureGildataSource({now:d.now,resolve:r=>r.templateVersion===1?wrongMembersBody():members3(industry.nameZh)});
+ const paged={...d,source,universe};
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'success',errors:[],counts:{
+  complete:1,pending:0,calls:2,industries_ok:1,industries_failed:0,industries_absent:0,industries_wrong_interface:0,
+ }});
+ const run=(await d.db.activeRun('memberships',3))!;
+ const rows=await d.db.membershipsOfRun(run.run_id,industry.indexCode);
+ expect(rows.map(r=>r.security_code)).toEqual(['993000','993001','993002','993003','993004','993005']);
+ const retrievals=await d.db.listRetrievals(10),accepted=retrievals.find(r=>r.outcome==='ok');
+ expect(accepted).toMatchObject({query_template_id:'sw_l3_members',query_template_version:2,api_names_returned:['行业成分股']});
+ expect(new Set(rows.map(r=>r.retrieval_id))).toEqual(new Set([accepted?.retrieval_id]));
+ expect(retrievals).toContainEqual(expect.objectContaining({query_template_version:1,outcome:'request_mismatch',outcome_reason:'unexpected_api_name',
+  api_names_returned:['指数成分股','成分股行业分布']}));
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'success',errors:[],counts:{calls:0,unchanged:1}});
+ expect(source.callsMade()).toBe(2);
+});
+it('activates at exactly one fifth wrong-interface and does not fetch either wording again within the reuse window',async()=>{
+ const d=setup(),universe=swUniverse(3).slice(0,5),[wrong]=universe;
+ let calls=0;
+ const source=fixtureGildataSource({now:d.now,resolve:r=>r.args.industry===wrong.nameZh?wrongMembersBody(++calls):members3(String(r.args.industry))});
+ const paged={...d,source,universe};
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'success',errors:[],counts:{
+  complete:1,pending:0,calls:6,industries_ok:4,industries_failed:0,industries_absent:0,industries_wrong_interface:1,
+ }});
+ const run=(await d.db.activeRun('memberships',3))!;
+ expect(run.expected_grid).toEqual({codes:universe.slice(1).map(i=>i.indexCode),wrong_interface_codes:[wrong.indexCode]});
+ expect(await d.db.membershipsOfRun(run.run_id,wrong.indexCode)).toEqual([]);
+ const rejected=(await d.db.listRetrievals(10)).filter(r=>r.outcome_reason==='unexpected_api_name');
+ expect(rejected.map(r=>r.query_template_version).sort()).toEqual([1,2]);
+ expect(new Set(rejected.map(r=>r.sha256)).size).toBe(2);
+ const callsBefore=source.callsMade();
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'success',errors:[],counts:{
+  complete:1,calls:0,reused:5,industries_failed:0,industries_wrong_interface:1,unchanged:1,
+ }});
+ expect(source.callsMade()).toBe(callsBefore);
+});
+it('refuses to activate when more than a fifth of level-3 industries answer with the wrong interface',async()=>{
+ const d=setup(),universe=swUniverse(3).slice(0,4);
+ const source=fixtureGildataSource({now:d.now,resolve:r=>r.args.industry===universe[0].nameZh?wrongMembersBody():members3(String(r.args.industry))});
+ expect(await runGildataMemberships({...d,source,universe},level3)).toMatchObject({status:'failed',errors:[{code:'too_many_wrong_interface'}],counts:{
+  complete:0,pending:0,industries_failed:0,industries_wrong_interface:1,
+ }});
+ expect(await d.db.activeRun('memberships',3)).toBeNull();
+});
+it('reuses a version-1 wrong interface while refetching a version-2 schema rejection',async()=>{
+ const d=setup(),universe=swUniverse(3).slice(0,5),[industry]=universe,versions:number[]=[];
+ const source=fixtureGildataSource({now:d.now,resolve:r=>{
+  if(r.args.industry!==industry.nameZh)return members3(String(r.args.industry));
+  versions.push(r.templateVersion);
+  if(r.templateVersion===1)return wrongMembersBody();
+  return versions.length===2?'invalid response':emptyMembersBody(true);
+ }});
+ const paged={...d,source,universe};
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'failed',counts:{industries_failed:1,industries_wrong_interface:0}});
+ expect(await runGildataMemberships(paged,level3)).toMatchObject({status:'success',errors:[],counts:{
+  complete:1,calls:1,industries_failed:0,industries_absent:1,industries_wrong_interface:0,
+ }});
+ expect(versions).toEqual([1,2,2]);
+ expect((await d.db.activeRun('memberships',3))?.expected_grid).toEqual({codes:universe.slice(1).map(i=>i.indexCode),absent_codes:[industry.indexCode]});
+});
+it('keeps the strict level-1 wrong-interface failure and does not send an alternate wording',async()=>{
+ const d=setup(),universe=d.universe.slice(0,1),source=fixtureGildataSource({now:d.now,resolve:()=>wrongMembersBody()});
+ expect(await runGildataMemberships({...d,source,universe},opts)).toMatchObject({status:'failed',counts:{calls:1,industries_failed:1,members:0},
+  errors:[{code:'request_mismatch:unexpected_api_name',key:universe[0].indexCode}]});
+ expect(await d.db.listRuns()).toEqual([]);
+ expect(d.tables.rows('dq_quarantine')).toHaveLength(1);
+});
 it('retains rejected bytes and quarantine references, without exposing body text',async()=>{
  const d=setup(),source=fixtureGildataSource({resolve:()=>'sensitive invalid body'});
  const receipt=await runGildataFinancials({...d,source},opts);
