@@ -6,9 +6,11 @@ export const levelLabel={1:'一级行业',2:'二级行业',3:'三级行业'} as 
 function validateName(name:string,level:SwLevel){
  if(!swUniverse(level).some(r=>r.nameZh===name))throw Error('invalid_template_args');
 }
-export function swMembers(level:SwLevel,{nameZh}:{nameZh:string}):VendorRequest{
+export function swMembers(level:SwLevel,{nameZh}:{nameZh:string},version:1|2=1):VendorRequest{
  validateName(nameZh,level);
- return {tool:GILDATA_TOOL,templateId:`sw_l${level}_members`,templateVersion:1,args:{industry:nameZh},query:`申万${levelLabel[level]}${nameZh}的行业成分股`};
+ if(version===2&&level===1)throw Error('invalid_template_args');
+ return {tool:GILDATA_TOOL,templateId:`sw_l${level}_members`,templateVersion:version,args:{industry:nameZh},
+  query:`申万${version===2?'行业分类':''}${levelLabel[level]}${nameZh}的行业成分股`};
 }
 export function swFinancials(level:SwLevel,{nameZh,fromYear,toYear}:{nameZh:string;fromYear:number;toYear:number}):VendorRequest{
  validateName(nameZh,level);

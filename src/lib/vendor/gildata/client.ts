@@ -19,7 +19,8 @@ function reviewedRequest(r:VendorRequest):VendorRequest{
  if(match&&typeof industry==='string'){
   const level=Number(match[1]) as 1|2|3;
   let expected:VendorRequest|undefined;
-  if(match[2]==='members')expected=swMembers(level,{nameZh:industry});
+  if(match[2]==='members'&&(r.templateVersion===1||r.templateVersion===2&&level!==1))
+   expected=swMembers(level,{nameZh:industry},r.templateVersion);
   if(match[2]==='financials'&&typeof from_year==='number'&&typeof to_year==='number')
    expected=swFinancials(level,{nameZh:industry,fromYear:from_year,toYear:to_year});
   if(expected&&expected.templateId===r.templateId&&expected.tool===r.tool&&expected.query===r.query&&expected.templateVersion===r.templateVersion

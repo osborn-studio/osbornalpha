@@ -67,6 +67,19 @@ it('rejects unsafe or untemplated requests before dispatch',async()=>{
  await expect(source.fetch({...request,query:'arbitrary'},budgetFor(100))).rejects.toThrow();
  expect(fetch).not.toHaveBeenCalled();
 });
+it.each([[2,'半导体','二级行业'],[3,'分立器件','三级行业']] as const)('allowlists only the reviewed version-2 wording at level %i',async(level,industry,label)=>{
+ const fetch=vi.fn<typeof globalThis.fetch>(async()=>new Response(''));
+ const source=createGildataSource({...base,fetch});
+ const v2={...request,templateId:`sw_l${level}_members`,templateVersion:2,args:{industry},query:`申万行业分类${label}${industry}的行业成分股`};
+ await expect(source.fetch({...v2,query:'arbitrary'},budgetFor(5000))).rejects.toThrow();
+ await expect(source.fetch({...v2,templateVersion:1},budgetFor(5000))).rejects.toThrow();
+ await expect(source.fetch({...request,templateVersion:2,query:'申万行业分类一级行业电子的行业成分股'},budgetFor(5000))).rejects.toThrow();
+ expect(fetch).not.toHaveBeenCalled();
+ await source.fetch(v2,budgetFor(5000));
+ const [[,init]]=fetch.mock.calls;
+ expect(JSON.parse(String(init?.body)).params.arguments.query).toBe(v2.query);
+ expect(fetch).toHaveBeenCalledTimes(1);
+});
 it('honors exhausted and aborted budgets and refuses unaffordable backoff',async()=>{
  const fetch=vi.fn(async()=>new Response(null,{status:500})),sleep=vi.fn();
  const source=createGildataSource({...base,fetch,sleep});

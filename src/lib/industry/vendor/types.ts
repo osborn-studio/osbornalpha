@@ -8,7 +8,7 @@ export const FRESHNESS=DATASETS.gildata;
 export type VendorRunKind=keyof typeof FRESHNESS;
 export {vendorFreshnessName} from '../../dq/datasets';
 export type Mode='plan'|'dry-run'|'apply';
-export type Grid={codes:string[];absent_codes?:string[];period_ends?:string[];metrics?:{metric:string;duration:VendorObservation['duration']}[]};
+export type Grid={codes:string[];absent_codes?:string[];wrong_interface_codes?:string[];period_ends?:string[];metrics?:{metric:string;duration:VendorObservation['duration']}[]};
 export type RunInput={
  run_id?:string;vendor:string;product:string;kind:VendorRunKind;dataset_key:string;scheme:'sw2021';version:'2021';level:SwLevel;
  parser_version:string;mapping_version:string;query_template_id:string;query_template_version:number;code_version:string;
