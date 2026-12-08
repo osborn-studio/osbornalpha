@@ -52,7 +52,7 @@ export function parseTencentMinuteTape(payload: unknown, symbol: string, range: 
         throw new KlineProviderError('protocol', 'Tencent minute tape cumulative volume decreased');
       }
       const open = previousPrice ?? close;
-      // Preserve the exchange-local wall clock, as with Eastmoney minute bars.
+      // Tencent already supplies exchange-local wall-clock labels.
       bars.push({ time: `${date} ${time[1]}:${time[2]}`, open, high: Math.max(open, close), low: Math.min(open, close), close, volume });
       previousClock = clock;
       previousPrice = close;

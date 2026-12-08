@@ -33,6 +33,16 @@ function provider(
   return { name, market: 'US', adjustment: 'none', timeoutMs: 1_000, maxAttempts, fetch };
 }
 
+function minuteProvider(name: KlineProvider['name'], times: string[]): KlineProvider {
+  return {
+    ...provider(name, vi.fn().mockResolvedValue({
+      source: name, adjustment: 'intraday', volumeUnit: 'shares',
+      bars: times.map((time) => ({ time, open: 100, high: 101, low: 99, close: 100, volume: 10 })),
+    })),
+    adjustment: 'intraday', returnsInterval: 'minute', returnsGranularity: '1m',
+  };
+}
+
 describe('KlineReliabilityEngine', () => {
   it('retries transient failures and records jittered backoff', async () => {
     const fetch = vi.fn()
@@ -160,6 +170,69 @@ describe('KlineReliabilityEngine', () => {
     const engine = new KlineReliabilityEngine({ providersFor: () => [intraday], now: () => NOW });
     const result = await engine.resolve({ ticker: 'NVDA', range: '1d' });
     expect(result.bars.map((bar) => bar.time)).toEqual(['2026-08-14 09:30:00']);
+  });
+
+  it.each([
+    ['1d', ['2026-08-14 09:20', '2026-08-14 16:08']],
+    ['5d', ['2026-08-14 16:01']],
+    ['1d', ['2026-08-14']],
+  ] as const)('falls back on %s when no input bar has a regular-session clock', async (range, times) => {
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [
+        minuteProvider('eastmoney', [...times]),
+        minuteProvider('tencent', ['2026-08-14 09:30']),
+      ],
+      now: () => NOW,
+    });
+    const result = await engine.resolve({ ticker: 'NVDA', range });
+    expect(result).toMatchObject({ source: 'tencent', fallbackUsed: true });
+    expect(result.bars.map((bar) => bar.time)).toEqual(['2026-08-14 09:30']);
+  });
+
+  it('uses the existing invalid-data error when every provider is outside the session', async () => {
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [
+        minuteProvider('eastmoney', ['2026-08-14 09:20']),
+        minuteProvider('tencent', ['2026-08-14 16:08']),
+      ],
+      now: () => NOW,
+    });
+    await expect(engine.resolve({ ticker: 'NVDA', range: '1d' })).rejects.toMatchObject({
+      code: 'invalid_data', status: 502,
+    });
+  });
+
+  it('keeps one minute of clock tolerance but does not serve farther-future bars', async () => {
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [minuteProvider('tencent', [
+        '2026-12-08 11:00', '2026-12-08 11:01', '2026-12-08 11:02', '2026-12-09 09:30',
+      ])],
+      now: () => new Date('2026-12-08T16:00:00Z'),
+    });
+    const result = await engine.resolve({ ticker: 'NVDA', range: '1d' });
+    expect(result.bars.map((bar) => bar.time)).toEqual(['2026-12-08 11:00', '2026-12-08 11:01']);
+    expect(result.asOfFallback).toBe('2026-12-08 11:01');
+  });
+
+  it('removes future input before it can contribute to a valid five-minute bucket', async () => {
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [minuteProvider('tencent', ['2026-12-08 11:00', '2026-12-08 11:04'])],
+      now: () => new Date('2026-12-08T16:00:00Z'),
+    });
+    const result = await engine.resolve({ ticker: 'NVDA', range: '5d' });
+    expect(result.bars).toMatchObject([{ time: '2026-12-08 11:00', volume: 10 }]);
+  });
+
+  it('tries the next provider when all of the primary regular-session bars are in the future', async () => {
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [
+        minuteProvider('eastmoney', ['2026-12-08 09:20', '2026-12-08 11:02']),
+        minuteProvider('tencent', ['2026-12-08 11:00']),
+      ],
+      now: () => new Date('2026-12-08T16:00:00Z'),
+    });
+    const result = await engine.resolve({ ticker: 'NVDA', range: '1d' });
+    expect(result).toMatchObject({ source: 'tencent', fallbackUsed: true });
   });
 
   it('keeps the most recent completed 1D session on a non-trading day', async () => {
@@ -493,6 +566,26 @@ describe('scoring provider failover', () => {
     expect(result).toMatchObject({ source: 'eastmoney', adjustment: 'qfq', fallbackUsed: true });
     expect(result.bars[0].close).toBe(11);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Eastmoney minute chart provider', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['2026-12-08', '2026-12-09', '10:55:00', '11:00:00'],
+    ['2026-07-14', '2026-07-15', '11:55:00', '12:00:00'],
+  ])('converts native US five-minute bars across Beijing midnight for %s', async (day, nextDay, before, after) => {
+    const fetch = vi.fn(async () => Response.json({
+      data: { klines: [`${day} 23:55:00,10,11,12,9,100`, `${nextDay} 00:00:00,11,12,13,10,200`] },
+    }));
+    vi.stubGlobal('fetch', fetch);
+    const eastmoney = providerDefinitions({ ticker: 'AAPL', range: '5d' }).find(({ name }) => name === 'eastmoney')!;
+
+    const series = await eastmoney.fetch(new AbortController().signal);
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('klt=5&'), expect.anything());
+    expect(eastmoney.returnsGranularity).toBe('5m');
+    expect(series?.bars.map(({ time }) => time)).toEqual([`${day} ${before}`, `${day} ${after}`]);
   });
 });
 

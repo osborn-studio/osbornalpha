@@ -2,15 +2,17 @@ import { unstable_cache } from 'next/cache';
 import {
   KLINE_RANGE_CONFIG,
   adjustmentSelectable,
+  formatKlineWallClock,
   isWithinMarketSession,
   klineBarLimit,
   marketSessionMinutes,
   marketTimezone,
   periodKeyOf,
+  toChartTimestamp,
   type KlineRange,
 } from '@/lib/chart/kline';
 import { aggregateDailyBars, resampleMinuteBars } from '@/lib/data/kline/aggregate';
-import { fetchEastmoneyKline } from '@/lib/data/sources/eastmoney';
+import { fetchEastmoneyKline, tickerToSecid } from '@/lib/data/sources/eastmoney';
 import { fetchSinaUsKline } from '@/lib/data/sources/sina';
 import { fetchSinaIntradayKline } from '@/lib/data/sources/sina-kline';
 import { fetchDatagatewayIntradayKline } from '@/lib/data/sources/datagateway-intraday';
@@ -179,6 +181,7 @@ export function klineProviderRoute(ticker: string, range: KlineRange, adjustment
 /** Daily bars requested when a provider must be aggregated into weekly/monthly. */
 const WEEKLY_FALLBACK_DAILY_BARS = 1_500;
 const MONTHLY_FALLBACK_DAILY_BARS = 1_800;
+const MINUTE_FUTURE_TOLERANCE_MS = 60_000;
 
 /** Bars a minute range needs at its target granularity, by market. */
 function minuteNeedBars(market: Market, range: KlineRange): number {
@@ -219,6 +222,17 @@ function providerFetchLimit(market: Market, range: KlineRange, nativeInterval: b
   if (config.interval === 'day') return config.limit + MA_WARMUP_BARS + 1;
   if (nativeInterval) return config.limit + 1;
   return config.interval === 'week' ? WEEKLY_FALLBACK_DAILY_BARS : MONTHLY_FALLBACK_DAILY_BARS;
+}
+
+function normalizeEastmoneyUsMinuteTime(time: string): string {
+  const label = time.replace(' ', 'T');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(label)) return time;
+  // Eastmoney labels US minute bars in Beijing time (UTC+08:00).
+  // Round-trip the input first so JS date rollover cannot mask an invalid label.
+  const wallClock = new Date(`${label}Z`);
+  if (!Number.isFinite(wallClock.getTime()) || wallClock.toISOString().slice(0, label.length) !== label) return time;
+  const instant = new Date(`${label}+08:00`);
+  return formatKlineWallClock(instant, marketTimezone('US')).slice(0, label.length);
 }
 
 export function providerDefinitions(request: KlineRequest, purpose: 'chart' | 'scoring' = 'chart'): KlineProvider[] {
@@ -276,11 +290,15 @@ export function providerDefinitions(request: KlineRequest, purpose: 'chart' | 's
     // Eastmoney serves every interval natively, including 5m/weekly/monthly.
     returnsInterval: config.interval,
     ...(config.interval === 'minute' ? { returnsGranularity: config.granularity === '5m' ? '5m' as const : '1m' as const } : {}),
-    fetch: (signal) => fetchEastmoneyKline(request.ticker, config.providerPeriod, nativeLimit, {
-      adjustment,
-      signal,
-      timeoutMs: 2_500,
-    }),
+    fetch: async (signal) => {
+      const series = await fetchEastmoneyKline(request.ticker, config.providerPeriod, nativeLimit, {
+        adjustment,
+        signal,
+        timeoutMs: 2_500,
+      });
+      if (!series || config.interval !== 'minute' || tickerToSecid(request.ticker)?.market !== 'US') return series;
+      return { ...series, bars: series.bars.map((bar) => ({ ...bar, time: normalizeEastmoneyUsMinuteTime(bar.time) })) };
+    },
   };
   if (purpose === 'scoring') {
     // Scoring reads completed daily closes. Tencent serves explicit A-share qfq and
@@ -513,34 +531,39 @@ export class KlineReliabilityEngine {
           const validated = validateKlineSeries(raw, expected, fetchDepth);
 
           // Providers without native weekly/monthly history contribute daily
-          // bars that are aggregated into the requested interval here; minute
-          // providers without native 5m bars are resampled onto the grid.
+          // bars that are aggregated into the requested interval here.
           let seriesBars = validated.bars;
           let availableBars = validated.availableBars;
           if ((config.interval === 'week' || config.interval === 'month') && provider.returnsInterval !== config.interval) {
             seriesBars = aggregateDailyBars(validated.bars, config.interval);
             availableBars = seriesBars.length;
           }
-          if (config.interval === 'minute' && config.granularity === '5m' && provider.returnsGranularity !== '5m') {
-            seriesBars = resampleMinuteBars(validated.bars, 5);
-            availableBars = seriesBars.length;
-          }
-
           const now = this.now();
           let visibleBars: SourceKlineBar[];
           let previousClose: number | null;
           let warmupCloses: number[] = [];
           if (config.interval === 'minute') {
-            // Keep only regular-session minutes (drops pre-open and closing
-            // auction bars), then select the latest N trading sessions.
+            // Compare exchange wall clocks on the same chart coordinate grid.
+            const cutoff = toChartTimestamp(formatKlineWallClock(
+              new Date(now.getTime() + MINUTE_FUTURE_TOLERANCE_MS), marketTimezone(market),
+            ));
+            seriesBars = seriesBars.filter((bar) => toChartTimestamp(bar.time) <= cutoff);
+            // Check the input before resampling so an off-session 16:01 bar
+            // cannot make a provider usable by flooring to the 16:00 bucket.
+            if (!seriesBars.some((bar) => isWithinMarketSession(bar.time, market))) {
+              throw new KlineProviderError('invalid_data', 'Provider has no usable regular-session minute bars');
+            }
+            if (config.granularity === '5m' && provider.returnsGranularity !== '5m') {
+              seriesBars = resampleMinuteBars(seriesBars, 5);
+              availableBars = seriesBars.length;
+            }
             const sessionBars = seriesBars.filter((bar) => isWithinMarketSession(bar.time, market));
-            const source = sessionBars.length > 0 ? sessionBars : seriesBars;
-            const dates = Array.from(new Set(source.map((bar) => bar.time.slice(0, 10))));
+            const dates = Array.from(new Set(sessionBars.map((bar) => bar.time.slice(0, 10))));
             const keptDates = dates.slice(-config.sessions);
             const kept = new Set(keptDates);
-            visibleBars = source.filter((bar) => kept.has(bar.time.slice(0, 10)));
+            visibleBars = sessionBars.filter((bar) => kept.has(bar.time.slice(0, 10)));
             previousClose = keptDates.length > 0
-              ? source.filter((bar) => bar.time.slice(0, 10) < keptDates[0]).at(-1)?.close ?? null
+              ? sessionBars.filter((bar) => bar.time.slice(0, 10) < keptDates[0]).at(-1)?.close ?? null
               : null;
           } else {
             // Calendar window anchored at "now" in the exchange timezone:
@@ -613,7 +636,7 @@ export class KlineReliabilityEngine {
             previousClose,
             availableBars,
             warmupCloses,
-            asOfFallback: seriesBars[seriesBars.length - 1]?.time ?? '',
+            asOfFallback: (config.interval === 'minute' ? visibleBars : seriesBars).at(-1)?.time ?? '',
             freshness: 'fresh',
             fallbackUsed: providerIndex > 0,
             cacheStatus: 'none',
@@ -684,7 +707,7 @@ async function resolveCacheable(
 
 const cachedIntraday = unstable_cache(
   resolveCacheable,
-  ['kline-reliability-intraday-v7'],
+  ['kline-reliability-intraday-v8'],
   { revalidate: 60 },
 );
 
