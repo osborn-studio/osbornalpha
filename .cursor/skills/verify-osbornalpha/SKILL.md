@@ -1,6 +1,6 @@
 ---
 name: verify-osbornalpha
-description: Drive the real osbornalpha (stock-monitor) Next.js app locally and prove behavior with evidence — web UI over headless Chrome/CDP (landing + i18n, guest watchlist search/add, Portfolio K-line, guest Macro Workbench allocation template + research footer + strategy-off tab row, shared research chain, /intel research hub cards + Topics switched-off state incl. topic summary admin POSTs, signed-out refusals of admin-only /admin/sources and the Gildata industry vendor API/cron) and its HTTP APIs (/api/quote, /api/search, auth gate), plus the Feishu group connector offline (`导出报表` / report requests → Excel workbook card, PM 同意 approvals) via scripts/feishu.sh. Use when you changed osbornalpha and need to show a user-facing feature works, when reviewing a PR head, or when something "looks off" in the running app.
+description: Drive the real osbornalpha (stock-monitor) Next.js app locally and prove behavior with evidence — web UI over headless Chrome/CDP (landing + i18n, guest watchlist search/add, Portfolio K-line, guest Macro Workbench allocation template + research footer + strategy-off tab row, shared research chain, /intel research hub cards + Topics switched-off state incl. topic summary admin POSTs, signed-out refusals of admin-only /admin/sources and the Gildata industry vendor API/cron) and its HTTP APIs (/api/quote, /api/search, auth gate), plus the Feishu group connector offline (`导出报表` / report requests → Excel workbook card, PM 同意 approvals, candidate codes the group already gave) via scripts/feishu.sh. Use when you changed osbornalpha and need to show a user-facing feature works, when reviewing a PR head, or when something "looks off" in the running app.
 ---
 
 # verify-osbornalpha
@@ -79,7 +79,7 @@ $S/feishu.sh                                    # the checkout this skill lives 
 OSB_FEISHU_ROOT=/path/to/pr-head $S/feishu.sh   # verify a PR head (symlink node_modules into the worktree)
 ```
 
-It runs the real workflow and the real Excel generator against a loopback formal site, captures the custom-bot card instead of posting it, and never sends anything to a real Feishu group. Feature file: `features/feishu-report.md`. About 3 minutes; exit 1 on any failed check; checks for behaviour the checkout does not contain are SKIP, not pass.
+It runs the real workflow and the real Excel generator against a loopback formal site, captures the custom-bot card instead of posting it, and never sends anything to a real Feishu group. Feature file: `features/feishu-report.md`. About 3 minutes; exit 1 on any failed check. The checks assume the connector on `main` since #361; an older head fails the #351 checks (use that checkout's own skill copy).
 
 Harness facts:
 - `drive.mjs` loads `@playwright/test` from the repo's `node_modules` and calls `chromium.connectOverCDP('http://127.0.0.1:$OSB_CDP_PORT')`. Each journey opens a **fresh browser context**, which is a brand-new guest with empty `localStorage`.
