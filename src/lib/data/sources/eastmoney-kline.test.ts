@@ -34,10 +34,13 @@ describe('Eastmoney K-line adapter', () => {
     expect(result).toMatchObject({ adjustment: 'intraday', volumeUnit: 'shares', bars: [{ time: '2026-08-11 09:31', volume }] });
   });
 
-  it('normalizes native US five-minute bars as well as one-minute bars', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('cb({"data":{"klines":["2026-07-15 00:05:00,10,11,12,9,100"]}});')));
-    const result = await fetchEastmoneyKline('AAPL', '5', 240);
-    expect(result?.bars[0].time).toBe('2026-07-14 12:05:00');
+  it.each([
+    ['1', '2026-12-09 00:01'],
+    ['5', '2026-07-15 00:05:00'],
+  ] as const)('passes through the raw Beijing label for US period %s', async (period, time) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(`cb({"data":{"klines":["${time},10,11,12,9,100"]}});`)));
+    const result = await fetchEastmoneyKline('AAPL', period, 240);
+    expect(result).toMatchObject({ adjustment: 'intraday', bars: [{ time }] });
   });
 
   it.each(['D', 'W', 'M'] as const)('preserves the US calendar date in %s history', async (period) => {

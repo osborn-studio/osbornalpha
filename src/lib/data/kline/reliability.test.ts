@@ -569,6 +569,26 @@ describe('scoring provider failover', () => {
   });
 });
 
+describe('Eastmoney minute chart provider', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['2026-12-08', '2026-12-09', '10:55:00', '11:00:00'],
+    ['2026-07-14', '2026-07-15', '11:55:00', '12:00:00'],
+  ])('converts native US five-minute bars across Beijing midnight for %s', async (day, nextDay, before, after) => {
+    const fetch = vi.fn(async () => Response.json({
+      data: { klines: [`${day} 23:55:00,10,11,12,9,100`, `${nextDay} 00:00:00,11,12,13,10,200`] },
+    }));
+    vi.stubGlobal('fetch', fetch);
+    const eastmoney = providerDefinitions({ ticker: 'AAPL', range: '5d' }).find(({ name }) => name === 'eastmoney')!;
+
+    const series = await eastmoney.fetch(new AbortController().signal);
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('klt=5&'), expect.anything());
+    expect(eastmoney.returnsGranularity).toBe('5m');
+    expect(series?.bars.map(({ time }) => time)).toEqual([`${day} ${before}`, `${day} ${after}`]);
+  });
+});
+
 describe('Tencent minute chart failover', () => {
   beforeEach(() => {
     vi.stubEnv('DATAGATEWAY_INTRADAY_KLINE_ENABLED', undefined);

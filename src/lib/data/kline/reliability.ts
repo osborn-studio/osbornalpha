@@ -12,7 +12,7 @@ import {
   type KlineRange,
 } from '@/lib/chart/kline';
 import { aggregateDailyBars, resampleMinuteBars } from '@/lib/data/kline/aggregate';
-import { fetchEastmoneyKline } from '@/lib/data/sources/eastmoney';
+import { fetchEastmoneyKline, tickerToSecid } from '@/lib/data/sources/eastmoney';
 import { fetchSinaUsKline } from '@/lib/data/sources/sina';
 import { fetchSinaIntradayKline } from '@/lib/data/sources/sina-kline';
 import { fetchDatagatewayIntradayKline } from '@/lib/data/sources/datagateway-intraday';
@@ -224,6 +224,17 @@ function providerFetchLimit(market: Market, range: KlineRange, nativeInterval: b
   return config.interval === 'week' ? WEEKLY_FALLBACK_DAILY_BARS : MONTHLY_FALLBACK_DAILY_BARS;
 }
 
+function normalizeEastmoneyUsMinuteTime(time: string): string {
+  const label = time.replace(' ', 'T');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(label)) return time;
+  // Eastmoney labels US minute bars in Beijing time (UTC+08:00).
+  // Round-trip the input first so JS date rollover cannot mask an invalid label.
+  const wallClock = new Date(`${label}Z`);
+  if (!Number.isFinite(wallClock.getTime()) || wallClock.toISOString().slice(0, label.length) !== label) return time;
+  const instant = new Date(`${label}+08:00`);
+  return formatKlineWallClock(instant, marketTimezone('US')).slice(0, label.length);
+}
+
 export function providerDefinitions(request: KlineRequest, purpose: 'chart' | 'scoring' = 'chart'): KlineProvider[] {
   const market = classifyMarket(request.ticker);
   const config = KLINE_RANGE_CONFIG[request.range];
@@ -279,11 +290,15 @@ export function providerDefinitions(request: KlineRequest, purpose: 'chart' | 's
     // Eastmoney serves every interval natively, including 5m/weekly/monthly.
     returnsInterval: config.interval,
     ...(config.interval === 'minute' ? { returnsGranularity: config.granularity === '5m' ? '5m' as const : '1m' as const } : {}),
-    fetch: (signal) => fetchEastmoneyKline(request.ticker, config.providerPeriod, nativeLimit, {
-      adjustment,
-      signal,
-      timeoutMs: 2_500,
-    }),
+    fetch: async (signal) => {
+      const series = await fetchEastmoneyKline(request.ticker, config.providerPeriod, nativeLimit, {
+        adjustment,
+        signal,
+        timeoutMs: 2_500,
+      });
+      if (!series || config.interval !== 'minute' || tickerToSecid(request.ticker)?.market !== 'US') return series;
+      return { ...series, bars: series.bars.map((bar) => ({ ...bar, time: normalizeEastmoneyUsMinuteTime(bar.time) })) };
+    },
   };
   if (purpose === 'scoring') {
     // Scoring reads completed daily closes. Tencent serves explicit A-share qfq and

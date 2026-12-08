@@ -10,7 +10,6 @@
  */
 
 import type { Market } from '@/lib/supabase/database.types';
-import { formatKlineWallClock, marketTimezone } from '@/lib/chart/kline';
 import { KlineProviderError, type KlineAdjustment } from '@/lib/data/kline/types';
 
 // ─── Ticker → Eastmoney secid ───
@@ -237,17 +236,6 @@ export function eastmoneyEnd(endDate?: string): string {
 }
 // /F4
 
-function normalizeUsMinuteTime(time: string): string {
-  const label = time.replace(' ', 'T');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(label)) return time;
-  // Eastmoney labels US minute bars in Beijing time (UTC+08:00).
-  // Round-trip the input first so JS date rollover cannot mask an invalid label.
-  const wallClock = new Date(`${label}Z`);
-  if (!Number.isFinite(wallClock.getTime()) || wallClock.toISOString().slice(0, label.length) !== label) return time;
-  const instant = new Date(`${label}+08:00`);
-  return formatKlineWallClock(instant, marketTimezone('US')).slice(0, label.length);
-}
-
 export async function fetchEastmoneyKline(
   ticker: string,
   period: KlineInterval = 'D',
@@ -257,8 +245,7 @@ export async function fetchEastmoneyKline(
   const parsed = tickerToSecid(ticker);
   if (!parsed) return null;
 
-  const minute = period === '1' || period === '5';
-  const adjustment: KlineAdjustment = minute
+  const adjustment: KlineAdjustment = period === '1' || period === '5'
     ? 'intraday'
     : options.adjustment ?? (parsed.market === 'A' ? 'qfq' : 'none');
   // fqt: 0 unadjusted, 1 forward-adjusted (qfq), 2 back-adjusted (hfq).
@@ -282,7 +269,7 @@ export async function fetchEastmoneyKline(
       const [date, open, close, high, low, volume, amount] = line.split(',');
       const turnover = Number(amount);
       return {
-        time: minute && parsed.market === 'US' ? normalizeUsMinuteTime(date) : date,
+        time: date,
         open: parseFloat(open),
         close: parseFloat(close),
         high: parseFloat(high),

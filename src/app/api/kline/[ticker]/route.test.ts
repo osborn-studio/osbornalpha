@@ -6,8 +6,7 @@ vi.mock('@/lib/data/kline/reliability', async (importOriginal) => {
   return { ...actual, resolveKline: mocks.resolve };
 });
 
-import { KlineReliabilityEngine, KlineResolutionError } from '@/lib/data/kline/reliability';
-import { fetchEastmoneyKline } from '@/lib/data/sources/eastmoney';
+import { KlineReliabilityEngine, KlineResolutionError, providerDefinitions } from '@/lib/data/kline/reliability';
 import { GET } from './route';
 
 const ctx = (ticker: string) => ({ params: Promise.resolve({ ticker }) });
@@ -52,11 +51,7 @@ describe('GET /api/kline/[ticker]', () => {
     });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(`cb(${JSON.stringify({ data: { klines } })});`)));
     const engine = new KlineReliabilityEngine({
-      providersFor: ({ ticker }) => [{
-        name: 'eastmoney', market: 'US', adjustment: 'intraday', returnsInterval: 'minute',
-        returnsGranularity: '1m', timeoutMs: 1_000, maxAttempts: 1,
-        fetch: (signal) => fetchEastmoneyKline(ticker, '1', count, { signal }),
-      }],
+      providersFor: (request) => providerDefinitions(request).filter(({ name }) => name === 'eastmoney'),
       now: () => new Date(now),
     });
     mocks.resolve.mockImplementationOnce((request) => engine.resolve(request));
