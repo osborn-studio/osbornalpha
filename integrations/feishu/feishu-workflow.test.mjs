@@ -828,17 +828,14 @@ test('two incomplete messages by the same analyst remain separate across repeate
   assert.equal(h.messages.length,2);
   workflow.receive(event(3,{text:'买入',parentId:'om_sent_2'}));
   await workflow.drain();
-  assert.match(h.messages[2].text,/模拟成交价/);
-  assert.doesNotMatch(h.messages[2].text,/动作|目标价/);
-  workflow.receive(event(4,{text:'模拟成交价 446',parentId:'om_sent_3'}));
+  assert.match(h.messages[2].text,/00700.HK/);
+  assert.match(h.messages[2].text,/100 股 × 447 HKD（按参考价）/);
   workflow.receive(event(5,{text:'标的 01810.HK',parentId:'om_sent_1'}));
   await workflow.drain();
   assert.equal(workflow.view().proposals.length,2);
-  assert.match(h.messages[3].text,/00700.HK/);
-  assert.match(h.messages[3].text,/100 股 × 446/);
-  assert.match(h.messages[4].text,/01810.HK/);
-  assert.match(h.messages[4].text,/参考价 40/);
-  assert.match(h.messages[4].text,/仅登记建议/);
+  assert.match(h.messages[3].text,/01810.HK/);
+  assert.match(h.messages[3].text,/参考价 40/);
+  assert.match(h.messages[3].text,/仅登记建议/);
 });
 
 test('a rejected correction can be repaired by replying directly to its error without losing the draft', async t => {
@@ -1303,21 +1300,120 @@ test('a receipt and subsequent group navigation replies point to the confirmed s
   assert.equal(writes.length,1);
 });
 
-test('a standalone PM mention saying 同意 reads actual pending summaries without approving one',async t => {
+test('a standalone PM mention saying 同意 approves the only pending summary and names it',async t => {
   const h = harness(t);
-  const flow = h.open({respondToChat:async()=>assert.fail('pending proposals come from the workflow')});
+  const flow = h.open({respondToChat:async()=>assert.fail('pending proposals come from the workflow'),wake:()=>{}});
   flow.receive(event(1));
   await flow.drain();
-  const proposal = flow.view().proposals[0];
   flow.receive(event(2,{text:'同意',senderId:approver}));
   await flow.drain();
-  assert.match(h.messages.at(-1).text,/本群待确认 1 条/);
-  assert.ok(h.messages.at(-1).text.includes(proposal.id));
-  assert.match(h.messages.at(-1).text,/在对应的最新摘要下回复/);
+  assert.equal(h.registrations.length,1);
+  assert.ok(h.messages.some(m => /已收到你的确认（张三 · 01810.HK 加仓 1000 股）/.test(m.text)));
+});
+
+test('with several pending summaries a PM 同意 lists them, and 同意 2 on that list approves only the second',async t => {
+  const h = harness(t);
+  const order = '建议｜分析师：张三｜00700.HK｜买入｜100股｜模拟成交价：400港元';
+  const submit = h.open({extractWithModel:async input => input.text === order ?
+    packet(signedOrder('张三',{ticker:quote('00700.HK'),action:quote('buy','买入'),quantity:quote(100,'100股'),
+      price:quote(400,'模拟成交价：400港元'),rationale:undefined})) : fixtureModel(input)});
+  submit.receive(event(1));
+  submit.receive(event(2,{text:order}));
+  await submit.drain();
+  const flow = h.open({respondToChat:async()=>assert.fail('pending proposals come from the workflow')});
+  const first = flow.view().proposals.find(p => p.summaryId === 'om_sent_1');
+  const second = flow.view().proposals.find(p => p.summaryId === 'om_sent_2');
+  flow.receive(event(3,{text:'同意',senderId:approver}));
+  await flow.drain();
+  const list = h.messages.at(-1);
+  assert.match(list.text,/本群待确认 2 条/);
+  assert.match(list.text,/^1\. 张三 · 01810.HK 加仓 1000 股 · /m);
+  assert.match(list.text,/^2\. 张三 · 00700.HK 买入 100 股 · /m);
+  assert.match(list.text,/同意 序号/);
   assert.deepEqual(h.registrations,[]);
-  flow.receive(approval(3,proposal.summaryId));
+  flow.receive(event(4,{text:'同意 2',senderId:approver,parentId:'om_sent_3',directedToBot:false}));
   await flow.drain();
   assert.equal(h.registrations.length,1);
+  const after = Object.fromEntries(flow.view().proposals.map(p => [p.id,p.demoStatus]));
+  assert.equal(after[first.id],'awaiting_approval');
+  assert.notEqual(after[second.id],'awaiting_approval');
+  // The first summary still takes its own direct reply.
+  flow.receive(event(5,{text:'同意',senderId:approver,parentId:'om_sent_1',directedToBot:false}));
+  await flow.drain();
+  assert.equal(h.registrations.length,2);
+});
+
+test('PM 不同意 on a summary closes it with the reason, and a later 同意 cannot register it',async t => {
+  const h = harness(t);
+  const flow = h.open();
+  flow.receive(event(1));
+  await flow.drain();
+  flow.receive(event(2,{text:'不同意，价格太高',senderId:approver,parentId:'om_sent_1',directedToBot:false}));
+  await flow.drain();
+  assert.equal(flow.view().proposals[0].demoStatus,'rejected');
+  assert.match(h.messages.at(-1).text,/PM 未同意这条建议（张三 · 01810.HK 加仓 1000 股），已关闭，不会登记。/);
+  assert.match(h.messages.at(-1).text,/PM 意见：价格太高/);
+  flow.receive(approval(3,'om_sent_1'));
+  await flow.drain();
+  assert.deepEqual(h.registrations,[]);
+  assert.match(h.messages.at(-1).text,/已被驳回/);
+  // Only an approver can decline.
+  flow.receive(event(4));
+  await flow.drain();
+  const open = flow.view().proposals.find(p => p.demoStatus === 'awaiting_approval');
+  flow.receive(event(6,{text:'不同意',parentId:open.summaryId,directedToBot:false}));
+  await flow.drain();
+  assert.equal(flow.view().proposals.find(p => p.id === open.id).demoStatus,'awaiting_approval');
+});
+
+test('a reply naming the listed candidate in lower case, or 就是这个, completes the draft',async t => {
+  const first = '我要买入anthropic 100股，参考价格110.76';
+  const models = new Map([
+    [first,packet({action:quote('buy','买入'),securityName:quote('anthropic'),quantity:quote(100,'100股'),
+      reference_price:quote(110.76,'参考价格110.76')})],
+    ['ant',{intent:'other',fields:{}}],
+    ['就是这个',{intent:'other',fields:{}}],
+    ['ANT，模拟成交价110.76',packet({price:quote(110.76,'模拟成交价110.76')})],
+    ['标的代码ant',packet({ticker:quote('ant','标的代码ant')})],
+  ]);
+  for (const reply of ['ant','就是这个','ANT，模拟成交价110.76','标的代码ant']) {
+    const h = harness(t);
+    const flow = h.open({extractWithModel:async ({text}) => models.get(text),
+      searchSecurity:async query => query === 'anthropic' ?
+        [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}] : []});
+    flow.receive(event(1,{text:first}));
+    await flow.drain();
+    assert.match(h.messages[0].text,/你指哪一只/);
+    flow.receive(event(2,{text:reply,parentId:'om_sent_1'}));
+    await flow.drain();
+    assert.match(h.messages.at(-1).text,/ANT（Anthropic PBC Class A Common Stock） · US · 买入/,reply);
+    assert.match(h.messages.at(-1).text,reply.includes('模拟成交价') ? /100 股 × 110.76 USD，/ : /100 股 × 110.76 USD（按参考价）/,reply);
+  }
+});
+
+test('a failed security lookup is retried once, then reported instead of asking for the market',async t => {
+  for (const failures of [1,2]) {
+    const h = harness(t);
+    let calls = 0;
+    const errors = t.mock.method(console,'error',() => {});
+    const flow = h.open({extractWithModel:async () => packet({action:quote('hold','持有'),securityName:quote('ANT')}),
+      searchSecurity:async () => {
+        if (++calls <= failures) throw Error('offline');
+        return [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock'}];
+      }});
+    flow.receive(event(1,{text:'ANT 持有'}));
+    await flow.drain();
+    assert.equal(calls,2);
+    if (failures === 1) {
+      assert.match(h.messages[0].text,/ANT · US · 持有/);
+      assert.equal(errors.mock.callCount(),0);
+    } else {
+      assert.match(h.messages[0].text,/证券主表这次没有响应/);
+      assert.doesNotMatch(h.messages[0].text,/补充上市市场/);
+      assert.equal(errors.mock.callCount(),1);
+    }
+    errors.mock.restore();
+  }
 });
 
 test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only the outstanding execution price', async t => {
