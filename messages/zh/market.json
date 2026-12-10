@@ -171,9 +171,7 @@
     "questionLabel": "问题",
     "questionPlaceholder": "输入研究问题",
     "sendQuestion": "发送",
-    "methodsHeading": "方法与工具",
-    "methodsLabel": "方法",
-    "toolsLabel": "助理可调用的工具",
+    "methodsHeading": "方法",
     "unarchived": "未存档数据",
     "filingFacts": "披露事实，可打开出处",
     "recentOutputs": {
@@ -193,7 +191,7 @@
     },
     "deepDive": {
       "name": "个股深度研究",
-      "description": "从商业模式、护城河、财务质量、估值、产业链位置、催化剂和风险出发，形成研究报告与操作建议。"
+      "description": "从商业模式、护城河、财务质量、估值、产业链位置、催化剂和风险出发，形成研究报告。"
     },
     "deepDiveSections": [
       "解析与数据",

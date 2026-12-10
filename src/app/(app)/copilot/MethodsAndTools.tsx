@@ -12,8 +12,7 @@ export function MethodsAndTools() {
   return (
     <section id="methods" aria-labelledby="methods-heading" className="scroll-mt-24 rounded-md border border-border bg-bg-elevated p-4">
       <h2 id="methods-heading" className="text-lg font-semibold">{t('methodsHeading')}</h2>
-      <h3 className="mb-2 mt-4 text-sm font-semibold text-text-dim">{t('methodsLabel')}</h3>
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <ul className="mt-4 grid gap-2 lg:grid-cols-2">
         {METHODS.filter(({ id }) => id !== DCF_METHOD_ID || hasDcf).map((entry) => {
           const { id, name, description, href } = localizeMethod(entry, locale);
           return (
@@ -26,15 +25,6 @@ export function MethodsAndTools() {
             </li>
           );
         })}
-      </ul>
-      <h3 className="mb-2 mt-4 text-sm font-semibold text-text-dim">{t('toolsLabel')}</h3>
-      <ul className="flex flex-wrap gap-2">
-        {TOOLS.filter(({ name }) => name !== DCF_TOOL_NAME).map(({ name }) => (
-          <li key={name} className="flex flex-wrap items-baseline gap-x-2 rounded-md border border-border px-2 py-1 text-xs">
-            <code>{name}</code>
-            <span className="text-text-dim">{t('unarchived')}</span>
-          </li>
-        ))}
       </ul>
     </section>
   );

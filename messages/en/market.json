@@ -171,9 +171,7 @@
     "questionLabel": "Question",
     "questionPlaceholder": "Enter a research question",
     "sendQuestion": "Send",
-    "methodsHeading": "Methods and tools",
-    "methodsLabel": "Methods",
-    "toolsLabel": "Tools the assistant can call",
+    "methodsHeading": "Methods",
     "unarchived": "Unarchived data",
     "filingFacts": "Filing facts, sources open",
     "recentOutputs": {
@@ -193,7 +191,7 @@
     },
     "deepDive": {
       "name": "Single-stock deep dive",
-      "description": "Build a report and decision considerations from the business model, moat, financial quality, valuation, supply-chain position, catalysts, and risks."
+      "description": "Build a research report covering the business model, moat, financial quality, valuation, supply-chain position, catalysts, and risks."
     },
     "deepDiveSections": [
       "Security and data",
