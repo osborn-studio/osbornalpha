@@ -268,6 +268,7 @@ export interface Profile {
   usage: Record<string, unknown>;
   stripe_customer_id: string | null;
   plan_expires_at: string | null;
+  onboarding_dismissed_at: string | null;
   created_at: string;
   updated_at: string;
 }
