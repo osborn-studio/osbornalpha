@@ -1,3 +1,4 @@
+import enMarket from '../../../../messages/en/market.json';
 import type { AgentMethod } from './john-cameron-5step';
 import { JOHN_CAMERON_5STEP } from './john-cameron-5step';
 import { HIPHON_PM_DEEPDIVE } from './hiphon-pm-deepdive';
@@ -14,6 +15,12 @@ export const AGENT_METHODS: Record<string, AgentMethod> = {
   [INDUSTRY_CHAIN.id]: INDUSTRY_CHAIN,
 };
 
+/** The five-step framework has localized copy. Other catalog entries are unchanged. */
+export function localizeMethod<T extends { id: string; name: string; description: string }>(method: T, locale: string): T {
+  if (method.id !== JOHN_CAMERON_5STEP.id || locale !== 'en') return method;
+  return { ...method, ...enMarket.copilot.fiveStep };
+}
+
 /** An executable analysis workflow surfaced in the Skill Hub. */
 export interface SkillMethod {
   id: string;
@@ -29,7 +36,7 @@ export const METHODS: SkillMethod[] = [
     id: JOHN_CAMERON_5STEP.id,
     name: JOHN_CAMERON_5STEP.name,
     description: JOHN_CAMERON_5STEP.description,
-    icon: '🎩',
+    icon: '🧭',
     href: '/copilot',
   },
   {

@@ -163,10 +163,14 @@
     }
   },
   "copilot": {
-    "pageTitle": "🎩 John Cameron · Research Copilot",
+    "pageTitle": "Research Assistant",
+    "fiveStep": {
+      "name": "Five-step decision framework",
+      "description": "Review market timing, stock selection, rating, strategy, and position sizing in five steps using available data."
+    },
     "recentRuns": "🕘 Recent Analyses",
     "tickerPlaceholder": "Enter a ticker, e.g. 00700.HK / 600519.SH / NVDA",
-    "runCta": "Ask John",
+    "runCta": "Run analysis",
     "running": "Analyzing…",
     "noResponseStream": "No response stream",
     "requestFailed": "AI request failed. Please try again.",
@@ -183,11 +187,7 @@
     "adopt": "✅ Adopt → Record Decision",
     "adopting": "Recording…",
     "adopted": "Recorded ✓",
-    "methodLabel": "Method",
-    "saveToBrain": "📥 Save to Research Brain",
-    "savingBrain": "Saving…",
-    "savedToBrain": "✓ Saved · v{version}",
-    "needAdmin": "Admin only"
+    "methodLabel": "Method"
   },
   "fab": {
     "openAria": "Open Copilot",
@@ -199,11 +199,8 @@
     "loadingQuote": "Loading the live quote for {ticker}…",
     "tabs": {
       "overview": "Overview",
-      "ai": "AI Perspectives",
       "fundamentals": "Fundamentals",
-      "news": "News / Reports",
-      "signals": "Sentinel Signals",
-      "holdings": "Holdings"
+      "news": "News / Reports"
     },
     "notFound": {
       "title": "Instrument {ticker} not found",
@@ -220,7 +217,6 @@
     "addedToast": "✓ Added to \"{group}\"",
     "inWatchlist": "⭐ Added",
     "addToWatchlist": "+ Add to Watchlist",
-    "analyzeWithJohn": "🎩 Analyze with John",
     "deepDive": "🔬 Deep Dive",
     "quoteLoading": "Loading live quote",
     "quoteUnavailable": "Live quote unavailable",
@@ -370,18 +366,6 @@
       "targetLabel": "Target {target}",
       "newsHeading": "📰 News ({count})",
       "noNews": "No recent news"
-    },
-    "signals": {
-      "heading": "🎯 Sentinel Signal History",
-      "pending": "90-day signal lookback for this instrument is pending (v1.0).",
-      "pendingDetail": "Shows: signal trigger date + same-day brief excerpt + N-day forward price performance + hit-rate stats"
-    },
-    "holdings": {
-      "headingSuffix": " (US stocks only)",
-      "heading": "🏛 13F Holdings Changes{suffix}",
-      "usBody": "13F holdings changes for tracked hedge funds (Berkshire / Bridgewater / Burry, etc.) are pending integration.",
-      "nonUsBody": "This instrument is not a US stock — no 13F data.",
-      "dataSource": "Source: EDGAR 13F-HR · Quarterly"
     },
     "sourcePending": "Data source not connected",
     "companyDiligence": "🏢 Company Diligence"

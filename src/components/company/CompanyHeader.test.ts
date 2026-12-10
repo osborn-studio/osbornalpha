@@ -137,3 +137,8 @@ it('gives the action controls touch targets and the caption its own mobile row',
  expect(caption.classList.value).not.toContain('ml-auto');
  for(const control of row.querySelectorAll('button,summary'))expect(control.classList.value).toContain('min-h-11');
 });
+
+it.each([['en','DCF valuation'],['zh','DCF 估值']] as const)('links to DCF for the current ticker (%s)',(locale,label)=>{
+ const link=parse(render(locale,coverage())).querySelector('a[href="/tools/dcf?ticker=TEST"]');
+ expect(link?.text).toBe(label);
+});

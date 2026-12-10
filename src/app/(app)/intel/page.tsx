@@ -236,11 +236,6 @@ function ResearchTab() {
             })}
           </div>
         )}
-        <div className="mt-2 text-right">
-          <Link href="/skills" className="text-xs text-accent">
-            {t('research.artifacts.viewAll')}
-          </Link>
-        </div>
       </div>
     </div>
   );

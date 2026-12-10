@@ -12,11 +12,11 @@ describe('macro navigation',()=>{
   expect(source).toContain('activeNavId(pathname)');
   expect(source).not.toContain('pathname.startsWith(t.href)');
  });
- it.each(['zh','en'])('%s common messages name macro and omit today',locale=>{
+ it.each(['zh','en'])('%s common messages name research and omit today',locale=>{
   const {nav}=JSON.parse(read(`messages/${locale}/common.json`));
-  expect(nav.macro).toBe(locale==='zh'?'宏观':'Macro');
+  expect(nav.research).toBe(locale==='zh'?'研究':'Research');
   expect(nav).not.toHaveProperty('today');
-  expect(Object.keys(nav)[0]).toBe('macro');
+  expect(Object.keys(nav)[0]).toBe('research');
  });
 });
 
@@ -50,8 +50,8 @@ const renderNav=(locale:'zh'|'en',pathname:string)=>{
 describe('rendered research navigation',()=>{
  it.each(['zh','en'] as const)('renders one unified navigation in %s',locale=>{
   const navs=renderNav(locale,'/macro'); expect(navs).toHaveLength(1);
-  expect(navs[0].links.map(l=>l.href)).toEqual(['/macro','/watchlist','/intel','/portfolio']);
-  expect(navs[0].links.map(l=>l.label)).toEqual(locale==='zh'?['宏观','股票池','研究','我的投资']:['Macro','Watchlist','Research','Portfolio']);
+  expect(navs[0].links.map(l=>l.href)).toEqual(['/macro','/copilot','/watchlist','/portfolio']);
+  expect(navs[0].links.map(l=>l.label)).toEqual(locale==='zh'?['研究','助理','自选','我的投资']:['Research','Assistant','Watchlist','Portfolio']);
   expect(navs[0].attributes).toContain('lg:hidden');
   expect(navs[0].more).toHaveLength(1);
   expect(navs[0].more[0][1]).toContain('aria-haspopup="dialog"');
@@ -62,20 +62,20 @@ describe('rendered research navigation',()=>{
  });
  it.each(['/intel','/intel/industries/sic/3674/constituents','/intel/companies/issuer-1/financials','/intel/methods/a','/macro/transmission','/stock/AAPL'])('selects the parent on %s',path=>{
   const links=renderNav('zh',path)[0].links;
-  expect(links.filter(l=>l.current).map(l=>l.href)).toEqual((path.startsWith('/intel')||path.startsWith('/stock/'))?['/intel']:path.startsWith('/macro')?['/macro']:[]);
+  expect(links.filter(l=>l.current).map(l=>l.href)).toEqual(['/macro']);
   for(const link of links){expect(link.highlighted).toBe(link.current);expect(link.marker).toBe(link.current);}
  });
 });
 
-it('selects More for tools without selecting a link',()=>{const nav=renderNav('en','/tools/dcf')[0];expect(nav.links.filter(l=>l.current)).toHaveLength(0);expect(nav.more[0][1]).toContain('text-accent');expect(nav.more[0][2]).toContain('bg-accent');});
+it('does not select More for the DCF route',()=>{const nav=renderNav('en','/tools/dcf')[0];expect(nav.links.filter(l=>l.current)).toHaveLength(0);expect(nav.more[0][1]).not.toContain('text-accent');expect(nav.more[0][2]).not.toContain('bg-accent');});
 
 it.each([
- ['/macro','/macro'],['/macro/history','/macro'],['/intel','/intel'],
- ['/intel/industries/sic/3674','/intel'],['/intel/companies/x','/intel'],['/intel/methods/a','/intel'],['/stock/AAPL','/intel'],
+ ['/macro','/macro'],['/macro/history','/macro'],['/intel','/macro'],
+ ['/intel/industries/sic/3674','/macro'],['/intel/companies/x','/macro'],['/intel/methods/a','/macro'],['/stock/AAPL','/macro'],
  ['/watchlist/tracking','/watchlist'],['/portfolio/review','/portfolio'],
- ['/analyst/x',null],['/tools/dcf',null],['/settings',null],['/intelx',null],['/',null],
+ ['/analyst/x','/portfolio'],['/copilot','/copilot'],['/tools/dcf',null],['/settings',null],['/intelx',null],['/',null],
 ])('phone current item is segment-aware on %s',(path,href)=>{
  const nav=renderNav('en',path!)[0];
  expect(nav.links.filter(link=>link.current).map(link=>link.href)).toEqual(href?[href]:[]);
- expect(nav.more[0][1].includes('text-accent')).toBe(['/analyst/x','/tools/dcf','/settings'].includes(path!));
+ expect(nav.more[0][1].includes('text-accent')).toBe(path === '/settings');
 });

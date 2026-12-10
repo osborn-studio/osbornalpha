@@ -43,10 +43,5 @@
     "emailBriefButton": "🚀 立即生成 brief 并发邮件",
     "sendFailed": "发送失败",
     "failed": "失败"
-  },
-  "brief": {
-    "heading": "⏰ 简报投递",
-    "schedule": "每日 08:30 北京时间（UTC+8）投递",
-    "localEquiv": "≈ 你的本地时间 {time}"
   }
 }

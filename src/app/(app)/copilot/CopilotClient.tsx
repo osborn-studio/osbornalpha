@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { classifyMarket } from '@/lib/utils';
 import { QuotaNotice } from '@/components/QuotaNotice';
 import type { QuotaNoticeProps } from '@/components/QuotaNotice';
-import { AGENT_METHODS, METHODS } from '@/lib/agent/methods/registry';
+import { AGENT_METHODS, METHODS, localizeMethod } from '@/lib/agent/methods/registry';
 import { currentStepIndex } from '@/lib/agent/methods/step-tracker';
 import { trackEvent } from '@/lib/analytics/client';
 import { aiEventMetadata } from '@/lib/copilot/runs';
@@ -41,6 +40,7 @@ function mapRatingToAction(rating: string | undefined): 'buy' | 'hold' | 'sell' 
 
 export function CopilotClient({ initialTicker = '', initialQuestion = '', autoStart = true, methodId }: { initialTicker?: string; initialQuestion?: string; autoStart?: boolean; methodId?: string }) {
   const t = useTranslations('market.copilot');
+  const locale = useLocale();
   const [ticker, setTicker] = useState(initialTicker);
   const [running, setRunning] = useState(false);
   const [text, setText] = useState('');
@@ -52,8 +52,6 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [adopting, setAdopting] = useState(false);
   const [adopted, setAdopted] = useState<string>('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string>(''); // '' | 'v:<n>' | 'error:<msg>' | 'forbidden'
   const [runId, setRunId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const startedRef = useRef(false);
@@ -104,7 +102,7 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
 
   const run = useCallback(async (tk: string, q?: string) => {
     if ((!tk && !q) || running) return;
-    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setSaved(''); setSaving(false); setRunId(null); setCopyState('idle');
+    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setRunId(null); setCopyState('idle');
     const startedAt = Date.now();
     let currentRunId: string | null = null;
     let failureMessage = '';
@@ -257,39 +255,6 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
     }
   }, [verdict, ticker, methodId, adopting]);
 
-  // Save a company-diligence brief into Research OS as a versioned source.
-  // Admin-gated server-side (403 for non-admins) — a brief, not a decision.
-  const saveToBrain = useCallback(async () => {
-    if (!verdict || saving) return;
-    setSaving(true); setSaved('');
-    try {
-      const resp = await fetch('/api/research/sources/from-diligence', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          ticker: verdict.ticker || ticker,
-          canonical_name: verdict.canonical_name,
-          one_line: verdict.one_line,
-          unverified: verdict.unverified,
-          markdown: text,
-          tool_refs: calls.map((c) => c.name),
-          provenance: { generated_at: new Date().toISOString() },
-        }),
-      });
-      if (resp.status === 403) { setSaved('forbidden'); return; }
-      if (!resp.ok) {
-        const body = await resp.json().catch(() => ({}));
-        setSaved(`error:${body?.error?.message ?? resp.statusText}`);
-        return;
-      }
-      const body = await resp.json().catch(() => ({}));
-      setSaved(`v:${body.version ?? 1}`);
-    } catch (e) {
-      setSaved(`error:${String(e)}`);
-    } finally {
-      setSaving(false);
-    }
-  }, [verdict, ticker, text, calls, saving]);
-
   return (
     <div className="space-y-3">
       {history.length > 0 && (
@@ -322,13 +287,12 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
       </div>
 
       {/* Active-method header + step tracker — makes the running method (five-step
-          vs deep-dive vs a wizard) legible; the two share the John Cameron voice
-          and otherwise look identical. Shown once a run is active. */}
+          vs deep-dive vs a wizard) legible. Shown once a run is active. */}
       {method && (running || text || verdict) && (
         <div className="card-base">
           <div className="flex items-center gap-2">
             <span className="text-lg">{methodIcon}</span>
-            <span className="text-sm font-semibold">{method.name}</span>
+            <span className="text-sm font-semibold">{localizeMethod(method, locale).name}</span>
             <span className="text-[11px] text-text-dim">{t('methodLabel')}</span>
           </div>
           {method.steps.length > 0 && (
@@ -426,27 +390,6 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
               </button>
               {adopted === 'ok' && <span className="text-xs text-up">{t('adopted')}</span>}
               {adopted.startsWith('error:') && <span className="text-xs text-down">{adopted.slice(6)}</span>}
-            </div>
-          ) : null}
-
-          {/* company-diligence brief → save into Research OS as a versioned
-              source (admin-gated server-side). A brief is research material,
-              not a decision, so this replaces the adopt CTA for this method. */}
-          {activeId === 'company-diligence' && (verdict.ticker || ticker) ? (
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={saveToBrain}
-                disabled={saving || saved.startsWith('v:')}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-              >
-                {saving ? t('savingBrain') : t('saveToBrain')}
-              </button>
-              {saved.startsWith('v:') && (
-                <Link href="/research/sources" className="text-xs text-up">{t('savedToBrain', { version: saved.slice(2) })}</Link>
-              )}
-              {saved === 'forbidden' && <span className="text-xs text-down">{t('needAdmin')}</span>}
-              {saved.startsWith('error:') && <span className="text-xs text-down">{saved.slice(6)}</span>}
             </div>
           ) : null}
         </div>

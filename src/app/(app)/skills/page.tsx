@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
-import { METHODS } from '@/lib/agent/methods/registry';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { METHODS, localizeMethod } from '@/lib/agent/methods/registry';
 import { TOOLS, type AgentTool } from '@/lib/agent/tools';
 import { ArtifactsPanel } from './ArtifactsPanel';
 
@@ -23,7 +23,7 @@ const CATEGORY_KEY: Record<AgentTool['category'], string> = {
 };
 
 export default async function SkillsPage() {
-  const t = await getTranslations('tools.skills');
+  const [t, locale] = await Promise.all([getTranslations('tools.skills'), getLocale()]);
   return (
     <>
       <h1 className="mb-1 text-xl font-bold">{t('heading')}</h1>
@@ -34,7 +34,7 @@ export default async function SkillsPage() {
       {/* Methods — executable workflows */}
       <div className="mb-2 text-sm font-semibold text-text-dim">{t('methodsHeading')}</div>
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        {METHODS.map((m) => (
+        {METHODS.map((method) => localizeMethod(method, locale)).map((m) => (
           <Link key={m.id} href={m.href as any}
             className="card-base block transition-colors hover:bg-bg-card">
             <div className="flex items-center gap-2 text-sm font-semibold">

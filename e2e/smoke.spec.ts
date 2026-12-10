@@ -8,10 +8,11 @@ test('/ returns 200 and contains osbornalpha', async ({ page }) => {
   await expect(page.getByText('osbornalpha').first()).toBeVisible();
 });
 
-test('/design returns 200 and contains V3 Design System', async ({ page }) => {
-  const response = await page.goto('/design');
-  expect(response?.status()).toBe(200);
-  await expect(page.getByText('V3 Design System').first()).toBeVisible();
+test('frozen and removed pages return 404', async ({ request }) => {
+  for (const path of ['/tools', '/design']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
 });
 
 test('/portfolio redirects to /login with next=/portfolio', async ({ page }) => {
