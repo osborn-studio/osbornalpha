@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const chain = ['macroSeries', 'industries', 'companies'] as const;
-const rules = ['sources', 'judgments', 'missing'] as const;
+const rules = ['sources', 'factJudgmentSeparation', 'missing'] as const;
 const scopes = [
   { key: 'have', items: ['company', 'macro', 'industry', 'decisions'] },
   { key: 'notHave', items: ['assistant', 'china', 'hongKong', 'research'] },

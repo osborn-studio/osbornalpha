@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const sources = ['macroSeries', 'companies', 'industries'] as const;
-const rules = ['replayable', 'judgments', 'missing'] as const;
+const rules = ['replayable', 'factJudgmentSeparation', 'missing'] as const;
 const comparison = ['research', 'evidence', 'gaps'] as const;
 const heading = 'text-lg font-semibold tracking-tight';
 
