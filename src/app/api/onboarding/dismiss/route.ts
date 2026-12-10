@@ -1,6 +1,6 @@
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/server';
-import type { Profile } from '@/lib/supabase/database.types';
+import type { OnboardingProfile } from '@/lib/onboarding/profile';
 
 export async function POST(_request: Request) {
   if (!serverIsSupabaseConfigured()) return Response.json({ error: 'unavailable' }, { status: 503 });
@@ -12,7 +12,7 @@ export async function POST(_request: Request) {
   // As in self-service checkout, only the session supplies the profile ID.
   // The authenticated role can update display_name but not this column.
   try {
-    const values: Pick<Profile, 'onboarding_dismissed_at'> = {
+    const values: OnboardingProfile = {
       onboarding_dismissed_at: new Date().toISOString(),
     };
     const { error } = await getAdminSupabase()

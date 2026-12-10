@@ -1,5 +1,6 @@
 import { Children } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type { OnboardingProfile } from '@/lib/onboarding/profile';
 import MacroPage from './page';
 
 const mocks = vi.hoisted(() => ({
@@ -25,7 +26,8 @@ beforeEach(() => {
 });
 
 it.each([null, '2026-12-21T12:00:00Z'])('passes the current profile timestamp (%s) ahead of the workbench', async dismissedAt => {
-  mocks.maybeSingle.mockResolvedValue({ data: { onboarding_dismissed_at: dismissedAt } });
+  const profile: OnboardingProfile = { onboarding_dismissed_at: dismissedAt };
+  mocks.maybeSingle.mockResolvedValue({ data: profile });
 
   const page = await MacroPage({ searchParams: Promise.resolve({}) });
   const [guide, workbench] = Children.toArray(page.props.children);

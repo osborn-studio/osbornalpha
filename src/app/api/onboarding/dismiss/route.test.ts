@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import type { OnboardingProfile } from '@/lib/onboarding/profile';
 import * as route from './route';
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   admin: vi.fn(),
   from: vi.fn(),
-  update: vi.fn(),
+  update: vi.fn<(values: OnboardingProfile) => unknown>(),
   eq: vi.fn(),
   is: vi.fn(),
 }));
@@ -48,8 +49,8 @@ it('sets the current time only on the caller’s still-undismissed profile', asy
   expect(mocks.is).toHaveBeenCalledExactlyOnceWith('onboarding_dismissed_at', null);
   const [values] = mocks.update.mock.calls[0];
   expect(Object.keys(values)).toEqual(['onboarding_dismissed_at']);
-  expect(Date.parse(values.onboarding_dismissed_at)).toBeGreaterThanOrEqual(before);
-  expect(Date.parse(values.onboarding_dismissed_at)).toBeLessThanOrEqual(Date.now());
+  expect(Date.parse(values.onboarding_dismissed_at ?? '')).toBeGreaterThanOrEqual(before);
+  expect(Date.parse(values.onboarding_dismissed_at ?? '')).toBeLessThanOrEqual(Date.now());
 });
 
 it('does not change the timestamp on repeated calls', async () => {

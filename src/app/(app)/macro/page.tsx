@@ -5,7 +5,7 @@ import { correlationOptions } from '@/lib/macro/workbench-options';
 import { macroJudgmentsEnabled } from '@/lib/macro/flags';
 import { FirstRunGuide } from '@/components/onboarding/FirstRunGuide';
 import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/server';
-import type { Profile } from '@/lib/supabase/database.types';
+import type { OnboardingProfile } from '@/lib/onboarding/profile';
 // MACRO-P3
 import { strategyEnabled } from '@/lib/macro/strategy/flags';
 // /MACRO-P3
@@ -23,7 +23,7 @@ async function readOnboardingProfile() {
     .from('profiles')
     .select('onboarding_dismissed_at')
     .eq('id', user.id)
-    .maybeSingle<Pick<Profile, 'onboarding_dismissed_at'>>();
+    .maybeSingle<OnboardingProfile>();
   return error ? null : data;
 }
 
