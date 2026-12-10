@@ -19,7 +19,6 @@ const frozenDirectories = [
 const frozenFiles = new Set([
   'src/app/(app)/tools/page.tsx',
   'src/components/ManualDeliveryControls.tsx',
-  'src/app/about/page.tsx', // removed in Task 11
 ]);
 
 function* sourceFiles(dir: string): Generator<string> {

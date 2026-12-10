@@ -95,7 +95,8 @@
   },
   "footer": {
     "sources": "Sources on this page: BLS via FRED · <about>About</about> · <methods>Methods</methods>",
-    "disclaimer": "Nothing on this page is investment advice. Data may be delayed or revised; each number's source is in its drawer."
+    "disclaimer": "Nothing on this page is investment advice. Data may be delayed or revised; each number's source is in its drawer.",
+    "links": "<about>About</about> · <methods>Methods</methods>"
   },
   "languageSwitcher": {
     "zh": "中文",
@@ -103,57 +104,68 @@
   },
   "about": {
     "meta": {
-      "title": "About",
-      "description": "About osbornalpha · Daily AI monitoring for your personal watchlist · A-shares / HK / US stocks"
+      "title": "About · OsbornAlpha"
     },
-    "heading": "Daily AI monitoring for your personal watchlist · A-shares / HK / US stocks",
-    "intro": "Every day, on schedule, your watchlist is handed to an LLM that simulates a debate among multiple investment masters, producing a 5-minute decision-support brief delivered to Telegram, email, and the web.",
-    "featuresHeading": "✨ Key Features",
-    "features": {
-      "schedule": "🌅 Daily schedule (08:30 CST pre-market + 22:00 CST pre-US-open)",
-      "signals": "🎯 Smart signals: earnings approaching / unusual volume / rating changes / news sentiment / 13F holding changes",
-      "committee": "🧠 Multi-perspective synthesis: 9 investment masters debating concurrently",
-      "webUi": "📊 Trading-terminal-grade web UI: candlesticks / financials / news / AI views in one place",
-      "delivery": "📬 Multi-channel delivery: Telegram + email + static web",
-      "backtest": "📈 Track record: 30-day signal backtesting with public hit rate",
-      "compliance": "🛡️ Compliance baseline: always cites sources, always includes a disclaimer"
+    "intro": "An AI research assistant that shows its sources, built on one research chain across macro, industry and company. Made for people who decide on fundamentals and need others to be able to check the numbers.",
+    "rules": {
+      "heading": "Three rules",
+      "replayable": "Replayable — Raw responses are archived by content hash. The same number opened on another day shows the same value and the same original.",
+      "judgments": "Facts apart from judgments — A judgment states its method, version, settlement date and calibration status; without calibration no probability is shown.",
+      "missing": "Missing means missing — Not filled in, not estimated, never 0. Values we may not show under licence say \"withheld\" and why."
     },
-    "committeeHeading": "🧠 9 AI Investment Committee Members",
-    "committee": {
-      "buffett": "Value investing / Moats",
-      "munger": "Multidisciplinary thinking / Inversion",
-      "druckenmiller": "Macro hedging / Trend-following",
-      "marks": "Cycles / Pendulum thinking",
-      "lynch": "Growth stocks / Tenbaggers",
-      "burry": "Contrarian / Crisis insight",
-      "zhangKun": "Quality growth / Consumer & healthcare",
-      "liLu": "Value investing / China perspective",
-      "duanYongping": "Equanimity / Principled investing"
+    "sources": {
+      "heading": "Sources and coverage",
+      "macroSeries": "Macro — FRED, BLS, NBS, ChinaBond, SAFE",
+      "companies": "Company — SEC EDGAR, exchange disclosures",
+      "industries": "Industry — Aggregated from company facts; China industries from a licensed vendor"
     },
-    "techStackHeading": "⚙️ Tech Stack",
-    "techStack": {
-      "webFrontend": "Web Frontend",
-      "backendDb": "Backend / DB",
-      "deployment": "Deployment",
-      "llm": "LLM",
-      "data": "Data (planned)",
-      "scheduling": "Scheduling"
+    "comparison": {
+      "heading": "What it is / What it is not",
+      "is": "What it is",
+      "isNot": "What it is not",
+      "research": {
+        "is": "An aid to research and decisions",
+        "isNot": "Does not execute trades"
+      },
+      "evidence": {
+        "is": "Checkable data and judgments with stated methods",
+        "isNot": "Does not forecast prices or recommend stocks"
+      },
+      "gaps": {
+        "is": "States what it lacks",
+        "isNot": "Not investment advice"
+      }
+    }
+  },
+  "pricingPage": {
+    "meta": {
+      "title": "Pricing · OsbornAlpha"
     },
-    "principlesHeading": "📐 Design Principles",
-    "principlesIs": "What it is",
-    "principlesIsNot": "What it isn't",
-    "principles": {
-      "decisionAid": "✅ A decision-support tool",
-      "noExecution": "❌ Not connected to a broker, does not execute trades",
-      "multiPerspective": "✅ Information synthesis + multiple perspectives",
-      "notPredictor": "❌ Not a price-prediction fortune teller",
-      "personalUse": "✅ Personal use",
-      "notPublic": "❌ Not distributed to the general public",
-      "citesSources": "✅ Always cites sources in full",
-      "notAdvice": "❌ Does not constitute investment advice"
+    "heading": "Pricing",
+    "intro": "Both plans see exactly the same research. They differ only in daily AI usage.",
+    "free": {
+      "name": "Free",
+      "price": "$0",
+      "research": "All research: macro, industry, company",
+      "workspace": "Watchlists, tracking, portfolio and decisions",
+      "action": "Sign up free"
     },
-    "linksHeading": "🔗 Links",
-    "githubRepo": "GitHub repository",
-    "legacyDemo": "v0.1 static version (archived)"
+    "pro": {
+      "name": "Pro",
+      "price": "{price} / month",
+      "research": "Same research as Free",
+      "subscription": "30-day pass or monthly subscription",
+      "action": "Log in to upgrade",
+      "invite": "By invitation",
+      "inviteContact": "By invitation — Contact us: {email}"
+    },
+    "assistant": "Assistant: {n} requests a day",
+    "limits": {
+      "heading": "Daily limits",
+      "copilot": "Assistant requests",
+      "topic_summary": "Topic summaries",
+      "note": "Figures come straight from the quota table. Limits for frozen features are not listed."
+    },
+    "closing": "A subscription does not change which research you can see. Not investment advice."
   }
 }

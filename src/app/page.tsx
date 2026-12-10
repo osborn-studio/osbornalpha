@@ -5,7 +5,7 @@ import { CoverageLine } from '@/components/landing/CoverageLine';
 import { FigureWithSource } from '@/components/landing/FigureWithSource';
 import { MarkCard } from '@/components/research-ui/MarkCard';
 import { landingDeps, readLanding } from '@/lib/public-landing/read';
-import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/server';
+import { isPublicPageAuthed, primary, PublicShell, secondary } from '@/components/landing/PublicShell';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,56 +21,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function isAuthed() {
-  if (!serverIsSupabaseConfigured()) return false;
-  const sb = await getServerSupabase();
-  const { data: { user } } = await sb.auth.getUser();
-  return !!user;
-}
-
 const chain = ['macroSeries', 'industries', 'companies'] as const;
 const rules = ['sources', 'judgments', 'missing'] as const;
 const scopes = [
   { key: 'have', items: ['company', 'macro', 'industry', 'decisions'] },
   { key: 'notHave', items: ['assistant', 'china', 'hongKong', 'research'] },
 ] as const;
-const primary = 'inline-flex min-h-9 items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-bg [.theme-light_&]:text-text';
-const secondary = 'inline-flex min-h-9 items-center rounded-md border border-border px-4 py-2 text-sm text-text-dim hover:border-[var(--border-active)] hover:text-text';
-const link = 'rounded text-text-dim underline-offset-4 hover:text-text hover:underline';
 const heading = 'text-lg font-semibold tracking-tight';
 const body = 'text-sm leading-relaxed text-text-dim';
 
 export default async function LandingPage() {
   const [authed, t, locale, { figure, coverage }] = await Promise.all([
-    isAuthed(), getTranslations('landing'), getLocale(), readLanding(landingDeps),
+    isPublicPageAuthed(), getTranslations('landing'), getLocale(), readLanding(landingDeps),
   ]);
-  const about = locale === 'en' ? '/en/about' : '/about';
+  const pricing = locale === 'en' ? '/en/pricing' : '/pricing';
 
   return (
-    <div className="min-h-screen bg-bg text-text">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href={locale === 'en' ? '/en' : '/'} className="text-lg font-semibold tracking-tight">OsbornAlpha</Link>
-          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <Link href="/pricing" prefetch={false} className={link}>{t('nav.pricing')}</Link>
-            <Link href={about} className={link}>{t('nav.about')}</Link>
-            <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs">
-              <Link href="/" hrefLang="zh-CN" aria-current={locale === 'zh' ? 'page' : undefined} className={locale === 'zh' ? 'font-semibold' : link}>{t('languageSwitcher.zh')}</Link>
-              <span aria-hidden="true" className="text-text-dim">/</span>
-              <Link href="/en" hrefLang="en" aria-current={locale === 'en' ? 'page' : undefined} className={locale === 'en' ? 'font-semibold' : link}>{t('languageSwitcher.en')}</Link>
-            </div>
-            {authed ? (
-              <Link href="/macro" className={primary}>{t('nav.enterResearch')}</Link>
-            ) : (
-              <>
-                <Link href="/login" className={link}>{t('nav.login')}</Link>
-                <Link href="/register" className={primary}>{t('nav.register')}</Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
-
+    <PublicShell authed={authed} locale={locale} path="/">
       <main className="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6 lg:space-y-16 lg:py-16">
         <section className="grid items-start gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
           <div className="min-w-0">
@@ -141,19 +108,9 @@ export default async function LandingPage() {
             <h2 className={heading}>{t('pricing.heading')}</h2>
             <p className={body}>{t('pricing.body')}</p>
           </div>
-          <Link href="/pricing" prefetch={false} className={secondary}>{t('pricing.link')}</Link>
+          <Link href={pricing} prefetch={false} className={secondary}>{t('pricing.link')}</Link>
         </section>
       </main>
-
-      <footer className="border-t border-border">
-        <div className="mx-auto max-w-6xl space-y-2 px-4 py-6 text-xs leading-relaxed text-text-dim sm:px-6">
-          <p>{t.rich('footer.sources', {
-            about: chunks => <Link href={about} className="underline underline-offset-4">{chunks}</Link>,
-            methods: chunks => <Link href="/intel/methods" className="underline underline-offset-4">{chunks}</Link>,
-          })}</p>
-          <p>{t('footer.disclaimer')}</p>
-        </div>
-      </footer>
-    </div>
+    </PublicShell>
   );
 }

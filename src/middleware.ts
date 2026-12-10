@@ -5,15 +5,15 @@ import { isFrozenPath } from '@/lib/frozen/routes';
 import { isScannerPath } from '@/lib/security/scanner-paths';
 
 /**
- * Auth gate. The product is NOT publicly browsable — only the marketing landing
- * (`/`) and the auth pages are public; everything else requires a Supabase
+ * Auth gate. The product is NOT publicly browsable — only the marketing
+ * and auth pages are public; everything else requires a Supabase
  * session. Unauthenticated requests to protected paths are redirected to /login;
  * authenticated users hitting /login or /register are sent to /macro.
  * When Supabase env vars are absent (local dev), the gate is disabled so the app
  * still runs. The (app)/layout.tsx server guard is the belt-and-suspenders backup.
  */
 const PUBLIC_PATHS = new Set([
-  '/', '/about', '/login', '/register', '/forgot-password', '/reset-password',
+  '/', '/about', '/pricing', '/login', '/register', '/forgot-password', '/reset-password',
 ]);
 
 function isPublic(pathname: string): boolean {

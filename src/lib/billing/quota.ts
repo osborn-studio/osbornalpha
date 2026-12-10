@@ -13,7 +13,7 @@ export type QuotaFeature = UsageFeature | 'topic_summary';
 
 type MeteredPlan = 'free' | 'pro';
 
-const PLAN_LIMITS: Record<MeteredPlan, Record<QuotaFeature, number>> = {
+export const PLAN_LIMITS: Readonly<Record<MeteredPlan, Readonly<Record<QuotaFeature, number>>>> = {
   free: {
     copilot: 20,
     perspectives: 5,
