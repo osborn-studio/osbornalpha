@@ -6,14 +6,7 @@
 
 ## 16.1 调度（Vercel Cron）
 
-`vercel.json` 定义两个 cron（UTC）：
-
-```json
-{ "path": "/api/cron/daily-radar", "schedule": "0 0 * * *" }   // 00:00 UTC = 08:00 CST
-{ "path": "/api/cron/daily-brief", "schedule": "30 0 * * *" }  // 00:30 UTC = 08:30 CST
-```
-
-雷达先发（08:00 CST），简报随后（08:30 CST），均受 Vercel 60s 函数时限约束。鉴权：请求头 `Authorization: Bearer ${CRON_SECRET}`（若设置）。
+每日雷达与简报已从 `vercel.json` 移除调度。路由代码保留，中间件返回 404。以下管线说明仅描述保留的实现。
 
 ## 16.2 每日雷达 `/api/cron/daily-radar`
 
@@ -69,6 +62,5 @@
 
 ## 16.9 与既有事实的差异
 
-- cron 路径为 `daily-radar` 与 `daily-brief` 两条（非单一 daily-radar）；雷达 08:00 CST、简报 08:30 CST。
 - per-user 简报调度尚未接入 cron（仅系统级 DEFAULT_WATCHLIST）。
 - radar-digest HTML 邮件中涨跌色目前为固定 `#d33/#3a3`，尚未完全跟随用户 `color_scheme`（见文档 17）。

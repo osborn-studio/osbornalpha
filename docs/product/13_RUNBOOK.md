@@ -99,8 +99,8 @@ supabase db push                                    # 应用所有未应用迁�
 - 缓解：保持 `LLM_PROVIDER=deepseek`、`LLM_MODEL=deepseek-v4-flash`，必要时降 `topN` 或用 `?skipLLM=true` 隔离数据管线；不得通过切换到未复核定价的模型绕过门禁。
 
 ### 5.4 cron 未跑 / 被滥用
-- 排查：Vercel cron 在 `vercel.json`（`daily-radar` 00:00 UTC、`daily-brief` 00:30 UTC）；Vercel Dashboard → Crons 看执行记录。
-- 加固：设 `CRON_SECRET`，裸调 `/api/cron/*` 应返回 401。
+- 排查：仅排查 `vercel.json` 中仍启用的任务，在 Vercel Dashboard → Crons 查看执行记录。`daily-radar`、`daily-brief`、`research-daily` 已停用，访问返回 404。
+- 加固：设 `CRON_SECRET`，未鉴权访问仍启用且受保护的 cron 应返回 401。
 
 ---
 

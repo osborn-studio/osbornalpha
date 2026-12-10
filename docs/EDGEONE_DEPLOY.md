@@ -72,14 +72,7 @@ If your DNS is already hosted in Tencent EdgeOne DNS, add the domain there and f
 
 ## Cron Routes
 
-The repository currently has Vercel cron definitions in `vercel.json`:
-
-```text
-/api/cron/daily-radar
-/api/cron/daily-brief
-```
-
-Do not assume EdgeOne will read `vercel.json` cron syntax. Recreate these schedules in EdgeOne if/when the console supports scheduled tasks for the selected project type, or trigger them from an external scheduler.
+See `vercel.json` for the active cron definitions. Do not assume the deployment platform reads that schedule format. The frozen `daily-radar`, `daily-brief`, and `research-daily` jobs must not be recreated in another scheduler.
 
 ## Local Preflight
 
