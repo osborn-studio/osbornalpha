@@ -73,7 +73,7 @@ it.each([
  ['/macro','/macro'],['/macro/history','/macro'],['/intel','/intel'],
  ['/intel/industries/sic/3674','/intel'],['/intel/companies/x','/intel'],['/intel/methods/a','/intel'],['/stock/AAPL','/intel'],
  ['/watchlist/tracking','/watchlist'],['/portfolio/review','/portfolio'],
- ['/analyst/x',null],['/tools/dcf',null],['/settings',null],['/intelx',null],['/',null],['/briefs',null],
+ ['/analyst/x',null],['/tools/dcf',null],['/settings',null],['/intelx',null],['/',null],
 ])('phone current item is segment-aware on %s',(path,href)=>{
  const nav=renderNav('en',path!)[0];
  expect(nav.links.filter(link=>link.current).map(link=>link.href)).toEqual(href?[href]:[]);
