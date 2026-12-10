@@ -164,6 +164,57 @@
   },
   "copilot": {
     "pageTitle": "研究助理",
+    "sourceNotice": "回答中的数字暂不带出处。助理目前会读取未存档的实时数据，请以研究链页面上的数字为准。",
+    "usageHeading": "今日用量",
+    "askHeading": "提问",
+    "tickerLabel": "股票代码（选填）",
+    "questionLabel": "问题",
+    "questionPlaceholder": "输入研究问题",
+    "sendQuestion": "发送",
+    "methodsHeading": "方法与工具",
+    "methodsLabel": "方法",
+    "toolsLabel": "助理可调用的工具",
+    "unarchived": "未存档数据",
+    "filingFacts": "披露事实，可打开出处",
+    "recentOutputs": {
+      "heading": "最近产出",
+      "empty": "还没有产出。发送一个问题后，结果会保存在这里。",
+      "loadFailed": "无法加载最近产出。",
+      "loading": "正在加载最近产出…",
+      "unknownMethod": "其他方法"
+    },
+    "generalQa": {
+      "name": "通用问答",
+      "description": "围绕宏观、行业或公司提出问题，不必先选定股票。"
+    },
+    "companyDiligence": {
+      "name": "公司尽调",
+      "description": "核对公司主体、业务、财务、治理、风险与前景，区分事实、假设和推断，不给出买卖评级。"
+    },
+    "deepDive": {
+      "name": "个股深度研究",
+      "description": "从商业模式、护城河、财务质量、估值、产业链位置、催化剂和风险出发，形成研究报告与操作建议。"
+    },
+    "deepDiveSections": [
+      "解析与数据",
+      "商业模式与护城河",
+      "财务质量",
+      "估值与链位",
+      "催化与风险",
+      "综合结论"
+    ],
+    "bottleneckPicker": {
+      "name": "瓶颈选股向导",
+      "description": "从赛道或终端系统出发，找出产业链最窄约束，并按角色和证据强度列出候选公司。"
+    },
+    "industryChain": {
+      "name": "产业链全景尽调",
+      "description": "按上游、中游、下游和地区梳理产业链，覆盖供需、竞争、风险等 15 个维度。"
+    },
+    "dcf": {
+      "name": "DCF 估值",
+      "description": "以披露的财务数据为基础，查看现金流折现的每股估值区间和敏感性。"
+    },
     "fiveStep": {
       "name": "五步决策框架",
       "description": "基于可用数据，依次分析择时、选股、评级、策略与仓位。"

@@ -1,24 +1,36 @@
 import { getTranslations } from 'next-intl/server';
+import { UsageToday } from '@/components/UsageToday';
 import { CopilotClient } from './CopilotClient';
+import { MethodsAndTools } from './MethodsAndTools';
+import { SourceNotice } from './SourceNotice';
 
-// Auth-gated server component — must render dynamically per request (see briefs/page.tsx).
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Copilot' };
+export async function generateMetadata() {
+  const t = await getTranslations('market.copilot');
+  return { title: t('pageTitle') };
+}
 
 export default async function CopilotPage({ searchParams }: { searchParams: Promise<{ ticker?: string; method?: string; q?: string }> }) {
-  // Next.js already decodes searchParams values — they arrive as plain strings,
-  // not percent-encoded. No further decodeURIComponent needed here.
-  const query = await searchParams;
-  const t = await getTranslations('market.copilot');
+  const [query, t] = await Promise.all([searchParams, getTranslations('market.copilot')]);
   return (
-    <>
-      <h1 className="mb-3 text-xl font-bold">{t('pageTitle')}</h1>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('pageTitle')}</h1>
+        <div className="min-w-0 space-y-1 sm:min-w-60">
+          <h2 className="text-sm font-semibold text-text-dim">{t('usageHeading')}</h2>
+          <UsageToday />
+        </div>
+      </header>
+      <SourceNotice />
       <CopilotClient
+        key={JSON.stringify([query.ticker, query.q, query.method])}
         initialTicker={query.ticker ?? ''}
         initialQuestion={query.q ?? ''}
         methodId={query.method}
+        showRecentOutputs
       />
-    </>
+      <MethodsAndTools />
+    </div>
   );
 }

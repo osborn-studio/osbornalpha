@@ -33,6 +33,7 @@ type Tab = 'discover' | 'research';
 
 export default function IntelPage() {
   const hub = useTranslations('intel.hub');
+  const assistant = useTranslations('market.copilot');
   const company = useTranslations('company.directory.entry');
   const [tab, setTab] = useState<Tab>('discover');
   const cards = {
@@ -69,7 +70,10 @@ export default function IntelPage() {
         {HUB_ORDER.map(id => <Fragment key={id}>{cards[id]}</Fragment>)}
       </div>
       <section>
-        <h2 className="mb-2 text-base font-semibold">{hub('section')}</h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{hub('section')}</h2>
+          <Link href="/copilot#methods" className="text-sm hover:underline">{assistant('methodsHeading')}</Link>
+        </div>
         <div className="mb-4 flex gap-1 rounded-md border border-border p-1 text-sm">
           <button
             type="button"

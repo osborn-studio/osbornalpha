@@ -164,6 +164,57 @@
   },
   "copilot": {
     "pageTitle": "Research Assistant",
+    "sourceNotice": "Numbers in answers do not carry sources yet. The assistant currently reads live, unarchived data. Please rely on figures on the research pages.",
+    "usageHeading": "Today’s usage",
+    "askHeading": "Ask a question",
+    "tickerLabel": "Ticker (optional)",
+    "questionLabel": "Question",
+    "questionPlaceholder": "Enter a research question",
+    "sendQuestion": "Send",
+    "methodsHeading": "Methods and tools",
+    "methodsLabel": "Methods",
+    "toolsLabel": "Tools the assistant can call",
+    "unarchived": "Unarchived data",
+    "filingFacts": "Filing facts, sources open",
+    "recentOutputs": {
+      "heading": "Recent outputs",
+      "empty": "No outputs yet. Send a question and the result will be saved here.",
+      "loadFailed": "Could not load recent outputs.",
+      "loading": "Loading recent outputs…",
+      "unknownMethod": "Other method"
+    },
+    "generalQa": {
+      "name": "General Q&A",
+      "description": "Ask about markets, industries, or companies without selecting a ticker first."
+    },
+    "companyDiligence": {
+      "name": "Company due diligence",
+      "description": "Verify the company’s identity, operations, financials, governance, risks, and outlook. Separate facts from assumptions and inferences without issuing a rating."
+    },
+    "deepDive": {
+      "name": "Single-stock deep dive",
+      "description": "Build a report and decision considerations from the business model, moat, financial quality, valuation, supply-chain position, catalysts, and risks."
+    },
+    "deepDiveSections": [
+      "Security and data",
+      "Business model and moat",
+      "Financial quality",
+      "Valuation and supply-chain position",
+      "Catalysts and risks",
+      "Conclusion"
+    ],
+    "bottleneckPicker": {
+      "name": "Supply-chain bottleneck screener",
+      "description": "Start from a sector or end market, identify the tightest constraint, and shortlist companies by role and strength of evidence."
+    },
+    "industryChain": {
+      "name": "Supply-chain due diligence",
+      "description": "Map upstream, midstream, and downstream segments across regions using a 15-dimension framework spanning supply, demand, competition, and risk."
+    },
+    "dcf": {
+      "name": "DCF valuation",
+      "description": "Use filed financial data to explore a discounted cash flow valuation range per share and test its sensitivity."
+    },
     "fiveStep": {
       "name": "Five-step decision framework",
       "description": "Review market timing, stock selection, rating, strategy, and position sizing in five steps using available data."

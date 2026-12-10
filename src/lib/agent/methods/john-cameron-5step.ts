@@ -1,6 +1,6 @@
 import zhMarket from '../../../../messages/zh/market.json';
 
-export interface MethodStep { id: string; title: string; }
+export interface MethodStep { id: string; title: string; titleEn?: string; }
 export interface AgentMethod {
   id: string; name: string; description: string;
   steps: MethodStep[];

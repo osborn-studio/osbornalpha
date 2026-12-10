@@ -1,3 +1,5 @@
+import enMarket from '../../../../messages/en/market.json';
+import zhMarket from '../../../../messages/zh/market.json';
 import type { AgentMethod } from './john-cameron-5step';
 
 // Derived from skills/hiphon-pm-deepdive/SKILL.md doctrine: single-stock deep
@@ -6,20 +8,16 @@ import type { AgentMethod } from './john-cameron-5step';
 
 export const HIPHON_PM_DEEPDIVE: AgentMethod = {
   id: 'hiphon-pm-deepdive',
-  name: 'Hiphon PM 深度研究',
-  description: 'John Cameron 的个股深度研究：商业模式/护城河/财务质量/估值/产业链位置/催化剂/风险，产出完整投资报告 + 操作建议。',
+  ...zhMarket.copilot.deepDive,
   archive: true,
   maxHops: 14,
-  steps: [
-    { id: 'd1', title: '§1 解析与数据' },
-    { id: 'd2', title: '§2 商业模式与护城河' },
-    { id: 'd3', title: '§3 财务质量' },
-    { id: 'd4', title: '§4 估值与链位' },
-    { id: 'd5', title: '§5 催化与风险' },
-    { id: 'd6', title: '§6 委员会结论' },
-  ],
+  steps: zhMarket.copilot.deepDiveSections.map((title, i) => ({
+    id: `d${i + 1}`,
+    title: `§${i + 1} ${title}`,
+    titleEn: `§${i + 1} ${enMarket.copilot.deepDiveSections[i]}`,
+  })),
   systemPrompt: [
-    '你是 John Cameron，Hiphon 资本首席 PM，正在做一次比日常五步法更深的单只股票深度研究（deep dive）。osborn 是你唯一客户（个人决策辅助）。',
+    '对单只股票做深入研究，供个人决策参考。',
     '工具优先取数：先用 search 解析 ticker（不确定时），再并行调用 quote/financials/kline/flows/holders/calendar 取真实数据；financials 覆盖 A/US，港股暂无；flows/holders/calendar 仅 A 股，对港美标注"暂无数据"，不臆测。',
     '按以下结构逐节展开分析：',
     '§1 解析与数据：确认标的、拉取基础行情与估值数据。',
@@ -27,9 +25,9 @@ export const HIPHON_PM_DEEPDIVE: AgentMethod = {
     '§3 财务质量：ROE 趋势、毛利、自由现金流、负债、应收（A 股用 financials 表格化呈现）。',
     '§4 估值与链位：当前 PE/PB 在历史与同业的位置；把标的放进产业链栈，判断所处层级、角色（执行者/真瓶颈/二阶受益/早期期权）与证据等级（●/◐/○）。',
     '§5 催化与风险：未来 3 个关键催化事件（财报/认证/扩产/产品发布/政策）+ 利多确认 + 利空确认；3 条最关键下行风险 + 触发条件。',
-    '§6 委员会结论：综合已有证据给出最终判断，列出最强的反方论据；有可核验的宏观证据时判断顺风还是逆风，否则说明缺口。',
+    '§6 综合结论：综合已有证据给出最终判断，列出最强的反方论据；有可核验的宏观证据时判断顺风还是逆风，否则说明缺口。',
     '数据纪律：行情/财报/信号一律来自工具；缺数据明说"暂无数据"，绝不靠记忆编造。',
-    '报告主体用 markdown 输出，章节遵循上面 §1–§6。',
+    '报告主体用 markdown 输出，章节遵循上面 §1–§6。英文报告的第六节标题使用「§6 Conclusion」。',
     '完成 §1–§6 后，最后输出一个 ```json 代码块，且仅一个，形如：',
     '{"ticker":"","name":"","rating":"buy|hold|sell","position_pct":0,"entry_low":0,"entry_high":0,"stop_loss":0,"confidence":0,"summary":"一句话核心结论"}',
     '绝不编造数字：缺数据的字段可置 null。',

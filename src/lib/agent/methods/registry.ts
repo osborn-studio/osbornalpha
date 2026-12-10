@@ -1,77 +1,71 @@
 import enMarket from '../../../../messages/en/market.json';
+import zhMarket from '../../../../messages/zh/market.json';
 import type { AgentMethod } from './john-cameron-5step';
 import { JOHN_CAMERON_5STEP } from './john-cameron-5step';
 import { HIPHON_PM_DEEPDIVE } from './hiphon-pm-deepdive';
 import { BOTTLENECK_PICKER } from './bottleneck-picker';
 import { INDUSTRY_CHAIN } from './industry-chain';
 import { COMPANY_DILIGENCE } from './company-diligence';
+import { GENERAL_QA } from './general-qa';
 
 /** Executable AgentMethods keyed by id — resolved by the copilot route from methodId. */
 export const AGENT_METHODS: Record<string, AgentMethod> = {
+  [GENERAL_QA.id]: GENERAL_QA,
+  [COMPANY_DILIGENCE.id]: COMPANY_DILIGENCE,
   [JOHN_CAMERON_5STEP.id]: JOHN_CAMERON_5STEP,
   [HIPHON_PM_DEEPDIVE.id]: HIPHON_PM_DEEPDIVE,
-  [COMPANY_DILIGENCE.id]: COMPANY_DILIGENCE,
   [BOTTLENECK_PICKER.id]: BOTTLENECK_PICKER,
   [INDUSTRY_CHAIN.id]: INDUSTRY_CHAIN,
 };
 
-/** The five-step framework has localized copy. Other catalog entries are unchanged. */
+export const COPILOT_QUESTION_METHOD_IDS = [GENERAL_QA.id, COMPANY_DILIGENCE.id, JOHN_CAMERON_5STEP.id];
+export const DCF_METHOD_ID = 'dcf-valuation';
+export const DCF_TOOL_NAME = 'dcf';
+
+const copyKeys = new Map([
+  [GENERAL_QA.id, 'generalQa'],
+  [COMPANY_DILIGENCE.id, 'companyDiligence'],
+  [JOHN_CAMERON_5STEP.id, 'fiveStep'],
+  [HIPHON_PM_DEEPDIVE.id, 'deepDive'],
+  [BOTTLENECK_PICKER.id, 'bottleneckPicker'],
+  [INDUSTRY_CHAIN.id, 'industryChain'],
+  [DCF_METHOD_ID, 'dcf'],
+] as const);
+
 export function localizeMethod<T extends { id: string; name: string; description: string }>(method: T, locale: string): T {
-  if (method.id !== JOHN_CAMERON_5STEP.id || locale !== 'en') return method;
-  return { ...method, ...enMarket.copilot.fiveStep };
+  const key = copyKeys.get(method.id);
+  if (!key) return method;
+  return { ...method, ...(locale === 'en' ? enMarket : zhMarket).copilot[key] };
 }
 
-/** An executable analysis workflow surfaced in the Skill Hub. */
 export interface SkillMethod {
   id: string;
   name: string;
   description: string;
   icon: string;
-  /** Where running this method takes the user. */
   href: string;
 }
 
+const presentation = new Map([
+  [JOHN_CAMERON_5STEP.id, { icon: '🧭' }],
+  [HIPHON_PM_DEEPDIVE.id, { icon: '🔬' }],
+  [COMPANY_DILIGENCE.id, { icon: '🏢' }],
+  [BOTTLENECK_PICKER.id, { icon: '🔭', href: '/intel' }],
+  [INDUSTRY_CHAIN.id, { icon: '🕸', href: '/intel' }],
+]);
+
 export const METHODS: SkillMethod[] = [
+  ...Object.values(AGENT_METHODS).map(({ id, name, description }) => ({
+    id,
+    name,
+    description,
+    icon: presentation.get(id)?.icon ?? '◇',
+    href: presentation.get(id)?.href ?? `/copilot?method=${id}`,
+  })),
   {
-    id: JOHN_CAMERON_5STEP.id,
-    name: JOHN_CAMERON_5STEP.name,
-    description: JOHN_CAMERON_5STEP.description,
-    icon: '🧭',
-    href: '/copilot',
-  },
-  {
-    id: HIPHON_PM_DEEPDIVE.id,
-    name: HIPHON_PM_DEEPDIVE.name,
-    description: HIPHON_PM_DEEPDIVE.description,
-    icon: '🔬',
-    href: '/copilot?method=hiphon-pm-deepdive',
-  },
-  {
-    id: COMPANY_DILIGENCE.id,
-    name: COMPANY_DILIGENCE.name,
-    description: COMPANY_DILIGENCE.description,
-    icon: '🏢',
-    href: '/copilot?method=company-diligence',
-  },
-  {
-    id: 'dcf-valuation',
-    name: 'DCF 估值',
-    description: '组合式现金流折现：4 个变体 + 每股区间 + WACC×g 敏感性。可单独运行，也由 Copilot 调用。',
+    id: DCF_METHOD_ID,
+    ...zhMarket.copilot.dcf,
     icon: '🧮',
-    href: '/copilot',
-  },
-  {
-    id: BOTTLENECK_PICKER.id,
-    name: BOTTLENECK_PICKER.name,
-    description: BOTTLENECK_PICKER.description,
-    icon: '🔭',
-    href: '/intel',
-  },
-  {
-    id: INDUSTRY_CHAIN.id,
-    name: INDUSTRY_CHAIN.name,
-    description: INDUSTRY_CHAIN.description,
-    icon: '🕸',
-    href: '/intel',
+    href: '/tools/dcf',
   },
 ];
