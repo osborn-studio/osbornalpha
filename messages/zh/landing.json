@@ -1,74 +1,101 @@
 {
   "meta": {
-    "title": "osbornalpha · AI 投资监控工作台",
-    "description": "AI 投资监控工作台 · 个人股票池每日 AI 监控 · A 股 / 港股 / 美股"
+    "title": "OsbornAlpha · 会给出处的 AI 研究助理",
+    "description": "宏观、行业、公司三段研究链，研究链页面上的每个数字都能打开出处。"
   },
   "nav": {
-    "enterWorkbench": "进入工作台",
+    "pricing": "定价",
+    "about": "关于",
     "login": "登录",
-    "register": "免费注册"
+    "register": "注册",
+    "enterResearch": "进入研究"
   },
   "hero": {
-    "badge": "A股 · 港股 · 美股 · 每日 AI 监控",
-    "titleLine1": "你的 AI",
-    "titleLine2Pre": "投资 ",
-    "titleLine2Accent": "PM",
-    "subtitle": "选股、监控、决策，一个工作台搞定。每日 AI 简报、多位投资大师视角、信号雷达与历史回测。",
-    "ctaRegister": "免费注册 →",
-    "ctaLogin": "登录",
-    "ctaEnter": "进入工作台 →",
-    "note": "登录后进入产品 · 数据按账户独立存储与隔离"
+    "title": "会给出处的 AI 研究助理",
+    "subtitle": "宏观、行业、公司三段研究链。研究链页面上的每个数字都能打开出处；事实与判断分开；缺失就写缺失。",
+    "register": "免费注册",
+    "note": "不构成投资建议。右侧是一个真实数字和它的出处，不是示意。"
   },
-  "sampleBrief": {
-    "label": "今日 AI 简报",
-    "confidence": "置信度 7.8",
-    "committeeLabel": "委员会观点：",
-    "committeeText": "多数大师对核心持仓维持 中性偏多，关注本周流动性与财报催化。"
+  "figure": {
+    "caption": "真实数据 · 截至 {fetchedAt}",
+    "label": "美国 CPI 同比 · {period}",
+    "hint": "点数字，打开它的出处",
+    "rows": {
+      "publisher": "发布机构",
+      "series": "序列",
+      "observation": "观测期",
+      "fetchedAt": "取数时间",
+      "archive": "存档",
+      "original": "原始链接"
+    },
+    "unavailable": "暂不可用 — 现在读不到这个数字。登录后可在宏观页查看。"
   },
-  "features": {
-    "watchlistBrief": {
-      "title": "个人股票池 + 每日 AI 简报",
-      "desc": "自选 A股 / 港股 / 美股标的,每天自动生成监控简报与异动提醒。"
+  "chain": {
+    "heading": "一条研究链",
+    "macroSeries": {
+      "title": "宏观",
+      "body": "中美宏观序列与周期阶段。阶段是判断，写明方法版本，与事实分开显示。",
+      "coverage": "{n} 个序列 · 截至 {date}"
     },
-    "committee": {
-      "title": "AI 投资委员会",
-      "desc": "巴菲特 / 芒格 / 德鲁肯米勒等多位大师视角,对同一标的给出独立研判。"
+    "industries": {
+      "title": "行业",
+      "body": "按行业汇总的财务指标。覆盖不足的行业写\"覆盖不足\"，不显示汇总值。",
+      "coverage": "{n} 个行业 · 截至 {date}"
     },
-    "radar": {
-      "title": "信号雷达 + 回测",
-      "desc": "规则触发的机会信号实时扫描,历史回测验证策略的胜率与回撤。"
+    "companies": {
+      "title": "公司",
+      "body": "来自申报文件的报表与指标，每个数值链接到原始申报。",
+      "coverage": "{n} 家公司 · 截至 {date}"
     },
-    "pm": {
-      "title": "John Cameron · PM 决策",
-      "desc": "德鲁肯米勒基因的 PM agent,五段式决策管线给出可追溯的买卖判断。"
+    "unavailable": "暂不可用"
+  },
+  "rules": {
+    "heading": "三条原则",
+    "sources": {
+      "title": "可回放，能打开出处",
+      "body": "研究链页面上的数字都能点开：谁发布的、哪一期、什么时候取的、原始文件在哪。"
+    },
+    "judgments": {
+      "title": "事实与判断分开",
+      "body": "事实是普通卡片。判断有单独的边框和标签，写明方法版本和校准状态。"
+    },
+    "missing": {
+      "title": "缺失就写缺失",
+      "body": "取不到的数不补、不估、不写 0，并写明原因。"
+    }
+  },
+  "assistant": {
+    "heading": "助理",
+    "chip": "出处接入中",
+    "body": "用对话提问：公司尽调提纲、五步决策框架、基于申报数据的 DCF。运行记录保留，结论可以记入你的决策。",
+    "limit": "现在的限制 — 助理回答中的数字目前不带出处，请以研究链页面为准。我们正在让助理只引用可打开出处的数据。"
+  },
+  "have": {
+    "heading": "现在有什么",
+    "items": {
+      "company": "美国公司：报表与指标，逐值链接到 SEC 申报",
+      "macro": "中美宏观序列与周期阶段判断",
+      "industry": "美国 SIC 行业、中国申万行业的财务汇总",
+      "decisions": "自选、公司事件跟踪、决策记录"
+    }
+  },
+  "notHave": {
+    "heading": "还没有什么",
+    "items": {
+      "assistant": "助理回答里的数字暂不带出处",
+      "china": "A 股公司数值：已入库，逐值出处待补，暂不显示",
+      "hongKong": "港股公司：只有行情，没有财务事实",
+      "research": "行业估值、外资研报、专题研究：未开放"
     }
   },
   "pricing": {
     "heading": "定价",
-    "free": {
-      "name": "Free",
-      "price": "¥0",
-      "feature1": "· 个人股票池",
-      "feature2": "· 每日 AI 简报",
-      "feature3": "· 基础信号雷达",
-      "cta": "免费开始"
-    },
-    "pro": {
-      "badge": "即将上线",
-      "name": "Pro",
-      "price": "¥— ",
-      "priceSuffix": "/ 月",
-      "feature1": "· 无限 AI 投资委员会",
-      "feature2": "· 完整回测 + 数据导出",
-      "feature3": "· John Cameron PM 决策",
-      "cta": "敬请期待"
-    }
+    "body": "免费版和 Pro 看到的研究内容完全相同，差别只在助理的每日次数。",
+    "link": "查看定价"
   },
   "footer": {
-    "disclaimerLabel": "免责声明：",
-    "disclaimer": "本站所有内容由 AI 自动生成,仅作为投资决策的辅助参考,不构成任何形式的投资建议、要约或推介。AI 生成的观点可能存在错误、遗漏或偏差;历史数据不代表未来表现。投资决策应基于您自身的研究和判断,您应自行承担所有投资风险。osbornalpha 是个人工具,不提供任何投资建议许可服务。",
-    "copyright": "© 2026 osbornalpha",
-    "about": "关于"
+    "sources": "本页来源：BLS via FRED · <about>关于</about> · <methods>方法</methods>",
+    "disclaimer": "本页内容不构成投资建议。数据可能延迟或修订；每个数字的来源见其抽屉。"
   },
   "languageSwitcher": {
     "zh": "中文",

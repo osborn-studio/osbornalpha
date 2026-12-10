@@ -2,10 +2,11 @@ import { test, expect } from '@playwright/test';
 
 // Unauthenticated smoke suite. Always runs — no credentials required.
 
-test('/ returns 200 and contains osbornalpha', async ({ page }) => {
+test('/ returns 200 and shows the pricing and about links', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByText('osbornalpha').first()).toBeVisible();
+  await expect(page.locator('header a[href="/pricing"]')).toBeVisible();
+  await expect(page.locator('header a[href$="/about"]')).toBeVisible();
 });
 
 test('frozen and removed pages return 404', async ({ request }) => {
@@ -79,7 +80,8 @@ test('/login shows email and password inputs', async ({ page }) => {
 test('/en serves the English landing page', async ({ page }) => {
   const response = await page.goto('/en');
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle(/AI Investment Cockpit/);
+  await expect(page).toHaveTitle('OsbornAlpha · An AI research assistant that shows its sources');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('An AI research assistant that shows its sources');
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
 });
 
@@ -90,7 +92,8 @@ test.describe('zh-locale browser', () => {
   test.use({ locale: 'zh-CN' });
   test('/ serves Chinese for zh browsers', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/AI 投资监控工作台/);
+    await expect(page).toHaveTitle('OsbornAlpha · 会给出处的 AI 研究助理');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('会给出处的 AI 研究助理');
     expect(await page.locator('html').getAttribute('lang')).toBe('zh-CN');
   });
 });

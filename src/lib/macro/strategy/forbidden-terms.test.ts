@@ -34,3 +34,35 @@ describe('forbidden vocabulary on production text surfaces',()=>{
   expect(hits).toEqual([]);
  });
 });
+
+const LANDING_TERMS=[
+ '简报','委员会','大师','雷达','回测','置信度','PM','巴菲特','芒格','德鲁肯米勒','John Cameron','StockMonitor',
+ 'brief','committee','master','radar','backtest','confidence','Buffett','Munger','Druckenmiller',
+ '回答里的每个数字','every number in an answer','every number in its answers',
+];
+const PAGE='src/app/page.tsx';
+const stringsIn=(value:unknown):string[]=>{
+ if(typeof value==='string')return [value];
+ if(value===null||typeof value!=='object')return [];
+ return Object.values(value).flatMap(stringsIn);
+};
+describe('landing page vocabulary and visuals',()=>{
+ it('does not promote retired features or promise sources in assistant answers',()=>{
+  const sources=[readFileSync(join(ROOT,PAGE),'utf8')];
+  for(const locale of ['zh','en']){
+   const catalog=JSON.parse(readFileSync(join(ROOT,`messages/${locale}/landing.json`),'utf8'));
+   delete catalog.about;
+   sources.push(...stringsIn(catalog));
+  }
+  const hits=LANDING_TERMS.filter(term=>{
+   const matcher=/[^\x00-\x7f]/.test(term)?new RegExp(escape(term)):new RegExp(`\\b${escape(term)}\\b`,'i');
+   return sources.some(source=>matcher.test(source));
+  });
+  expect(hits).toEqual([]);
+ });
+ it('does not include mock returns or decorative effects',()=>{
+  const files=[join(ROOT,PAGE),...walk('src/components/landing').filter(f=>/\.tsx?$/.test(f)&&!isTest(f))];
+  const forbidden=/SAMPLE_ROWS|[+-]\d+(?:\.\d+)?%|radial-gradient|linear-gradient|backdrop-blur|rounded-2xl|rounded-xl|rounded-full|animation/;
+  expect(files.filter(f=>forbidden.test(readFileSync(f,'utf8'))).map(f=>relative(ROOT,f))).toEqual([]);
+ });
+});
