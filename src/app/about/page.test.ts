@@ -30,7 +30,7 @@ vi.mock('@/lib/public-landing/read', () => ({
       companies: request.coverageAvailable
         ? { status: 'ok', count: 222, asOf: '2026-12-02' }
         : { status: 'unavailable' },
-      industries: { status: 'ok', count: 333, asOf: '2026-12-03' },
+      industries: { status: 'ok', count: 333, sic: 123, shenwan: 210, asOf: '2026-12-03' },
     },
   }),
 }));
@@ -60,6 +60,7 @@ it.each([
   expect(table?.match(/<tbody>[\s\S]*?<\/tbody>/)?.[0].match(/<tr\b/g)).toHaveLength(3);
   for (const row of rows) expect(table).toContain(row);
   expect(markup).toContain(catalogs[locale].components.disclaimer.body);
+  expect(markup).toContain(locale === 'en' ? 'Company — SEC EDGAR (US companies)' : '公司 — SEC EDGAR（美国公司）');
   expect(markup).toContain(`href="${locale === 'en' ? '/en/pricing' : '/pricing'}"`);
 });
 
@@ -67,7 +68,7 @@ it('pairs each source with its own count and date, and shows when one is unavail
   const markup = await renderAbout('en');
   expect(markup).toMatch(/Macro — FRED[^<]*<\/[^>]+><p[^>]*>[^<]*111[^<]*2026-12-01/);
   expect(markup).toMatch(/Company — SEC EDGAR[^<]*<\/[^>]+><p[^>]*>[^<]*222[^<]*2026-12-02/);
-  expect(markup).toMatch(/Industry — Aggregated[^<]*<\/[^>]+><p[^>]*>[^<]*333[^<]*2026-12-03/);
+  expect(markup).toMatch(/Industry — Aggregated[^<]*<\/[^>]+><p[^>]*>[^<]*123 US SIC industries · 210 China Shenwan industries[^<]*2026-12-03/);
   const partial = await renderAbout('en', false);
   expect(partial).toMatch(/Company — SEC EDGAR[^<]*<\/[^>]+><p[^>]*>Unavailable/);
   expect(partial).not.toContain('222');

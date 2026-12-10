@@ -37,6 +37,7 @@
     "signInToView": "登录后可查看",
     "loading": "加载中…",
     "loadFailed": "加载失败",
+    "featureMacroExplanations": "宏观解读",
     "featureCopilot": "Copilot 分析",
     "featureTopicSummary": "专题摘要",
     "platformCost": "平台 AI 成本",

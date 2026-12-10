@@ -26,17 +26,20 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('lists the title, localized method, and date from the existing artifacts endpoint', async () => {
   const output = await render('en', en, Response.json({ artifacts: [{
-    id: 'report-1', skill_id: 'hiphon-pm-deepdive', title: 'Research report',
-    ticker: 'TEST', content_md: 'Report content', created_at: '2026-12-08T00:00:00Z',
+    id: 'report-1', skill_id: 'hiphon-pm-deepdive', title: 'Hiphon PM 深度研究 · TEST',
+    ticker: 'TEST', content_md: 'Report content\n```text\nEvidence block\n```\n```json\n{"rating":"buy","position_pct":3}\n```', created_at: '2026-12-08T00:00:00Z',
   }] }));
-  expect(output).toContain('Research report');
+  expect(output).toContain('Single-stock deep dive · TEST');
+  expect(output).toContain('Report content');
+  expect(output).toContain('Evidence block');
+  expect(output).not.toMatch(/Hiphon|position_pct|rating/);
   expect(output).toContain('Single-stock deep dive');
   expect(output).toContain('2026-12-08');
 });
 
 it.each([
-  ['zh', zh, '还没有产出。发送一个问题后，结果会保存在这里。'],
-  ['en', en, 'No outputs yet. Send a question and the result will be saved here.'],
+  ['zh', zh, '还没有产出。研究报告类方法的结果会保存在这里。'],
+  ['en', en, 'No outputs yet. Results from report-type methods are saved here.'],
 ] as const)('shows the empty state in %s', async (locale, market, empty) => {
   expect(await render(locale, market, Response.json({ artifacts: [] }))).toContain(empty);
 });

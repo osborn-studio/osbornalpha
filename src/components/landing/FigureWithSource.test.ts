@@ -21,11 +21,15 @@ function render(locale: 'zh' | 'en', data: LandingPayload['figure']) {
   }));
 }
 
-it.each(['zh', 'en'] as const)('renders the number and its expanded evidence in %s', locale => {
+it.each([
+  ['zh', '真实数据 · 2026-10 读数', '存档时间'],
+  ['en', 'Live data · reading for 2026-10', 'Archived at'],
+] as const)('renders the period and formatted archive time in %s', (locale, caption, archiveLabel) => {
   const markup = render(locale, figure);
-  for (const text of ['2.9%', figure.observationPeriod, figure.publisher, figure.seriesId, figure.fetchedAt, 'a1b2c3d4e5f6']) {
+  for (const text of ['2.9%', figure.observationPeriod, figure.publisher, figure.seriesId, caption, archiveLabel, '2026-11-13 12:00 UTC', 'a1b2c3d4e5f6']) {
     expect(markup).toContain(text);
   }
+  expect(markup).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^<]*Z/);
   expect(markup).not.toContain(figure.contentHash);
   expect(markup).toContain(`href="${figure.sourceUrl}"`);
   expect(markup).toMatch(/href="#([^"]+)"/);

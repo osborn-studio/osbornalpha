@@ -69,7 +69,7 @@
       "flat": "Price movement is limited; wait for a new price or event signal.",
       "unavailable": "Added to your watchlist; quote data is temporarily unavailable.",
       "stale": "Using delayed quote data",
-      "analyze": "Run a John analysis",
+      "analyze": "Run a deep dive",
       "dismiss": "Dismiss monitoring insight"
     },
     "kanban": {
@@ -176,7 +176,7 @@
     "filingFacts": "Filing facts, sources open",
     "recentOutputs": {
       "heading": "Recent outputs",
-      "empty": "No outputs yet. Send a question and the result will be saved here.",
+      "empty": "No outputs yet. Results from report-type methods are saved here.",
       "loadFailed": "Could not load recent outputs.",
       "loading": "Loading recent outputs…",
       "unknownMethod": "Other method"
@@ -241,7 +241,7 @@
   "fab": {
     "openAria": "Open Copilot",
     "closeAria": "Close Copilot",
-    "title": "🎩 Copilot",
+    "title": "Research Assistant",
     "expand": "Expand"
   },
   "stock": {

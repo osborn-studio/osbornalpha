@@ -69,7 +69,7 @@
 | 每日推送：定时任务 `daily-brief`、`daily-radar`，`/api/brief/preview`、`/api/brief/send`，设置页"手动发送"控件 | 真实行情加 LLM，只推送不落库 | 冻结 | 推送内容的数字无出处、不可回放 | 无 |
 | 雷达 `/radar`、`/api/radar/*`；回测 `/backtest`、`/api/backtest`；`/api/signals/*`；Copilot 的 radar 与 signals 工具 | 规则确定、数据真实，但每次现读上游、不存快照 | 冻结 | 今天达不到"可回放"。复活条件见 §4.1 | `stock_signals` 表本来就没有读写方 |
 | Research OS：`/research/*`（18 页）、`/api/research/*`（46 个接口）、定时任务 `research-daily`、Copilot 的"存入 Brain"按钮 | 接口仅管理员；页面任何登录用户可打开；表几乎全空 | 冻结 | 不在研究链上，持续的维护成本。`src/lib/research/*` 库代码保留（审计日志、实体键、采集工具被在用模块共用） | 见 §8 |
-| S4/S6 知识循环：`/api/evaluator/v1/*`、相关脚本与外部运行器 | 代码完成，开关关闭 | 不动 | owner 决定维持现状，是否启用以后单独决定 | 见 §8 |
+| S4/S6 知识循环：评估接口 `/api/evaluator/v1/*`、相关脚本、外部运行器、数据表 | 代码完成，开关关闭 | 不动 | owner 决定维持现状，是否启用以后单独决定。**"不动"只指评估接口、脚本、运行器和数据**；S4/S6 的网页接口（`/api/research/s4/*`、`/api/research/s6/*`）和页面（在 `/research/*` 下）随 Research OS 一起冻结，不做排除（owner 2026-12-10："一起冻结"）。日后启用 S4/S6 的第一步是把这些路径从 `src/lib/frozen/routes.ts` 移除。冻结期间 `scripts/s4/browser-smoke.ts`、`scripts/s6/browser-smoke.ts` 对运行中的应用无法通过（它们是手动脚本，不在 CI 里） | 见 §8 |
 | 一级市场提纲 `/tools/primary`、工具首页 `/tools` | 静态提纲向导；工具页四张卡只剩 DCF 一张 | 冻结 | 不在研究链上。`/tools` 的"最近产出"列表移到助理页 | 无 |
 | 公司页"信号""持仓"页签、概览里的信号卡 | 占位文案 | 删除 | 占位不是功能 | 无 |
 | `/briefs`、`/briefs/[date]` | 硬编码假数据 | 删除 | 无保留价值 | `briefs`、`stock_signals`、`perspectives` 列为"可删"候选 |
@@ -231,7 +231,7 @@
 | 表 | 说明 |
 |---|---|
 | `research_entities`、`research_entity_relations`、`research_signals`、`research_playbook_runs`、`research_axioms`、`research_eval_cases`、`research_eval_runs`、`research_judgments`、`research_labels`、`research_decisions`、`research_outcomes`、`research_source_entity_alignments`、`research_cards`、`research_analyst_identities` | 只有 Research OS 页面及其接口、`research-daily` 定时任务使用。共 14 张 |
-| `research_s4_*`（12 张：`bindings`、`integrity`、`candidates`、`records`、`requests`、`observation_state`、`outbox`、`runtime_identity`、`anchor_principals`、`anchor_checkpoints`，以及 `research_source_versions`、`research_source_occurrences`）、`research_s6_*`（5 张：`sessions`、`markets`、`evaluations`、`rel_limits`、`rel_runs`） | S4/S6 知识循环。开关关闭，owner 决定维持现状。共 17 张。第二期不纳入；若日后启用，再单独评估 |
+| `research_s4_*`（12 张：`bindings`、`integrity`、`candidates`、`records`、`requests`、`observation_state`、`outbox`、`runtime_identity`、`anchor_principals`、`anchor_checkpoints`，以及 `research_source_versions`、`research_source_occurrences`）、`research_s6_*`（5 张：`sessions`、`markets`、`evaluations`、`rel_limits`、`rel_runs`） | S4/S6 知识循环。开关关闭，owner 决定维持现状：数据表、评估接口、脚本、运行器不动；网页接口和页面随 Research OS 冻结。共 17 张。第二期不纳入；若日后启用，再单独评估 |
 
 注意 `research_entities` 与实体主数据的关系：它是 Research OS 自己的实体表，通过 `research_entity_keys`、`research_entity_securities` 与发行人关联（`src/lib/entities/link-research.ts`）。第二期重建实体主数据时，`research_entities` 不是主数据来源，不必对齐；但两张键表在用，改动发行人主键时要一并考虑。
 
@@ -301,3 +301,8 @@
 | 2 | 助理的另一个方法 `hiphon-pm-deepdive` 也做了去人格 | 清点时漏了它：提示词是与五段式相同的虚构 PM 人设 | 与五段式同样处理：方法 id 不变，改名"个股深度研究 / Single-stock deep dive"，第 6 节改为"综合结论"。全部方法由同一个测试约束不含人设与真实投资人姓名。owner 可改为冻结 |
 | 3 | 公司页"判断"页签保持现状：页签一直显示，内容由开关控制 | 规格 §6.5 写成了"页签由开关控制"，与现有行为不符 | 不改现有行为 |
 | 4 | 五步决策框架和其他方法的提示词里，对已注销工具（雷达、信号、大师视角）的调用指引一并移除 | 工具注销后提示词仍让模型调用它们 | 提示词只提及注册表里存在的工具，由测试约束 |
+| 5 | 个股深度研究（`hiphon-pm-deepdive`）去掉交易结论：不再要求评级、仓位、入场区间、止损；界面不显示评级和"采纳"按钮 | 评审指出文案（"研究报告，不给建议"）与提示词（要求评级与价位）矛盾；owner 2026-12-10："去掉评级" | 五步决策框架不受影响，保留结论与"采纳" |
+| 6 | 公开页写明覆盖中国申万行业、数据来自持牌数据商 | owner 2026-12-10："可以写" | 首页行业数量分别显示美国 SIC 与中国申万两部分；申万部分读不到时只显示 SIC |
+| 7 | 首页数字的说明由"截至 {取数时间}"改为"{观测期} 读数"，出处行里的"取数时间"改为"存档时间"并格式化 | 该时间是那一期读数的存档时间，不是"截至"时间，原样显示会被读成数据过期 | — |
+| 8 | 关于页"公司"来源只写 SEC EDGAR（美国公司） | 用户今天能看到数值的只有美国公司 | — |
+| 9 | 用量面板和定价页的每日次数增加"宏观解读"一行（若该在用功能确实计入配额） | 评审指出宏观解读仍在消耗一项未展示的配额 | 以代码核对结果为准 |

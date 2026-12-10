@@ -12,10 +12,10 @@ interface UsageResp {
   cost: PlatformCostUsage;
 }
 
-// Settings page "今日用量" section — GET /api/usage/today and render
+// Signed-in "今日用量" section — GET /api/usage/today and render
 // available used/limit rows + a BYO call count (informational, doesn't count against
 // quota). Mirrors AccountSettings' guest/unconfigured fallback pattern.
-export function UsageToday() {
+export function UsageToday({ revision = 0 }: { revision?: number }) {
   const t = useTranslations('components.usageToday');
   const tSettings = useTranslations('settings');
   const [data, setData] = useState<UsageResp | null>(null);
@@ -25,7 +25,7 @@ export function UsageToday() {
   useEffect(() => {
     if (!configured) return;
     let cancelled = false;
-    fetch('/api/usage/today')
+    fetch('/api/usage/today', { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) {
           const body = await r.json().catch(() => ({}));
@@ -33,10 +33,10 @@ export function UsageToday() {
         }
         return r.json();
       })
-      .then((d: UsageResp) => { if (!cancelled) setData(d); })
+      .then((d: UsageResp) => { if (!cancelled) { setData(d); setError(null); } })
       .catch((e: any) => { if (!cancelled) setError(e?.message || t('loadFailed')); });
     return () => { cancelled = true; };
-  }, [configured, t]);
+  }, [configured, revision, t]);
 
   if (!configured) return null;
   if (error) return <div className="text-xs text-text-dim">{tSettings('usage.errorLine', { message: error === 'Not authenticated' ? t('signInToView') : error })}</div>;

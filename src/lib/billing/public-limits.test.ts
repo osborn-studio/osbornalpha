@@ -7,15 +7,17 @@ const prices = {
   NEXT_PUBLIC_PRO_PRICE_DISPLAY_EN: ' $12 ',
 };
 
-it('lists the assistant alone while topics are closed', () => {
+it('lists the assistant and macro explanations while topics are closed', () => {
   expect(publicLimitRows({ topicsOpen: false })).toEqual([
     { feature: 'copilot', free: PLAN_LIMITS.free.copilot, pro: PLAN_LIMITS.pro.copilot },
+    { feature: 'perspectives', free: PLAN_LIMITS.free.perspectives, pro: PLAN_LIMITS.pro.perspectives },
   ]);
 });
 
 it('adds the topic summary limits without listing frozen features', () => {
   expect(publicLimitRows({ topicsOpen: true })).toEqual([
     { feature: 'copilot', free: PLAN_LIMITS.free.copilot, pro: PLAN_LIMITS.pro.copilot },
+    { feature: 'perspectives', free: PLAN_LIMITS.free.perspectives, pro: PLAN_LIMITS.pro.perspectives },
     { feature: 'topic_summary', free: PLAN_LIMITS.free.topic_summary, pro: PLAN_LIMITS.pro.topic_summary },
   ]);
 });

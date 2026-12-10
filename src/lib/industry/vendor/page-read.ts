@@ -114,16 +114,23 @@ function sortedMembers(db:VendorIndustryDb,run:Run,code:string){
  return db.membershipsOfRun(run.run_id,code).then(rows=>rows.sort((a,b)=>a.security_code.localeCompare(b.security_code)));
 }
 
+/** The classification universe used by the list for a published vendor level. */
+export async function cnListClassification(db: Pick<VendorIndustryDb, 'activeRun'>, level: SwLevel) {
+ const run=await db.activeRun('financials',level);
+ return run?{run,universe:swUniverse(run.level)}:null;
+}
+
 export async function cnListView(deps:VendorPageDeps,q:{level?:SwLevel;sector?:string;page?:number;metric:ListMetric;basis:Basis;periods?:number}):Promise<CnListView>{
  const licence=await vendorPageLicence(deps);
  if(licence==='withheld')return {state:'withheld'};
- const {db}=deps,run=await db.activeRun('financials',q.level??1);
- if(!run)return {state:'empty',licence};
+ const {db}=deps,classification=await cnListClassification(db,q.level??1);
+ if(!classification)return {state:'empty',licence};
+ const {run,universe}=classification;
  const periodEnds=ends(run,q.basis).slice(-positive(q.periods,10,12)),latest=ends(run,'quarter').at(-1);
  const dates=new Set(periodEnds),derived=q.metric==='revenue_yoy';
  if(derived)for(const end of periodEnds)dates.add(prior(end));
  if(latest)dates.add(latest);
- const level=run.level,universe=swUniverse(level),sectors=swUniverse(1).map(named);
+ const level=run.level,sectors=swUniverse(1).map(named);
  const sector=level===1?null:sectors.find(s=>s.code===q.sector)?.code??null;
  const filtered=sector?universe.filter(i=>ancestorsOf(i.indexCode)[0]?.indexCode===sector):universe;
  const total=filtered.length,pageSize=level===1?universe.length:50;

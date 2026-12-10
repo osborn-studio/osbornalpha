@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState, useCallback, useMemo, useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { classifyMarket } from '@/lib/utils';
+import { UsageToday } from '@/components/UsageToday';
 import { QuotaNotice } from '@/components/QuotaNotice';
 import type { QuotaNoticeProps } from '@/components/QuotaNotice';
-import { AGENT_METHODS, COPILOT_QUESTION_METHOD_IDS, localizeMethod } from '@/lib/agent/methods/registry';
+import { AGENT_METHODS, COPILOT_QUESTION_METHOD_IDS, displayMethodReport, localizeMethod } from '@/lib/agent/methods/registry';
 import { currentStepIndex } from '@/lib/agent/methods/step-tracker';
 import { trackEvent } from '@/lib/analytics/client';
 import { aiEventMetadata } from '@/lib/copilot/runs';
 import { classifyAiStreamOutcome } from '@/lib/copilot/client-outcome';
 import { RecentOutputs } from './RecentOutputs';
+import { SourceNotice } from './SourceNotice';
+import { HIPHON_PM_DEEPDIVE } from '@/lib/agent/methods/hiphon-pm-deepdive';
 
 const HISTORY_KEY = 'osbornalpha:copilot:history:v1';
 const HISTORY_MAX = 20;
@@ -23,12 +26,12 @@ interface Verdict {
   ticker?: string; name?: string; rating?: string; thesis?: string;
   positionPct?: number; stop?: string; compliance?: string;
   confidence?: { score: number; n: number; note: string } | number;
-  // hiphon-pm-deepdive verdict shape (see skills/hiphon-pm-deepdive/SKILL.md derived method):
-  position_pct?: number; entry_low?: number; entry_high?: number; stop_loss?: number; summary?: string;
+  // Optional fields in older structured verdicts.
+  entry_low?: number; entry_high?: number; stop_loss?: number; summary?: string;
   // company-diligence summary shape (no rating — a brief, not a recommendation):
   canonical_name?: string; one_line?: string; unverified?: string[];
 }
-interface HistoryEntry { ticker: string; rating: string; positionPct?: number; at: string; }
+interface HistoryEntry { ticker: string; rating: string; positionPct?: number; at: string; methodId?: string; }
 
 // Loosely map a free-text/verdict rating into the decisions table's action enum.
 function mapRatingToAction(rating: string | undefined): 'buy' | 'hold' | 'sell' {
@@ -57,13 +60,13 @@ export function CopilotClient({
   const formId = useId();
   const [ticker, setTicker] = useState(initialTicker);
   const [question, setQuestion] = useState(initialQuestion);
-  const [selectedId, setSelectedId] = useState(() =>
-    methodId && Object.hasOwn(AGENT_METHODS, methodId)
-      ? methodId
-      : showRecentOutputs && !initialTicker
-        ? COPILOT_QUESTION_METHOD_IDS[0]
-        : LEGACY_DEFAULT_METHOD_ID,
+  const [chosenMethod, setChosenMethod] = useState(() =>
+    methodId && Object.hasOwn(AGENT_METHODS, methodId) ? methodId : undefined,
   );
+  const defaultMethod = !showRecentOutputs || initialTicker
+    ? LEGACY_DEFAULT_METHOD_ID
+    : COPILOT_QUESTION_METHOD_IDS[0];
+  const selectedId = chosenMethod ?? (ticker.trim() && !question.trim() ? LEGACY_DEFAULT_METHOD_ID : defaultMethod);
   const [runMethodId, setRunMethodId] = useState(selectedId);
   const [outputRevision, setOutputRevision] = useState(0);
   const [running, setRunning] = useState(false);
@@ -102,12 +105,13 @@ export function CopilotClient({
     } catch { /* ignore: malformed or unavailable storage */ }
   }, []);
 
-  const appendHistory = useCallback((v: Verdict) => {
+  const appendHistory = useCallback((v: Verdict, methodId: string) => {
     if (!v || !v.ticker || !v.rating) return;
     const entry: HistoryEntry = {
       ticker: v.ticker,
       rating: v.rating,
       positionPct: v.positionPct,
+      methodId,
       at: new Date().toISOString(),
     };
     setHistory((prev) => {
@@ -123,7 +127,8 @@ export function CopilotClient({
 
   const run = useCallback(async (tk: string, q?: string) => {
     if ((!tk && !q) || running) return;
-    setRunMethodId(selectedId);
+    const activeMethodId = chosenMethod ?? (tk && !q ? LEGACY_DEFAULT_METHOD_ID : defaultMethod);
+    setRunMethodId(activeMethodId);
     setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setRunId(null); setCopyState('idle');
     const startedAt = Date.now();
     let currentRunId: string | null = null;
@@ -134,7 +139,7 @@ export function CopilotClient({
     try {
       const resp = await fetch('/api/copilot', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ticker: tk || undefined, question: q, methodId: selectedId }),
+        body: JSON.stringify({ ticker: tk || undefined, question: q, methodId: activeMethodId }),
       });
       if (!resp.ok) {
         failureMessage = t('requestFailed');
@@ -168,7 +173,7 @@ export function CopilotClient({
             trackEvent('ai_analysis_started', aiEventMetadata({
               runId: e.run_id,
               ticker: tk || null,
-              methodId: selectedId,
+              methodId: activeMethodId,
             }));
           }
           else if (e.type === 'notice') setNotice(e.message || '');
@@ -181,7 +186,9 @@ export function CopilotClient({
             }
             return u;
           });
-          else if (e.type === 'verdict') { setVerdict(e.data); appendHistory(e.data); }
+          else if (e.type === 'verdict' && activeMethodId !== HIPHON_PM_DEEPDIVE.id) {
+            setVerdict(e.data); appendHistory(e.data, activeMethodId);
+          }
           else if (e.type === 'error') {
             failureMessage = e.message || t('requestFailed');
             failureCode = e.code || 'provider_error';
@@ -208,7 +215,7 @@ export function CopilotClient({
       const metadata = aiEventMetadata({
         runId: currentRunId,
         ticker: tk || null,
-        methodId: selectedId,
+        methodId: activeMethodId,
         durationMs: Date.now() - startedAt,
         errorCode: outcome.errorCode,
       });
@@ -219,7 +226,7 @@ export function CopilotClient({
       }
       setRunning(false);
     }
-  }, [running, appendHistory, t, selectedId, showRecentOutputs]);
+  }, [running, appendHistory, t, chosenMethod, defaultMethod, showRecentOutputs]);
 
   useEffect(() => {
     // A wizard hand-off (?q=…, optionally with ?method=) should fire immediately,
@@ -231,10 +238,12 @@ export function CopilotClient({
     }
   }, [autoStart, initialTicker, initialQuestion, run]);
 
+  const report = displayMethodReport(runMethodId, text);
+
   const copyAnalysis = useCallback(async () => {
-    if (!text) return;
+    if (!report) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(report);
       setCopyState('copied');
       trackEvent('ai_analysis_copied', aiEventMetadata({
         runId,
@@ -244,7 +253,7 @@ export function CopilotClient({
     } catch {
       setCopyState('failed');
     }
-  }, [text, runId, ticker, runMethodId]);
+  }, [report, runId, ticker, runMethodId]);
 
   const adoptVerdict = useCallback(async () => {
     if (!verdict || adopting) return;
@@ -294,7 +303,7 @@ export function CopilotClient({
                 disabled={running}
                 className="rounded bg-bg-card px-2 py-1 text-xs disabled:opacity-50"
               >
-                {h.ticker} · {h.rating}
+                {h.ticker}{h.methodId && h.methodId !== HIPHON_PM_DEEPDIVE.id ? ` · ${h.rating}` : ''}
               </button>
             ))}
           </div>
@@ -310,7 +319,7 @@ export function CopilotClient({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label htmlFor={`${formId}-method`} className="text-xs font-semibold text-text-dim">{t('methodLabel')}</label>
-              <select id={`${formId}-method`} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}
+              <select id={`${formId}-method`} value={selectedId} onChange={(event) => setChosenMethod(event.target.value)}
                 disabled={running} className={fieldClass}>
                 {questionMethods.map((id) => (
                   <option key={id} value={id}>{localizeMethod(AGENT_METHODS[id], locale).name}</option>
@@ -398,7 +407,7 @@ export function CopilotClient({
             )}
           </div>
           {copyState === 'failed' && <div className="mb-2 text-xs text-down">{t('copyFailed')}</div>}
-          <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
+          <div className="whitespace-pre-wrap text-sm leading-relaxed">{report}</div>
           {calls.length > 0 && (
             <div className="mt-3 space-y-1">
               {calls.map((c, i) => (
@@ -456,9 +465,19 @@ export function CopilotClient({
   );
 
   return showRecentOutputs ? (
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
-      <div className="min-w-0 lg:col-span-8">{analysis}</div>
-      <div className="min-w-0 lg:col-span-4"><RecentOutputs revision={outputRevision} /></div>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('pageTitle')}</h1>
+        <div className="min-w-0 space-y-1 sm:min-w-60">
+          <h2 className="text-sm font-semibold text-text-dim">{t('usageHeading')}</h2>
+          <UsageToday revision={outputRevision} />
+        </div>
+      </header>
+      <SourceNotice />
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-8">{analysis}</div>
+        <div className="min-w-0 lg:col-span-4"><RecentOutputs revision={outputRevision} /></div>
+      </div>
     </div>
   ) : analysis;
 }

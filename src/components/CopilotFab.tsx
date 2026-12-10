@@ -43,9 +43,13 @@ export function CopilotFab() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t('openAria')}
-        className="fixed bottom-20 lg:bottom-6 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-accent-dim bg-bg-elevated text-2xl shadow-lg transition-transform hover:scale-105"
+        className="fixed bottom-20 lg:bottom-6 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-md border border-accent-dim bg-bg-elevated text-accent hover:bg-[var(--accent-wash)]"
       >
-        🎩
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none"
+          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 5h16v11H9l-5 4V5Z" />
+          <path d="M8 9h8M8 12h5" />
+        </svg>
       </button>
 
       {open && (
