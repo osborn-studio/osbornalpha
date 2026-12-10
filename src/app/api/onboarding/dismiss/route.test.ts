@@ -17,8 +17,10 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminSupabase: mocks.admin }));
 
-const request = () => new Request('https://alpha.example/api/onboarding/dismiss', {
+const origin = 'https://alpha.example';
+const request = (requestOrigin?: string) => new Request(`${origin}/api/onboarding/dismiss`, {
   method: 'POST',
+  headers: requestOrigin === undefined ? undefined : { Origin: requestOrigin },
   body: JSON.stringify({ userId: 'another-user' }),
 });
 
@@ -38,9 +40,9 @@ it('requires a session before opening a writable client', async () => {
   expect(mocks.admin).not.toHaveBeenCalled();
 });
 
-it('sets the current time only on the caller’s still-undismissed profile', async () => {
+it('sets the current time only on the caller’s still-undismissed profile for a same-origin POST', async () => {
   const before = Date.now();
-  const res = await route.POST(request());
+  const res = await route.POST(request(origin));
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ ok: true });
@@ -51,6 +53,20 @@ it('sets the current time only on the caller’s still-undismissed profile', asy
   expect(Object.keys(values)).toEqual(['onboarding_dismissed_at']);
   expect(Date.parse(values.onboarding_dismissed_at ?? '')).toBeGreaterThanOrEqual(before);
   expect(Date.parse(values.onboarding_dismissed_at ?? '')).toBeLessThanOrEqual(Date.now());
+});
+
+it('rejects a cross-origin POST before opening a writable client', async () => {
+  const res = await route.POST(request('https://foreign.example'));
+
+  expect(res.status).toBe(403);
+  expect(mocks.admin).not.toHaveBeenCalled();
+});
+
+it('allows a POST with no Origin header', async () => {
+  const res = await route.POST(request());
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ok: true });
 });
 
 it('does not change the timestamp on repeated calls', async () => {

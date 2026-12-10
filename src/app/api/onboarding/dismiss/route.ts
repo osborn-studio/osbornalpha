@@ -1,8 +1,12 @@
+import { mutationGuard } from '@/lib/company/tracking-route';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/server';
 import type { OnboardingProfile } from '@/lib/onboarding/profile';
 
-export async function POST(_request: Request) {
+export async function POST(request: Request) {
+  const guard = mutationGuard(request, { requireJson: false });
+  if (guard) return guard;
+
   if (!serverIsSupabaseConfigured()) return Response.json({ error: 'unavailable' }, { status: 503 });
 
   const supabase = await getServerSupabase();
