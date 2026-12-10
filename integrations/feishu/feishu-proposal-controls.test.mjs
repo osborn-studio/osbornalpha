@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { openFeishuWorkflow } from './feishu-workflow.mjs';
+import { installOstagFixture } from './feishu-ostag.test-fixture.mjs';
 
 const account = '91000000-0000-4000-8000-00000000000a';
 const formalId = '91000000-0000-4000-8000-00000000000b';
 const call = '买入 00700.HK，100股，模拟成交价 447 港元';
 function fixture(t,options={}) {
+  installOstagFixture(t);
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   const messages=[],writes=[];
@@ -15,7 +17,7 @@ function fixture(t,options={}) {
     simulationAccount:{confirmed:true,id:account}};
   let messageNo=0, eventNo=0;
   const classifyAssistantCommand = async ({text}) => {
-    if (text === '我的开通进度') return {intent:'membership'};
+    if (text === '查我的开通进度') return {intent:'membership'};
     if (text.startsWith('申请')) return {intent:'join',displayName:'小陈'};
     if (text === '待办') return {intent:'pending'};
     if (text.includes('改')) return {intent:'revise'};
@@ -41,7 +43,11 @@ function fixture(t,options={}) {
     return worker.receive({eventId:'event_'+id,messageId:'origin_'+id,senderId:sender,chatId:'group',
       directedToBot:true,text,parentId,createdAt:new Date(clock).toISOString()});
   };
-  const send=async (...args)=>{inbox(...args);await worker.drain();return messages.at(-1);};
+  const send=async (...args)=>{
+    const before=messages.length;
+    inbox(...args);await worker.drain();
+    return messages.length>before ? messages.at(-1) : undefined;
+  };
   return {db,messages,writes,inbox,send,config,get worker(){return worker;},tick:ms=>{clock+=ms;},
     reopen(){worker=openFeishuWorkflow(db,tx,opts);}};
 }
@@ -66,6 +72,7 @@ test('revision uses same ID and pinned account; old summary, unrelated analyst a
   await h.send('同意','pm',current.messageId);
   assert.equal(h.writes.length,1);
   assert.equal(h.writes[0].sourceId,id);
+  assert.equal(h.writes[0].expectedOwnerId,account);
   assert.equal(h.writes[0].execution.quantity,200);
   assert.match((await h.send('查状态','pm',original.messageId)).text,/正式模拟成交：已登记/);
   assert.match((await h.send('查提案 '+id)).text,/Demo 建议：未请求/);
@@ -76,22 +83,27 @@ test('PM pending queue and reminders use the latest persisted summary and fire o
   const h=fixture(t);
   const original=await h.send(call);
   const id=h.worker.view().proposals[0].id;
-  assert.match((await h.send('待办','pm')).text,new RegExp(id));
+  // e92367b3 made the pending list numbered so its rows can be approved directly.
+  assert.match((await h.send('待办','pm')).text,new RegExp(`^1\\. 张三 · 00700\\.HK 买入 100 股 · ${id}$`,'m'));
   assert.match((await h.send('待办','one')).text,/只有当前群/);
+  const updated=await h.send('数量改成 200 股','one',original.messageId);
+  assert.match(updated.text,/第 2 版/);
+  h.reopen();
+  assert.match((await h.send('待办','pm')).text,new RegExp(`^1\\. 张三 · 00700\\.HK 买入 200 股 · ${id}$`,'m'));
   h.tick(999);
   await h.worker.drain();
   assert.ok(!h.messages.some(m=>m.text.startsWith('提醒 PM')));
   h.reopen();h.tick(2);await h.worker.drain();
   const reminder=h.messages.at(-1);
-  assert.equal(reminder.replyTo,original.messageId);
+  assert.equal(reminder.replyTo,updated.messageId);
   assert.match(reminder.text,/提醒 PM/);
   h.tick(5000);h.reopen();await h.worker.drain();
   assert.equal(h.messages.filter(m=>m.text.startsWith('提醒 PM')).length,1);
-  const updated=await h.send('目标价改成 490 港元','one',original.messageId);
-  assert.match(updated.text,/第 2 版/);
+  const latest=await h.send('目标价改成 490 港元','one',updated.messageId);
+  assert.match(latest.text,/第 3 版/);
   h.tick(2000);await h.worker.drain();
   assert.equal(h.messages.filter(m=>m.text.startsWith('提醒 PM')).length,1);
-  await h.send('同意','pm',updated.messageId);
+  await h.send('同意','pm',latest.messageId);
   assert.match((await h.send('待办','pm')).text,/暂无/);
 });
 
@@ -129,7 +141,7 @@ test('offline member provisioning survives restart and does not block suggestion
   assert.match(queued.text,/自动继续/);
   assert.ok(!queued.text.includes('confidential'));
   h.reopen();
-  assert.match((await h.send('我的开通进度','newcomer')).text,/已收到你的开通申请/);
+  assert.match((await h.send('查我的开通进度','newcomer')).text,/已收到你的开通申请/);
   const original=await h.send(call);await h.send('同意','pm',original.messageId);
   assert.equal(h.writes.length,1);
   assert.equal(attempts,1);
