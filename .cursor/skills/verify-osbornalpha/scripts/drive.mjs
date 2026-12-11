@@ -648,15 +648,24 @@ journeys['intel-hub'] = async function intelHub() {
 journeys.frozen = async function frozen() {
   const ctx = await newCtx('zh-CN'); const page = await ctx.newPage();
   const pages = [['/radar', '页面不存在'], ['/backtest', '页面不存在'], ['/research', '页面不存在'], ['/research/daily', '页面不存在'], ['/tools', '页面不存在'],
-    ['/tools/primary', '页面不存在'], ['/en/radar', 'Page not found'], ['/design', '页面不存在']];
-  // Deleted (not frozen) /briefs is a protected path: the gate sends it to login first, so its 404 is only visible in guest mode.
-  if (MODE === 'guest') pages.push(['/briefs', '页面不存在'], ['/briefs/2026-12-01', '页面不存在']);
+    ['/tools/primary', '页面不存在'], ['/en/radar', 'Page not found']];
+  // Deleted (not frozen) /design and /briefs are no longer public paths: the gate sends them to login first, so their 404 is
+  // only visible in guest mode; in gate mode the check is that they are no longer public (login redirect, not a showcase).
+  const deleted = ['/design', '/briefs', '/briefs/2026-12-01'];
+  if (MODE === 'guest') pages.push(...deleted.map((p) => [p, '页面不存在']));
   for (const [p, title] of pages) {
     const r = await page.goto(BASE + p, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     const nf = page.getByRole('heading', { name: title, exact: true });
     await nf.waitFor({ timeout: 30_000 }).catch(() => {});
     check(`${p} → 404 app page "${title}" at the same URL`, r?.status() === 404 && new URL(page.url()).pathname === p && await nf.isVisible(), `${r?.status()} ${page.url()}`);
     if (p === '/radar') await shot(page, `frozen-radar-${MODE}`);
+  }
+  if (MODE === 'gate') {
+    for (const p of deleted) {
+      await page.goto(BASE + p, { waitUntil: 'networkidle' });
+      const u = new URL(page.url());
+      check(`deleted ${p} is no longer public: signed out → /login?next=${p}`, u.pathname === '/login' && u.searchParams.get('next') === p, page.url());
+    }
   }
   const apis = {};
   for (const p of ['/api/radar', '/api/backtest', '/api/signals?ticker=AAPL', '/api/perspectives', '/api/brief', '/api/research/daily',
