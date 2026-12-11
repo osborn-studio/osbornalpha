@@ -9,8 +9,6 @@ import { join } from 'node:path';
 // guard for that production bug.
 const ROOT = join(process.cwd(), 'src/app/(app)');
 const SERVER_PAGES = [
-  'briefs/page.tsx',
-  'briefs/[date]/page.tsx',
   'copilot/page.tsx',
   'skills/page.tsx',
   'stock/[ticker]/page.tsx',

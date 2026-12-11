@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { loginReturnDestination } from '@/lib/auth/return-destination';
+import { isFrozenPath } from '@/lib/frozen/routes';
 import { isScannerPath } from '@/lib/security/scanner-paths';
 
 /**
@@ -13,7 +14,6 @@ import { isScannerPath } from '@/lib/security/scanner-paths';
  */
 const PUBLIC_PATHS = new Set([
   '/', '/about', '/login', '/register', '/forgot-password', '/reset-password',
-  '/design', // V3 design-system showcase — static demo content, no user data
 ]);
 
 function isPublic(pathname: string): boolean {
@@ -40,12 +40,13 @@ function stripEnPrefix(pathname: string): string {
  * it only on the *response* headers (res.headers.set) does not propagate to
  * the request the RSC render sees.
  */
-function rewriteWithLocale(request: NextRequest, pathname: string, locale: string) {
+function rewriteWithLocale(request: NextRequest, pathname: string, locale?: string, status = 200) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
+  if (!locale) return NextResponse.rewrite(url, { status });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-app-locale', locale);
-  return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+  return NextResponse.rewrite(url, { status, request: { headers: requestHeaders } });
 }
 
 export async function middleware(request: NextRequest) {
@@ -63,6 +64,15 @@ export async function middleware(request: NextRequest) {
 
   const isEnPrefixed = EN_PREFIX.test(rawPathname);
   const pathname = isEnPrefixed ? stripEnPrefix(rawPathname) : rawPathname;
+
+  const frozen = isFrozenPath(pathname);
+  if (frozen === 'api') {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  if (frozen === 'page') {
+    // Next's App Router renders src/app/not-found.tsx for this destination.
+    return rewriteWithLocale(request, '/_not-found', isEnPrefixed ? 'en' : undefined, 404);
+  }
 
   // /en/<protected path> — don't rewrite (would leak the /en prefix into the
   // post-login redirect target); send straight to the unprefixed protected

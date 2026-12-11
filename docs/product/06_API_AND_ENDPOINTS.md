@@ -164,13 +164,13 @@
 - 查询参数：`preview`（可选 `1`）、`force`（可选 `1`）。鉴权：`Authorization: Bearer ${CRON_SECRET}`（`preview=1` 时跳过）。
 - 数据源：`buildRadarDigest()`（`DEFAULT_WATCHLIST`）+ Telegram + Email。
 - 响应：（preview）digest JSON；（正常）`{ ok, date, subject, totals, order, errors, duration_ms, channels }`。
-- 调度：`vercel.json` cron `0 0 * * *`（UTC 00:00 = 北京 08:00）。`maxDuration=60`。
+- 调度：已从 `vercel.json` 移除，路由由中间件返回 404。
 
 ### `GET /api/cron/daily-brief`
 - 鉴权：必须配置 `CRON_SECRET`，并要求 `Authorization: Bearer ${CRON_SECRET}` 完全匹配；缺少服务端 secret 时返回 503。
 - 数据源：受信 cron 以显式 `trusted_unmetered` 模式调用 `generateDailyBrief` + Telegram + Email。
 - 响应：`{ ok, date, subject, overall_confidence, overall_label, top:[{ticker,name,consensus}], duration_ms, channels }`。
-- 调度：cron `30 0 * * *`（UTC 00:30 = 北京 08:30）。`maxDuration=60`。
+- 调度：已从 `vercel.json` 移除，路由由中间件返回 404。
 
 ---
 

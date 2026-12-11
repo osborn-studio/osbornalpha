@@ -1,6 +1,7 @@
 // Middleware gate: public /api/companies/* never touches the Supabase session (shared-cache safety, plan Task 9 review).
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {NextRequest} from 'next/server';
+import { FROZEN_API_PREFIXES, FROZEN_PAGE_EXACT, FROZEN_PAGE_PREFIXES } from './lib/frozen/routes';
 
 const mocks=vi.hoisted(()=>({getUser:vi.fn(),create:vi.fn()}));
 vi.mock('@supabase/ssr',()=>({createServerClient:(...a:unknown[])=>{mocks.create(...a);return {auth:{getUser:mocks.getUser}};}}));
@@ -80,5 +81,58 @@ describe('middleware auth gate',()=>{
   const res=await middleware(req('/login'));
   expect(res.status).toBe(307);
   expect(res.headers.get('location')).toMatch(/\/macro$/);
+ });
+
+ describe.each([
+  { session: 'signed out', user: null },
+  { session: 'signed in', user: { id: 'user-1' } },
+ ])('frozen pages ($session)', ({ user }) => {
+  it.each([...FROZEN_PAGE_PREFIXES, ...FROZEN_PAGE_EXACT])('%s rewrites to the site 404', async (path) => {
+   mocks.getUser.mockResolvedValue({ data: { user } });
+   const res = await middleware(req(path));
+   expect(res.status).toBe(404);
+   expect(res.headers.get('location')).toBeNull();
+   expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/_not-found');
+   expect(mocks.create).not.toHaveBeenCalled();
+  });
+ });
+
+ it.each(FROZEN_API_PREFIXES)('%s returns a JSON 404 without session lookup', async (path) => {
+  const res = await middleware(req(path));
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: 'not_found' });
+  expect(mocks.create).not.toHaveBeenCalled();
+ });
+
+ it('/en/radar rewrites to the site 404 with the English locale', async () => {
+  const res = await middleware(req('/en/radar'));
+  expect(res.status).toBe(404);
+  expect(res.headers.get('location')).toBeNull();
+  expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/_not-found');
+  expect(res.headers.get('x-middleware-request-x-app-locale')).toBe('en');
+ });
+
+ it.each(['/radar', '/en/api/brief/preview'])('%s stays frozen without Supabase configuration', async (path) => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', undefined);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', undefined);
+  const res = await middleware(req(path));
+  expect(res.status).toBe(404);
+  expect(mocks.create).not.toHaveBeenCalled();
+ });
+
+ it('/tools/dcf still requires a session', async () => {
+  const signedOut = await middleware(req('/tools/dcf'));
+  expect(signedOut.status).toBe(307);
+  expect(signedOut.headers.get('location')).toBe('https://alpha.example/login?next=%2Ftools%2Fdcf');
+  mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+  const signedIn = await middleware(req('/tools/dcf'));
+  expect(signedIn.status).toBe(200);
+  expect(signedIn.headers.get('x-middleware-next')).toBe('1');
+ });
+
+ it('/api/evaluator/v1/x still passes through', async () => {
+  const res = await middleware(req('/api/evaluator/v1/x'));
+  expect(res.status).toBe(200);
+  expect(res.headers.get('x-middleware-next')).toBe('1');
  });
 });

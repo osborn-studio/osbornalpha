@@ -138,10 +138,7 @@ flowchart TD
 ## 7. 投递与定时
 
 - **投递层**：Telegram（`telegram.ts`）+ Email（`resend.ts`），由对应环境变量门控，缺失则跳过该渠道。
-- **Vercel Cron**（`vercel.json`）：
-  - `/api/cron/daily-radar` — `0 0 * * *`（UTC 00:00 = 北京 08:00）。
-  - `/api/cron/daily-brief` — `30 0 * * *`（UTC 00:30 = 北京 08:30）。
-  - 两者用 `Authorization: Bearer ${CRON_SECRET}` 鉴权（radar 在 `preview=1` 时跳过）。
+- **定时任务已冻结**：`daily-radar` 与 `daily-brief` 已从 `vercel.json` 移除。路由代码保留，中间件返回 404。
 
 ## 8. 部署拓扑
 
