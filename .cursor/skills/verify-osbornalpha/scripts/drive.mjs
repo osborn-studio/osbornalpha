@@ -5,7 +5,7 @@
 //
 // Usage (from anywhere; resolves @playwright/test from the repo's node_modules):
 //   node .cursor/skills/verify-osbornalpha/scripts/drive.mjs <journey...|all>
-// Journeys: landing watchlist stock quote-api auth-gate macro intel-hub   ("all" = every journey valid for the current mode)
+// Journeys: landing watchlist stock quote-api auth-gate macro intel-hub frozen   ("all" = every journey valid for the current mode)
 // Env: OSB_PORT, OSB_CDP_PORT, OSB_RUN_DIR (same defaults as env.sh); OSB_EVIDENCE_DIR overrides the dir launch.sh chose.
 // Exit code: 0 if every check passed, 1 otherwise. Never weakens a check to pass.
 import { execFileSync } from 'node:child_process';
@@ -58,13 +58,12 @@ async function newCtx(locale = 'zh-CN') {
 }
 
 // Shared research chain (#254; 02 href is `/intel/industries?scheme=sic` since #266, `src/components/research-ui/{chain.ts,ResearchChain.tsx}`), rendered by the (app) layout
-// under the top bar on /macro, /intel/* and /stock/*. Guest has no service-role Supabase, so the foreign-research public
-// flag reads false (#252/#260) and so does the topics public flag (#278, `src/lib/topics/public-flag.ts`: off unless
-// TOPICS_ENABLED=1 plus a service-role settings row, or TOPICS_E2E_FIXTURES=1 — launch.sh pins both empty):
-// steps 01-03 are links, 04 外资研报 and 05 专题研究 are "not served" spans with no link.
+// under the top bar on /macro, /intel/* and /stock/*. Since #372 a closed step is omitted, not shown as "not served": guest has no
+// service-role Supabase, so the foreign-research public flag (#252/#260) and the topics flag (#278; launch.sh pins TOPICS_ENABLED /
+// TOPICS_E2E_FIXTURES empty) are off, and the chain is exactly the three links 01 macro → 02 industry → 03 company.
 const CHAIN = {
-  zh: { label: '研究链', notServed: '未服务', steps: { macro: '宏观策略', industry: '行业研究', company: '公司研究', foreign: '外资研报', topic: '专题研究' } },
-  en: { label: 'Research chain', notServed: 'Not served', steps: { macro: 'Macro strategy', industry: 'Industry research', company: 'Company research', foreign: 'Foreign research', topic: 'Topic research' } },
+  zh: { label: '研究链', steps: { macro: '宏观策略', industry: '行业研究', company: '公司研究' } },
+  en: { label: 'Research chain', steps: { macro: 'Macro strategy', industry: 'Industry research', company: 'Company research' } },
 };
 const CHAIN_LINKS = { macro: '/macro', industry: '/intel/industries?scheme=sic', company: '/intel/companies' };
 const squash = (t) => t.replace(/\s+/g, '');  // innerText of the badge spans has no separators
@@ -73,37 +72,91 @@ async function checkResearchChain(page, tag, lang, currentId) {
   const nav = page.getByRole('navigation', { name: L.label, exact: true });
   await nav.waitFor({ timeout: 20_000 }).catch(() => {});
   const navCount = await nav.count();
-  const links = [];
-  for (const [id, href] of Object.entries(CHAIN_LINKS)) {
-    const a = nav.locator(`a[href="${href}"]`); const n = navCount === 1 ? await a.count() : 0;
-    links.push({ id, n, text: n === 1 ? squash(await a.innerText()) : '', current: n === 1 ? await a.getAttribute('aria-current') : null });
-  }
-  const linksOk = links.every((l) => l.n === 1 && l.text.includes(squash(L.steps[l.id])) && l.current === (l.id === currentId ? 'page' : null));
-  const notServed = navCount === 1 ? (await nav.locator('[data-chain-state="notServed"]').allInnerTexts()).map(squash) : [];
-  const closedOk = notServed.length === 2 && notServed[0].includes(squash(L.steps.foreign)) && notServed[1].includes(squash(L.steps.topic))
-    && notServed.every((t) => t.includes(squash(L.notServed)))
-    && navCount === 1 && await nav.locator('a[href^="/intel/foreign-research"], a[href^="/intel/topics"]').count() === 0;
-  check(`${tag}: research chain "${L.label}" — 01-03 linked (${currentId} current), 04/05 "${L.notServed}" without links`,
-    navCount === 1 && linksOk && closedOk, JSON.stringify({ navCount, links, notServed }));
+  const all = navCount === 1 ? await nav.locator('a').evaluateAll((as) => as.map((a) => ({ href: a.getAttribute('href'), text: a.innerText.replace(/\s+/g, ''), current: a.getAttribute('aria-current') }))) : [];
+  const want = Object.entries(CHAIN_LINKS);
+  const linksOk = all.length === 3 && want.every(([id, href], i) => all[i]?.href === href && all[i].text.startsWith(`0${i + 1}`)
+    && all[i].text.includes(squash(L.steps[id])) && all[i].current === (id === currentId ? 'page' : null));
+  const leftovers = navCount === 1 ? await nav.locator('[data-chain-state], a[href^="/intel/foreign-research"], a[href^="/intel/topics"]').count() : -1;
+  check(`${tag}: research chain "${L.label}" — exactly 01-03 linked (${currentId} current), closed 04/05 omitted (#372)`,
+    navCount === 1 && linksOk && leftovers === 0, JSON.stringify({ navCount, links: all, leftovers }));
+}
+
+// Signed-in app top bar (#372): five items — research, assistant, watchlist, portfolio, settings — and no link to a frozen
+// or deleted surface anywhere on the page (#368: /radar /backtest /research /tools /tools/primary frozen; /briefs /design deleted;
+// /skills now redirects to the assistant).
+const APP_NAV = {
+  zh: { label: '主导航', items: [['/macro', '研究'], ['/copilot', '助理'], ['/watchlist', '自选'], ['/portfolio', '我的投资'], ['/settings', '设置']] },
+  en: { label: 'Main navigation', items: [['/macro', 'Research'], ['/copilot', 'Assistant'], ['/watchlist', 'Watchlist'], ['/portfolio', 'Portfolio'], ['/settings', 'Settings']] },
+};
+const RETIRED_LINKS = 'a[href="/radar"], a[href^="/radar/"], a[href^="/radar?"], a[href^="/backtest"], a[href="/research"], a[href^="/research/"], a[href^="/research?"], '
+  + 'a[href="/tools"], a[href^="/tools/primary"], a[href^="/briefs"], a[href^="/design"], a[href^="/skills"]';
+async function checkAppNav(page, tag, lang) {
+  const N = APP_NAV[lang];
+  const nav = page.getByRole('navigation', { name: N.label, exact: true });
+  const navCount = await nav.count();
+  const got = navCount === 1 ? await nav.locator('a').evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.innerText.trim()])) : [];
+  check(`${tag}: top bar "${N.label}" has exactly the five #372 items ${N.items.map((x) => x[1]).join(' / ')}`,
+    navCount === 1 && JSON.stringify(got) === JSON.stringify(N.items), JSON.stringify({ navCount, got }));
+  const retired = await page.locator(RETIRED_LINKS).evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  check(`${tag}: no link to a frozen or deleted page (#368/#372)`, retired.length === 0, JSON.stringify(retired));
 }
 
 const journeys = {
+  // Public home, about and pricing (#372) in zh and en. With no Supabase in either mode (gate points at a dead port) the
+  // licensed figure and the three coverage counts cannot be read, so they fail closed to "unavailable" — never a made-up number.
   async landing() {
     const ctx = await newCtx('zh-CN'); const page = await ctx.newPage();
-    const r = await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-    check('GET / → 200', r?.status() === 200, r?.status());
-    check('zh title contains "AI 投资监控工作台"', /AI 投资监控工作台/.test(await page.title()), await page.title());
-    check('<html lang="zh-CN">', (await page.locator('html').getAttribute('lang')) === 'zh-CN');
-    check('brand "osbornalpha" visible', await page.getByText('osbornalpha').first().isVisible());
-    await shot(page, 'landing-zh');
-    const en = await page.goto(BASE + '/en', { waitUntil: 'networkidle' });
-    check('GET /en → 200', en?.status() === 200, en?.status());
-    check('en title contains "AI Investment Cockpit"', /AI Investment Cockpit/.test(await page.title()), await page.title());
-    check('<html lang="en">', (await page.locator('html').getAttribute('lang')) === 'en');
-    await shot(page, 'landing-en');
-    const d = await page.goto(BASE + '/design', { waitUntil: 'networkidle' });
-    check('GET /design → 200 with "V3 Design System"', d?.status() === 200 && await page.getByText('V3 Design System').first().isVisible());
-    await shot(page, 'design');
+    const LP = {
+      zh: { path: '/', title: '会给出处的 AI 研究助理', figureDown: '暂不可用 — 现在读不到这个数字', unavailable: '暂不可用', pricingLink: '查看定价',
+        pricingPath: '/pricing', pricingHeading: '定价', freePrice: '¥0', invite: '邀请制', limits: [['助理提问', '20', '100'], ['宏观解读', '5', '50']] },
+      en: { path: '/en', title: 'An AI research assistant that shows its sources', figureDown: 'Unavailable — this number cannot be read right now', unavailable: 'Unavailable',
+        pricingLink: 'See pricing', pricingPath: '/en/pricing', pricingHeading: 'Pricing', freePrice: '$0', invite: 'By invitation', limits: [['Assistant requests', '20', '100'], ['Macro explanations', '5', '50']] },
+    };
+    for (const lang of ['zh', 'en']) {
+      const L = LP[lang];
+      const r = await page.goto(BASE + L.path, { waitUntil: 'networkidle' });
+      check(`GET ${L.path} → 200`, r?.status() === 200 && new URL(page.url()).pathname === L.path, `${r?.status()} ${page.url()}`);
+      check(`${lang} title is "OsbornAlpha · ${L.title}"`, (await page.title()) === `OsbornAlpha · ${L.title}`, await page.title());
+      check(`<html lang="${lang === 'zh' ? 'zh-CN' : 'en'}">`, (await page.locator('html').getAttribute('lang')) === (lang === 'zh' ? 'zh-CN' : 'en'));
+      check(`${lang} hero h1 "${L.title}" and brand "OsbornAlpha" visible`, await page.getByRole('heading', { level: 1, name: L.title, exact: true }).isVisible()
+        && await page.getByRole('link', { name: 'OsbornAlpha', exact: true }).first().isVisible());
+      const figure = page.locator('main figure');
+      check(`${lang} sourced figure fails closed ("${L.figureDown}…", no number, no source rows)`, await figure.count() === 1
+        && (await figure.innerText()).includes(L.figureDown) && await page.locator('#landing-figure-source, a[href="#landing-figure-source"]').count() === 0,
+        (await figure.first().innerText().catch(() => '')).slice(0, 120));
+      const cov = await page.locator('main').getByText(L.unavailable, { exact: true }).count();
+      check(`${lang} three chain coverage lines say "${L.unavailable}"`, cov === 3, `count=${cov}`);
+      await shot(page, `landing-${lang}`);
+      // Follow the landing's own pricing link like a visitor.
+      await page.getByRole('link', { name: L.pricingLink, exact: true }).click();
+      await page.waitForURL((u) => u.pathname === L.pricingPath, { timeout: 30_000 }).catch(() => {});
+      await page.getByRole('heading', { level: 1, name: L.pricingHeading, exact: true }).waitFor({ timeout: 30_000 }).catch(() => {});
+      check(`${lang} "${L.pricingLink}" → ${L.pricingPath} (public, no login redirect) with h1 "${L.pricingHeading}"`, new URL(page.url()).pathname === L.pricingPath
+        && await page.getByRole('heading', { level: 1, name: L.pricingHeading, exact: true }).isVisible(), page.url());
+      const free = page.locator('article').filter({ has: page.getByRole('heading', { level: 2, name: 'Free', exact: true }) });
+      const pro = page.locator('article').filter({ has: page.getByRole('heading', { level: 2, name: 'Pro', exact: true }) });
+      check(`${lang} pricing: Free ${L.freePrice}; Pro "${L.invite}" with no price or upgrade link (display prices pinned empty)`,
+        await free.count() === 1 && (await free.innerText()).includes(L.freePrice) && await pro.count() === 1 && (await pro.innerText()).includes(L.invite)
+        && await pro.locator('a').count() === 0, (await pro.first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160));
+      const rows = await page.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('th,td')].map((c) => c.textContent.trim())));
+      check(`${lang} pricing limits table = quota table (assistant 20/100, macro explanations 5/50; no topic row with topics off)`,
+        JSON.stringify(rows) === JSON.stringify(L.limits), JSON.stringify(rows));
+      await shot(page, `pricing-${lang}`);
+    }
+    const about = await page.goto(BASE + '/about', { waitUntil: 'networkidle' });
+    check('GET /about → 200 public, title "关于 · OsbornAlpha"', about?.status() === 200 && new URL(page.url()).pathname === '/about'
+      && (await page.title()) === '关于 · OsbornAlpha', `${about?.status()} ${page.url()} ${await page.title()}`);
+    await shot(page, 'about-zh');
+    // Read-only public endpoint behind the landing (#372).
+    const api = await fetch(BASE + '/api/public/landing', { signal: AbortSignal.timeout(60_000) });
+    let apiBody = null; try { apiBody = await api.json(); } catch {}
+    save(`api-public-landing-${MODE}.json`, { status: api.status, cacheControl: api.headers.get('cache-control'), body: apiBody });
+    const parts = [apiBody?.figure, apiBody?.coverage?.macroSeries, apiBody?.coverage?.industries, apiBody?.coverage?.companies];
+    check('GET /api/public/landing → 200, figure + 3 coverage parts all {status:"unavailable"}, cache public s-maxage=600',
+      api.status === 200 && parts.every((x) => x?.status === 'unavailable') && /public/.test(api.headers.get('cache-control') ?? '') && /s-maxage=600/.test(api.headers.get('cache-control') ?? ''),
+      `${api.status} ${api.headers.get('cache-control')} ${JSON.stringify(apiBody)}`);
+    const post = await fetch(BASE + '/api/public/landing', { method: 'POST', signal: AbortSignal.timeout(60_000) });
+    check('POST /api/public/landing → 405 Allow: GET (read-only)', post.status === 405 && post.headers.get('allow') === 'GET', `${post.status} ${post.headers.get('allow')}`);
     await ctx.close();
   },
 
@@ -322,6 +375,25 @@ const journeys = {
     const goText = await go.text().catch(() => '');
     save(`auth-api-shared-login-go-${MODE}.json`, { status: go.status, body: goText.slice(0, 200) });
     check('GET /auth/go/<token> (shared login off) → 404', go.status === 404, `${go.status} ${goText.slice(0, 80)}`);
+    // First-run guide dismiss (#372/#371): same-origin POST only. Guest (no Supabase) → 503 unavailable; gate (dead Supabase)
+    // → 401 unauthorized. A cross-site Origin is refused 403 forbidden_origin before anything else; other methods → 405.
+    const dismiss = await fetch(BASE + '/api/onboarding/dismiss', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+    let dismissBody = null; try { dismissBody = await dismiss.json(); } catch {}
+    const cross = await fetch(BASE + '/api/onboarding/dismiss', { method: 'POST', redirect: 'manual', headers: { origin: 'https://evil.example' }, signal: AbortSignal.timeout(60_000) });
+    let crossBody = null; try { crossBody = await cross.json(); } catch {}
+    const dismissGet = await fetch(BASE + '/api/onboarding/dismiss', { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+    save(`auth-api-onboarding-dismiss-${MODE}.json`, { sameOrigin: { status: dismiss.status, body: dismissBody }, crossOrigin: { status: cross.status, body: crossBody }, get: dismissGet.status });
+    const wantDismiss = MODE === 'gate' ? [401, 'unauthorized'] : [503, 'unavailable'];
+    check(`POST /api/onboarding/dismiss signed out → ${wantDismiss[0]} ${wantDismiss[1]}`, dismiss.status === wantDismiss[0] && dismissBody?.error === wantDismiss[1], `${dismiss.status} ${JSON.stringify(dismissBody)}`);
+    check('POST /api/onboarding/dismiss with a cross-site Origin → 403 forbidden_origin; GET → 405',
+      cross.status === 403 && JSON.stringify(crossBody).includes('forbidden_origin') && dismissGet.status === 405, `${cross.status} ${JSON.stringify(crossBody)} GET=${dismissGet.status}`);
+    // #371: /en on a signed-in page keeps English in a NEXT_LOCALE=en cookie and drops the prefix (gate: straight to login).
+    const enRes = await fetch(BASE + '/en/watchlist', { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+    const enLoc = enRes.headers.get('location') ?? '';
+    const enCookie = enRes.headers.get('set-cookie') ?? '';
+    const enWant = MODE === 'gate' ? '/login?next=%2Fwatchlist' : '/watchlist';
+    check(`GET /en/watchlist → 307 ${enWant} with Set-Cookie NEXT_LOCALE=en (#371)`, enRes.status === 307 && new URL(enLoc, BASE).pathname + new URL(enLoc, BASE).search === enWant
+      && /NEXT_LOCALE=en/.test(enCookie), `${enRes.status} ${enLoc} cookie=${/NEXT_LOCALE=en/.test(enCookie)}`);
     // Read-only /admin/sources (#331) is admin-only: signed out it lands on /login?next=/admin/sources in both modes
     // (gate mode: the middleware; guest mode: the page's own admin check redirects).
     await page.goto(BASE + '/admin/sources', { waitUntil: 'networkidle' });
@@ -463,7 +535,10 @@ journeys.macro = async function macro() {
       && await page.locator('a[href^="/macro/transmission"], a[href^="/macro/history"], a[href^="/macro/review"]').count() === 0,
       `${JSON.stringify(tabTexts)} ${JSON.stringify(tabHrefs)}`);
     await checkResearchChain(page, tag, c.lang, 'macro');
+    await checkAppNav(page, tag, c.lang);
     if (c.shotName === 'macro-zh') {
+      // #372 first-run guide needs a signed-in profile row; a guest never sees it.
+      check('zh /macro: no first-run guide for a guest (#372)', await page.locator('#first-run-heading').count() === 0);
       check('zh /macro overview fails closed with a read-failure notice (no DB)', await page.getByText(/读取失败/).first().isVisible());
     }
     await shot(page, c.shotName);
@@ -567,9 +642,47 @@ journeys['intel-hub'] = async function intelHub() {
   save('api-admin-topics-summary-guest.json', summary);
 };
 
-const ORDER = ['landing', 'watchlist', 'stock', 'quote-api', 'auth-gate', 'macro', 'intel-hub'];
+// #368 froze the legacy product line (`src/lib/frozen/routes.ts`): the middleware answers frozen APIs with 404 {"error":"not_found"}
+// and rewrites frozen pages to the app 404 page, before the auth gate (so the same in both modes, also under /en). It also deleted
+// the hard-coded /briefs pages, the /design showcase and the mock /api/stocks/[ticker]. #372 made /skills redirect to the assistant.
+journeys.frozen = async function frozen() {
+  const ctx = await newCtx('zh-CN'); const page = await ctx.newPage();
+  const pages = [['/radar', '页面不存在'], ['/backtest', '页面不存在'], ['/research', '页面不存在'], ['/research/daily', '页面不存在'], ['/tools', '页面不存在'],
+    ['/tools/primary', '页面不存在'], ['/en/radar', 'Page not found'], ['/design', '页面不存在']];
+  // Deleted (not frozen) /briefs is a protected path: the gate sends it to login first, so its 404 is only visible in guest mode.
+  if (MODE === 'guest') pages.push(['/briefs', '页面不存在'], ['/briefs/2026-12-01', '页面不存在']);
+  for (const [p, title] of pages) {
+    const r = await page.goto(BASE + p, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    const nf = page.getByRole('heading', { name: title, exact: true });
+    await nf.waitFor({ timeout: 30_000 }).catch(() => {});
+    check(`${p} → 404 app page "${title}" at the same URL`, r?.status() === 404 && new URL(page.url()).pathname === p && await nf.isVisible(), `${r?.status()} ${page.url()}`);
+    if (p === '/radar') await shot(page, `frozen-radar-${MODE}`);
+  }
+  const apis = {};
+  for (const p of ['/api/radar', '/api/backtest', '/api/signals?ticker=AAPL', '/api/perspectives', '/api/brief', '/api/research/daily',
+    '/api/cron/daily-brief', '/api/cron/daily-radar', '/api/cron/research-daily']) {
+    const r = await getJson(p); apis[p] = r;
+    check(`frozen API ${p} → 404 {"error":"not_found"}`, r.status === 404 && r.body?.error === 'not_found', `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
+  }
+  const stocks = await getJson('/api/stocks/AAPL'); apis['/api/stocks/AAPL'] = stocks;
+  check('deleted mock GET /api/stocks/AAPL → 404, no mock stock', stocks.status === 404 && JSON.stringify(stocks.body ?? '').indexOf('"source":"mock"') === -1, `${stocks.status} ${JSON.stringify(stocks.body).slice(0, 120)}`);
+  save(`api-frozen-${MODE}.json`, apis);
+  if (MODE === 'guest') {
+    await page.goto(BASE + '/skills', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    const methods = page.getByRole('heading', { level: 2, name: '方法', exact: true });
+    await methods.waitFor({ timeout: 60_000 }).catch(() => {});
+    const u = new URL(page.url());
+    check('guest /skills → /copilot#methods with the assistant methods list (#372)', u.pathname === '/copilot' && u.hash === '#methods'
+      && await methods.isVisible() && await page.locator('#methods li').count() > 0, `${page.url()} items=${await page.locator('#methods li').count()}`);
+    check('assistant page shows the source notice (numbers in answers are not yet sourced)', await page.getByRole('note').filter({ hasText: '回答中的数字暂不带出处' }).isVisible());
+    await shot(page, 'skills-to-copilot-guest');
+  }
+  await ctx.close();
+};
+
+const ORDER = ['landing', 'watchlist', 'stock', 'quote-api', 'auth-gate', 'macro', 'intel-hub', 'frozen'];
 let wanted = process.argv.slice(2);
-if (!wanted.length || wanted.includes('all')) wanted = MODE === 'gate' ? ['landing', 'quote-api', 'auth-gate'] : ORDER;
+if (!wanted.length || wanted.includes('all')) wanted = MODE === 'gate' ? ['landing', 'quote-api', 'auth-gate', 'frozen'] : ORDER;
 const unknown = wanted.filter((w) => !journeys[w]);
 if (unknown.length) { console.error(`drive: unknown journey(s) ${unknown.join(',')}; known: ${ORDER.join(' ')}`); process.exit(2); }
 
