@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -8,7 +9,7 @@ import { useBatchQuotes } from '@/lib/hooks/useQuote';
 import { useDecisions, usePortfolio } from '@/lib/hooks/usePortfolio';
 import { PositionsRail } from '@/components/portfolio/PositionsRail';
 import { FocusPanel } from '@/components/portfolio/FocusPanel';
-import { SignalsRail } from '@/components/portfolio/SignalsRail';
+import { DecisionsRail } from '@/components/portfolio/DecisionsRail';
 
 function CockpitInner() {
   const t = useTranslations('portfolio');
@@ -35,11 +36,12 @@ function CockpitInner() {
 
   return (
     <div className="p-4">
-      <nav className="mb-3 flex gap-4 text-xs">
+      <nav className="mb-3 flex flex-wrap gap-4 text-xs">
         <span className="text-[var(--accent)]">{t('nav.cockpit')}</span>
         <a href="/portfolio/decisions" className="text-[var(--text-dim)] hover:text-[var(--text)]">{t('nav.decisions')}</a>
         <a href="/portfolio/positions" className="text-[var(--text-dim)] hover:text-[var(--text)]">{t('nav.positions')}</a>
         <a href="/portfolio/review" className="text-[var(--text-dim)] hover:text-[var(--text)]">{t('nav.review')}</a>
+        <Link href="/analyst" className="text-[var(--text-dim)] hover:text-[var(--text)]">{t('nav.analyst')}</Link>
       </nav>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)_320px]">
       <PositionsRail positions={positions} quotes={quotes} watchTickers={watchTickers} focus={focus} onFocus={setFocus} />
@@ -56,7 +58,7 @@ function CockpitInner() {
           {t('cockpit.emptyWatchlist')}
         </div>
       )}
-      <SignalsRail ticker={focus} openDecisions={openDecisions} onFocus={setFocus} />
+      <DecisionsRail openDecisions={openDecisions} onFocus={setFocus} />
       </div>
     </div>
   );

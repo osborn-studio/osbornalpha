@@ -31,11 +31,6 @@ function UnitCaption({ unit, exp }: { unit: string; exp: number }) {
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]';
 
-export function SignalsCard() {
-  const t = useTranslations('company.overview');
-  return <Card className="flex flex-col gap-1.5" data-testid="signals-card"><h2 className="text-sm font-semibold">{t('signalsTitle')}</h2><span className="text-sm text-[var(--text-dim)]">{t('signalsNone')}</span></Card>;
-}
-
 /** A payload / headline value as a drawer-opening button; a withheld marker opens the withheld-reason drawer. */
 function ValueButton({ refv, concept, unit: unitHint, currency, exp }: { refv: ValueRef; concept: string; unit?: string; currency: string; exp: number }) {
   const tst = useTranslations('company.statements');
@@ -179,7 +174,7 @@ export function OverviewView({ ticker, market, asOf }: { ticker: string; market:
           );
         })()}
       </div>
-      <div className="flex flex-col gap-5">{/* INDUSTRY:BEGIN */}<IndustryRow ticker={ticker} />{/* INDUSTRY:END */}<SignalsCard /></div>
+      <IndustryRow ticker={ticker} />
     </div>
   );
 }

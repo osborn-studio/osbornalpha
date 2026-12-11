@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 
 const { signedIn, load } = vi.hoisted(() => ({ signedIn: vi.fn(), load: vi.fn() }));
+vi.mock('server-only', () => ({}));
 vi.mock('@/lib/analyst/store', () => ({ requireUser: signedIn }));
 vi.mock('@/lib/analyst/report-store', () => ({ loadAnalystReport: load }));
 

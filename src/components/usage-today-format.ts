@@ -1,3 +1,17 @@
+type QuotaRow = { used: number; limit: number };
+const QUOTA_LABELS = { copilot: 'featureCopilot', topic_summary: 'featureTopicSummary' } as const;
+type DisplayedQuota = keyof typeof QUOTA_LABELS;
+export type DailyQuotaUsage = Partial<Record<DisplayedQuota, QuotaRow>>;
+
+export function quotaUsageRows(usage: DailyQuotaUsage) {
+  return (Object.keys(QUOTA_LABELS) as DisplayedQuota[]).flatMap(feature => {
+    const row = usage[feature];
+    if (!row) return [];
+    const { used, limit } = row;
+    return [{ feature, labelKey: QUOTA_LABELS[feature], value: `${used}/${limit === -1 ? '∞' : limit}` }];
+  });
+}
+
 export interface PlatformCostUsage {
   usedMicrormb: number;
   capUsedMicrormb: number;

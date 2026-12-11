@@ -3,21 +3,17 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { costUsageRows, type PlatformCostUsage } from './usage-today-format';
-
-// TOPICS ↓
-import type { UsageFeature as Feature } from '@/lib/supabase/database.types';
-// TOPICS ↑
+import { costUsageRows, quotaUsageRows, type DailyQuotaUsage, type PlatformCostUsage } from './usage-today-format';
 
 interface UsageResp {
   plan: string;
-  usage: Record<Feature, { used: number; limit: number }>;
+  usage: DailyQuotaUsage;
   byoCalls: number;
   cost: PlatformCostUsage;
 }
 
-// Settings page "今日用量" section — GET /api/usage/today and render three
-// used/limit rows + a BYO call count (informational, doesn't count against
+// Settings page "今日用量" section — GET /api/usage/today and render
+// available used/limit rows + a BYO call count (informational, doesn't count against
 // quota). Mirrors AccountSettings' guest/unconfigured fallback pattern.
 export function UsageToday() {
   const t = useTranslations('components.usageToday');
@@ -25,12 +21,6 @@ export function UsageToday() {
   const [data, setData] = useState<UsageResp | null>(null);
   const [error, setError] = useState<string | null>(null);
   const configured = isSupabaseConfigured();
-
-  const FEATURE_LABELS: Record<Feature, string> = {
-    copilot: t('featureCopilot'),
-    perspectives: t('featurePerspectives'),
-    brief_preview: t('featureBriefPreview'),
-  };
 
   useEffect(() => {
     if (!configured) return;
@@ -58,16 +48,12 @@ export function UsageToday() {
 
   return (
     <div className="space-y-2 text-sm">
-      {(Object.keys(FEATURE_LABELS) as Feature[]).map((f) => {
-        const row = data.usage[f];
-        const unlimited = row.limit === -1;
-        return (
-          <div key={f} className="flex items-center justify-between">
-            <span className="text-text-dim">{FEATURE_LABELS[f]}</span>
-            <span className="tabular-nums">{unlimited ? `${row.used}/∞` : `${row.used}/${row.limit}`}</span>
-          </div>
-        );
-      })}
+      {quotaUsageRows(data.usage).map(row => (
+        <div key={row.feature} className="flex items-center justify-between">
+          <span className="text-text-dim">{t(row.labelKey)}</span>
+          <span className="tabular-nums">{row.value}</span>
+        </div>
+      ))}
       {costRows.map((row, index) => (
         <div key={row.labelKey} className={`flex items-center justify-between ${index === 0 ? 'border-t border-border pt-2' : ''}`}>
           <span className="text-text-dim">{t(row.labelKey)}</span>

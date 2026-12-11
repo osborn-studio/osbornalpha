@@ -23,7 +23,7 @@ export function runDisclosure(i:DisclosureInput):{checks:DisclosureCheck[];passe
  add(withheld>total/2?['mostly_withheld']:[],{withheld,total});
  const fingerprints=texts.flatMap(({field,text})=>{
   const bare=withoutSlots(text),codes:string[]=[];
-  if(bare.includes('/research/')||[...i.privateIds].some(id=>id.length>0&&bare.includes(id)))codes.push('private_reference');
+  if(/\/research\//.test(bare)||[...i.privateIds].some(id=>id.length>0&&bare.includes(id)))codes.push('private_reference');
   if(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(bare)||/\b[0-9a-f]{64}\b/i.test(bare))codes.push('identifier_in_text');
   return codes.map(code=>({field,code}));
  });

@@ -4,12 +4,10 @@
     "description": "AI investment monitoring workbench · Daily AI monitoring for your personal watchlist · A-shares / HK / US"
   },
   "nav": {
-    "macro": "Macro",
+    "research": "Research",
+    "assistant": "Assistant",
     "watchlist": "Watchlist",
-    "intel": "Research",
     "portfolio": "Portfolio",
-    "analyst": "Analyst",
-    "tools": "Tools",
     "settings": "Settings",
     "label": "Main navigation",
     "more": "More",

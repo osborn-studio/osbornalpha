@@ -1,23 +1,22 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState, useCallback, useMemo, useId } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { classifyMarket } from '@/lib/utils';
 import { QuotaNotice } from '@/components/QuotaNotice';
 import type { QuotaNoticeProps } from '@/components/QuotaNotice';
-import { AGENT_METHODS, METHODS } from '@/lib/agent/methods/registry';
+import { AGENT_METHODS, COPILOT_QUESTION_METHOD_IDS, localizeMethod } from '@/lib/agent/methods/registry';
 import { currentStepIndex } from '@/lib/agent/methods/step-tracker';
 import { trackEvent } from '@/lib/analytics/client';
 import { aiEventMetadata } from '@/lib/copilot/runs';
 import { classifyAiStreamOutcome } from '@/lib/copilot/client-outcome';
+import { RecentOutputs } from './RecentOutputs';
 
 const HISTORY_KEY = 'osbornalpha:copilot:history:v1';
 const HISTORY_MAX = 20;
 
-// The copilot route defaults an absent methodId to john-cameron-5step — mirror
-// that here so the header always names the method that will actually run.
-const DEFAULT_METHOD_ID = 'john-cameron-5step';
+// Keep the compact launcher and legacy ticker links on the existing default.
+const LEGACY_DEFAULT_METHOD_ID = 'john-cameron-5step';
 
 interface ToolCall { name: string; args: unknown; ok?: boolean; summary?: string; }
 interface Verdict {
@@ -39,9 +38,34 @@ function mapRatingToAction(rating: string | undefined): 'buy' | 'hold' | 'sell' 
   return 'hold';
 }
 
-export function CopilotClient({ initialTicker = '', initialQuestion = '', autoStart = true, methodId }: { initialTicker?: string; initialQuestion?: string; autoStart?: boolean; methodId?: string }) {
+interface CopilotClientProps {
+  initialTicker?: string;
+  initialQuestion?: string;
+  autoStart?: boolean;
+  methodId?: string;
+  showRecentOutputs?: boolean;
+}
+
+const panelClass = 'rounded-md border border-border bg-bg-elevated p-4';
+const fieldClass = 'w-full rounded-md border border-border bg-bg-card px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+
+export function CopilotClient({
+  initialTicker = '', initialQuestion = '', autoStart = true, methodId, showRecentOutputs = false,
+}: CopilotClientProps) {
   const t = useTranslations('market.copilot');
+  const locale = useLocale();
+  const formId = useId();
   const [ticker, setTicker] = useState(initialTicker);
+  const [question, setQuestion] = useState(initialQuestion);
+  const [selectedId, setSelectedId] = useState(() =>
+    methodId && Object.hasOwn(AGENT_METHODS, methodId)
+      ? methodId
+      : showRecentOutputs && !initialTicker
+        ? COPILOT_QUESTION_METHOD_IDS[0]
+        : LEGACY_DEFAULT_METHOD_ID,
+  );
+  const [runMethodId, setRunMethodId] = useState(selectedId);
+  const [outputRevision, setOutputRevision] = useState(0);
   const [running, setRunning] = useState(false);
   const [text, setText] = useState('');
   const [calls, setCalls] = useState<ToolCall[]>([]);
@@ -52,19 +76,14 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [adopting, setAdopting] = useState(false);
   const [adopted, setAdopted] = useState<string>('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string>(''); // '' | 'v:<n>' | 'error:<msg>' | 'forbidden'
   const [runId, setRunId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const startedRef = useRef(false);
 
-  // Which method is actually running (route defaults absent methodId to john).
-  const activeId = methodId ?? DEFAULT_METHOD_ID;
-  const method = AGENT_METHODS[activeId];
-  const methodIcon = useMemo(
-    () => METHODS.find((m) => m.id === activeId)?.icon ?? '🧭',
-    [activeId],
-  );
+  const method = AGENT_METHODS[runMethodId];
+  const questionMethods = COPILOT_QUESTION_METHOD_IDS.includes(selectedId)
+    ? COPILOT_QUESTION_METHOD_IDS
+    : [...COPILOT_QUESTION_METHOD_IDS, selectedId];
   const stepIdx = useMemo(
     () => (method ? currentStepIndex(method.steps, text) : 0),
     [method, text],
@@ -104,7 +123,8 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
 
   const run = useCallback(async (tk: string, q?: string) => {
     if ((!tk && !q) || running) return;
-    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setSaved(''); setSaving(false); setRunId(null); setCopyState('idle');
+    setRunMethodId(selectedId);
+    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setRunId(null); setCopyState('idle');
     const startedAt = Date.now();
     let currentRunId: string | null = null;
     let failureMessage = '';
@@ -114,7 +134,7 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
     try {
       const resp = await fetch('/api/copilot', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ticker: tk || undefined, question: q, methodId }),
+        body: JSON.stringify({ ticker: tk || undefined, question: q, methodId: selectedId }),
       });
       if (!resp.ok) {
         failureMessage = t('requestFailed');
@@ -148,7 +168,7 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
             trackEvent('ai_analysis_started', aiEventMetadata({
               runId: e.run_id,
               ticker: tk || null,
-              methodId: activeId,
+              methodId: selectedId,
             }));
           }
           else if (e.type === 'notice') setNotice(e.message || '');
@@ -188,15 +208,18 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
       const metadata = aiEventMetadata({
         runId: currentRunId,
         ticker: tk || null,
-        methodId: activeId,
+        methodId: selectedId,
         durationMs: Date.now() - startedAt,
         errorCode: outcome.errorCode,
       });
       if (outcome.status === 'failed') trackEvent('ai_analysis_failed', metadata);
-      else if (outcome.status === 'completed') trackEvent('ai_analysis_completed', metadata);
+      else if (outcome.status === 'completed') {
+        trackEvent('ai_analysis_completed', metadata);
+        if (showRecentOutputs) setOutputRevision((revision) => revision + 1);
+      }
       setRunning(false);
     }
-  }, [running, appendHistory, t, methodId, activeId]);
+  }, [running, appendHistory, t, selectedId, showRecentOutputs]);
 
   useEffect(() => {
     // A wizard hand-off (?q=…, optionally with ?method=) should fire immediately,
@@ -216,12 +239,12 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
       trackEvent('ai_analysis_copied', aiEventMetadata({
         runId,
         ticker: ticker || null,
-        methodId: activeId,
+        methodId: runMethodId,
       }));
     } catch {
       setCopyState('failed');
     }
-  }, [text, runId, ticker, activeId]);
+  }, [text, runId, ticker, runMethodId]);
 
   const adoptVerdict = useCallback(async () => {
     if (!verdict || adopting) return;
@@ -241,7 +264,7 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
           entry_low: verdict.entry_low,
           entry_high: verdict.entry_high,
           source_type: 'copilot',
-          source_ref: { method: methodId, run_at: new Date().toISOString() },
+          source_ref: { method: runMethodId, run_at: new Date().toISOString() },
         }),
       });
       if (!resp.ok) {
@@ -255,45 +278,12 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
     } finally {
       setAdopting(false);
     }
-  }, [verdict, ticker, methodId, adopting]);
+  }, [verdict, ticker, runMethodId, adopting]);
 
-  // Save a company-diligence brief into Research OS as a versioned source.
-  // Admin-gated server-side (403 for non-admins) — a brief, not a decision.
-  const saveToBrain = useCallback(async () => {
-    if (!verdict || saving) return;
-    setSaving(true); setSaved('');
-    try {
-      const resp = await fetch('/api/research/sources/from-diligence', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          ticker: verdict.ticker || ticker,
-          canonical_name: verdict.canonical_name,
-          one_line: verdict.one_line,
-          unverified: verdict.unverified,
-          markdown: text,
-          tool_refs: calls.map((c) => c.name),
-          provenance: { generated_at: new Date().toISOString() },
-        }),
-      });
-      if (resp.status === 403) { setSaved('forbidden'); return; }
-      if (!resp.ok) {
-        const body = await resp.json().catch(() => ({}));
-        setSaved(`error:${body?.error?.message ?? resp.statusText}`);
-        return;
-      }
-      const body = await resp.json().catch(() => ({}));
-      setSaved(`v:${body.version ?? 1}`);
-    } catch (e) {
-      setSaved(`error:${String(e)}`);
-    } finally {
-      setSaving(false);
-    }
-  }, [verdict, ticker, text, calls, saving]);
-
-  return (
-    <div className="space-y-3">
+  const analysis = (
+    <div className="min-w-0 space-y-3">
       {history.length > 0 && (
-        <div className="card-base">
+        <div className={panelClass}>
           <div className="mb-2 text-xs font-semibold text-text-dim">{t('recentRuns')}</div>
           <div className="flex flex-wrap gap-1">
             {history.map((h, i) => (
@@ -311,24 +301,56 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
         </div>
       )}
 
-      <div className="card-base flex gap-2">
-        <input value={ticker} onChange={(e) => setTicker(e.target.value)}
-          placeholder={t('tickerPlaceholder')}
-          className="flex-1 rounded-md bg-bg-card px-3 py-2 text-sm" />
-        <button onClick={() => run(ticker)} disabled={running || !ticker}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold disabled:opacity-50">
-          {running ? t('running') : t('runCta')}
-        </button>
-      </div>
+      {showRecentOutputs ? (
+        <form className={`${panelClass} space-y-3`} onSubmit={(event) => {
+          event.preventDefault();
+          void run(ticker.trim(), question.trim() || undefined);
+        }}>
+          <h2 className="text-lg font-semibold">{t('askHeading')}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label htmlFor={`${formId}-method`} className="text-xs font-semibold text-text-dim">{t('methodLabel')}</label>
+              <select id={`${formId}-method`} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}
+                disabled={running} className={fieldClass}>
+                {questionMethods.map((id) => (
+                  <option key={id} value={id}>{localizeMethod(AGENT_METHODS[id], locale).name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`${formId}-ticker`} className="text-xs font-semibold text-text-dim">{t('tickerLabel')}</label>
+              <input id={`${formId}-ticker`} value={ticker} onChange={(event) => setTicker(event.target.value)}
+                disabled={running} placeholder={t('tickerPlaceholder')} className={fieldClass} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={`${formId}-question`} className="text-xs font-semibold text-text-dim">{t('questionLabel')}</label>
+            <textarea id={`${formId}-question`} rows={4} value={question} onChange={(event) => setQuestion(event.target.value)}
+              disabled={running} placeholder={t('questionPlaceholder')} className={fieldClass} />
+          </div>
+          <button type="submit" disabled={running || (!ticker.trim() && !question.trim())}
+            className="min-h-9 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50">
+            {running ? t('running') : t('sendQuestion')}
+          </button>
+        </form>
+      ) : (
+        <div className={`${panelClass} flex gap-2`}>
+          <input value={ticker} onChange={(e) => setTicker(e.target.value)}
+            aria-label={t('tickerPlaceholder')} placeholder={t('tickerPlaceholder')}
+            className="min-w-0 flex-1 rounded-md bg-bg-card px-3 py-2 text-sm" />
+          <button type="button" onClick={() => run(ticker.trim())} disabled={running || !ticker.trim()}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50">
+            {running ? t('running') : t('runCta')}
+          </button>
+        </div>
+      )}
 
       {/* Active-method header + step tracker — makes the running method (five-step
-          vs deep-dive vs a wizard) legible; the two share the John Cameron voice
-          and otherwise look identical. Shown once a run is active. */}
+          vs deep-dive vs a wizard) legible. Shown once a run is active. */}
       {method && (running || text || verdict) && (
-        <div className="card-base">
+        <div className={panelClass}>
           <div className="flex items-center gap-2">
-            <span className="text-lg">{methodIcon}</span>
-            <span className="text-sm font-semibold">{method.name}</span>
+            <span className="text-sm font-semibold">{localizeMethod(method, locale).name}</span>
             <span className="text-[11px] text-text-dim">{t('methodLabel')}</span>
           </div>
           {method.steps.length > 0 && (
@@ -342,13 +364,13 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
                     className={
                       'rounded px-1.5 py-0.5 text-[11px] ' +
                       (done
-                        ? 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-accent'
+                        ? 'bg-[var(--accent-wash)] text-accent'
                         : active
-                          ? 'bg-accent text-white'
+                          ? 'bg-accent text-bg'
                           : 'bg-bg-card text-text-dim')
                     }
                   >
-                    {done ? '✓ ' : ''}{s.title}
+                    {done ? '✓ ' : ''}{locale === 'en' ? s.titleEn ?? s.title : s.title}
                   </span>
                 );
               })}
@@ -357,18 +379,18 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
         </div>
       )}
 
-      {err && (quota ? <QuotaNotice {...quota} /> : <div className="card-base text-sm text-down">⚠️ {err}</div>)}
-      {notice && <div className="card-base border border-warn/40 text-sm text-warn">{notice}</div>}
+      {err && (quota ? <QuotaNotice {...quota} /> : <div className={`${panelClass} text-sm text-down`}>⚠️ {err}</div>)}
+      {notice && <div className={`${panelClass} border-warn/40 text-sm text-warn`}>{notice}</div>}
 
       {(text || calls.length > 0) && (
-        <div className="card-base">
+        <div className={panelClass}>
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="text-sm font-semibold text-text-dim">{t('reasoning')}</div>
             {text && (
               <button
                 type="button"
                 onClick={copyAnalysis}
-                className="shrink-0 rounded px-2 py-1 text-xs text-text-dim hover:bg-bg-card hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="shrink-0 rounded px-2 py-1 text-xs text-text-dim hover:bg-bg-card hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 title={t('copyAnalysis')}
               >
                 ⧉ {copyState === 'copied' ? t('copied') : t('copyAnalysis')}
@@ -393,7 +415,7 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
       )}
 
       {verdict && (
-        <div className="card-base border border-accent-dim">
+        <div className={`${panelClass} border-accent-dim`}>
           <div className="mb-1 text-sm font-semibold">{t('verdictHeading', { name: verdict.name ?? verdict.ticker ?? '' })}</div>
           <div className="text-lg font-bold text-accent">{verdict.rating}</div>
           {verdict.thesis && <div className="mt-2 whitespace-pre-wrap text-sm">{verdict.thesis}</div>}
@@ -428,29 +450,15 @@ export function CopilotClient({ initialTicker = '', initialQuestion = '', autoSt
               {adopted.startsWith('error:') && <span className="text-xs text-down">{adopted.slice(6)}</span>}
             </div>
           ) : null}
-
-          {/* company-diligence brief → save into Research OS as a versioned
-              source (admin-gated server-side). A brief is research material,
-              not a decision, so this replaces the adopt CTA for this method. */}
-          {activeId === 'company-diligence' && (verdict.ticker || ticker) ? (
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={saveToBrain}
-                disabled={saving || saved.startsWith('v:')}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-              >
-                {saving ? t('savingBrain') : t('saveToBrain')}
-              </button>
-              {saved.startsWith('v:') && (
-                <Link href="/research/sources" className="text-xs text-up">{t('savedToBrain', { version: saved.slice(2) })}</Link>
-              )}
-              {saved === 'forbidden' && <span className="text-xs text-down">{t('needAdmin')}</span>}
-              {saved.startsWith('error:') && <span className="text-xs text-down">{saved.slice(6)}</span>}
-            </div>
-          ) : null}
         </div>
       )}
     </div>
   );
+
+  return showRecentOutputs ? (
+    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
+      <div className="min-w-0 lg:col-span-8">{analysis}</div>
+      <div className="min-w-0 lg:col-span-4"><RecentOutputs revision={outputRevision} /></div>
+    </div>
+  ) : analysis;
 }

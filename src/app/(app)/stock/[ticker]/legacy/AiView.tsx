@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { PerspectiveCard } from '@/components/PerspectiveCard';
 import { QuotaNotice } from '@/components/QuotaNotice';
 import { Button } from '@/components/ui';
-import type { usePerspectives } from '@/lib/hooks/useQuote';
+import type { usePerspectives } from './usePerspectives';
 
 export type Perspectives = ReturnType<typeof usePerspectives>;
 

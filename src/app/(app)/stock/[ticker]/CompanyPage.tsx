@@ -1,31 +1,28 @@
 // src/app/(app)/stock/[ticker]/CompanyPage.tsx
 'use client';
 // Company page client shell (plan 2026-11-06 Task 11; spec §5.1, §5.2, §5.7, §5.9, §5.10):
-// header, stream switch, nine tabs by ?view=, asOf replay bar, special states, legacy tabs.
+// header, stream switch, tabs by ?view=, asOf replay bar, and special states.
 // Fact views: statements (Task 12), metrics / filings / overview / judgments (Task 13).
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ResearchFooter } from '@/components/research-ui';
 import { companySources } from '@/components/company/company-sources';
-import { usePerspectives, useQuote } from '@/lib/hooks/useQuote';
-import { JUDGMENTS_FLAG, REPLAY_UNSUPPORTED, type ViewId } from '@/lib/company/client';
+import { useQuote } from '@/lib/hooks/useQuote';
+import { JUDGMENTS_FLAG, type ViewId } from '@/lib/company/client';
 import type { CompanyPageData } from '@/lib/company/page-data';
 import { CompanyHeader } from '@/components/company/CompanyHeader';
 import { ViewTabs } from '@/components/company/ViewTabs';
-import { ReplayBar, ReplayOpener, ReplayUnsupportedBanner } from '@/components/company/ReplayBar';
+import { ReplayBar, ReplayOpener } from '@/components/company/ReplayBar';
 import { DrawerHost } from '@/components/company/DrawerHost';
 import type { FocusTarget } from '@/components/company/focus-target';
 import { StatementsView } from '@/components/company/StatementsView';
 import { MetricsView } from '@/components/company/MetricsView';
 import { FilingsView } from '@/components/company/FilingsView';
-import { OverviewView, SignalsCard } from '@/components/company/OverviewView';
+import { OverviewView } from '@/components/company/OverviewView';
 import { JudgmentsView } from '@/components/company/JudgmentsView';
 import { ErrorCard, FactStateCallout } from '@/components/company/StateCallout';
 import { CompanyTrackingView } from '@/components/company/tracking/CompanyTrackingView';
-import { AiView } from './legacy/AiView';
-import { SignalsView } from './legacy/SignalsView';
-import { HoldingsView } from './legacy/HoldingsView';
 // FOREIGN ↓ library reports on the company overview (spec §9.4)
 import { LibraryReportsBlock } from '@/app/(app)/intel/foreign-research/components/LibraryReportsBlock';
 // FOREIGN ↑
@@ -61,18 +58,12 @@ export function CompanyPage(props: CompanyPageProps) {
 
 function CompanyShell({ data, view, asOf, highlight, focus = null, isAdmin, locale, foreignPublic }: CompanyPageProps) {
   const ticker = data.publicTicker ?? data.ticker;
-  // Lifted here (button-triggered, quota-costing) so leaving and returning to the AI tab keeps results and in-flight runs.
-  const pers = usePerspectives(ticker);
   const issuer = data.issuer;
   // Admin unredacted view toggle (statements): lifted so drawers and the copied query use the grid's access mode.
   const [adminView, setAdminView] = useState(false);
   const extra = view === 'statements' && highlight ? { highlight } : undefined;
 
   function renderBody() {
-    if (REPLAY_UNSUPPORTED.has(view)) {
-      const body = view === 'ai' ? <AiView pers={pers} /> : view === 'signals' ? <SignalsView /> : <HoldingsView ticker={ticker} />;
-      return <>{asOf && <ReplayUnsupportedBanner ticker={ticker} view={view} />}{body}</>;
-    }
     if (view === 'tracking') {
       if (issuer && data.market) return <CompanyTrackingView issuerId={issuer.issuer_id} ticker={ticker} market={data.market} asOf={asOf} />;
       return <FactStateCallout state={issuer ? (data.factState === 'ok' ? 'no_facts' : data.factState as 'no_issuer' | 'no_facts' | 'hk_pending') : 'no_issuer'} isAdmin={isAdmin} />;
@@ -86,8 +77,7 @@ function CompanyShell({ data, view, asOf, highlight, focus = null, isAdmin, loca
     if (view === 'judgments' && JUDGMENTS_FLAG && !issuer) return <FactStateCallout state="no_issuer" isAdmin={isAdmin} />;
     if (view === 'judgments') return <JudgmentsView issuerId={issuer?.issuer_id ?? null} asOf={asOf} />;
     if (data.factState !== 'ok' || !data.market) {
-      const callout = <FactStateCallout state={data.factState === 'ok' ? 'no_facts' : data.factState as 'no_issuer' | 'no_facts' | 'hk_pending'} isAdmin={isAdmin} />;
-      return view === 'overview' ? <div className="flex flex-col gap-5">{callout}<SignalsCard /></div> : callout;
+      return <FactStateCallout state={data.factState === 'ok' ? 'no_facts' : data.factState as 'no_issuer' | 'no_facts' | 'hk_pending'} isAdmin={isAdmin} />;
     }
     switch (view) {
       case 'statements': return <StatementsView ticker={ticker} asOf={asOf} isAdmin={isAdmin} adminView={isAdmin && adminView} onAdminView={setAdminView} highlight={highlight} focus={focus} />;

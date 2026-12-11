@@ -24,7 +24,7 @@ describe('currentStepIndex', () => {
     expect(currentStepIndex(deepdive, text)).toBe(3);
   });
   it('reaches the final step when the last header is present', () => {
-    const text = '§1 …§2 …§3 …§4 …§5 …§6 委员会结论';
+    const text = '§1 …§2 …§3 …§4 …§5 …§6 综合结论';
     expect(currentStepIndex(deepdive, text)).toBe(6);
   });
   it('works for the five-step method too', () => {
