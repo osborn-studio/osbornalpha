@@ -3,13 +3,32 @@
     "title": "osbornalpha · AI Investment Monitoring Workbench",
     "description": "AI investment monitoring workbench · Daily AI monitoring for your personal watchlist · A-shares / HK / US"
   },
+  "onboarding": {
+    "heading": "Start here",
+    "dismiss": "Dismiss",
+    "dismissFailed": "Could not dismiss the guide. Try again.",
+    "stage": {
+      "title": "See the macro stage",
+      "description": "It is on this page. The stage is a judgment; the series below are facts.",
+      "action": "Stay here"
+    },
+    "industry": {
+      "title": "Open an industry",
+      "description": "See aggregated financial metrics and constituent companies.",
+      "action": "Go to industries"
+    },
+    "company": {
+      "title": "Look up a company and track it",
+      "description": "Statement values link to filings; tracking alerts you to new filings.",
+      "action": "Go to companies"
+    },
+    "note": "Numbers with a dotted underline open their source. Cells that say \"missing\" or \"withheld\" are not faults; they state what is true."
+  },
   "nav": {
-    "macro": "Macro",
+    "research": "Research",
+    "assistant": "Assistant",
     "watchlist": "Watchlist",
-    "intel": "Research",
     "portfolio": "Portfolio",
-    "analyst": "Analyst",
-    "tools": "Tools",
     "settings": "Settings",
     "label": "Main navigation",
     "more": "More",

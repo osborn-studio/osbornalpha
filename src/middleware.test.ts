@@ -20,6 +20,17 @@ describe('middleware auth gate',()=>{
   expect(mocks.create).not.toHaveBeenCalled();
   expect(res.headers.get('set-cookie')).toBeNull();
  });
+ it.each(['/pricing', '/en/pricing'])('%s remains public for signed-out readers', async path => {
+  const res = await middleware(new NextRequest(`https://alpha.example${path}`));
+  expect(res.status).toBe(200);
+  expect(res.headers.get('location')).toBeNull();
+  if (path === '/en/pricing') {
+   expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/pricing');
+   expect(res.headers.get('x-middleware-request-x-app-locale')).toBe('en');
+  } else {
+   expect(res.headers.get('x-middleware-next')).toBe('1');
+  }
+ });
  it.each(['/macro','/manifest.json/private','/manifest.json.bak','/private.json'])('%s still requires authentication',async path=>{
   const res=await middleware(new NextRequest(`https://alpha.example${path}`));
   expect(mocks.getUser).toHaveBeenCalledTimes(1);
@@ -31,11 +42,36 @@ describe('middleware auth gate',()=>{
   expect(res.status).toBe(307);
   expect(new URL(res.headers.get('location')!).searchParams.get('next')).toBe('/intel/industries?scheme=sic&metric=member_count');
  });
+ it.each([
+  { user: { id: 'user-1' }, destination: '/macro' },
+  { user: null, destination: '/login?next=%2Fmacro' },
+ ])('redirects /en/macro to $destination and remembers English', async ({ user, destination }) => {
+  mocks.getUser.mockResolvedValue({ data: { user } });
+  const res = await middleware(new NextRequest('https://alpha.example/en/macro', {
+   headers: { cookie: 'NEXT_LOCALE=zh' },
+  }));
+  expect(res.status).toBe(307);
+  expect(res.headers.get('location')).toBe(`https://alpha.example${destination}`);
+  const cookie = res.headers.get('set-cookie')?.split(/;\s*/);
+  expect(cookie?.[0]).toBe('NEXT_LOCALE=en');
+  expect(cookie?.slice(1).sort()).toEqual(['Max-Age=31536000', 'Path=/']);
+ });
+ it.each([{ id: 'user-1' }, null])('leaves the language cookie alone on /macro (%j)', async user => {
+  mocks.getUser.mockResolvedValue({ data: { user } });
+  const res = await middleware(new NextRequest('https://alpha.example/macro', {
+   headers: { cookie: 'NEXT_LOCALE=zh' },
+  }));
+  expect(res.cookies.get('NEXT_LOCALE')).toBeUndefined();
+ });
  it('preserves selectors through the locale canonicalization and auth redirects',async()=>{
-  const first=await middleware(req('/en/intel/industries?scheme=sic&metric=member_count'));
-  expect(first.headers.get('location')).toBe('https://alpha.example/intel/industries?scheme=sic&metric=member_count');
-  const second=await middleware(new NextRequest(first.headers.get('location')!));
-  expect(new URL(second.headers.get('location')!).searchParams.get('next')).toBe('/intel/industries?scheme=sic&metric=member_count');
+  const path = '/en/intel/industries?scheme=sic&metric=member_count';
+  const signedOut = await middleware(req(path));
+  const login = new URL(signedOut.headers.get('location')!);
+  expect(login.pathname).toBe('/login');
+  expect(login.searchParams.get('next')).toBe('/intel/industries?scheme=sic&metric=member_count');
+  mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+  const signedIn = await middleware(req(path));
+  expect(signedIn.headers.get('location')).toBe('https://alpha.example/intel/industries?scheme=sic&metric=member_count');
  });
  it('allows an authenticated industry request without redirecting',async()=>{
   mocks.getUser.mockResolvedValue({data:{user:{id:'user-1'}}});

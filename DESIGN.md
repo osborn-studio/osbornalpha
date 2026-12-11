@@ -98,6 +98,9 @@ Changed 2026-11-17 from #52525b for contrast (owner approved); passes 4.5:1 on a
 - **Banned:** outer glow shadows · gradient backgrounds · 8px+ corner radius · ALL-CAPS button text
 
 ### Cards (Stock Cards, Brief Cards, Radar Cards)
+
+Brief and Radar cards are frozen. See the [2026-12-08 positioning consolidation spec](docs/superpowers/specs/2026-12-08-positioning-consolidation-design.md#4-去留清单). Stock cards are unaffected.
+
 - **Fill:** Card Pewter (#1c1c20)
 - **Border:** 1px Whisper Border (rgba(255,255,255,0.06))
 - **Corners:** `rounded-lg` (8px). Not 2.5rem — this is a dense trader UI, not a marketing site.
@@ -125,6 +128,9 @@ Changed 2026-11-17 from #52525b for contrast (owner approved); passes 4.5:1 on a
   4. **Signal chips (optional):** small pills with trigger.desc, 10px text, border color by weight sign (Pulse Red border if +, Pulse Green if −)
 
 ### Radar Card (in /radar — distinct from stock card)
+
+Frozen. See the [2026-12-08 positioning consolidation spec](docs/superpowers/specs/2026-12-08-positioning-consolidation-design.md#4-去留清单).
+
 - Larger padding (16px), 4-row layout
 - **Header row:** market badge + name + ticker + score chip (right) + level emoji (🔴/🟡/⚪️) + level label
 - **Top Call row:** "Top Call: " (Distant Fog) + headline (Pewter Steel)

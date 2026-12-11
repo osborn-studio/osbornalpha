@@ -1,24 +1,35 @@
 import { getTranslations } from 'next-intl/server';
 import { CopilotClient } from './CopilotClient';
+import { MethodsAndTools } from './MethodsAndTools';
 
-// Auth-gated server component — must render dynamically per request (see briefs/page.tsx).
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Copilot' };
-
-export default async function CopilotPage({ searchParams }: { searchParams: Promise<{ ticker?: string; method?: string; q?: string }> }) {
-  // Next.js already decodes searchParams values — they arrive as plain strings,
-  // not percent-encoded. No further decodeURIComponent needed here.
-  const query = await searchParams;
+export async function generateMetadata() {
   const t = await getTranslations('market.copilot');
+  return { title: t('pageTitle') };
+}
+
+type SearchParams = { ticker?: string | string[]; method?: string | string[]; q?: string | string[] };
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function CopilotPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const query = await searchParams;
+  const ticker = first(query.ticker);
+  const question = first(query.q);
+  const method = first(query.method);
   return (
-    <>
-      <h1 className="mb-3 text-xl font-bold">{t('pageTitle')}</h1>
+    <div className="space-y-4">
       <CopilotClient
-        initialTicker={query.ticker ?? ''}
-        initialQuestion={query.q ?? ''}
-        methodId={query.method}
+        key={JSON.stringify([ticker, question, method])}
+        initialTicker={ticker ?? ''}
+        initialQuestion={question ?? ''}
+        methodId={method}
+        showRecentOutputs
       />
-    </>
+      <MethodsAndTools />
+    </div>
   );
 }

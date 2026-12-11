@@ -46,7 +46,7 @@ export function MoreSheet({open, onClose, triggerRef}: Props) {
   }, [open, onClose, triggerRef]);
   if (!open) return null;
   const rowClass = 'flex min-h-[48px] items-center justify-between gap-3 border-t border-border px-4 py-1 text-text';
-  const label = (key: 'analyst' | 'tools' | 'settings' | 'language' | 'theme' | 'about') => <span><span>{t(key)}</span> <span className="text-text-muted text-[0.82em]">{alt(key)}</span></span>;
+  const label = (key: 'settings' | 'language' | 'theme' | 'about') => <span><span>{t(key)}</span> <span className="text-text-muted text-[0.82em]">{alt(key)}</span></span>;
   const chevron = <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m9 6 6 6-6 6" /></svg>;
   return <div className="fixed inset-x-0 top-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-[60] lg:hidden">
     <div aria-hidden="true" className="absolute inset-0 bg-bg/80" onClick={onClose} />
@@ -58,7 +58,7 @@ export function MoreSheet({open, onClose, triggerRef}: Props) {
           <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>
-      {NAV_ITEMS.filter(item => MORE_IDS.includes(item.id)).map(item => <Link key={item.id} href={item.href} data-more-row={item.id} className={rowClass} onClick={onClose}>{label(item.id as 'analyst' | 'tools' | 'settings')}{chevron}</Link>)}
+      {MORE_IDS.map(id => <Link key={id} href={NAV_ITEMS.find(item => item.id === id)!.href} data-more-row={id} className={rowClass} onClick={onClose}>{label(id)}{chevron}</Link>)}
       <div data-more-row="language" className={rowClass}>{label('language')}<LanguageSwitch /></div>
       <div data-more-row="theme" className={rowClass}>{label('theme')}<ThemeSwitch /></div>
       <Link href="/about" data-more-row="about" className={rowClass} onClick={onClose}>{label('about')}{chevron}</Link>

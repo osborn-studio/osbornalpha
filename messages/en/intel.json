@@ -92,8 +92,7 @@
       "title": "📁 Recent Research Archive",
       "loadFailed": "Failed to load: {error}",
       "loading": "Loading…",
-      "empty": "No archives yet. Run a deep research method or discovery wizard and the report will be archived here automatically.",
-      "viewAll": "View all archives →"
+      "empty": "No archives yet. Run a deep research method or discovery wizard and the report will be archived here automatically."
     }
   }
 }

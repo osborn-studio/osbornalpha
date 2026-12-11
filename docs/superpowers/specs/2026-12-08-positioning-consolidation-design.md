@@ -60,16 +60,16 @@
 | 外资研报 `/intel/foreign-research/*`、专题 `/intel/topics/*` | 代码完整，库里 0 条，开关关闭 | 保留，维持关闭 | owner 此前决定继续暂停；关闭时列表页应为 404（现在外资显示"资料库为空"） | 无 |
 | 自选 `/watchlist`、跟踪 `/watchlist/tracking` | 真实；45 个用户在用自选，跟踪用量为 0 | 保留 | 研究链副线的起点；首次引导第 3 步指向跟踪 | 无 |
 | 组合与决策 `/portfolio/*` | 真实，用量小 | 保留 | "研究 → 决策 → 复盘"的终点。复盘页去掉对信号接口的调用 | 无 |
-| DCF `/tools/dcf` | 输入来自披露事实，可回放；搜索走 mock 股票池 | 保留 | 符合"可核验"。入口改到公司页头；搜索改用证券主表接口 | `artifacts` 继续写入 |
+| DCF `/tools/dcf` | 输入来自披露事实，可回放；搜索走 mock 股票池 | 保留 | 符合"可核验"。入口改到公司页头。搜索保持现状（见 §12 偏差 1） | `artifacts` 继续写入 |
 | 分析师 `/analyst/*` | 真实用户数据；评分基准价不记录来源 | 改造后保留 | 从主导航移到"我的投资"下；"群报告"按钮只对有权限的人显示。基准价来源问题记入后续项，不在本期修 | 无 |
 | 助理 `/copilot` | 真实，按配额计量；回答无出处 | 改造后保留 | 定位的前台。进主导航；方法目录和最近产出并入本页；页面顶部常驻"数字暂不带出处"说明 | `ai_runs`、`artifacts` 继续写入 |
-| 五段式 PM 决策（方法 `john-cameron-5step`） | Copilot 方法，运行记录落 `ai_runs`，可"采纳"写入 `decisions` | 改造后保留 | 去人格：改名"五步决策框架 / Five-step decision framework"，提示词里去掉人设和对真实投资人的指称。方法 id 保留（历史运行记录引用它） | `decisions` 继续写入 |
+| 五段式 PM 决策（方法 `john-cameron-5step`）；同人设的个股深度研究（方法 `hiphon-pm-deepdive`，见 §12 偏差 2） | Copilot 方法，运行记录落 `ai_runs`，可"采纳"写入 `decisions` | 改造后保留 | 去人格：改名"五步决策框架 / Five-step decision framework"，提示词里去掉人设和对真实投资人的指称。方法 id 保留（历史运行记录引用它） | `decisions` 继续写入 |
 | 技能目录 `/skills` | 方法与工具清单 | 改造后保留 | 并入助理页；`/skills` 重定向到 `/copilot` | 无 |
 | AI 投资委员会：公司页"AI 观点"页签、`/api/perspectives/[ticker]`、Copilot 的 perspectives 工具、`src/lib/data/personas.ts` | LLM 模拟 9 位真实投资人，结果不落库、无出处 | 冻结 | 以真实人物姓名输出观点，面向全球收费时有姓名权和误导风险；无出处 | `perspectives` 表本来就没有读写方 |
 | 每日推送：定时任务 `daily-brief`、`daily-radar`，`/api/brief/preview`、`/api/brief/send`，设置页"手动发送"控件 | 真实行情加 LLM，只推送不落库 | 冻结 | 推送内容的数字无出处、不可回放 | 无 |
 | 雷达 `/radar`、`/api/radar/*`；回测 `/backtest`、`/api/backtest`；`/api/signals/*`；Copilot 的 radar 与 signals 工具 | 规则确定、数据真实，但每次现读上游、不存快照 | 冻结 | 今天达不到"可回放"。复活条件见 §4.1 | `stock_signals` 表本来就没有读写方 |
 | Research OS：`/research/*`（18 页）、`/api/research/*`（46 个接口）、定时任务 `research-daily`、Copilot 的"存入 Brain"按钮 | 接口仅管理员；页面任何登录用户可打开；表几乎全空 | 冻结 | 不在研究链上，持续的维护成本。`src/lib/research/*` 库代码保留（审计日志、实体键、采集工具被在用模块共用） | 见 §8 |
-| S4/S6 知识循环：`/api/evaluator/v1/*`、相关脚本与外部运行器 | 代码完成，开关关闭 | 不动 | owner 决定维持现状，是否启用以后单独决定 | 见 §8 |
+| S4/S6 知识循环：评估接口 `/api/evaluator/v1/*`、相关脚本、外部运行器、数据表 | 代码完成，开关关闭 | 不动 | owner 决定维持现状，是否启用以后单独决定。**"不动"只指评估接口、脚本、运行器和数据**；S4/S6 的网页接口（`/api/research/s4/*`、`/api/research/s6/*`）和页面（在 `/research/*` 下）随 Research OS 一起冻结，不做排除（owner 2026-12-10："一起冻结"）。日后启用 S4/S6 的第一步是把这些路径从 `src/lib/frozen/routes.ts` 移除。冻结期间 `scripts/s4/browser-smoke.ts`、`scripts/s6/browser-smoke.ts` 对运行中的应用无法通过（它们是手动脚本，不在 CI 里） | 见 §8 |
 | 一级市场提纲 `/tools/primary`、工具首页 `/tools` | 静态提纲向导；工具页四张卡只剩 DCF 一张 | 冻结 | 不在研究链上。`/tools` 的"最近产出"列表移到助理页 | 无 |
 | 公司页"信号""持仓"页签、概览里的信号卡 | 占位文案 | 删除 | 占位不是功能 | 无 |
 | `/briefs`、`/briefs/[date]` | 硬编码假数据 | 删除 | 无保留价值 | `briefs`、`stock_signals`、`perspectives` 列为"可删"候选 |
@@ -231,7 +231,7 @@
 | 表 | 说明 |
 |---|---|
 | `research_entities`、`research_entity_relations`、`research_signals`、`research_playbook_runs`、`research_axioms`、`research_eval_cases`、`research_eval_runs`、`research_judgments`、`research_labels`、`research_decisions`、`research_outcomes`、`research_source_entity_alignments`、`research_cards`、`research_analyst_identities` | 只有 Research OS 页面及其接口、`research-daily` 定时任务使用。共 14 张 |
-| `research_s4_*`（12 张：`bindings`、`integrity`、`candidates`、`records`、`requests`、`observation_state`、`outbox`、`runtime_identity`、`anchor_principals`、`anchor_checkpoints`，以及 `research_source_versions`、`research_source_occurrences`）、`research_s6_*`（5 张：`sessions`、`markets`、`evaluations`、`rel_limits`、`rel_runs`） | S4/S6 知识循环。开关关闭，owner 决定维持现状。共 17 张。第二期不纳入；若日后启用，再单独评估 |
+| `research_s4_*`（12 张：`bindings`、`integrity`、`candidates`、`records`、`requests`、`observation_state`、`outbox`、`runtime_identity`、`anchor_principals`、`anchor_checkpoints`，以及 `research_source_versions`、`research_source_occurrences`）、`research_s6_*`（5 张：`sessions`、`markets`、`evaluations`、`rel_limits`、`rel_runs`） | S4/S6 知识循环。开关关闭，owner 决定维持现状：数据表、评估接口、脚本、运行器不动；网页接口和页面随 Research OS 冻结。共 17 张。第二期不纳入；若日后启用，再单独评估 |
 
 注意 `research_entities` 与实体主数据的关系：它是 Research OS 自己的实体表，通过 `research_entity_keys`、`research_entity_securities` 与发行人关联（`src/lib/entities/link-research.ts`）。第二期重建实体主数据时，`research_entities` 不是主数据来源，不必对齐；但两张键表在用，改动发行人主键时要一并考虑。
 
@@ -292,3 +292,17 @@
 | P3 | 三张可删候选表（`briefs`、`stock_signals`、`perspectives`）是否删除 | 不删除，保持原样 |
 | P4 | `/api/diag/tushare` 是否在本命题内顺手关闭 | 不在本命题内；建议立刻单独修 |
 | P5 | 第二期（助理引用约定）何时立项 | 第一期合并后另开会话 |
+
+## 12. 实施中的偏差（2026-12-10 起记录）
+
+| # | 偏差 | 原因 | 处置 |
+|---|---|---|---|
+| 1 | DCF 页的搜索没有改，仍调用 `/api/search` | 仓库里没有可复用的证券搜索接口（`/api/securities/` 下只有按完整代码解析与校验），要做就得新建接口；搜索属于实体主数据 | 从本命题移除，留给本体包第二期，与 `MOCK_UNIVERSE` 一并处理 |
+| 2 | 助理的另一个方法 `hiphon-pm-deepdive` 也做了去人格 | 清点时漏了它：提示词是与五段式相同的虚构 PM 人设 | 与五段式同样处理：方法 id 不变，改名"个股深度研究 / Single-stock deep dive"，第 6 节改为"综合结论"。全部方法由同一个测试约束不含人设与真实投资人姓名。owner 可改为冻结 |
+| 3 | 公司页"判断"页签保持现状：页签一直显示，内容由开关控制 | 规格 §6.5 写成了"页签由开关控制"，与现有行为不符 | 不改现有行为 |
+| 4 | 五步决策框架和其他方法的提示词里，对已注销工具（雷达、信号、大师视角）的调用指引一并移除 | 工具注销后提示词仍让模型调用它们 | 提示词只提及注册表里存在的工具，由测试约束 |
+| 5 | 个股深度研究（`hiphon-pm-deepdive`）去掉交易结论：不再要求评级、仓位、入场区间、止损；界面不显示评级和"采纳"按钮 | 评审指出文案（"研究报告，不给建议"）与提示词（要求评级与价位）矛盾；owner 2026-12-10："去掉评级" | 五步决策框架不受影响，保留结论与"采纳" |
+| 6 | 公开页写明覆盖中国申万行业、数据来自持牌数据商 | owner 2026-12-10："可以写" | 首页行业数量分别显示美国 SIC 与中国申万两部分；申万部分读不到时只显示 SIC |
+| 7 | 首页数字的说明由"截至 {取数时间}"改为"{观测期} 读数"，出处行里的"取数时间"改为"存档时间"并格式化 | 该时间是那一期读数的存档时间，不是"截至"时间，原样显示会被读成数据过期 | — |
+| 8 | 关于页"公司"来源只写 SEC EDGAR（美国公司） | 用户今天能看到数值的只有美国公司 | — |
+| 9 | 用量面板和定价页的每日次数增加"宏观解读"一行（若该在用功能确实计入配额） | 评审指出宏观解读仍在消耗一项未展示的配额 | 以代码核对结果为准 |

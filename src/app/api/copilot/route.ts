@@ -28,6 +28,7 @@ import {
   PRICING_VERSION,
   type NormalizedUsage,
 } from '@/lib/billing/llm-pricing';
+import { HIPHON_PM_DEEPDIVE } from '@/lib/agent/methods/hiphon-pm-deepdive';
 import { getRequestLocale, apiMessage, type ApiMessageKey } from '@/lib/i18n/server';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
@@ -149,7 +150,10 @@ export async function POST(req: Request) {
   // the system prompt at this single call site (shared by both the OpenAI-
   // compat and Anthropic-compat protocol branches below).
   const EN_OUTPUT_DIRECTIVE =
-    "\n\nIMPORTANT: The user's interface language is English. Write your ENTIRE analysis, all section content, and the final verdict summary in English. Keep the verdict JSON schema keys unchanged.";
+    "\n\nIMPORTANT: The user's interface language is English. Write your entire analysis and all section content in English."
+    + (resolvedMethod.id === HIPHON_PM_DEEPDIVE.id
+      ? ''
+      : ' Write the final verdict summary in English. Keep the verdict JSON schema keys unchanged.');
   const systemPrompt = locale === 'en'
     ? resolvedMethod.systemPrompt + EN_OUTPUT_DIRECTIVE
     : resolvedMethod.systemPrompt;

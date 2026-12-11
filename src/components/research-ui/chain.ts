@@ -18,8 +18,10 @@ export function chainVisible(pathname:string):boolean {
 export function activeChainStep(pathname:string):ChainStepId|null {
   return CHAIN_STEPS.find(step=>step.match.some(prefix=>matches(pathname,prefix)))?.id ?? null;
 }
-export interface ChainItem { id: ChainStepId; no: ChainStep['no']; href: string|null; state: 'current'|'link'|'notServed' }
+export interface ChainItem { id: ChainStepId; no: ChainStep['no']; href: string; state: 'current'|'link' }
 export function chainItems(pathname:string, availability:ChainAvailability):ChainItem[] {
   const active=activeChainStep(pathname);
-  return CHAIN_STEPS.map(({id,no,href})=>({id,no,href:availability[id]?href:null,state:!availability[id]?'notServed':active===id?'current':'link'}));
+  return CHAIN_STEPS.filter(({id})=>availability[id]).map(({id,href},index)=>({
+    id, no: CHAIN_STEPS[index].no, href, state: active===id?'current':'link',
+  }));
 }

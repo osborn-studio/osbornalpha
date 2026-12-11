@@ -69,7 +69,7 @@
       "flat": "当前波动有限，等待新的价格或事件信号。",
       "unavailable": "已加入股票池，行情暂不可用。",
       "stale": "当前使用延迟行情",
-      "analyze": "用 John 深度分析",
+      "analyze": "深度研究",
       "dismiss": "关闭监控提示"
     },
     "kanban": {
@@ -163,10 +163,63 @@
     }
   },
   "copilot": {
-    "pageTitle": "🎩 John Cameron · 投研助手",
+    "pageTitle": "研究助理",
+    "sourceNotice": "回答中的数字暂不带出处。助理目前会读取未存档的实时数据，请以研究链页面上的数字为准。",
+    "usageHeading": "今日用量",
+    "askHeading": "提问",
+    "tickerLabel": "股票代码（选填）",
+    "questionLabel": "问题",
+    "questionPlaceholder": "输入研究问题",
+    "sendQuestion": "发送",
+    "methodsHeading": "方法",
+    "unarchived": "未存档数据",
+    "filingFacts": "披露事实，可打开出处",
+    "recentOutputs": {
+      "heading": "最近产出",
+      "empty": "还没有产出。研究报告类方法的结果会保存在这里。",
+      "loadFailed": "无法加载最近产出。",
+      "loading": "正在加载最近产出…",
+      "unknownMethod": "其他方法"
+    },
+    "generalQa": {
+      "name": "通用问答",
+      "description": "围绕宏观、行业或公司提出问题，不必先选定股票。"
+    },
+    "companyDiligence": {
+      "name": "公司尽调",
+      "description": "核对公司主体、业务、财务、治理、风险与前景，区分事实、假设和推断，不给出买卖评级。"
+    },
+    "deepDive": {
+      "name": "个股深度研究",
+      "description": "从商业模式、护城河、财务质量、估值、产业链位置、催化剂和风险出发，形成研究报告。"
+    },
+    "deepDiveSections": [
+      "解析与数据",
+      "商业模式与护城河",
+      "财务质量",
+      "估值与链位",
+      "催化与风险",
+      "综合结论"
+    ],
+    "bottleneckPicker": {
+      "name": "瓶颈选股向导",
+      "description": "从赛道或终端系统出发，找出产业链最窄约束，并按角色和证据强度列出候选公司。"
+    },
+    "industryChain": {
+      "name": "产业链全景尽调",
+      "description": "按上游、中游、下游和地区梳理产业链，覆盖供需、竞争、风险等 15 个维度。"
+    },
+    "dcf": {
+      "name": "DCF 估值",
+      "description": "以披露的财务数据为基础，查看现金流折现的每股估值区间和敏感性。"
+    },
+    "fiveStep": {
+      "name": "五步决策框架",
+      "description": "基于可用数据，依次分析择时、选股、评级、策略与仓位。"
+    },
     "recentRuns": "🕘 最近分析",
     "tickerPlaceholder": "输入代码，如 00700.HK / 600519.SH / NVDA",
-    "runCta": "让 John 分析",
+    "runCta": "开始分析",
     "running": "分析中…",
     "noResponseStream": "无响应流",
     "requestFailed": "AI 请求失败，请稍后重试",
@@ -183,27 +236,20 @@
     "adopt": "✅ 采纳 → 记录决策",
     "adopting": "记录中…",
     "adopted": "已记录 ✓",
-    "methodLabel": "分析方法",
-    "saveToBrain": "📥 存入研究脑",
-    "savingBrain": "存入中…",
-    "savedToBrain": "✓ 已存入研究脑 · 第 {version} 版",
-    "needAdmin": "需 admin 权限"
+    "methodLabel": "分析方法"
   },
   "fab": {
     "openAria": "打开 Copilot",
     "closeAria": "关闭 Copilot",
-    "title": "🎩 Copilot",
+    "title": "研究助理",
     "expand": "展开"
   },
   "stock": {
     "loadingQuote": "正在加载 {ticker} 的实时行情…",
     "tabs": {
       "overview": "行情",
-      "ai": "AI 观点",
       "fundamentals": "财报",
-      "news": "新闻 / 研报",
-      "signals": "Sentinel 信号",
-      "holdings": "股东持仓"
+      "news": "新闻 / 研报"
     },
     "notFound": {
       "title": "未找到标的 {ticker}",
@@ -220,7 +266,6 @@
     "addedToast": "✓ 已加入「{group}」",
     "inWatchlist": "⭐ 已加入",
     "addToWatchlist": "+ 加入股票池",
-    "analyzeWithJohn": "🎩 用 John 分析这只股票",
     "deepDive": "🔬 深度研究",
     "quoteLoading": "实时行情加载中",
     "quoteUnavailable": "实时行情不可用",
@@ -370,18 +415,6 @@
       "targetLabel": "目标 {target}",
       "newsHeading": "📰 新闻动态 ({count})",
       "noNews": "暂无最新新闻"
-    },
-    "signals": {
-      "heading": "🎯 Sentinel 历史信号",
-      "pending": "该标的近 90 天信号回看待开发（v1.0）。",
-      "pendingDetail": "展示：信号触发日期 + 当日 brief 节选 + 后续 N 天股价表现 + 命中率统计"
-    },
-    "holdings": {
-      "headingSuffix": "（仅美股可用）",
-      "heading": "🏛 13F 持仓变动{suffix}",
-      "usBody": "关注的对冲基金（Berkshire / Bridgewater / Burry 等）13F 持仓变动数据待接入。",
-      "nonUsBody": "此标的非美股，无 13F 数据。",
-      "dataSource": "数据源：EDGAR 13F-HR · 季度更新"
     },
     "sourcePending": "数据源未接入",
     "companyDiligence": "🏢 公司调研"

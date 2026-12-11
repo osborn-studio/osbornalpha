@@ -1,18 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
-import { dayWindowUtc8, limitFor } from '@/lib/billing/quota';
-// TOPICS ↓
-import type { UsageFeature } from '@/lib/supabase/database.types';
-// TOPICS ↑
+import { dayWindowUtc8, limitFor, type QuotaFeature } from '@/lib/billing/quota';
+import { readTopicsPublicEnabled } from '@/lib/topics/public-flag';
 import { effectivePlan } from '@/lib/billing/plan';
 import { getBudgetConfig } from '@/lib/billing/cost-budget';
 
 export const dynamic = 'force-dynamic';
-
-// TOPICS ↓
-const FEATURES: UsageFeature[] = ['copilot', 'perspectives', 'brief_preview'];
-// TOPICS ↑
 
 interface CostReservationRow {
   status: string;
@@ -67,7 +61,7 @@ function dailyPlatformCost(
 }
 
 // GET /api/usage/today — today's (Asia/Shanghai calendar day) quota usage for
-// the three metered features, plus a BYO-key call count (informational only —
+// metered features, plus a BYO-key call count (informational only —
 // BYO calls never count against quota). Powers the settings page's 今日用量
 // section and can be reused by any future usage-panel UI.
 export async function GET() {
@@ -88,15 +82,13 @@ export async function GET() {
   const now = new Date();
   const { startIso, endIso } = dayWindowUtc8(now);
 
-  // TOPICS ↓
-  const usage: Record<UsageFeature, { used: number; limit: number }> = {
-    copilot: { used: 0, limit: 0 },
-    perspectives: { used: 0, limit: 0 },
-    brief_preview: { used: 0, limit: 0 },
-  };
-  // TOPICS ↑
+  // The macro explanation panel still uses the shared perspectives quota.
+  // Settings chooses which of these API fields to display.
+  const features: QuotaFeature[] = ['copilot', 'perspectives', 'brief_preview'];
+  if (await readTopicsPublicEnabled()) features.push('topic_summary');
+  const usage: Partial<Record<QuotaFeature, { used: number; limit: number }>> = {};
 
-  for (const feature of FEATURES) {
+  for (const feature of features) {
     const limit = limitFor(feature, plan, role);
     const { count, error: countErr } = await supabase
       .from('usage_events')

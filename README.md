@@ -1,6 +1,7 @@
-# Stock Monitor
+# OsbornAlpha
 
-> 个人股票池每日 AI 监控工具 · A 股 / 港股 / 美股  
+> 会给出处的 AI 研究助理
+>
 > Next.js 15 · Supabase · Vercel · TradingView Lightweight Charts
 
 [![Live](https://img.shields.io/badge/live-stock--monitor--nu.vercel.app-brightgreen)](https://stock-monitor-nu.vercel.app)
@@ -16,7 +17,7 @@
 | EdgeOne Pages / Makers | 待绑定腾讯 EdgeOne 项目与自定义域名 |
 | v0.1 (legacy 静态版) | https://gilosbornhello.github.io/stock-monitor/ |
 
-> 路由：[首页](https://stock-monitor-nu.vercel.app/) · [股票池](https://stock-monitor-nu.vercel.app/watchlist) · [单股详情](https://stock-monitor-nu.vercel.app/stock/00700.HK) · [简报历史](https://stock-monitor-nu.vercel.app/briefs) · [设置](https://stock-monitor-nu.vercel.app/settings) · [登录](https://stock-monitor-nu.vercel.app/login)
+> 常用入口：[首页](https://osbornalpha.com/) · [宏观](https://osbornalpha.com/macro) · [行业研究](https://osbornalpha.com/intel/industries) · [公司研究](https://osbornalpha.com/intel/companies) · [助理](https://osbornalpha.com/copilot)
 
 **iPhone**：用 Safari 打开 → 分享 → 添加到主屏幕。下次像 App 一样开。
 
@@ -45,9 +46,11 @@ curl -sS 'https://osbornalpha.com/api/quote/batch?tickers=600519.SH,0700.HK,AAPL
 
 ---
 
-## 🎯 产品定位（v1.1）
+## 🎯 产品定位
 
-> **桌面优先（IBKR 风格）+ 手机适配**。打开首页就是工作台，左栏 watchlist、中栏 K 线/详情、右栏新闻+AI 委员会——切换标的不重新加载页面，URL 用 `?s=TICKER` 同步。
+沿宏观、行业、公司三段研究链核对数据与出处。研究链页面区分事实与判断，如实标明缺失或受限的数据。助理回答中的数字目前不带出处，请以研究链页面为准。
+
+下方保留旧版实现记录，不代表当前 Web 功能。功能去留见[定位收口规格](docs/superpowers/specs/2026-12-08-positioning-consolidation-design.md)。
 
 ## 🤖 Hiphon PM —— John Cameron 投资顾问 Agent（v1.2，CLI）
 
@@ -90,7 +93,7 @@ John Cameron 已接入 [Hermes Agent](https://github.com/NousResearch/hermes-age
 
 > ⚠️ Hedge Fund AI 的合规部分为常识性边界、**非法律意见**，每个数字均标「须法务确认」。
 
-## ✨ 已实现（v1.1）
+## ✨ 历史实现（v1.1）
 
 ### Web UI — IBKR 风格 3 栏 workspace
 - 🏠 **首页 = 交易终端工作台**：
