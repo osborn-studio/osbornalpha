@@ -20,6 +20,17 @@ describe('middleware auth gate',()=>{
   expect(mocks.create).not.toHaveBeenCalled();
   expect(res.headers.get('set-cookie')).toBeNull();
  });
+ it.each(['/pricing', '/en/pricing'])('%s remains public for signed-out readers', async path => {
+  const res = await middleware(new NextRequest(`https://alpha.example${path}`));
+  expect(res.status).toBe(200);
+  expect(res.headers.get('location')).toBeNull();
+  if (path === '/en/pricing') {
+   expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/pricing');
+   expect(res.headers.get('x-middleware-request-x-app-locale')).toBe('en');
+  } else {
+   expect(res.headers.get('x-middleware-next')).toBe('1');
+  }
+ });
  it.each(['/macro','/manifest.json/private','/manifest.json.bak','/private.json'])('%s still requires authentication',async path=>{
   const res=await middleware(new NextRequest(`https://alpha.example${path}`));
   expect(mocks.getUser).toHaveBeenCalledTimes(1);
