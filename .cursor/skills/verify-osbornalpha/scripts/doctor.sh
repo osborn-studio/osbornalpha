@@ -22,7 +22,7 @@ if [ -n "$owner" ]; then
   while [ -n "$p" ] && [ "$p" != 1 ] && [ "$p" != 0 ]; do [ "$p" = "$npid" ] && mine=1 && break; p="$(ps -o ppid= -p "$p" | tr -d ' ')"; done
   [ $mine = 1 ] && ok "port $OSB_PORT owned by our next (pid $owner)" || bad "port $OSB_PORT owned by pid $owner, not ours"
 else bad "nothing listening on $OSB_PORT"; fi
-html="$(curl -fsS -m 60 "$OSB_BASE_URL/" 2>/dev/null)"; [[ "$html" == *osbornalpha* ]] && ok "GET / renders brand" || bad "GET / did not render osbornalpha"
+html="$(curl -fsS -m 60 "$OSB_BASE_URL/" 2>/dev/null)"; [[ "${html,,}" == *osbornalpha* ]] && ok "GET / renders brand" || bad "GET / did not render osbornalpha"
 s="$(curl -fsS -m 30 "$OSB_BASE_URL/api/search?q=00700" 2>/dev/null)"
 case "$mode" in
   guest) [[ "$s" == *'"developer-fallback"'* ]] && ok "search = developer-fallback (Supabase off, as intended)" || bad "search source unexpected: ${s:0:120}";;
