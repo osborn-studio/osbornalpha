@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { METHODS, localizeMethod } from '@/lib/agent/methods/registry';
+import { displayMethodReport, localizeArtifact } from '@/lib/agent/methods/registry';
 
 interface Artifact {
   id: string;
@@ -42,20 +42,20 @@ export function RecentOutputs({ revision = 0 }: { revision?: number }) {
           ? <p className="text-sm text-text-dim">{t('empty')}</p>
           : <ul className="space-y-2">
               {state.artifacts.map((artifact) => {
-                const method = METHODS.find(({ id }) => id === artifact.skill_id);
+                const { title, methodName } = localizeArtifact(artifact, locale);
                 const date = artifact.created_at.slice(0, 10);
                 return (
                   <li key={artifact.id} className="rounded-md border border-border bg-bg-card">
                     <details>
                       <summary className="cursor-pointer break-words px-3 py-2 text-sm">
-                        <span className="font-medium">{artifact.title}</span>
+                        <span className="font-medium">{title}</span>
                         <span className="ml-2 inline-flex flex-wrap gap-x-2 text-xs text-text-dim">
-                          <span>{method ? localizeMethod(method, locale).name : t('unknownMethod')}</span>
+                          <span>{methodName ?? t('unknownMethod')}</span>
                           <time className="font-mono tabular-nums" dateTime={date}>{date}</time>
                         </span>
                       </summary>
                       <pre className="whitespace-pre-wrap break-words border-t border-border px-3 py-2 font-sans text-sm text-text-dim">
-                        {artifact.content_md}
+                        {displayMethodReport(artifact.skill_id, artifact.content_md)}
                       </pre>
                     </details>
                   </li>

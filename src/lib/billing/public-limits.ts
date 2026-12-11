@@ -1,9 +1,10 @@
 import { PLAN_LIMITS } from './quota';
 
-export type PublicLimitRow = { feature: 'copilot' | 'topic_summary'; free: number; pro: number };
+export type PublicLimitRow = { feature: 'copilot' | 'perspectives' | 'topic_summary'; free: number; pro: number };
 
 export function publicLimitRows({ topicsOpen }: { topicsOpen: boolean }): PublicLimitRow[] {
-  const features: PublicLimitRow['feature'][] = topicsOpen ? ['copilot', 'topic_summary'] : ['copilot'];
+  const features: PublicLimitRow['feature'][] = ['copilot', 'perspectives'];
+  if (topicsOpen) features.push('topic_summary');
   return features.map(feature => ({
     feature,
     free: PLAN_LIMITS.free[feature],

@@ -69,7 +69,7 @@
       "flat": "当前波动有限，等待新的价格或事件信号。",
       "unavailable": "已加入股票池，行情暂不可用。",
       "stale": "当前使用延迟行情",
-      "analyze": "用 John 深度分析",
+      "analyze": "深度研究",
       "dismiss": "关闭监控提示"
     },
     "kanban": {
@@ -176,7 +176,7 @@
     "filingFacts": "披露事实，可打开出处",
     "recentOutputs": {
       "heading": "最近产出",
-      "empty": "还没有产出。发送一个问题后，结果会保存在这里。",
+      "empty": "还没有产出。研究报告类方法的结果会保存在这里。",
       "loadFailed": "无法加载最近产出。",
       "loading": "正在加载最近产出…",
       "unknownMethod": "其他方法"
@@ -241,7 +241,7 @@
   "fab": {
     "openAria": "打开 Copilot",
     "closeAria": "关闭 Copilot",
-    "title": "🎩 Copilot",
+    "title": "研究助理",
     "expand": "展开"
   },
   "stock": {

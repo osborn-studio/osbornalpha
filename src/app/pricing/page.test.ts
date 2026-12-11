@@ -57,6 +57,7 @@ it.each([
   expect((await generateMetadata()).title).toEqual({ absolute: meta });
   expect(markup).toMatch(new RegExp(`<h1[^>]*>${heading}</h1><p[^>]*>`));
   expect(markup).toContain(intro);
+  expect(markup).toContain(locale === 'en' ? 'Macro explanations' : '宏观解读');
   expect(markup).toContain(price);
   expect(pro).toContain(invitation);
   expect(pro).not.toMatch(/¥|\$|<a\b/);
@@ -93,7 +94,8 @@ it('renders card and table limits from quota and lists topic summaries only when
   request.topicsOpen = true;
   const { markup: withTopics } = await renderPricing('en');
   const body = withTopics.match(/<tbody>[\s\S]*?<\/tbody>/)?.[0];
-  expect(body?.match(/<tr\b/g)).toHaveLength(2);
+  expect(body?.match(/<tr\b/g)).toHaveLength(3);
   expect(body).toMatch(new RegExp(`Assistant requests</th><td[^>]*>${PLAN_LIMITS.free.copilot}</td><td[^>]*>${PLAN_LIMITS.pro.copilot}</td>`));
+  expect(body).toMatch(new RegExp(`Macro explanations</th><td[^>]*>${PLAN_LIMITS.free.perspectives}</td><td[^>]*>${PLAN_LIMITS.pro.perspectives}</td>`));
   expect(body).toMatch(new RegExp(`Topic summaries</th><td[^>]*>${PLAN_LIMITS.free.topic_summary}</td><td[^>]*>${PLAN_LIMITS.pro.topic_summary}</td>`));
 });

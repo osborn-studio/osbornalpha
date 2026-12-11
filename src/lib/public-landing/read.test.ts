@@ -9,14 +9,14 @@ const figure = {
 };
 const counts = {
   macroSeries: { count: 35, asOf: '2026-11-13' },
-  industries: { count: 137, asOf: '2026-11-12' },
+  industries: { count: 137, sic: 120, shenwan: 17, asOf: '2026-11-12' },
   companies: { count: 462, asOf: '2026-11-11' },
 };
 const unavailable = { status: 'unavailable' };
 const deps = () => ({
   figure: vi.fn(async (_seriesId: string) => ({ ...figure, privateField: 'omitted' })),
   macroSeries: vi.fn(async () => ({ ...counts.macroSeries, privateField: 'omitted' })),
-  industries: vi.fn(async () => counts.industries),
+  industries: vi.fn(async () => ({ ...counts.industries, privateField: 'omitted' })),
   companies: vi.fn(async () => counts.companies),
 }) satisfies LandingDeps;
 

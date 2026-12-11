@@ -44,3 +44,7 @@ it('has no references to frozen or deleted paths outside frozen code', () => {
   }
   expect(hits, hits.join('\n')).toEqual([]);
 });
+
+it('does not mock the frozen signals endpoint in grouped holdings e2e', () => {
+  expect(readFileSync('e2e/portfolio-grouped-holdings.spec.ts', 'utf8')).not.toContain('/api/signals');
+});

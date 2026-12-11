@@ -69,3 +69,33 @@ export const METHODS: SkillMethod[] = [
     href: '/tools/dcf',
   },
 ];
+
+const legacyMethodPrefixes = new Map([
+  [HIPHON_PM_DEEPDIVE.id, ['Hiphon PM 深度研究']],
+  [JOHN_CAMERON_5STEP.id, ['John Cameron 五步分析法', 'John Cameron']],
+]);
+
+export function localizeArtifact(artifact: { skill_id: string; title: string }, locale: string) {
+  const method = METHODS.find(({ id }) => id === artifact.skill_id);
+  const methodName = method ? localizeMethod(method, locale).name : null;
+  const prefix = legacyMethodPrefixes.get(artifact.skill_id)?.find((name) =>
+    artifact.title.slice(0, name.length).toLowerCase() === name.toLowerCase()
+    && !/^\w/.test(artifact.title.slice(name.length)),
+  );
+  const title = methodName && prefix ? methodName + artifact.title.slice(prefix.length) : artifact.title;
+  return { title, methodName };
+}
+
+/** Hide a historical deep-dive verdict block without changing the archived report. */
+export function displayMethodReport(methodId: string, content: string) {
+  if (methodId !== HIPHON_PM_DEEPDIVE.id) return content;
+  return content.replace(/(?:^|\r?\n)[ \t]*```([^\r\n]*)\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*(?=\r?$)/gim, (block, info: string, json: string) => {
+    if (!/^(?:json)?$/i.test(info.trim())) return block;
+    try {
+      const value: unknown = JSON.parse(json);
+      return value && typeof value === 'object' && 'rating' in value ? '' : block;
+    } catch {
+      return block;
+    }
+  });
+}

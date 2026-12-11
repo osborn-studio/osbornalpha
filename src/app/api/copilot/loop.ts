@@ -104,7 +104,7 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
       if (hop >= o.maxHops - 2) {
         messages.push({
           role: 'user',
-          content: '⚠️ 取数预算即将耗尽：请立即停止调用任何工具，用现有数据完成并输出完整报告正文，未取到的项标「待核实」，最后附上本方法规定的 JSON 收尾块。',
+          content: '⚠️ 取数预算即将耗尽：请立即停止调用任何工具，用现有数据完成并输出完整报告正文，未取到的项标「待核实」，若本方法要求 JSON 收尾块，按规定附上。',
         });
       }
       continue;

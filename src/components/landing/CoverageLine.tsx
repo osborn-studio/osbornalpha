@@ -11,9 +11,16 @@ export function CoverageLine({ kind, coverage }: { kind: keyof Coverage; coverag
     return <p className="mt-auto text-xs text-text-dim">{t('unavailable')}</p>;
   }
 
+  const date = new Date(coverage.asOf).toISOString().slice(0, 10);
+  const copy = kind === 'industries' && 'sic' in coverage
+    ? coverage.shenwan === null
+      ? t('industries.sicOnly', { sic: format.number(coverage.sic), date })
+      : t('industries.coverage', { sic: format.number(coverage.sic), shenwan: format.number(coverage.shenwan), date })
+    : t(`${kind}.coverage`, { n: format.number(coverage.count), date });
+
   return (
     <p className="mt-auto text-xs text-text-dim tabular-nums">
-      {t(`${kind}.coverage`, { n: format.number(coverage.count), date: coverage.asOf })}
+      {copy}
     </p>
   );
 }

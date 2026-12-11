@@ -10,18 +10,19 @@ export function FigureWithSource({ figure }: { figure: LandingPayload['figure'] 
     return <figure className={card}><p className="text-sm text-text-dim">{t('unavailable')}</p></figure>;
   }
 
+  const archiveMinute = new Date(figure.fetchedAt).toISOString().slice(0, 16).replace('T', ' ');
   const rows = [
     ['publisher', figure.publisher],
     ['series', <code key="series">{figure.seriesId}</code>],
     ['observation', <time key="observation" dateTime={figure.observationPeriod} className="tabular-nums">{figure.observationPeriod}</time>],
-    ['fetchedAt', <time key="fetchedAt" dateTime={figure.fetchedAt} className="tabular-nums">{figure.fetchedAt}</time>],
+    ['archivedAt', <time key="archivedAt" dateTime={`${archiveMinute}+00:00`} className="tabular-nums">{archiveMinute} UTC</time>],
     ['archive', <code key="archive">{figure.contentHash.slice(0, 12)}</code>],
     ['original', <a key="original" href={figure.sourceUrl} className="break-all underline decoration-dotted underline-offset-4">{figure.sourceUrl}</a>],
   ] as const;
 
   return (
     <figure className={card}>
-      <figcaption className="text-xs text-text-dim">{t('caption', { fetchedAt: figure.fetchedAt })}</figcaption>
+      <figcaption className="text-xs text-text-dim">{t('caption', { period: figure.observationPeriod })}</figcaption>
       <p id="landing-figure-label" className="mt-3 text-sm font-medium">{t('label', { period: figure.observationPeriod })}</p>
       <a
         href="#landing-figure-source"

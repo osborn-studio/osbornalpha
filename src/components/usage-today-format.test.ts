@@ -7,15 +7,17 @@ const legacyUsage = {
   brief_preview: { used: 0, limit: 2 },
 };
 
-it('shows only Copilot when public topics are closed, even if the API returns legacy quotas', () => {
+it('shows the assistant and macro explanations, but not the frozen brief quota', () => {
   expect(quotaUsageRows(legacyUsage)).toEqual([
     { feature: 'copilot', labelKey: 'featureCopilot', value: '2/∞' },
+    { feature: 'perspectives', labelKey: 'featureMacroExplanations', value: '3/5' },
   ]);
 });
 
 it('shows the topic summary quota when the API includes it', () => {
   expect(quotaUsageRows({ ...legacyUsage, topic_summary: { used: 0, limit: 0 } })).toEqual([
     { feature: 'copilot', labelKey: 'featureCopilot', value: '2/∞' },
+    { feature: 'perspectives', labelKey: 'featureMacroExplanations', value: '3/5' },
     { feature: 'topic_summary', labelKey: 'featureTopicSummary', value: '0/0' },
   ]);
 });

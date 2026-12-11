@@ -3,6 +3,8 @@ import { supabaseTableClient } from '@/lib/db/table-client';
 import { utcDate } from '@/lib/facts/public-route';
 import { supabaseIndustryDb } from '@/lib/industry/db';
 import { SCHEME_VERSION } from '@/lib/industry/read';
+import { supabaseVendorIndustryDb } from '@/lib/industry/vendor/db';
+import { cnListClassification } from '@/lib/industry/vendor/page-read';
 import { supabaseMacroDb } from '@/lib/macro/db';
 import { seriesById } from '@/lib/macro/series-registry';
 import { getAnonSupabase } from '@/lib/supabase/anon';
@@ -23,22 +25,24 @@ export type LandingFigure = {
   sourceUrl: string;
 };
 export type LandingCount = { status: 'ok'; count: number; asOf: string };
+export type LandingIndustryCount = LandingCount & { sic: number; shenwan: number | null };
 export type LandingPayload = {
   figure: LandingFigure | Unavailable;
   coverage: {
     macroSeries: LandingCount | Unavailable;
-    industries: LandingCount | Unavailable;
+    industries: LandingIndustryCount | Unavailable;
     companies: LandingCount | Unavailable;
   };
 };
 
 type FigureRead = Omit<LandingFigure, 'status' | 'seriesId'> & { seriesId: string };
 type CountRead = Omit<LandingCount, 'status'>;
+type IndustryCountRead = Omit<LandingIndustryCount, 'status' | 'count'>;
 
 export type LandingDeps = {
   figure: (seriesId: typeof SERIES_ID) => Promise<FigureRead | null>;
   macroSeries: () => Promise<CountRead | null>;
-  industries: () => Promise<CountRead | null>;
+  industries: () => Promise<IndustryCountRead | null>;
   companies: () => Promise<CountRead | null>;
 };
 
@@ -69,7 +73,13 @@ export async function readLanding(deps: LandingDeps): Promise<LandingPayload> {
       return { status: 'ok', seriesId: SERIES_ID, value, unit: 'percent', observationPeriod, publisher, fetchedAt, contentHash, sourceUrl };
     }),
     readCount(deps.macroSeries),
-    readCount(deps.industries),
+    readPart<LandingIndustryCount>(async () => {
+      const item = await deps.industries();
+      if (!item || !Number.isSafeInteger(item.sic) || item.sic < 0 || !Number.isFinite(Date.parse(item.asOf))) return null;
+      const { sic, asOf } = item;
+      const shenwan = item.shenwan !== null && Number.isSafeInteger(item.shenwan) && item.shenwan > 0 ? item.shenwan : null;
+      return { status: 'ok', count: sic + (shenwan ?? 0), sic, shenwan, asOf };
+    }),
     readCount(deps.companies),
   ]);
   return { figure, coverage: { macroSeries, industries, companies } };
@@ -130,12 +140,17 @@ export const landingDeps: LandingDeps = {
     asOf: utcDate(new Date()),
   })),
   industries: cached(async () => {
-    const db = supabaseIndustryDb(getAnonSupabase());
-    const [sic, sw] = await Promise.all([
-      db.classificationTree('sic', SCHEME_VERSION.sic),
-      db.classificationTree('sw2021', SCHEME_VERSION.sw2021),
+    const anon = getAnonSupabase();
+    const [sic, shenwan] = await Promise.all([
+      supabaseIndustryDb(anon).classificationTree('sic', SCHEME_VERSION.sic).then(rows => rows.length),
+      // The vendor store may not permit anonymous reads. Never retry with a privileged client.
+      Promise.resolve().then(async () => {
+        const db = supabaseVendorIndustryDb(anon);
+        const levels = await Promise.all(([1, 2, 3] as const).map(level => cnListClassification(db, level)));
+        return levels.reduce((count, level) => count + (level?.universe.length ?? 0), 0) || null;
+      }).catch(() => null),
     ]);
-    return { count: sic.length + sw.length, asOf: utcDate(new Date()) };
+    return { sic, shenwan, asOf: utcDate(new Date()) };
   }),
   companies: cached(async () => {
     const { total } = await supabaseCompanyDb(getAnonSupabase()).listCoverage(

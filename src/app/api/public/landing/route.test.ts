@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import type { LandingPayload } from '@/lib/public-landing/read';
 import * as route from './route';
 
 const payload = {
   figure: { status: 'unavailable' },
   coverage: {
     macroSeries: { status: 'ok', count: 24, asOf: '2026-11-13' },
-    industries: { status: 'unavailable' },
+    industries: { status: 'ok', count: 123, sic: 123, shenwan: null, asOf: '2026-11-13' },
     companies: { status: 'ok', count: 144, asOf: '2026-11-13' },
   },
-};
+} satisfies LandingPayload;
 
 vi.mock('@/lib/public-landing/read', () => ({
   readLanding: async () => payload,

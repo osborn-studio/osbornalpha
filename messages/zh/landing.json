@@ -17,14 +17,14 @@
     "note": "不构成投资建议。右侧是一个真实数字和它的出处，不是示意。"
   },
   "figure": {
-    "caption": "真实数据 · 截至 {fetchedAt}",
+    "caption": "真实数据 · {period} 读数",
     "label": "美国 CPI 同比 · {period}",
     "hint": "点数字，打开它的出处",
     "rows": {
       "publisher": "发布机构",
       "series": "序列",
       "observation": "观测期",
-      "fetchedAt": "取数时间",
+      "archivedAt": "存档时间",
       "archive": "存档",
       "original": "原始链接"
     },
@@ -40,7 +40,8 @@
     "industries": {
       "title": "行业",
       "body": "按行业汇总的财务指标。覆盖不足的行业写\"覆盖不足\"，不显示汇总值。",
-      "coverage": "{n} 个行业 · 截至 {date}"
+      "coverage": "{sic} 个美国 SIC 行业 · {shenwan} 个中国申万行业 · 截至 {date}",
+      "sicOnly": "{sic} 个美国 SIC 行业 · 截至 {date}"
     },
     "companies": {
       "title": "公司",
@@ -116,7 +117,7 @@
     "sources": {
       "heading": "数据来源与覆盖",
       "macroSeries": "宏观 — FRED、BLS、国家统计局、中债、外汇局",
-      "companies": "公司 — SEC EDGAR、交易所披露",
+      "companies": "公司 — SEC EDGAR（美国公司）",
       "industries": "行业 — 由公司事实汇总；中国行业为持牌数据商数据"
     },
     "comparison": {
@@ -163,6 +164,7 @@
     "limits": {
       "heading": "每日次数",
       "copilot": "助理提问",
+      "perspectives": "宏观解读",
       "topic_summary": "专题摘要",
       "note": "数字直接取自配额表。已冻结功能的配额不列出。"
     },

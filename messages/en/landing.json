@@ -17,14 +17,14 @@
     "note": "Not investment advice. The number on the right is real, with its real source."
   },
   "figure": {
-    "caption": "Live data · as of {fetchedAt}",
+    "caption": "Live data · reading for {period}",
     "label": "US CPI, year over year · {period}",
     "hint": "Select the number to open its source",
     "rows": {
       "publisher": "Publisher",
       "series": "Series",
       "observation": "Observation",
-      "fetchedAt": "Fetched at",
+      "archivedAt": "Archived at",
       "archive": "Archive",
       "original": "Original"
     },
@@ -40,7 +40,8 @@
     "industries": {
       "title": "Industry",
       "body": "Financial metrics aggregated by industry. Thinly covered industries say so instead of showing a total.",
-      "coverage": "{n} industries · as of {date}"
+      "coverage": "{sic} US SIC industries · {shenwan} China Shenwan industries · as of {date}",
+      "sicOnly": "{sic} US SIC industries · as of {date}"
     },
     "companies": {
       "title": "Company",
@@ -116,7 +117,7 @@
     "sources": {
       "heading": "Sources and coverage",
       "macroSeries": "Macro — FRED, BLS, NBS, ChinaBond, SAFE",
-      "companies": "Company — SEC EDGAR, exchange disclosures",
+      "companies": "Company — SEC EDGAR (US companies)",
       "industries": "Industry — Aggregated from company facts; China industries from a licensed vendor"
     },
     "comparison": {
@@ -163,6 +164,7 @@
     "limits": {
       "heading": "Daily limits",
       "copilot": "Assistant requests",
+      "perspectives": "Macro explanations",
       "topic_summary": "Topic summaries",
       "note": "Figures come straight from the quota table. Limits for frozen features are not listed."
     },

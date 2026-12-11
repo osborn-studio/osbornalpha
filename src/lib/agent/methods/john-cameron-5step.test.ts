@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PERSONAS } from '@/lib/data/personas';
 import { TOOLS } from '../tools';
-import { AGENT_METHODS, METHODS, localizeMethod } from './registry';
+import { AGENT_METHODS, METHODS, localizeArtifact, localizeMethod } from './registry';
 
 // Prompts are written in Chinese and use bare lowercase identifiers for tools.
 // Ignore the known prose terms and output examples, not a fixed list of tools,
@@ -62,6 +64,26 @@ describe.each([...Object.values(AGENT_METHODS), ...METHODS])('$id method copy', 
   });
 });
 
+function personaValues(value: unknown, path: string): string[] {
+  if (typeof value === 'string') return /\b(?:John|Cameron|Hiphon)\b/i.test(value) ? [`${path}: ${value}`] : [];
+  if (!value || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, item]) => personaValues(item, `${path}.${key}`));
+}
+
+it('keeps persona names out of every Chinese and English message value', () => {
+  const hits = ['zh', 'en'].flatMap((locale) => {
+    const dir = join(process.cwd(), 'messages', locale);
+    return readdirSync(dir).filter((file) => file.endsWith('.json')).flatMap((file) =>
+      personaValues(JSON.parse(readFileSync(join(dir, file), 'utf8')), `${locale}/${file}`));
+  });
+  expect(hits).toEqual([]);
+});
+
+it('pins the five-step trade verdict format', () => {
+  expect(method.systemPrompt).toContain(`{"ticker":"","name":"","rating":"买入|增持|持有|减持|卖出","thesis":"markdown 理由",
+ "positionPct":0,"stop":"止损/风险","confidence":{"score":0,"n":0,"note":""},`);
+});
+
 describe('single-stock deep dive', () => {
   const id = 'hiphon-pm-deepdive';
   const method = AGENT_METHODS[id];
@@ -70,11 +92,27 @@ describe('single-stock deep dive', () => {
     expect(localizeMethod(method, locale).name).toBe(name);
   });
 
-  it('keeps the six sections and verdict format under the historical id', () => {
+  it('keeps six sections under the historical id and concludes by weighing evidence', () => {
     expect(method.id).toBe(id);
     expect(method.steps.map(({ id }) => id)).toEqual(['d1', 'd2', 'd3', 'd4', 'd5', 'd6']);
     expect(method.steps[5]).toMatchObject({ title: '§6 综合结论', titleEn: '§6 Conclusion' });
     expect(method.systemPrompt).toContain('§6 综合结论：');
-    expect(method.systemPrompt).toContain('{"ticker":"","name":"","rating":"buy|hold|sell","position_pct":0,"entry_low":0,"entry_high":0,"stop_loss":0,"confidence":0,"summary":"一句话核心结论"}');
+    expect(method.systemPrompt).toContain('最强的反方论据');
   });
+
+  it('does not request a trade verdict, position, or price levels', () => {
+    expect(method.systemPrompt).not.toMatch(/rating|position_pct|entry_low|entry_high|stop_loss|buy\|hold\|sell|最终判断|给出评级|建议仓位|入场区间|给出止损价/i);
+  });
+});
+
+it.each([
+  ['hiphon-pm-deepdive', 'zh', 'Hiphon PM 深度研究 · TEST', '个股深度研究 · TEST', '个股深度研究'],
+  ['john-cameron-5step', 'en', 'John Cameron 五步分析法 — TEST', 'Five-step decision framework — TEST', 'Five-step decision framework'],
+  ['john-cameron-5step', 'zh', 'Notes on John Cameron', 'Notes on John Cameron', '五步决策框架'],
+  ['john-cameron-5step', 'en', 'John Cameron · TEST', 'Five-step decision framework · TEST', 'Five-step decision framework'],
+  ['historical-other', 'en', 'Custom title', 'Custom title', null],
+] as const)('localizes only a legacy method prefix in %s (%s)', (skill_id, locale, title, displayTitle, methodName) => {
+  const artifact = { skill_id, title };
+  expect(localizeArtifact(artifact, locale)).toEqual({ title: displayTitle, methodName });
+  expect(artifact.title).toBe(title);
 });

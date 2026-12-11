@@ -1,5 +1,5 @@
 type QuotaRow = { used: number; limit: number };
-const QUOTA_LABELS = { copilot: 'featureCopilot', topic_summary: 'featureTopicSummary' } as const;
+const QUOTA_LABELS = { copilot: 'featureCopilot', perspectives: 'featureMacroExplanations', topic_summary: 'featureTopicSummary' } as const;
 type DisplayedQuota = keyof typeof QUOTA_LABELS;
 export type DailyQuotaUsage = Partial<Record<DisplayedQuota, QuotaRow>>;
 

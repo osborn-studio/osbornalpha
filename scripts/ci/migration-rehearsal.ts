@@ -1,10 +1,12 @@
 /** Fresh vs seeded pre-migration upgrade. Local synthetic data only. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { startLocalDatabase, stopLocalDatabase, ownedPool } from '../s4/local-db';
 import { migrationInventory, recoveredMigration } from './research-checks';
+
+const onboardingMigration = '20261220090000_profiles_onboarding.sql';
 
 async function main() {
   migrationInventory();
@@ -53,6 +55,14 @@ async function main() {
         has_function_privilege('anon','public.update_watchlist_item_decision(uuid,integer,jsonb)','EXECUTE') as anon_allowed,
         has_function_privilege('authenticated','public.update_watchlist_item_decision(uuid,integer,jsonb)','EXECUTE') as owner_allowed`)).rows[0];
       if (!acl.default_update_allowed || acl.update_allowed || acl.claim_allowed || acl.anon_allowed || !acl.owner_allowed) throw new Error('Recovered migration ACL regression');
+
+      const existingProfile = (await db.query("select onboarding_dismissed_at::text as dismissed_at from public.profiles where id='00000000-0000-4000-8000-000000000001'")).rows[0];
+      if (!existingProfile?.dismissed_at) throw new Error('Onboarding migration did not backfill an existing profile');
+      await db.query("insert into auth.users(id,email) values('00000000-0000-4000-8000-000000000006','onboarding@example.test')");
+      const readNewProfile = async () => (await db.query("select onboarding_dismissed_at from public.profiles where id='00000000-0000-4000-8000-000000000006'")).rows[0];
+      if ((await readNewProfile())?.onboarding_dismissed_at !== null) throw new Error('New profile must start with onboarding undismissed');
+      await db.query(readFileSync(join('supabase/migrations', onboardingMigration), 'utf8'));
+      if ((await readNewProfile())?.onboarding_dismissed_at !== null) throw new Error('Onboarding migration replay dismissed a new profile');
     } finally { await db.end(); }
     // Exercise cleanup when a cluster has already stopped, without touching any external cluster.
     execFileSync(join(states[0].bin, 'pg_ctl'), ['-D', join(states[0].directory, 'data'), '-m', 'immediate', '-w', 'stop'], { stdio: 'pipe', timeout: 30_000 });
