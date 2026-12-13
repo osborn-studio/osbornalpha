@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Hiphon PM channel frozen. Do not install or extend. See hermes/FROZEN.md.
 # upgrade-hermes.sh — auto-upgrade the Hermes Agent core with smoke test + rollback.
 #
 # Strategy: wrap the OFFICIAL `hermes update` (upstream's own pull+reinstall path)

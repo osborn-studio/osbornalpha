@@ -2,6 +2,7 @@
 name: hiphon-pm-track
 description: John Cameron 战绩记录与自我打分（Hermes 入口）。"战绩/命中率/复盘/记一笔/scorecard" → append-only journal + 确定性脚本对前复权K线打分（命中率/收益/按信号·证据·链角色校准）。
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../../FROZEN.md)
 
 # Hiphon PM Track（Hermes 薄壳）
 

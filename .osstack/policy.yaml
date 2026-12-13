@@ -11,8 +11,8 @@ allowed_auto_changes:
   - lint
 
 # This repo has a production Supabase Postgres (RLS) with git-tracked migrations
-# under supabase/migrations and Vercel auto-deploy from main, so database_migrations,
-# production_deploy, and production_config all require human approval.
+# under supabase/migrations and manual Vercel CLI deployments from a clean checkout
+# of main, so database_migrations, production_deploy, and production_config all require human approval.
 requires_approval:
   - product_scope
   - source
