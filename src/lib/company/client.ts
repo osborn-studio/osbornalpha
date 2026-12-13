@@ -7,14 +7,13 @@ import type {Market,Cell,OverviewUnavailableReasons,DerivedCell,WithheldCell,Wit
 import type {LineageRev,LineageConflict} from '@/lib/facts/types';
 import type {PublicEvent} from './event-dto';
 
-export const VIEW_IDS=['overview','statements','metrics','filings','tracking','judgments','ai','signals','holdings'] as const;
+export const VIEW_IDS=['overview','statements','metrics','filings','tracking','judgments'] as const;
 export type ViewId=typeof VIEW_IDS[number];
-export const REPLAY_UNSUPPORTED:ReadonlySet<ViewId>=new Set<ViewId>(['ai','signals','holdings']);
 /** Views whose content comes from the facts store (need a published stream). */
 export const FACT_VIEWS:ReadonlySet<ViewId>=new Set<ViewId>(['overview','statements','metrics','filings']);
 const VIEW_SET=new Set<string>(VIEW_IDS);
 const first=(v:string|string[]|undefined)=>Array.isArray(v)?v[0]:v;
-/** `news` is retired (decision D) and lands on overview, like any unknown value. */
+/** Retired views and unknown values land on overview. */
 export function parseView(raw:string|string[]|undefined):ViewId{const v=first(raw);return v!==undefined&&VIEW_SET.has(v)?v as ViewId:'overview';}
 /** A real calendar date YYYY-MM-DD not after `today` (UTC); anything else is ignored (no replay). */
 export function parseAsOf(raw:string|string[]|undefined,today:string):string|null{

@@ -20,11 +20,14 @@ test('login flow reaches /macro, then key authed pages render', async ({ page })
   await expect(page.getByText('🧭 发现')).toBeVisible();
 
   await page.goto('/portfolio');
-  await expect(page.locator('.grid.grid-cols-1.gap-4.lg\\:grid-cols-\\[280px_1fr_320px\\]')).toBeVisible();
+  await expect(page.getByRole('link', { name: '分析师', exact: true })).toHaveAttribute('href', '/analyst');
 
   await page.goto('/analyst');
   await expect(page.getByText(/不构成投资建议/)).toBeVisible();
 
-  await page.goto('/tools');
-  await expect(page.locator('.grid.gap-3.sm\\:grid-cols-2')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: '主导航' });
+  await expect(nav.getByRole('link')).toHaveText(['研究', '助理', '自选', '我的投资', '设置']);
+  await expect(nav.getByRole('link', { name: '我的投资' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: '助理' }).click();
+  await expect(page).toHaveURL(/\/copilot$/);
 });

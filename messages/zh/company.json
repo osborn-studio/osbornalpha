@@ -6,11 +6,7 @@
     "filings": "文件",
     "tracking": "跟踪",
     "judgments": "判断",
-    "ai": "模型观点（未校准）",
-    "signals": "信号",
-    "holdings": "持仓",
-    "ariaLabel": "公司页视图",
-    "more": "更多"
+    "ariaLabel": "公司页视图"
   },
   "header": {
     "marketCN": "A 股",
@@ -42,6 +38,7 @@
     "streamHint": "两路不合并；切换即跳到该市场主证券",
     "quoteRemoved": "财务披露与来源证据",
     "analyze": "分析 ▸",
+    "dcf": "DCF 估值",
     "addWatchlist": "加入自选",
     "inWatchlist": "已在自选",
     "replayError": "回放日最近文件读取失败（{code}）",
@@ -58,8 +55,6 @@
     "ownershipNote": "页头的发行人、证券与标识符仍是今天的归属",
     "dateLabel": "回放日期",
     "back": "回到最新",
-    "unsupportedTitle": "不支持回放",
-    "unsupportedBody": "显示的是今天的内容",
     "dcfHidden": "回放模式下不运行估值模型",
     "readsDisabled": "回放模式不记录已读",
     "apply": "应用",
@@ -287,8 +282,6 @@
     "toFilings": "文件 →",
     "toStatements": "报表 →",
     "updated": "已更新",
-    "signalsTitle": "信号",
-    "signalsNone": "今日无触发",
     "labels": {
       "revenue": "营业总收入",
       "revenue_operating": "营业收入",

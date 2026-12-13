@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { MarketLabel } from '@/components/MarketLabel';
 import { useTranslations } from 'next-intl';
 import { DcfStudio } from '@/components/DcfStudio';
@@ -10,11 +11,20 @@ import { Disclaimer } from '@/components/Disclaimer';
 interface SearchResult { t: string; n: string; py: string; m: Market }
 
 export default function DcfWorkbenchPage() {
+  return <Suspense><DcfWorkbench /></Suspense>;
+}
+
+function DcfWorkbench() {
+  const tickerParam = useSearchParams().get('ticker')?.trim() || null;
+  return <DcfWorkbenchForm key={tickerParam} initialTicker={tickerParam} />;
+}
+
+function DcfWorkbenchForm({ initialTicker }: { initialTicker: string | null }) {
   const t = useTranslations('tools.dcf');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialTicker ?? '');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
-  const [ticker, setTicker] = useState<string | null>(null);
+  const [ticker, setTicker] = useState<string | null>(initialTicker);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -83,7 +93,7 @@ export default function DcfWorkbenchPage() {
             ))}
           </div>
         )}
-        {query.trim() && !loading && results.length === 0 && (
+        {query.trim() && query.trim() !== ticker && !loading && results.length === 0 && (
           <div className="mt-1.5 text-xs text-text-muted">{t('noMatch')}</div>
         )}
       </div>

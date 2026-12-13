@@ -6,7 +6,7 @@ describe('tool registry', () => {
     const names = TOOLS.map((t) => t.name).sort();
     expect(names).toEqual(
       [
-        'calendar', 'dcf', 'financials', 'flows', 'holders', 'kline', 'perspectives', 'quote', 'radar', 'search', 'signals',
+        'calendar', 'dcf', 'financials', 'flows', 'holders', 'kline', 'quote', 'search',
         'record_decision', 'get_portfolio', 'save_artifact', 'review_earnings_quality',
       ].sort(),
     );

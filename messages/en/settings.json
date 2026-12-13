@@ -43,10 +43,5 @@
     "emailBriefButton": "🚀 Generate brief & email now",
     "sendFailed": "Send failed",
     "failed": "Failed"
-  },
-  "brief": {
-    "heading": "⏰ Brief Delivery",
-    "schedule": "Delivered daily at 08:30 Beijing time (UTC+8)",
-    "localEquiv": "≈ {time} in your local time"
   }
 }

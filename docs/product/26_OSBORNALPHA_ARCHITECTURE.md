@@ -36,10 +36,7 @@
 
 - **生产域**：`osbornalpha.com`（apex）+ `www.osbornalpha.com`；部署后 alias 到 `osbornalpha.com`。
 - **构建**：`next build`（脚本 `dev/build/start/lint/typecheck`）。Route Handlers 为 Node serverless function；重路由设 `maxDuration` 30/60s。
-- **Cron**（`vercel.json`）：
-  - `/api/cron/daily-radar` — `0 0 * * *`（UTC 00:00 = 北京 08:00）。
-  - `/api/cron/daily-brief` — `30 0 * * *`（UTC 00:30 = 北京 08:30）。
-  - 两者以 `Authorization: Bearer ${CRON_SECRET}` 鉴权。
+- **Cron**：现行调度见 `vercel.json`。`daily-radar`、`daily-brief`、`research-daily` 已停用调度，路由由中间件返回 404。
 - **CDN/图片**：Vercel Edge CDN 分发静态产物；`next.config.mjs` 设 `images.unoptimized=true`。
 
 ---

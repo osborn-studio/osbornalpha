@@ -15,7 +15,7 @@ import { readForeignPublicEnabled } from '@/lib/broker-research/public-flag';
 import { companyFixtureMode, fixtureCompanyPageData } from '@/lib/company/e2e-fixture';
 import { CompanyPage } from './CompanyPage';
 
-// Auth-gated server component — must render dynamically per request (see briefs/page.tsx).
+// Auth-gated server component — must render dynamically per request.
 export const dynamic = 'force-dynamic';
 
 type Search = Record<string, string | string[] | undefined>;

@@ -56,15 +56,3 @@ export function ReplayOpener({ ticker, view }: { ticker: string; view: ViewId })
     ? <DateInput value="" onPick={(d) => router.push(companyHref(ticker, { view, asOf: d }) as never)} onCancel={() => setOpen(false)} />
     : <Button variant="secondary" size="sm" className="min-h-11 sm:min-h-0" onClick={() => setOpen(true)}>{t('button')}</Button>;
 }
-
-export function ReplayUnsupportedBanner({ ticker, view }: { ticker: string; view: ViewId }) {
-  const t = useTranslations('company.replay');
-  const router = useRouter();
-  return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-dashed border-[var(--text-muted)] px-3 py-2.5">
-      <span className="text-sm font-semibold">{t('unsupportedTitle')}</span>
-      <span className="text-xs text-[var(--text-dim)]">{t('unsupportedBody')}</span>
-      <Button variant="secondary" size="sm" className="ml-auto min-h-11 sm:min-h-0" onClick={() => router.push(companyHref(ticker, { view, asOf: null }) as never)}>{t('back')}</Button>
-    </div>
-  );
-}

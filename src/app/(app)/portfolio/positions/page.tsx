@@ -10,14 +10,15 @@ import type { Trade } from '@/lib/supabase/database.types';
 
 function SubNav({ current }: { current: 'cockpit' | 'decisions' | 'positions' | 'review' }) {
   const t = useTranslations('portfolio');
-  const items: Array<{ key: typeof current; href: string; label: string }> = [
+  const items: Array<{ key: typeof current | 'analyst'; href: string; label: string }> = [
     { key: 'cockpit', href: '/portfolio', label: t('nav.cockpit') },
     { key: 'decisions', href: '/portfolio/decisions', label: t('nav.decisions') },
     { key: 'positions', href: '/portfolio/positions', label: t('nav.positions') },
     { key: 'review', href: '/portfolio/review', label: t('nav.review') },
+    { key: 'analyst', href: '/analyst', label: t('nav.analyst') },
   ];
   return (
-    <nav className="flex items-center gap-3 text-sm">
+    <nav className="flex flex-wrap items-center gap-3 text-sm">
       {items.map((item, i) => (
         <span key={item.key} className="flex items-center gap-3">
           {i > 0 && <span className="text-[var(--text-dim)]">·</span>}

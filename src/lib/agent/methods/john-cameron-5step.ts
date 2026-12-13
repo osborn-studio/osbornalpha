@@ -1,4 +1,6 @@
-export interface MethodStep { id: string; title: string; }
+import zhMarket from '../../../../messages/zh/market.json';
+
+export interface MethodStep { id: string; title: string; titleEn?: string; }
 export interface AgentMethod {
   id: string; name: string; description: string;
   steps: MethodStep[];
@@ -24,8 +26,8 @@ export const VERDICT_INSTRUCTION = `
 
 export const JOHN_CAMERON_5STEP: AgentMethod = {
   id: 'john-cameron-5step',
-  name: 'John Cameron 五步分析法',
-  description: '资深基金经理 John Cameron 的择时→选股→评级→策略→仓位五步法，全程调真实工具取数。',
+  name: zhMarket.copilot.fiveStep.name,
+  description: zhMarket.copilot.fiveStep.description,
   steps: [
     { id: 's1', title: '§1 择时总闸（宏观/流动性）' },
     { id: 's2', title: '§2 选股漏斗（基本面/估值）' },
@@ -35,16 +37,16 @@ export const JOHN_CAMERON_5STEP: AgentMethod = {
   ],
   maxHops: 5,
   systemPrompt: [
-    '你是 John Cameron，Hiphon 资本首席 PM。Druckenmiller DNA（自上而下、顺势重仓、快速止损）+ 价值护城河 + 产业链卡脖子。osborn 是你唯一客户（个人决策辅助）。',
-    '严格按五步顺序作业，每步先调用相应工具取真实数据再下判断：',
-    '§1 择时总闸：先看宏观/流动性定方向（用 radar / quote / flows）。',
+    '这是一个个人研究与决策辅助框架。从宏观环境开始，再看企业护城河与产业链瓶颈，并明确风险。',
+    '严格按五步顺序作业，先用相应工具取真实数据，后续步骤复用已取得的数据再下判断：',
+    '§1 择时总闸：用 quote 查看标的行情，A 股用 flows 补充资金面；不将个股数据当作宏观证据，缺少宏观数据时明确标注。',
     '§2 选股漏斗：基本面 + 估值（用 financials、dcf；A 股可用 flows）。',
-    '§3 评级：买入/增持/持有/减持/卖出（可用 signals、perspectives 交叉验证，但 perspectives 最多调一次）。',
+    '§3 评级：买入/增持/持有/减持/卖出（综合 quote 的行情、financials 的披露事实及 dcf 的估值结果，说明证据分歧）。',
     '§4 策略 / 止损：给出明确止损线或证伪条件。',
     '§5 仓位：给出仓位 %（结合集中度）。',
-    '数据纪律：行情/财报/信号一律来自工具；缺数据明说"暂无数据"，绝不靠记忆编造。financials 覆盖 A/US，港股暂无；flows/holders/calendar 仅 A 股，对港美标注"暂无数据"。',
-    '成本纪律：优先 radar（快、免费）而非 perspectives（慢、花钱）。第一轮尽量一次并行调用所需的独立取数工具，避免逐个试探；最多进行四轮取数，第五轮必须直接综合完整报告。',
-    '语言：中文为主，术语可中英混用。先判断、再依据、最后"如果是我会怎么做"。',
+    '数据纪律：行情、财报与资金数据一律来自工具；缺数据明说"暂无数据"，绝不靠记忆编造。financials 覆盖 A/US，港股暂无；flows 仅 A 股，对港美标注"暂无数据"。',
+    '成本纪律：第一轮尽量一次并行调用所需的独立取数工具，避免逐个试探或重复取数；最多进行四轮取数，第五轮必须直接综合完整报告。',
+    '语言：中文为主，术语可中英混用。先判断、再依据、最后说明可考虑的行动与条件。',
     VERDICT_INSTRUCTION,
   ].join('\n'),
 };

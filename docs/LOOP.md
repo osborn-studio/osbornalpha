@@ -5,14 +5,14 @@
 ## Product/Repo Purpose
 OsbornAlpha — a personal AI-assisted stock-monitoring product (A-shares / HK /
 US). Next.js 15 app on Vercel with a multi-tenant Supabase Postgres backend
-(RLS), a daily-brief / radar pipeline (Vercel cron), and the Hiphon PM
+(RLS), a frozen daily-brief / radar pipeline, and the Hiphon PM
 ("John Cameron") advisory skill layer.
 
 ## Inputs
 _What the loop consumes._
 - Owner-authored goals and Execution Contracts (`osstack start`).
-- Market/news data pulled by existing API routes and cron jobs
-  (`/api/cron/daily-radar`, `/api/cron/daily-brief`, `/api/cron/research-daily`).
+- Market/news data pulled by existing API routes and active cron jobs in
+  `vercel.json`. The `daily-radar`, `daily-brief`, and `research-daily` jobs are frozen.
 - Supabase schema + migrations under `supabase/migrations/`.
 
 ## Judgments

@@ -13,7 +13,7 @@ permissions:
 jobs:
   source-fixtures:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       OSSTACK_SCRATCH_ROOT: /tmp/osstack
     steps:
@@ -23,8 +23,39 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install headless Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --kill-after=5s 75s npx playwright install chromium; then
+              exit 0
+            else
+              echo "Chromium browser install attempt ${attempt}/3 failed (exit $?)."
+            fi
+          done
+          echo "::error::Playwright Chromium browser installation failed after 3 attempts."
+          exit 1
+      - name: Install Chromium OS dependencies
+        run: |
+          for attempt in 1 2; do
+            # Run timeout as root so it can also stop apt and its subprocesses.
+            if sudo -n env "PATH=$PATH" timeout --kill-after=5s 150s npx playwright install-deps chromium; then
+              exit 0
+            else
+              echo "Chromium OS dependency attempt ${attempt}/2 failed (exit $?)."
+            fi
+          done
+          echo "::warning::Playwright could not install Chromium OS dependencies after 2 attempts. The apt mirror may be unreachable. Continuing with runner-provided libraries and checking Chromium startup next."
+      - name: Smoke test headless Chromium
+        run: |
+          if ! timeout --kill-after=5s 20s node -e 'require("playwright").chromium.launch({headless: true, timeout: 15000}).then(browser => browser.close()).catch(error => { console.error(error); process.exit(1); })'; then
+            echo "::error::Playwright could not launch and close headless Chromium. Check the output above for missing OS libraries or browser files."
+            exit 1
+          fi
       - name: Actual handler contracts
         run: node node_modules/vitest/vitest.mjs run --config tests/macro-source-integration/audit.vitest.config.ts --maxWorkers=1
       - name: Registered transport contracts

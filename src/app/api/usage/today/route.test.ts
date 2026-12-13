@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getServerSupabase: vi.fn(),
   getAdminSupabase: vi.fn(),
+  topicsPublic: vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -12,6 +13,8 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminSupabase: mocks.getAdminSupabase,
 }));
+
+vi.mock('@/lib/topics/public-flag', () => ({ readTopicsPublicEnabled: mocks.topicsPublic }));
 
 import { GET } from './route';
 
@@ -27,7 +30,8 @@ function countBuilder(count: number) {
 }
 
 describe('GET /api/usage/today status semantics', () => {
-  it('counts only completed platform events while keeping completed and failed BYO rows informational', async () => {
+  it.each([false, true])('preserves existing quota consumers, adds topic quota when open (%s), and keeps BYO separate', async (topicsPublic) => {
+    mocks.topicsPublic.mockResolvedValueOnce(topicsPublic);
     const profile = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -36,7 +40,7 @@ describe('GET /api/usage/today status semantics', () => {
         error: null,
       }),
     };
-    const featureQueries = [countBuilder(1), countBuilder(2), countBuilder(3)];
+    const featureQueries = [countBuilder(1), countBuilder(2), countBuilder(3), ...(topicsPublic ? [countBuilder(5)] : [])];
     const byoQuery = countBuilder(4);
     const costQuery = {
       select: vi.fn(), eq: vi.fn(), gte: vi.fn(), lt: vi.fn(),
@@ -58,12 +62,19 @@ describe('GET /api/usage/today status semantics', () => {
     const response = await GET();
 
     expect(response.status).toBe(200);
-    expect((await response.clone().json()).isAdmin).toBe(false);
+    const body = await response.json();
+    expect(body.isAdmin).toBe(false);
+    expect(body.usage).toEqual({
+      copilot: { used: 1, limit: 20 },
+      perspectives: { used: 2, limit: 5 },
+      brief_preview: { used: 3, limit: 2 },
+      ...(topicsPublic ? { topic_summary: { used: 5, limit: 0 } } : {}),
+    });
     for (const query of featureQueries) {
       expect(query.eq).toHaveBeenCalledWith('status', 'completed');
     }
     expect(byoQuery.in).toHaveBeenCalledWith('status', ['completed', 'failed']);
-    expect((await response.json()).byoCalls).toBe(4);
+    expect(body.byoCalls).toBe(4);
   });
 
   it('counts one completed mixed-provider row as platform usage and not as a BYO call', async () => {
@@ -291,11 +302,9 @@ describe('GET /api/usage/today status semantics', () => {
       perspectives: { used: 6, limit: -1 },
       brief_preview: { used: 5, limit: -1 },
     });
-    // TOPICS ↓
     for (const query of queries) {
       expect(query.eq).not.toHaveBeenCalledWith('feature', 'topic_summary');
     }
-    // TOPICS ↑
     expect(body.byoCalls).toBe(4);
     expect(body.isAdmin).toBe(true);
     for (const query of queries.slice(0, 3)) {

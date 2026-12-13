@@ -1,10 +1,11 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { displayMethodReport, localizeArtifact } from '@/lib/agent/methods/registry';
 import { MarketLabel } from '@/components/MarketLabel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { WizardCard } from '@/components/intel/WizardCard';
 import { WatchlistScreener } from '@/components/intel/WatchlistScreener';
 import type { Market } from '@/lib/supabase/database.types';
@@ -33,6 +34,7 @@ type Tab = 'discover' | 'research';
 
 export default function IntelPage() {
   const hub = useTranslations('intel.hub');
+  const assistant = useTranslations('market.copilot');
   const company = useTranslations('company.directory.entry');
   const [tab, setTab] = useState<Tab>('discover');
   const cards = {
@@ -69,7 +71,10 @@ export default function IntelPage() {
         {HUB_ORDER.map(id => <Fragment key={id}>{cards[id]}</Fragment>)}
       </div>
       <section>
-        <h2 className="mb-2 text-base font-semibold">{hub('section')}</h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{hub('section')}</h2>
+          <Link href="/copilot#methods" className="text-sm hover:underline">{assistant('methodsHeading')}</Link>
+        </div>
         <div className="mb-4 flex gap-1 rounded-md border border-border p-1 text-sm">
           <button
             type="button"
@@ -131,6 +136,8 @@ function ResearchTab() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const locale = useLocale();
+  const tOutputs = useTranslations('market.copilot.recentOutputs');
   const [artifacts, setArtifacts] = useState<Artifact[] | null>(null);
   const [artErr, setArtErr] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -213,6 +220,7 @@ function ResearchTab() {
           <div className="space-y-1">
             {artifacts.map((a) => {
               const open = openId === a.id;
+              const { title, methodName } = localizeArtifact(a, locale);
               return (
                 <div key={a.id} className="rounded-md bg-bg-card">
                   <button
@@ -222,13 +230,13 @@ function ResearchTab() {
                   >
                     <span className="font-mono text-[11px] text-text-dim">{a.created_at.slice(0, 10)}</span>
                     <span className="rounded bg-bg-elevated px-1.5 py-0.5 text-[10px] text-text-dim">
-                      {a.skill_id}{a.ticker ? ` · ${a.ticker}` : ''}
+                      {methodName ?? tOutputs('unknownMethod')}{a.ticker ? ` · ${a.ticker}` : ''}
                     </span>
-                    <span className="truncate text-sm">{a.title}</span>
+                    <span className="truncate text-sm">{title}</span>
                   </button>
                   {open && (
                     <pre className="whitespace-pre-wrap border-t border-border px-3 py-2 text-[11px] leading-relaxed text-text-muted">
-                      {a.content_md}
+                      {displayMethodReport(a.skill_id, a.content_md)}
                     </pre>
                   )}
                 </div>
@@ -236,11 +244,6 @@ function ResearchTab() {
             })}
           </div>
         )}
-        <div className="mt-2 text-right">
-          <Link href="/skills" className="text-xs text-accent">
-            {t('research.artifacts.viewAll')}
-          </Link>
-        </div>
       </div>
     </div>
   );

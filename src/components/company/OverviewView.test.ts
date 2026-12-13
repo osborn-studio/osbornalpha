@@ -42,3 +42,9 @@ for(const locale of ['en','zh'] as const){
   });
  });
 }
+
+it.each(['en','zh'] as const)('does not render a signal card (%s)',locale=>{
+ const html=render(locale);
+ expect(html).not.toContain('signals-card');
+ expect(html).not.toMatch(/No triggers today|今日无触发|signalsTitle|signalsNone/);
+});

@@ -23,7 +23,7 @@ const stroke = {
 
 const TABS: TabDef[] = [
   {
-    id: 'macro',
+    id: 'research',
     // Globe glyph
     Icon: ({ className }) => (
       <svg viewBox="0 0 24 24" className={className} width="22" height="22" aria-hidden="true" {...stroke}>
@@ -45,14 +45,12 @@ const TABS: TabDef[] = [
     ),
   },
   {
-    id: 'intel',
-    // Radar sweep glyph — concentric arcs + scan dot
+    id: 'assistant',
+    // Conversation glyph
     Icon: ({ className }) => (
       <svg viewBox="0 0 24 24" className={className} width="22" height="22" aria-hidden="true" {...stroke}>
-        <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-        <path d="M12 4a8 8 0 0 1 8 8" />
-        <path d="M12 7.5a4.5 4.5 0 0 1 4.5 4.5" />
-        <path d="M12 12l6-3.5" />
+        <path d="M5 5h14v11h-7l-5 4v-4H5z" />
+        <path d="M8 9h8M8 12h5" />
       </svg>
     ),
   },

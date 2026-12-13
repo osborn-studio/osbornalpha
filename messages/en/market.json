@@ -69,7 +69,7 @@
       "flat": "Price movement is limited; wait for a new price or event signal.",
       "unavailable": "Added to your watchlist; quote data is temporarily unavailable.",
       "stale": "Using delayed quote data",
-      "analyze": "Run a John analysis",
+      "analyze": "Run a deep dive",
       "dismiss": "Dismiss monitoring insight"
     },
     "kanban": {
@@ -163,10 +163,63 @@
     }
   },
   "copilot": {
-    "pageTitle": "🎩 John Cameron · Research Copilot",
+    "pageTitle": "Research Assistant",
+    "sourceNotice": "Numbers in answers do not carry sources yet. The assistant currently reads live, unarchived data. Please rely on figures on the research pages.",
+    "usageHeading": "Today’s usage",
+    "askHeading": "Ask a question",
+    "tickerLabel": "Ticker (optional)",
+    "questionLabel": "Question",
+    "questionPlaceholder": "Enter a research question",
+    "sendQuestion": "Send",
+    "methodsHeading": "Methods",
+    "unarchived": "Unarchived data",
+    "filingFacts": "Filing facts, sources open",
+    "recentOutputs": {
+      "heading": "Recent outputs",
+      "empty": "No outputs yet. Results from report-type methods are saved here.",
+      "loadFailed": "Could not load recent outputs.",
+      "loading": "Loading recent outputs…",
+      "unknownMethod": "Other method"
+    },
+    "generalQa": {
+      "name": "General Q&A",
+      "description": "Ask about markets, industries, or companies without selecting a ticker first."
+    },
+    "companyDiligence": {
+      "name": "Company due diligence",
+      "description": "Verify the company’s identity, operations, financials, governance, risks, and outlook. Separate facts from assumptions and inferences without issuing a rating."
+    },
+    "deepDive": {
+      "name": "Single-stock deep dive",
+      "description": "Build a research report covering the business model, moat, financial quality, valuation, supply-chain position, catalysts, and risks."
+    },
+    "deepDiveSections": [
+      "Security and data",
+      "Business model and moat",
+      "Financial quality",
+      "Valuation and supply-chain position",
+      "Catalysts and risks",
+      "Conclusion"
+    ],
+    "bottleneckPicker": {
+      "name": "Supply-chain bottleneck screener",
+      "description": "Start from a sector or end market, identify the tightest constraint, and shortlist companies by role and strength of evidence."
+    },
+    "industryChain": {
+      "name": "Supply-chain due diligence",
+      "description": "Map upstream, midstream, and downstream segments across regions using a 15-dimension framework spanning supply, demand, competition, and risk."
+    },
+    "dcf": {
+      "name": "DCF valuation",
+      "description": "Use filed financial data to explore a discounted cash flow valuation range per share and test its sensitivity."
+    },
+    "fiveStep": {
+      "name": "Five-step decision framework",
+      "description": "Review market timing, stock selection, rating, strategy, and position sizing in five steps using available data."
+    },
     "recentRuns": "🕘 Recent Analyses",
     "tickerPlaceholder": "Enter a ticker, e.g. 00700.HK / 600519.SH / NVDA",
-    "runCta": "Ask John",
+    "runCta": "Run analysis",
     "running": "Analyzing…",
     "noResponseStream": "No response stream",
     "requestFailed": "AI request failed. Please try again.",
@@ -183,27 +236,20 @@
     "adopt": "✅ Adopt → Record Decision",
     "adopting": "Recording…",
     "adopted": "Recorded ✓",
-    "methodLabel": "Method",
-    "saveToBrain": "📥 Save to Research Brain",
-    "savingBrain": "Saving…",
-    "savedToBrain": "✓ Saved · v{version}",
-    "needAdmin": "Admin only"
+    "methodLabel": "Method"
   },
   "fab": {
     "openAria": "Open Copilot",
     "closeAria": "Close Copilot",
-    "title": "🎩 Copilot",
+    "title": "Research Assistant",
     "expand": "Expand"
   },
   "stock": {
     "loadingQuote": "Loading the live quote for {ticker}…",
     "tabs": {
       "overview": "Overview",
-      "ai": "AI Perspectives",
       "fundamentals": "Fundamentals",
-      "news": "News / Reports",
-      "signals": "Sentinel Signals",
-      "holdings": "Holdings"
+      "news": "News / Reports"
     },
     "notFound": {
       "title": "Instrument {ticker} not found",
@@ -220,7 +266,6 @@
     "addedToast": "✓ Added to \"{group}\"",
     "inWatchlist": "⭐ Added",
     "addToWatchlist": "+ Add to Watchlist",
-    "analyzeWithJohn": "🎩 Analyze with John",
     "deepDive": "🔬 Deep Dive",
     "quoteLoading": "Loading live quote",
     "quoteUnavailable": "Live quote unavailable",
@@ -370,18 +415,6 @@
       "targetLabel": "Target {target}",
       "newsHeading": "📰 News ({count})",
       "noNews": "No recent news"
-    },
-    "signals": {
-      "heading": "🎯 Sentinel Signal History",
-      "pending": "90-day signal lookback for this instrument is pending (v1.0).",
-      "pendingDetail": "Shows: signal trigger date + same-day brief excerpt + N-day forward price performance + hit-rate stats"
-    },
-    "holdings": {
-      "headingSuffix": " (US stocks only)",
-      "heading": "🏛 13F Holdings Changes{suffix}",
-      "usBody": "13F holdings changes for tracked hedge funds (Berkshire / Bridgewater / Burry, etc.) are pending integration.",
-      "nonUsBody": "This instrument is not a US stock — no 13F data.",
-      "dataSource": "Source: EDGAR 13F-HR · Quarterly"
     },
     "sourcePending": "Data source not connected",
     "companyDiligence": "🏢 Company Diligence"

@@ -7,13 +7,13 @@ import {useTranslations} from 'next-intl';
 import {SearchInput} from './SearchInput';
 import {ThemeToggle} from './ThemeToggle';
 import {LanguageSwitch} from './nav/LanguageSwitch';
-import {NAV_ITEMS, activeNavId} from './nav/nav-items';
+import {NAV_ITEMS} from './nav/nav-items';
+import {isTabActive} from './tab-active';
 
 export function TopBar() {
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const pathname = usePathname();
-  const active = activeNavId(pathname);
   const t = useTranslations('common.nav');
   useEffect(() => {
     const element = header.current;
@@ -28,8 +28,11 @@ export function TopBar() {
     <div className="flex min-h-[48px] flex-wrap items-center gap-x-2 px-4 lg:flex-nowrap">
       <Link href="/macro" className="shrink-0 text-lg font-bold text-text">osborn<span className="text-accent">alpha</span></Link>
       <nav aria-label={t('label')} className="hidden lg:flex shrink-0">
-        {NAV_ITEMS.map(item => <Link key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}
-          className={`inline-flex items-center h-12 px-2.5 text-[13px] border-b-2 ${active === item.id ? 'text-text font-semibold border-accent' : 'text-text-dim border-transparent'}`}>{t(item.navKey)}</Link>)}
+        {NAV_ITEMS.map(item => {
+          const active = isTabActive(pathname, item.href);
+          return <Link key={item.id} href={item.href} aria-current={active ? 'page' : undefined}
+            className={`inline-flex items-center h-12 px-2.5 text-[13px] border-b-2 ${active ? 'text-text font-semibold border-accent' : 'text-text-dim border-transparent'}`}>{t(item.navKey)}</Link>;
+        })}
       </nav>
       <div className="flex-1" />
       <button type="button" aria-label={t('search')} aria-expanded={open} onClick={() => setOpen(value => !value)}

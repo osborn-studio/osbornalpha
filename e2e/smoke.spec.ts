@@ -2,16 +2,18 @@ import { test, expect } from '@playwright/test';
 
 // Unauthenticated smoke suite. Always runs — no credentials required.
 
-test('/ returns 200 and contains osbornalpha', async ({ page }) => {
+test('/ returns 200 and shows the pricing and about links', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByText('osbornalpha').first()).toBeVisible();
+  await expect(page.locator('header a[href="/pricing"]')).toBeVisible();
+  await expect(page.locator('header a[href$="/about"]')).toBeVisible();
 });
 
-test('/design returns 200 and contains V3 Design System', async ({ page }) => {
-  const response = await page.goto('/design');
-  expect(response?.status()).toBe(200);
-  await expect(page.getByText('V3 Design System').first()).toBeVisible();
+test('frozen and removed pages return 404', async ({ request }) => {
+  for (const path of ['/tools', '/design']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
 });
 
 test('/portfolio redirects to /login with next=/portfolio', async ({ page }) => {
@@ -78,7 +80,8 @@ test('/login shows email and password inputs', async ({ page }) => {
 test('/en serves the English landing page', async ({ page }) => {
   const response = await page.goto('/en');
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle(/AI Investment Cockpit/);
+  await expect(page).toHaveTitle('OsbornAlpha · An AI research assistant that shows its sources');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('An AI research assistant that shows its sources');
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
 });
 
@@ -89,7 +92,8 @@ test.describe('zh-locale browser', () => {
   test.use({ locale: 'zh-CN' });
   test('/ serves Chinese for zh browsers', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/AI 投资监控工作台/);
+    await expect(page).toHaveTitle('OsbornAlpha · 会给出处的 AI 研究助理');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('会给出处的 AI 研究助理');
     expect(await page.locator('html').getAttribute('lang')).toBe('zh-CN');
   });
 });

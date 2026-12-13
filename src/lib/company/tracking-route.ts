@@ -20,8 +20,8 @@ export const trackingError=(code:string,message:string,status:number)=>trackingJ
 export const unauthenticated=()=>trackingError('not_authenticated','sign in required',401);
 
 /** CSRF defence for POST/PATCH/DELETE; null = allowed. */
-export function mutationGuard(request:Request):NextResponse|null{
- if(!(request.headers.get('content-type')??'').toLowerCase().startsWith('application/json'))return trackingError('unsupported_media_type','Content-Type must be application/json',415);
+export function mutationGuard(request:Request,{requireJson=true}:{requireJson?:boolean}={}):NextResponse|null{
+ if(requireJson&&!(request.headers.get('content-type')??'').toLowerCase().startsWith('application/json'))return trackingError('unsupported_media_type','Content-Type must be application/json',415);
  const origin=request.headers.get('origin');
  if(origin!==null&&origin!==new URL(request.url).origin)return trackingError('forbidden_origin','cross-site request',403);
  return null;

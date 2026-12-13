@@ -1,11 +1,15 @@
 // src/lib/company/client.test.ts
 import {describe,it,expect,vi,afterEach} from 'vitest';
-import {VIEW_IDS,parseView,parseAsOf,companyHref,companyApi,fetchCompanyJson,isWithheld,flagOn,f3DrawerFlagOn,REPLAY_UNSUPPORTED,trackStateOf} from './client';
+import {VIEW_IDS,parseView,parseAsOf,companyHref,companyApi,fetchCompanyJson,isWithheld,flagOn,f3DrawerFlagOn,trackStateOf} from './client';
 
 describe('view and asOf parsing',()=>{
- it('has the nine views in tab order; news and unknown fall back to overview',()=>{
-  expect(VIEW_IDS).toEqual(['overview','statements','metrics','filings','tracking','judgments','ai','signals','holdings']);
-  expect(parseView('news')).toBe('overview');
+ it('has exactly the six live company views',()=>{
+  expect(VIEW_IDS).toEqual(['overview','statements','metrics','filings','tracking','judgments']);
+ });
+ it.each(['ai','signals','holdings','news','unknown'])('falls back to overview for %s',raw=>{
+  expect(parseView(raw)).toBe('overview');
+ });
+ it('parses live views and defaults missing values',()=>{
   expect(parseView(undefined)).toBe('overview');
   expect(parseView('fundamentals')).toBe('overview');
   expect(parseView('metrics')).toBe('metrics');
@@ -18,9 +22,6 @@ describe('view and asOf parsing',()=>{
   expect(parseAsOf('2024-02-30','2026-11-06')).toBeNull();
   expect(parseAsOf('20240630','2026-11-06')).toBeNull();
   expect(parseAsOf(undefined,'2026-11-06')).toBeNull();
- });
- it('replay is unsupported for ai, signals and holdings only',()=>{
-  expect([...REPLAY_UNSUPPORTED].sort()).toEqual(['ai','holdings','signals']);
  });
 });
 

@@ -12,7 +12,7 @@ const MESSAGE_DOMAINS = [
   // G1b domains (pre-registered for the parallel extraction fan-out):
   'portfolio', 'intel', 'tools', 'market', 'components',
   // G1d domains (pre-registered, same fan-out pattern):
-  'briefs', 'radar', 'watchlist',
+  'radar', 'watchlist',
   // Internal operations dashboard:
   'admin',
   // Analyst scoring layer (spec 2026-10-17):

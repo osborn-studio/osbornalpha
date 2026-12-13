@@ -1,5 +1,6 @@
 {
   "nav": {
+    "analyst": "Analyst",
     "cockpit": "Cockpit",
     "decisions": "Decision Log",
     "positions": "Positions",
@@ -191,18 +192,6 @@
       "d60": "60d",
       "hit": "Hit",
       "score": "Score"
-    },
-    "vsSignalTitle": "Decisions vs Signals",
-    "vsSignalEmpty": "No scorable decisions yet, cannot compare against signal hit rate",
-    "myOverallHitRate": "My Overall Hit Rate",
-    "signalAvgHitRate": "Signal Avg Hit Rate",
-    "copilotHitRate": "Copilot Decision Hit Rate{countSuffix}",
-    "vsSignalColumns": {
-      "ticker": "Ticker",
-      "scoredCount": "Scored Decisions",
-      "myHitRate": "My Hit Rate",
-      "signalHitRate5d": "Signal 5d Hit Rate",
-      "diff": "Diff"
     }
   }
 }

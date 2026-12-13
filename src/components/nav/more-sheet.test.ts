@@ -11,9 +11,9 @@ const render=(locale:'zh'|'en',open:boolean)=>renderToStaticMarkup(createElement
 it('renders nothing when closed',()=>expect(render('zh',false)).toBe(''));
 it.each(['zh','en'] as const)('renders ordered bilingual rows and switches in %s',locale=>{
  const html=render(locale,true);expect(html).toContain('role="dialog"');expect(html).toContain('aria-modal="true"');expect(html).toContain(`aria-label="${locale==='zh'?'更多':'More'}"`);expect(html).toContain(`aria-label="${locale==='zh'?'关闭':'Close'}"`);
- expect([...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1])).toEqual(['/analyst','/tools','/settings','/about']);
- const rows=[...html.matchAll(/data-more-row="([^"]+)"[^>]*>/g)];expect(rows.map(m=>m[1])).toEqual(['analyst','tools','settings','language','theme','about']);for(const row of rows)expect(row[0]).toContain('min-h-[48px]');
- const labels=locale==='zh'?['分析','工具','设置','语言','主题','关于']:['Analyst','Tools','Settings','Language','Theme','About'];let last=-1;for(const label of labels){const index=html.indexOf(`>${label}<`);expect(index).toBeGreaterThan(last);last=index;}
+ expect([...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1])).toEqual(['/settings','/about']);
+ const rows=[...html.matchAll(/data-more-row="([^"]+)"[^>]*>/g)];expect(rows.map(m=>m[1])).toEqual(['settings','language','theme','about']);for(const row of rows)expect(row[0]).toContain('min-h-[48px]');
+ const labels=locale==='zh'?['设置','语言','主题','关于']:['Settings','Language','Theme','About'];let last=-1;for(const label of labels){const index=html.indexOf(`>${label}<`);expect(index).toBeGreaterThan(last);last=index;}
  const groups=[...html.matchAll(/role="group"[^>]*>([\s\S]*?)<\/div>/g)];expect(groups).toHaveLength(2);for(const group of groups)expect([...group[1].matchAll(/aria-pressed="true"/g)]).toHaveLength(1);
  expect(html).toContain('text-text-muted text-[0.82em]');
 });
@@ -34,7 +34,7 @@ it('focuses close, traps Tab, handles dismissals and restores trigger focus',asy
   press('Escape');expect(onClose).toHaveBeenCalledTimes(1);
   root!.root.findByProps({'aria-label':'Close'}).props.onClick();expect(onClose).toHaveBeenCalledTimes(2);
   root!.root.findAllByType('div').find(node=>node.props['aria-hidden'])!.props.onClick();expect(onClose).toHaveBeenCalledTimes(3);
-  for(const link of root!.root.findAllByType('a'))link.props.onClick();expect(onClose).toHaveBeenCalledTimes(7);
+  for(const link of root!.root.findAllByType('a'))link.props.onClick();expect(onClose).toHaveBeenCalledTimes(5);
   await act(async()=>root!.unmount());expect(trigger.focus).toHaveBeenCalledOnce();expect(doc.body.style.overflow).toBe('auto');expect(events.has('keydown')).toBe(false);
  } finally {vi.unstubAllGlobals();}
 });

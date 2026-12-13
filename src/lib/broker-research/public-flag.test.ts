@@ -8,7 +8,9 @@ it.each([true,false])('reads the public flag %s and wires chain availability',as
  const foreign=await createForeignPublicEnabledReader(()=>true,async()=>({public_enabled:flag}))();
  expect(foreign).toBe(flag);
  const items=chainItems('/intel/foreign-research',{...DEFAULT_CHAIN_AVAILABILITY,foreign});
- expect(items.find(i=>i.id==='foreign')?.state).toBe(flag?'current':'notServed');
+ const foreignItem=items.find(i=>i.id==='foreign');
+ if(flag)expect(foreignItem?.state).toBe('current');
+ else expect(foreignItem).toBeUndefined();
 });
 it('fails closed for missing row, read error, configuration error and unconfigured storage',async()=>{
  const reader=vi.fn(async()=>({public_enabled:true}));

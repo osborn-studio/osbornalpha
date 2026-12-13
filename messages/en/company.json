@@ -6,11 +6,7 @@
     "filings": "Filings",
     "tracking": "Tracking",
     "judgments": "Judgments",
-    "ai": "Model views (uncalibrated)",
-    "signals": "Signals",
-    "holdings": "Holdings",
-    "ariaLabel": "Company views",
-    "more": "More"
+    "ariaLabel": "Company views"
   },
   "header": {
     "marketCN": "China A",
@@ -42,6 +38,7 @@
     "streamHint": "Streams are never merged; switching opens that market's primary security",
     "quoteRemoved": "Financial disclosures and source evidence",
     "analyze": "Analyze ▸",
+    "dcf": "DCF valuation",
     "addWatchlist": "Add to watchlist",
     "inWatchlist": "In watchlist",
     "replayError": "Latest filing for the replay date failed to load ({code})",
@@ -58,8 +55,6 @@
     "ownershipNote": "Issuer, securities and identifiers in the header reflect today's ownership",
     "dateLabel": "Replay date",
     "back": "Back to latest",
-    "unsupportedTitle": "Replay not supported",
-    "unsupportedBody": "Showing today's content",
     "dcfHidden": "Valuation model is not run in replay",
     "readsDisabled": "Read receipts are off in replay",
     "apply": "Apply",
@@ -287,8 +282,6 @@
     "toFilings": "Filings →",
     "toStatements": "Statements →",
     "updated": "updated",
-    "signalsTitle": "Signals",
-    "signalsNone": "No triggers today",
     "labels": {
       "revenue": "Revenue",
       "revenue_operating": "Operating revenue",

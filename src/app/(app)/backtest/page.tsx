@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { MarketLabel } from '@/components/MarketLabel';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useBatchBacktest } from '@/lib/hooks/useBatchBacktest';
+import { useBatchBacktest } from './useBatchBacktest';
 import type { RankedTicker } from '@/lib/signals/batchBacktest';
 import { formatPct, formatPrice, changeClass } from '@/lib/utils';
 import { Disclaimer } from '@/components/Disclaimer';

@@ -110,23 +110,16 @@ test.describe('公司夹具 · 中文',()=>{
     await expect(foreign.getByRole('link')).toHaveCount(0);
     await expect(page.locator('[data-research-footer]')).toContainText('SEC EDGAR');
   });
-  test('primary tab order, More focus and legacy signals URL',async({page})=>{
+  test('live tab order, DCF entry and retired view URLs',async({page})=>{
     await page.goto('/stock/FIXT');
-    await expect(page.getByRole('navigation',{name:'公司页视图'}).getByRole('link')).toHaveText(['概览','报表','指标','文件','跟踪','判断']);
-    const more=page.getByTestId('company-more');
-    await expect(more).toHaveAccessibleName('更多');
-    await more.click();
-    const menu=page.locator(`[id="${await more.getAttribute('aria-controls')}"]`);
-    for(const name of ['模型观点（未校准）','信号','持仓'])await expect(menu.getByRole('link',{name,exact:true})).toBeVisible();
-    await menu.getByRole('link',{name:'信号',exact:true}).focus();
-    await page.keyboard.press('Escape');
-    await expect(more).toHaveAttribute('aria-expanded','false');
-    await expect(more).toBeFocused();
-    await expect(menu.getByRole('link',{name:'信号',exact:true})).toBeHidden();
-    await page.goto('/stock/FIXT?view=signals');
-    await expect(page.getByTestId('company-more')).toHaveAccessibleName('更多 · 信号');
-    await expect(page.getByTestId('company-more')).toBeVisible();
-    await expect(page.getByText('该标的近 90 天信号回看待开发（v1.0）。', {exact:true})).toBeVisible();
+    const tabs=page.getByRole('navigation',{name:'公司页视图'});
+    await expect(tabs.getByRole('link')).toHaveText(['概览','报表','指标','文件','跟踪','判断']);
+    await expect(page.getByRole('link',{name:'DCF 估值'})).toHaveAttribute('href','/tools/dcf?ticker=FIXT');
+    for(const view of ['ai','signals','holdings']){
+      await page.goto(`/stock/FIXT?view=${view}`);
+      await expect(tabs.getByRole('link',{name:'概览'})).toHaveAttribute('aria-current','page');
+      await expect(page.getByTestId('signals-card')).toHaveCount(0);
+    }
   });
   test('statement value opens shared source; Escape restores cell focus',async({page})=>{
     await page.goto('/stock/FIXT?view=statements');
@@ -233,18 +226,7 @@ test.describe('公司夹具 · 中文',()=>{
           if(path.includes('judgments'))await expect(page.locator('[data-judgments-state="cards"]')).toBeVisible();
           if(path.includes('statements'))await expect(normalCell(page)).toBeVisible();
           if(path==='/stock/FIXT')await expect(page.getByTestId('overview-latest')).toBeVisible();
-          const more=page.getByTestId('company-more');
-          await expect(more).toBeVisible();
-          await more.click();
-          const menu=page.locator(`[id="${await more.getAttribute('aria-controls')}"]`);
-          await expect(menu).toBeVisible();
-          const box=await menu.boundingBox();
-          expect(box).not.toBeNull();
-          expect(box!.x).toBeGreaterThanOrEqual(0);
-          expect(box!.x+box!.width).toBeLessThanOrEqual(375);
-          expect(box!.y).toBeGreaterThanOrEqual(0);
-          expect(box!.y+box!.height).toBeLessThanOrEqual(812);
-          await page.keyboard.press('Escape');
+          await expect(page.getByTestId('company-tabs-strip').getByRole('link')).toHaveCount(6);
         }
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
         if(path.includes('statements')){
@@ -274,18 +256,6 @@ async function boxOf(locator:Locator){
   if(!box)throw new Error(`No bounding box for ${locator}`);
   return {left:box.x,top:box.y,right:box.x+box.width,bottom:box.y+box.height,height:box.height};
 }
-async function openMoreInsideViewport(page:Page){
-  const more=page.getByTestId('company-more');
-  await more.click();
-  const menu=page.locator(`[id="${await more.getAttribute('aria-controls')}"]`);
-  const box=await boxOf(menu),viewport=page.viewportSize()!;
-  expect(box.left).toBeGreaterThanOrEqual(0);
-  expect(box.top).toBeGreaterThanOrEqual(0);
-  expect(box.right).toBeLessThanOrEqual(viewport.width);
-  expect(box.bottom).toBeLessThanOrEqual(viewport.height);
-  return menu;
-}
-
 for(const [locale,labels] of [
   ['zh-CN',['正常','过期','读取失败','尚无记录','未知']],
   ['en-US',['Current','Stale','Read failed','No record yet','Unknown']],
@@ -322,15 +292,10 @@ test.describe('390px tab row and action row',()=>{
         expect(tab.bottom).toBeLessThanOrEqual(bounds.bottom+1);
         expect(await link.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       }
-      const more=await boxOf(page.getByTestId('company-more'));
-      const tabs=page.getByTestId('company-tabs'),opener=tabs.locator('button:not([data-testid="company-more"])');
+      const tabs=page.getByTestId('company-tabs'),opener=tabs.getByTestId('company-tabs-trailing').getByRole('button');
       const replay=await boxOf(opener);
       const bounds=await boxOf(strip);
-      expect(more.top).toBeGreaterThanOrEqual(bounds.bottom-1);
-      for(const control of [more,replay]){
-        expect(control.top>=bounds.bottom||control.bottom<=bounds.top||
-          control.left>=bounds.right||control.right<=bounds.left).toBe(true);
-      }
+      expect(replay.top).toBeGreaterThanOrEqual(bounds.bottom-1);
       expect.soft(replay.height).toBeGreaterThanOrEqual(44);
       await shot(page,`company-tabs-390-${locale}`);
       await opener.click();
@@ -344,9 +309,6 @@ test.describe('390px tab row and action row',()=>{
       await shot(page,`company-replay-open-390-${locale}`);
       await cancel.click();
       await expect(opener).toBeVisible();
-      const menu=await openMoreInsideViewport(page);
-      await page.keyboard.press('Escape');
-      await expect(menu).toBeHidden();
 
       const actions=page.getByTestId('company-actions');
       const caption=await boxOf(actions.getByTestId('company-actions-caption'));
@@ -376,12 +338,11 @@ test.describe('390px tab row and action row',()=>{
 
 test.describe('1280px tab row and action row',()=>{
   test.use({locale:'zh-CN',viewport:{width:1280,height:800}});
-  test('keeps More beside the tabs and the caption beside Watchlist',async({page})=>{
+  test('keeps replay beside the tabs and the caption beside Watchlist',async({page})=>{
     await page.goto('/stock/FIXT');
     const tab=await boxOf(page.getByTestId('company-tabs-strip').getByRole('link').first());
-    const more=await boxOf(page.getByTestId('company-more'));
-    expect(Math.min(tab.bottom,more.bottom)).toBeGreaterThan(Math.max(tab.top,more.top));
-    await openMoreInsideViewport(page);
+    const replay=await boxOf(page.getByTestId('company-tabs-trailing').getByRole('button'));
+    expect(Math.min(tab.bottom,replay.bottom)).toBeGreaterThan(Math.max(tab.top,replay.top));
     const actions=page.getByTestId('company-actions');
     const watchlist=await boxOf(actions.getByRole('button',{name:'加入自选',exact:true}));
     const caption=await boxOf(actions.getByTestId('company-actions-caption'));
@@ -395,8 +356,6 @@ test.describe('company fixtures · English',()=>{
     await page.goto('/stock/FIXT');
     await expect(page.getByRole('heading',{level:1})).toContainText('Fixture Corp');
     await expect(page.getByRole('navigation',{name:'Company views'}).getByRole('link')).toHaveText(['Overview','Statements','Metrics','Filings','Tracking','Judgments']);
-    await expect(page.getByTestId('company-more')).toHaveAccessibleName('More');
-    await expect(page.getByTestId('company-more')).toBeVisible();
     await expect(page.getByTestId('chain-chip-foreign')).toContainText('Not served');
     api.scenario.events='failed';
     await page.goto('/stock/FIXT?view=tracking');

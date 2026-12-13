@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Disclaimer } from '@/components/Disclaimer';
 import { AccountSettings } from '@/components/AccountSettings';
 import { LlmSettings } from '@/components/LlmSettings';
-import { AdminManualDeliveryControls } from '@/components/ManualDeliveryControls';
 import { UsageToday } from '@/components/UsageToday';
 import { UpgradeCard } from '@/components/UpgradeCard';
 import { getBrowserSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -66,16 +65,6 @@ export default function SettingsPage() {
     router.refresh();
   }
 
-  // Brief cron fires at 00:30 UTC (= 08:30 Beijing); show the equivalent in
-  // the user's display timezone (override if set, else browser default).
-  const briefUtc = new Date();
-  briefUtc.setUTCHours(0, 30, 0, 0);
-  const briefLocalTime = new Intl.DateTimeFormat(undefined, {
-    timeZone: timezone || undefined,
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(briefUtc);
-
   return (
     <>
       <h1 className="mb-3 text-xl font-bold">{t('title')}</h1>
@@ -131,14 +120,6 @@ export default function SettingsPage() {
           ))}
         </select>
         <div className="mt-2 text-[10px] text-text-muted">{t('timezone.hint')}</div>
-      </div>
-
-      <AdminManualDeliveryControls />
-
-      <div className="card-base">
-        <div className="mb-3 text-sm font-semibold text-text-dim">{t('brief.heading')}</div>
-        <div className="text-sm">{t('brief.schedule')}</div>
-        <div className="mt-1 text-xs text-text-dim">{t('brief.localEquiv', { time: briefLocalTime })}</div>
       </div>
 
       <Disclaimer />

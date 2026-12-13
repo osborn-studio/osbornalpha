@@ -1,5 +1,6 @@
 {
   "nav": {
+    "analyst": "分析师",
     "cockpit": "驾驶舱",
     "decisions": "决策日志",
     "positions": "持仓明细",
@@ -191,18 +192,6 @@
       "d60": "60d",
       "hit": "命中",
       "score": "评分"
-    },
-    "vsSignalTitle": "决策 vs 信号",
-    "vsSignalEmpty": "暂无可评分决策，无法对照信号命中率",
-    "myOverallHitRate": "我的总命中率",
-    "signalAvgHitRate": "信号平均命中率",
-    "copilotHitRate": "Copilot决策命中率{countSuffix}",
-    "vsSignalColumns": {
-      "ticker": "标的",
-      "scoredCount": "已评分决策数",
-      "myHitRate": "我的决策命中率",
-      "signalHitRate5d": "信号5日命中率",
-      "diff": "差值"
     }
   }
 }

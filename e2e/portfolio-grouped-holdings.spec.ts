@@ -36,7 +36,6 @@ test('groups holdings by market and sums each market value independently', async
   }));
   await page.route('**/api/quote/batch*', (route) => route.fulfill({ json: { quotes, failed: [] } }));
   await page.route('**/api/kline/**', (route) => route.fulfill({ json: { bars: [], source: 'fixture' } }));
-  await page.route('**/api/signals/**', (route) => route.fulfill({ json: { signals: [] } }));
 
   await page.goto('/portfolio');
 

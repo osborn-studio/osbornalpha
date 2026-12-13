@@ -8,8 +8,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createFormalFeishuWorkflow } from './feishu-formal.mjs';
+import { installOstagFixture } from './feishu-ostag.test-fixture.mjs';
 
 test('the live connector factory onboards a fourth analyst through the local OStag and Demo, then isolates Demo and formal writes', {timeout:45_000}, async t => {
+  installOstagFixture(t);
   const root = await mkdtemp(join(tmpdir(),'osborn-local-assistant-'));
   const formal = join(root,'formal'), demo = join(root,'demo');
   for (const directory of [formal,demo]) await mkdir(directory);

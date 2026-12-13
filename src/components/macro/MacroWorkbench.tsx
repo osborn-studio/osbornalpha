@@ -124,8 +124,10 @@ export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, op
           {judgmentsEnabled && <a href="#investment-clock">{t('judgment.widget.title')}</a>}
           {env && <><a href="#macro-updates">{t('changes.title')}</a><a href="#macro-indicators">{t('tabs.indicators')}</a><a href="#macro-sources">{t('sources.title')}</a></>}
         </nav><div className="macro-overview-main">
-      {judgmentsEnabled && <MacroJudgmentSlot key={region} region={region} snapshotId={env?.snapshotId} createdAt={snapshotTime.createdAt} />}
-      {!judgmentsEnabled && <AllocationTemplateCard current={null} />}
+      <div id="macro-stage" className="scroll-mt-6">
+        {judgmentsEnabled ? <MacroJudgmentSlot key={region} region={region} snapshotId={env?.snapshotId} createdAt={snapshotTime.createdAt} />
+          : <AllocationTemplateCard current={null} />}
+      </div>
       <FedLiquidity region={region} createdAt={snapshotTime.createdAt} />
 
       {tab === 'overview' && env && (

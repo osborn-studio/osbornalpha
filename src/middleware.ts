@@ -1,19 +1,19 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { loginReturnDestination } from '@/lib/auth/return-destination';
+import { isFrozenPath } from '@/lib/frozen/routes';
 import { isScannerPath } from '@/lib/security/scanner-paths';
 
 /**
- * Auth gate. The product is NOT publicly browsable — only the marketing landing
- * (`/`) and the auth pages are public; everything else requires a Supabase
+ * Auth gate. The product is NOT publicly browsable — only the marketing
+ * and auth pages are public; everything else requires a Supabase
  * session. Unauthenticated requests to protected paths are redirected to /login;
  * authenticated users hitting /login or /register are sent to /macro.
  * When Supabase env vars are absent (local dev), the gate is disabled so the app
  * still runs. The (app)/layout.tsx server guard is the belt-and-suspenders backup.
  */
 const PUBLIC_PATHS = new Set([
-  '/', '/about', '/login', '/register', '/forgot-password', '/reset-password',
-  '/design', // V3 design-system showcase — static demo content, no user data
+  '/', '/about', '/pricing', '/login', '/register', '/forgot-password', '/reset-password',
 ]);
 
 function isPublic(pathname: string): boolean {
@@ -40,12 +40,13 @@ function stripEnPrefix(pathname: string): string {
  * it only on the *response* headers (res.headers.set) does not propagate to
  * the request the RSC render sees.
  */
-function rewriteWithLocale(request: NextRequest, pathname: string, locale: string) {
+function rewriteWithLocale(request: NextRequest, pathname: string, locale?: string, status = 200) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
+  if (!locale) return NextResponse.rewrite(url, { status });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-app-locale', locale);
-  return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+  return NextResponse.rewrite(url, { status, request: { headers: requestHeaders } });
 }
 
 export async function middleware(request: NextRequest) {
@@ -64,17 +65,29 @@ export async function middleware(request: NextRequest) {
   const isEnPrefixed = EN_PREFIX.test(rawPathname);
   const pathname = isEnPrefixed ? stripEnPrefix(rawPathname) : rawPathname;
 
-  // /en/<protected path> — don't rewrite (would leak the /en prefix into the
-  // post-login redirect target); send straight to the unprefixed protected
-  // path. Locale preference is carried by the NEXT_LOCALE cookie, not the URL,
-  // for anything behind the auth gate.
-  if (isEnPrefixed && !isPublic(pathname)) {
-    return NextResponse.redirect(new URL(loginReturnDestination(pathname + request.nextUrl.search), request.url));
+  const frozen = isFrozenPath(pathname);
+  if (frozen === 'api') {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  if (frozen === 'page') {
+    // Next's App Router renders src/app/not-found.tsx for this destination.
+    return rewriteWithLocale(request, '/_not-found', isEnPrefixed ? 'en' : undefined, 404);
   }
 
-  const response = isEnPrefixed
-    ? rewriteWithLocale(request, pathname, 'en')
-    : NextResponse.next({ request });
+  // Protected pages keep their unprefixed URLs and carry English in a cookie.
+  const protectedEn = isEnPrefixed && !isPublic(pathname);
+  const destination = protectedEn ? loginReturnDestination(pathname + request.nextUrl.search) : null;
+
+  const response = destination
+    ? NextResponse.redirect(new URL(destination, request.url))
+    : isEnPrefixed
+      ? rewriteWithLocale(request, pathname, 'en')
+      : NextResponse.next({ request });
+  function withEnglishPreference() {
+    // Match language-preference.ts. Append after any session cookies are set.
+    response.headers.append('Set-Cookie', 'NEXT_LOCALE=en; Path=/; Max-Age=31536000');
+    return response;
+  }
 
   // COMPANY: public composed company routes are session-independent (shared-cache safe): the
   // gate must not run getUser() (it may Set-Cookie). /api/admin/companies and /api/tracking are NOT exempt.
@@ -89,7 +102,7 @@ export async function middleware(request: NextRequest) {
 
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!sbUrl || !sbKey || sbUrl.includes('placeholder')) return response; // unconfigured → no gate (dev)
+  if (!sbUrl || !sbKey || sbUrl.includes('placeholder')) return destination ? withEnglishPreference() : response;
 
   const supabase = createServerClient(sbUrl, sbKey, {
     cookies: {
@@ -102,6 +115,15 @@ export async function middleware(request: NextRequest) {
     },
   });
   const { data: { user } } = await supabase.auth.getUser();
+
+  if (destination) {
+    if (!user) {
+      const url = new URL('/login', request.url);
+      url.searchParams.set('next', destination);
+      response.headers.set('location', url.toString());
+    }
+    return withEnglishPreference();
+  }
 
   // Note: `pathname` here is already the stripped (unprefixed) path, so the
   // `next` query param never carries an /en prefix into /login.

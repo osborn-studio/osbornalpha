@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card, Tag } from '@/components/ui';
+import { buttonClasses } from '@/components/ui/variants';
 import { useToast } from '@/components/Toast';
 import { useWatchlist } from '@/lib/hooks/useWatchlist';
 import { companyApi, companyHref, type CompanyFilingsResponse, type FreshnessResponse, type ViewId } from '@/lib/company/client';
@@ -42,12 +43,13 @@ function WatchlistButton({ ticker }: { ticker: string }) {
 function AnalyzeMenu({ ticker }: { ticker: string }) {
   const t = useTranslations('company.header');
   const ts = useTranslations('market.stock');
+  const tc = useTranslations('market.copilot.fiveStep');
   const q = encodeURIComponent(ticker);
   return (
     <details className="sm:relative">
       <summary className="inline-flex min-h-11 sm:min-h-0 cursor-pointer list-none items-center rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs">{t('analyze')}</summary>
       <div className="absolute left-0 sm:left-auto z-20 mt-1 flex min-w-[200px] flex-col gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] p-2 text-xs">
-        <Link className="flex min-h-11 items-center sm:min-h-0" href={`/copilot?ticker=${q}` as never}>{ts('analyzeWithJohn')}</Link>
+        <Link className="flex min-h-11 items-center sm:min-h-0" href={`/copilot?ticker=${q}` as never}>{tc('name')}</Link>
         <Link className="flex min-h-11 items-center sm:min-h-0" href={`/copilot?method=hiphon-pm-deepdive&ticker=${q}` as never}>{ts('deepDive')}</Link>
         <Link className="flex min-h-11 items-center sm:min-h-0" href={`/copilot?method=company-diligence&ticker=${q}` as never}>{ts('companyDiligence')}</Link>
       </div>
@@ -176,6 +178,7 @@ export function CompanyHeader({ data, view, asOf, locale, foreignPublic }: { dat
         {/* Live membership probes read the materialized inbox; replay stays on the snapshot path. */}
         {issuer && !asOf && <TrackButton issuerId={issuer.issuer_id} />}
         <AnalyzeMenu ticker={ticker} />
+        <Link className={buttonClasses('secondary', 'sm', 'min-h-11 sm:min-h-0 no-underline')} href={`/tools/dcf?ticker=${encodeURIComponent(ticker)}`}>{t('dcf')}</Link>
         <span data-testid="company-actions-caption" className="basis-full sm:basis-auto sm:ml-auto text-[11px] text-[var(--text-dim)]">{t('quoteRemoved')}</span>
       </div>
     </section>
