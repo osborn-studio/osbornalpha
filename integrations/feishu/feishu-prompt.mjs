@@ -1,4 +1,6 @@
 import {readFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import active from './active-prompt.json' with {type:'json'};
 
 export function validatePromptCandidate(value) {
@@ -13,8 +15,17 @@ export function validatePromptCandidate(value) {
 
 export const activePrompt = Object.freeze(validatePromptCandidate(active));
 
-// Publishers atomically replace this small file. A partial manual edit cannot interrupt a live conversation.
-export function createPublishedPromptReader(path = new URL('./active-prompt.json',import.meta.url)) {
+const defaultDirectory=fileURLToPath(new URL('../../build/feishu/',import.meta.url));
+
+export function feishuDataDirectory(env=process.env) {
+  return resolve(env.FEISHU_DATA_DIR || defaultDirectory);
+}
+
+export function approvedPromptPath(dataDir=feishuDataDirectory()) {
+  return join(dataDir,'prompt','approved.json');
+}
+
+export function createPublishedPromptReader(path=approvedPromptPath()) {
   let lastText;
   let lastValid=activePrompt;
   return () => {
@@ -24,7 +35,13 @@ export function createPublishedPromptReader(path = new URL('./active-prompt.json
         lastValid=Object.freeze(validatePromptCandidate(JSON.parse(text)));
         lastText=text;
       }
-    } catch { /* Keep serving the last verified version. */ }
+    } catch (error) {
+      // Removal restores the baseline. Other read or validation failures keep the last verified version.
+      if (error.code==='ENOENT') {
+        lastText=undefined;
+        lastValid=activePrompt;
+      }
+    }
     return lastValid;
   };
 }

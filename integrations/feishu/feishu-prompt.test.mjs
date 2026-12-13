@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createPublishedPromptReader} from './feishu-prompt.mjs';
+import {activePrompt,createPublishedPromptReader} from './feishu-prompt.mjs';
 import {createFeishuLlmExtractor,createFeishuChatResponder} from './feishu-llm.mjs';
 
 test('both running formal model adapters pick up the next published supplement and tolerate a partial file',async t=>{
@@ -36,4 +36,29 @@ test('both running formal model adapters pick up the next published supplement a
   }
   writeFileSync(path,'{"extraction":');
   await verify('乙');
+});
+
+test('approved prompts override the baseline until removed, including across invalid updates',t=>{
+  const directory=mkdtempSync(join(tmpdir(),'feishu-approved-'));
+  const previous=process.env.FEISHU_DATA_DIR;
+  t.after(()=>{
+    if(previous===undefined)delete process.env.FEISHU_DATA_DIR;
+    else process.env.FEISHU_DATA_DIR=previous;
+    rmSync(directory,{recursive:true,force:true});
+  });
+  process.env.FEISHU_DATA_DIR=directory;
+  const read=createPublishedPromptReader();
+  const path=join(directory,'prompt','approved.json');
+  mkdirSync(join(directory,'prompt'));
+  writeFileSync(path,'{}');
+  assert.deepEqual(read(),activePrompt);
+  const version={chat:'新版',extraction:'提取'};
+  writeFileSync(path,JSON.stringify(version));
+  assert.deepEqual(read(),version);
+  writeFileSync(path,'{"chat":1}');
+  assert.deepEqual(read(),version);
+  rmSync(path);
+  assert.deepEqual(read(),activePrompt);
+  writeFileSync(path,JSON.stringify(version));
+  assert.deepEqual(read(),version);
 });

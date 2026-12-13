@@ -1,16 +1,11 @@
-import {createHash, randomUUID} from 'node:crypto';
-import {mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {dirname} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual, parseArgs} from 'node:util';
 import {validatePromptCandidate} from '../feishu-prompt.mjs';
 import {pairedSummary} from './evaluate.mjs';
+import {currentPrompt,promptHash as hash,withPromptLock,writePrompt} from './prompt-store.mjs';
 
-const liveFile = fileURLToPath(new URL('../active-prompt.json',import.meta.url));
-const lockFile = fileURLToPath(new URL('../../../build/feishu-optimization/publish-lock.sqlite',import.meta.url));
-const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
 const positiveInt = value => Number.isSafeInteger(value) && value>0;
 const riskyRoutes = new Set(['pm_advice','pm_simulation','cancel_request']);
 const expectedRoutes = new Set([...riskyRoutes,'no_proposal','read_only','request_details','clarify_single_proposal']);
@@ -127,30 +122,21 @@ export function checkExtractionRelease(input) {
   return {...decision,eligible:reasons.length===0,reasons,business:{baselinePassed,candidatePassed,regressions,dangers}};
 }
 
-export function publishPrompt(input,{component='extraction',apply=false,activePath=liveFile,lockPath=lockFile}={}) {
+export function publishPrompt(input,{component='extraction',apply=false,dataDir}={}) {
   insist(['extraction','chat'].includes(component),'未知提示词组件。');
   const decision=component==='extraction' ? checkExtractionRelease(input) : checkChatRelease(input);
-  const checkLive=()=>insist(isDeepStrictEqual(JSON.parse(readFileSync(activePath,'utf8')),input.baseline),
+  const checkLive=()=>insist(isDeepStrictEqual(currentPrompt(dataDir),input.baseline),
     '现役提示词已偏离起始快照，请重新对照。');
   checkLive();
-  if (!apply || !decision.eligible) return {...decision,applied:false};
-  // SQLite releases this advisory lock even if the publisher exits before the atomic rename.
-  mkdirSync(dirname(lockPath),{recursive:true});
-  const lock=new DatabaseSync(lockPath);
-  const temp=activePath+'.'+randomUUID()+'.tmp';
-  try {
-    try { lock.exec('BEGIN EXCLUSIVE'); }
-    catch (error) {
-      if (error.errcode===5 || error.errcode===6) throw Error('其他发布进程持有锁，请稍后用相同报告重试。');
-      throw error;
-    }
+  if (!apply || !decision.eligible) return {...decision,applied:false,pending:false};
+  return withPromptLock(dataDir,dir=>{
     checkLive();
-    writeFileSync(temp,JSON.stringify(input.candidate,null,2)+'\n',{flag:'wx',mode:statSync(activePath).mode & 0o777});
-    renameSync(temp,activePath);
-  } finally {
-    try { rmSync(temp,{force:true}); } finally { lock.close(); }
-  }
-  return {...decision,applied:true};
+    const {baseline,candidate}=decision.comparison;
+    const summary=component+' 独立盲测均分 '+baseline.all.mean.toFixed(3)+' → '+candidate.all.mean.toFixed(3);
+    writePrompt(join(dir,'pending.json'),{createdAt:new Date().toISOString(),summary,
+      sha256:decision.candidateHash,candidate:input.candidate});
+    return {...decision,applied:false,pending:true};
+  });
 }
 
 export function publishExtraction(input,options={}) {

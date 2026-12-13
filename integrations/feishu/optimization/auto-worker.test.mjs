@@ -17,23 +17,20 @@ const offlineLabel=incident=>labelIncident(incident,{env:{},fetchImpl:()=>assert
 function harness(t) {
   const root=mkdtempSync(join(tmpdir(),'feishu-optimization-worker-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const config={directory:join(root,'optimization'),monitorPath:join(root,'monitor.sqlite'),liveQueuePath:join(root,'workflow.sqlite'),
+  const config={dataDir:join(root,'private'),directory:join(root,'optimization'),monitorPath:join(root,'monitor.sqlite'),liveQueuePath:join(root,'workflow.sqlite'),
     baseUrl:'http://127.0.0.1:19999/v1',model:'offline-test',timeoutMs:1000,apply:true,cooldownMs:360000};
   const source=new DatabaseSync(config.monitorPath);
   source.exec('CREATE TABLE friction_incidents(id TEXT PRIMARY KEY,component TEXT,created_at INTEGER,signal TEXT,episode_json TEXT)');
   t.after(()=>source.close());
-  const activePath=join(root,'active.json');
-  const baseline={chat:'现行聊天',extraction:'现行提取'};
-  writeFileSync(activePath,JSON.stringify(baseline));
   let time=Date.UTC(2026,1,10);
   const now=()=>time;
   const advance=ms=>{time+=ms;};
   const insert=(id,component='extraction',signal='misrouted_proposal',data=episode)=>
     source.prepare('INSERT INTO friction_incidents VALUES(?,?,?,?,?)').run(id,component,now(),signal,JSON.stringify(data));
   const tick=(overrides={})=>workerTick(config,{now,queueBusy:()=>false,label:offlineLabel,
-    cycle:()=>assert.fail('unexpected optimization'),cycleOptions:{activePath},...overrides});
+    cycle:()=>assert.fail('unexpected optimization'),...overrides});
   const status=()=>workerStatus(config);
-  return {root,config,now,advance,insert,tick,status,activePath,baseline};
+  return {root,config,now,advance,insert,tick,status};
 }
 
 test('group priority, private label projection, idempotent consumption and cooldown hold across separate polls',async t=>{
@@ -45,18 +42,19 @@ test('group priority, private label projection, idempotent consumption and coold
     assert.equal(batch.component,'extraction');
     assert.ok(batch.development.some(r=>r.group.startsWith('feedback-')&&r.split==='train'));
     assert.ok(batch.holdout.every(r=>r.split==='holdout')); assert.ok(batch.businessFixtures.cases.length);
+    assert.equal(opts.dataDir,h.config.dataDir);
     assert.equal(opts.liveQueuePath,h.config.liveQueuePath);
-    return {status:'no_challenger'};
+    return {status:'pending'};
   };
   h.insert(privateMarkers[1]+'-first');
   assert.equal((await h.tick({queueBusy:()=>true,label,cycle})).state,'deferring_to_group');
   assert.equal(labels,0);
-  assert.equal((await h.tick({label,cycle})).state,'no_challenger');
+  assert.equal((await h.tick({label,cycle})).state,'pending');
   assert.equal((await h.tick({label,cycle})).state,'watching');
   h.advance(1); h.insert(privateMarkers[1]+'-second');
   assert.equal((await h.tick({label,cycle})).state,'cooldown');
   h.advance(h.config.cooldownMs);
-  assert.equal((await h.tick({label,cycle})).state,'no_challenger');
+  assert.equal((await h.tick({label,cycle})).state,'pending');
   assert.equal(labels,2); assert.equal(cycles,2);
   assert.deepEqual(h.status().counts,{finished:2});
 });

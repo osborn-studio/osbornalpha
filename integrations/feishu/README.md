@@ -89,7 +89,7 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 macOS LaunchAgent 每 5 分钟巡检一次。后台评测检测到前台请求时会让出模型。群成员明确纠正助手查错的内容，且系统能独立核实正确查询时，优化器可以根据查询类别生成合成练习。评测同时核对聊天回复、所选工具、报表栏目、查询对象和耗时。每轮实验预算为 72 次样例评估，时限 30 分钟。同一错因的两次实验默认间隔 6 小时。其他已核实的问题可以在下一次空闲巡检时开始。临时故障另行退避重试。休眠期间任务暂停，唤醒并登录同一 macOS 账号后继续处理可用记录。
 
-每轮会预先生成带独立预期的新验收题，再将候选和现行版本各回放两遍。只有针对本次问题有改善、历史案例没有退化，且满足严重错误和延迟条件时，才会更新对应的提取或聊天提示词。提取改动还要核对正式业务函数产生的缺项、PM 摘要和模拟成交参数。更新在下一次模型请求生效。正式登记与模拟成交沿用现有的群成员绑定和 PM 审批流程。
+每轮会预先生成带独立预期的新验收题，再将候选和现行版本各回放两遍。只有针对本次问题有改善、历史案例没有退化，且满足严重错误和延迟条件时，才会提出对应的提取或聊天提示词改写。提取改动还要核对正式业务函数产生的缺项、PM 摘要和模拟成交参数。候选通过人工审核后才会生效。正式登记与模拟成交沿用现有的群成员绑定和 PM 审批流程。
 
 安装需要正式连接器的 LaunchAgent 和下文的本机 GEPA 虚拟环境。以下命令从仓库根目录运行。
 
@@ -98,9 +98,32 @@ python3 integrations/feishu/optimization/install-auto-worker.py
 node integrations/feishu/optimization/auto-worker.mjs --status
 ```
 
-状态中的 `watching` 表示正在等待新的问题，`deferring_to_group` 表示群内模型请求优先。各轮结论记录在 `build/feishu-optimization/auto/runs/<轮次>/decision.json`。其中 `published` 表示已生效，`rejected` 或 `no_challenger` 表示这次保留现行版本。每轮的 `baseline.json` 保存改写前的提示词。
+状态中的 `watching` 表示正在等待新的问题，`deferring_to_group` 表示群内模型请求优先。各轮结论记录在 `build/feishu-optimization/auto/runs/<轮次>/decision.json`。每轮的 `baseline.json` 保存改写前的提示词。安装时写入的 `apply: true` 让通过验收的候选进入待审状态（`pending`），新候选会替换上一份待审稿。`apply: false` 只记录评测结果，合格时标为 `eligible`，已有待审稿保持不变。`rejected` 或 `no_challenger` 表示本轮没有合格改写。
 
-停用监测和自动发布可执行 `python3 integrations/feishu/optimization/install-auto-worker.py --disable`。如需回退某一已发布版本，先停用自动发布，再把对应轮次的 `baseline.json` 拷贝到当前生效文件同目录的临时文件，最后用 `mv` 原子替换 `integrations/feishu/active-prompt.json`。
+停用监测和自动优化可执行 `python3 integrations/feishu/optimization/install-auto-worker.py --disable`。停用后已批准的版本仍然生效。
+
+### 审核和回退提示词
+
+仓库中的 `integrations/feishu/active-prompt.json` 是经过评审的只读基线。待审稿保存在连接器私有数据目录下的 `prompt/pending.json`。数据目录取自 `FEISHU_DATA_DIR`，默认是 `build/feishu`。如果自定义目录只在连接器启动配置中设置，请在下面每条审核命令末尾加上 `--data-dir 目录`。
+
+从仓库根目录运行以下命令，查看生成时间、盲测均分变化、SHA-256 和与现行版本的差异。审核命令只读写本机文件，不调用模型。
+
+```sh
+review=integrations/feishu/optimization/review-prompt.mjs
+node "$review" show
+```
+
+确认改写符合预期后，把示例中的 `1234abcd` 换成刚核对的 SHA-256 前缀（至少 8 位十六进制字符）。前缀不符时，先重新查看待审稿。批准和拒绝二选一。
+
+```sh
+node "$review" approve 1234abcd
+# 或放弃本次改写
+node "$review" reject
+```
+
+批准会原子替换 `prompt/approved.json` 并移除待审稿。拒绝只移除待审稿。正式连接器在下一次模型请求前读取批准稿。文件损坏或暂时无法读取时，沿用上一次校验通过的版本，启动时没有有效批准稿则用仓库基线。
+
+如需恢复仓库基线，运行 `node "$review" revert` 移除批准稿，待审稿会保留。批准、拒绝和回退的时间、动作及版本指纹逐行记入 `prompt/history.jsonl`。目录权限为 `0700`，文件权限为 `0600`。
 
 ## 本地提示词优化
 
@@ -108,7 +131,7 @@ node integrations/feishu/optimization/auto-worker.mjs --status
 
 同一段对话及其改写归入同一组。已揭晓的错例用于开发或回归，最终用新的对话比较现役版本与候选。每次同时记录字段质量、正式流程结果和耗时，单独核对闲聊误送 PM、错误成交参数及重复追问。
 
-GEPA 用同一个本机模型回放合成群对话，根据训练错例提出新版中文提示词，在验证集上选候选。提取和群聊各有一段可编辑的补充说明。正式服务在每次提取和群聊模型请求前读取本机的 `active-prompt.json`。本次实验使用 Node 22 和 Python 3.12。固定版本的 GEPA 支持 Python 3.10 至 3.14。下面的命令从仓库根目录运行，模型名使用正式连接器当前配置。优化器及其依赖只在实验时加载。[GEPA 项目](https://github.com/gepa-ai/gepa)
+GEPA 用同一个本机模型回放合成群对话，根据训练错例提出新版中文提示词，在验证集上选候选。提取和群聊各有一段可编辑的补充说明。以下对照实验默认使用仓库基线。本次实验使用 Node 22 和 Python 3.12。固定版本的 GEPA 支持 Python 3.10 至 3.14。下面的命令从仓库根目录运行，模型名使用正式连接器当前配置。优化器及其依赖只在实验时加载。[GEPA 项目](https://github.com/gepa-ai/gepa)
 
 ```sh
 python3 -m venv build/feishu-optimization/venv
@@ -127,7 +150,7 @@ node --import tsx integrations/feishu/optimization/workflow-check.mjs "$run_dir/
 
 评测覆盖意图、原文证据、成交股数、每股价和摘要问答，同时记录超时及响应耗时。同一组对话始终处于同一数据分组，盲测保留给最终候选。模型回放使用回环地址，正式业务核验使用离线证券样例。
 
-验证集同分的候选在相同的训练用例上再比较。`pool.json` 保留入围版本和选择依据。验证集分别决定进入盲测的提取、聊天两段文本。盲测对照报告要求两类的通过数和平均分各自至少持平，实际改动的部分须有提升。候选的严重错误为零，原始模型输出也须没有新增严重误判，调用失败次数和高分位延迟在验收范围内。核对正式业务报告没有新退化后，可以将通过的 `finalist.json` 原子替换到 `integrations/feishu/active-prompt.json`。下一次模型请求使用新的补充说明。原子恢复上一版 JSON 即可回退。后续需要依据已揭晓的盲测错例继续调优时，应另建一批独立验收用例。
+验证集同分的候选在相同的训练用例上再比较。`pool.json` 保留入围版本和选择依据。验证集分别决定进入盲测的提取、聊天两段文本。盲测对照报告要求两类的通过数和平均分各自至少持平，实际改动的部分须有提升。候选的严重错误为零，原始模型输出也须没有新增严重误判，调用失败次数和高分位延迟在验收范围内。`finalist.json` 只用于实验对照。后续需要依据已揭晓的盲测错例继续调优时，应另建一批独立验收用例。
 
 提取和聊天可以各自发布。如果完整候选未通过，而其中一个组件独立改善，先冻结只替换该组件的 JSON，再用另一组独立对话确认。首次单独复核聊天的命令如下。此报告里的 `meetsComparisonLimits` 表示通过事先设定的比较条件，`eligible` 还要求在该组上取得严格提升。已参加过择优的案例可作为以后版本的回归集。
 
@@ -144,7 +167,8 @@ node integrations/feishu/optimization/evaluate.mjs --kind chat --dataset integra
 opt=integrations/feishu/optimization
 py=build/feishu-optimization/venv/bin/python
 run_dir=$(mktemp -d build/feishu-optimization/extraction.XXXXXX)
-cp integrations/feishu/active-prompt.json "$run_dir/baseline.json"
+node --input-type=module -e 'import {currentPrompt} from "./integrations/feishu/optimization/prompt-store.mjs";
+  console.log(JSON.stringify(currentPrompt()))' > "$run_dir/baseline.json"
 FEISHU_LLM_TIMEOUT_MS=35000 "$py" "$opt/optimize.py" \
   --model inkling-2-mini:26b-a5b-nvfp4 --dataset "$opt/extraction-cases/development.json" \
   --seed "$run_dir/baseline.json" --minibatch 3 --budget 120 \
@@ -160,4 +184,4 @@ node "$opt/publish.mjs" --pool "$run_dir/pool.json" --candidate "$run_dir/trial.
   --baseline "$run_dir/baseline.json" --report "$run_dir/holdout.json" --business "$run_dir/business.json"
 ```
 
-最后一个命令核对来源、当前版本和评测结果，默认只输出发布决定。确认合格后加 `--apply` 写入本机正式配置，下一次模型请求生效。示例用例均为合成对话。本轮验收揭晓后可用于回归，后续若据此改写，应另行封存新的验收对话及其业务预期。
+最后一个命令核对来源、当前版本和评测结果，默认只输出发布决定。确认合格后加 `--apply` 写入待审稿，再按上文审核。实验和审核时请使用与正式连接器相同的 `FEISHU_DATA_DIR`。示例用例均为合成对话。本轮验收揭晓后可用于回归，后续若据此改写，应另行封存新的验收对话及其业务预期。
