@@ -174,13 +174,7 @@
 
 ---
 
-## 12. Diag / Cache（诊断 / 缓存）
-
-### `GET /api/diag/tushare`
-- 查询参数：`api_name`（必填，须属 `ALLOWED_APIS`）、`ts_code`、`trade_date`、`start_date`、`end_date`、`limit`、`fields` 及其他 Tushare 透传参数。
-- 鉴权：无（token 从 `process.env.TUSHARE_TOKEN` 读取，**不回显**）。
-- 允许的 api：`stock_basic, daily, daily_basic, fina_indicator, hk_hold, limit_list_d, anns_d, top10_holders, top10_floatholders, income, balance, cashflow, hsgt_top10, moneyflow_hsgt`。
-- 数据源：转发 Tushare POST。响应：`{ request:{api_name,params,fields,sent_body}, response:{status,code,msg,has_data,row_count,fields_returned,first_row,first_3_rows,raw_body} }`。`force-dynamic`。
+## 12. Cache（缓存）
 
 ### `POST /api/cache/revalidate`
 - 查询参数：`tag`（`tushare`|`tushare-daily`|`tushare-daily-basic`|`tushare-fina-indicator`|`tushare-income`|`tushare-balance`|`tushare-cashflow`|`tushare-holders`|`all`，默认 `tushare`）。
@@ -222,6 +216,5 @@
 | `/api/brief/send` | POST | admin | brief+Telegram+Email（服务端目的地） | — |
 | `/api/cron/daily-radar` | GET | Bearer CRON_SECRET | radarDigest+投递 | — |
 | `/api/cron/daily-brief` | GET | Bearer CRON_SECRET | brief+投递 | — |
-| `/api/diag/tushare` | GET | env token（不回显） | Tushare 透传 | — |
 | `/api/cache/revalidate` | POST | X-Purge-Secret 头 | revalidateTag | — |
 | `/api/auth/logout` | GET/POST | Supabase signOut | — | — |

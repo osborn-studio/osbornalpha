@@ -90,7 +90,7 @@ supabase db push                                    # 应用所有未应用迁�
 
 ### 5.2 数据源中断（Tushare/抓取）
 - 症状：`/api/quote|kline|financials|radar` 返回 500 或空。
-- 排查：`GET /api/diag/tushare` 看 token；抓取源（Eastmoney/Sina/Tencent）可能限流/改版。
+- 排查：确认部署配置了 `TUSHARE_TOKEN`，查看受影响接口的服务端日志；抓取源（Eastmoney/Sina/Tencent）可能限流/改版。
 - 缓解：单源故障应优雅降级（不让整页 500）；必要时临时切 mock（`lib/data/mock.ts`）保证页面可用，并记录受影响接口。
 
 ### 5.3 LLM 失败（简报/委员会）
@@ -108,5 +108,5 @@ supabase db push                                    # 应用所有未应用迁�
 
 - **告警通道**：cron 失败时路由自动推 Telegram（`TELEGRAM_*`）+ Email（`RESEND_*`/`EMAIL_*`）。保证至少一条通道配好。
 - **日常巡检**：Vercel Deployments（构建/函数错误率）、Vercel Crons（每日两个 job 是否绿）、Supabase Dashboard（DB 用量、Auth 用户数、SMTP 配额）。
-- **健康探针**：`GET /api/brief/preview?skipLLM=true`（数据管线）、`GET /api/diag/tushare`（数据源 token）。
+- **健康探针**：`GET /api/brief/preview?skipLLM=true`（数据管线）。
 - **on-call 基本动作**：①确认影响面（全站 vs 单接口）；②先看 Vercel 部署日志 + Supabase 状态；③能 env 回滚就回滚 + redeploy；④数据/LLM 单点故障走 §5 降级；⑤事后记录根因与改进项。

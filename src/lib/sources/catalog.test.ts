@@ -96,6 +96,52 @@ describe('source catalogue routes', () => {
   });
 });
 
+describe('source catalogue audiences', () => {
+  it('declares an audience for every source', () => {
+    for (const { id, audience } of SOURCE_CATALOG) {
+      expect(['public', 'signed_in', 'admin'], id).toContain(audience);
+    }
+  });
+
+  it('matches the initial audience for each current source', () => {
+    expect(Object.fromEntries(SOURCE_CATALOG.map(({ id, audience }) => [id, audience]))).toEqual({
+      sec: 'public',
+      federalreserve: 'public',
+      openfigi: 'public',
+      gleif: 'public',
+      twse: 'admin',
+      tpex: 'admin',
+      eastmoney: 'admin',
+      sina: 'admin',
+      tencent: 'admin',
+      datagateway: 'admin',
+      eodhd: 'admin',
+      tushare: 'admin',
+      gildata: 'admin',
+      nasdaq: 'admin',
+      'sp-global': 'admin',
+      hkex: 'admin',
+      cninfo: 'admin',
+      hkexnews: 'admin',
+      fred: 'admin',
+      akshare: 'admin',
+      nbs: 'admin',
+      pboc: 'admin',
+      safe: 'admin',
+      chinabond: 'admin',
+      cfets: 'admin',
+      opm: 'admin',
+    });
+  });
+
+  it.each(['twse', 'tpex'])('keeps every %s capability admin-only', (id) => {
+    const source = SOURCE_CATALOG.find(entry => entry.id === id)!;
+    for (const capability of source.capabilities) {
+      expect(capability.audience ?? source.audience, capability.domain).toBe('admin');
+    }
+  });
+});
+
 it('resolves the Gildata product to its SW2021 capabilities and licence rows', () => {
   const source = sourceByName('datamap-mcp');
   expect(source?.id).toBe('gildata');
