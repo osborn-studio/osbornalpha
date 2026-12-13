@@ -332,7 +332,7 @@ CI 门槛（只对夹具，确定性）：
 
 ## 10. 界面设计
 
-实施前先在统一画布第 10 节出图，实现以画布为准。视觉遵守 `DESIGN.md` 与 `src/app/globals.css`：单一铜色强调色，不用紫色，不用渐变和发光，圆角不超过 6px。
+画布：https://claude.ai/artifact/SUEMb6xw32UReg6vEEtzYg 第 11 节（第 10 节已被判断记录占用），2026-12-13 已出图；源文件在 `docs/superpowers/plans/assets/2026-12-13-provenance-canvas/`。实现以画布为准。视觉遵守 `DESIGN.md` 与 `src/app/globals.css`：单一铜色强调色，不用紫色，不用渐变和发光，圆角不超过 6px。
 
 | 画板 | 内容 |
 |---|---|
