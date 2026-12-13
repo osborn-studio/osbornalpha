@@ -6,6 +6,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {freshMigratedDatabase,type FreshDatabase} from '../../documents/fresh-db';
 import {judgmentFixture,methodologyFixture,settlementFixture,type MethodologySync} from '../db-contract';
 import {dayDigest,GENESIS_PREV,JUDGMENT_LEAF_FIELDS,leafOf,SETTLEMENT_LEAF_FIELDS} from './ledger';
+import {runLedger} from './ledger-job';
 import type {DayDigest,Leaf,LedgerRow} from './types';
 
 const enabled=!!process.env.S4_TEST_STATE;
@@ -54,6 +55,22 @@ describe.skipIf(!enabled)('judgment ledger on PostgreSQL',()=>{
  const rows=async(d=day)=>(await c.query<LedgerRow>('select kind,row_id,day::text,payload from public.judgment_ledger_rows($1)',[d])).rows;
  const append=async(d:DayDigest,leaves:Leaf[])=>(await c.query('select public.append_ledger_digest($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) v',
   [d.day,d.seq,d.n_judgments,d.n_settlements,d.leaves_sha256,d.prev_digest,d.digest,d.algorithm_version,'abcdef1',JSON.stringify(leaves)])).rows[0].v;
+
+ it('appends two consecutive UTC days and is idle on retry',async()=>{
+  await settlement(await judgment(),next+'T00:00:00Z');
+  await c.query('set local role service_role');
+  const deps={
+   now:()=>new Date(third),codeVersion:'abcdef1',rowsForDay:rows,append,
+   firstJudgmentDay:async()=>(await c.query("select (min(registered_at) at time zone 'UTC')::date::text d from public.judgments")).rows[0].d,
+   lastDigest:async()=>(await c.query('select day::text,seq,digest from public.judgment_ledger_digests order by day desc limit 1')).rows[0]??null,
+  };
+  const options={enabled:true,preview:false};
+  expect(await runLedger(deps,options)).toMatchObject({status:'success',days:[
+   {day,n_judgments:1,n_settlements:0},{day:next,n_judgments:0,n_settlements:1},
+  ]});
+  expect(await runLedger(deps,options)).toEqual({status:'idle',days:[],error:null});
+  expect((await c.query('select day::text,kind from public.judgment_ledger_leaves order by day')).rows).toEqual([{day,kind:'j'},{day:next,kind:'s'}]);
+ });
 
  it('freezes the claim at registration',async()=>{
   const {row,queue}=judgmentFixture(m,batch);
