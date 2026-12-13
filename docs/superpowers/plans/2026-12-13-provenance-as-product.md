@@ -36,9 +36,11 @@ codex exec -s workspace-write -c 'model="gpt-6.3-astra"' -c 'model_reasoning_eff
 | 对方 | 依赖内容 | 本计划怎么处理 |
 |---|---|---|
 | 命题 6（数据权利，PR #375，分支 `claude/p6-audience-gate` 待建）| 实时数据和 A 股事实“能不能对这个受众显示”由它的“来源 → 受众”判定决定。它的 1a 第 13 项会改 `src/lib/agent/tools.ts`（工具声明来源、带会话调用），1b 第 2 项会在助理页加固定说明行 | 本计划只规定显示出来时怎么标。第 3 期（工具与证据包）在命题 6 的 1a 合并后开工；开工前先读它的分支，在它的工具结构上加证据包，不重复做来源过滤。第 5 期的实时标记在它的 1b 合并后开工，“受限”态直接用它的组件 |
-| 安全与运维加固（处置表第 6 条）| 留痕数据的保留期限和用户删除由它统一做，覆盖 `ai_runs` 和本计划新增的两张表 | 第 2 期的表结构留好两个口子：每行带 `user_id` 和 `created_at` 并各有索引；对 `ai_runs` 外键 `on delete cascade`。本计划不实现定时删除和用户自助删除 |
+| 安全与运维加固（处置表第 6 条）| 留痕数据的保留期限和用户删除由它统一做，覆盖 `ai_runs` 和本计划新增的两张表。期限：用户运行 90 天；评测运行不含用户内容，可以更久 | 第 2 期的表结构留好口子：每行带 `user_id` 和 `created_at` 并各有索引；对 `ai_runs` 外键 `on delete cascade`，所以按期或按用户删除 `ai_runs` 的行即可带走两张新表的行；`ai_runs.origin` 区分用户运行与评测运行。本计划不实现定时删除和用户自助删除 |
+| 命题 6 对“打开原始出处”的约束 | 存档副本能否给出按来源区分 | 第 1 期抽屉里的“存档的原始响应”链接只在载荷已带可用链接时显示，本计划不新增任何给出存档副本的途径；没有时只显示发布机构的原始地址 |
+| 命题 7（首版范围：美股单家公司基本面）| 站内助理在它那里是“实验”档，引用约定落地并通过固定题集后升档 | 第 3 期的工具、第 4 期的校验用例、第 7 期的固定题集优先覆盖“美股单家公司基本面”这条链（披露事实、DCF 输入、所在 SIC 行业、相关宏观序列）；A 股和实时类排在其后 |
 | 命题 6 对 Tushare 展示许可的结论 | `FACTS_CN_FILE_GRADE` 何时打开 | 开关默认关闭，代码合并后保持关闭；打开由 owner 决定，不在本计划内 |
-| 命题 3（评测与数据质量）| 它读本计划的两张留痕表和 `provenance:check` 的 JSON | 表结构和 JSON 字段即接口，定稿后改动要通知它（共享笔记 `p4-provenance-handover.md`）|
+| 命题 3（评测与数据质量，PR #381）| 它读本计划的两张留痕表和 `provenance:check` 的 JSON；要求运行表能区分评测运行与用户运行，并记录实际使用的供应商和模型（第 2 期已并入）| 表结构和 JSON 字段即接口，定稿后改动要通知它（共享笔记 `p4-provenance-handover.md`）|
 | 本体路线 | 14 张出处表的合并、补可得时间 | 不做。`src/lib/evidence/grade.ts` 的字段名与本体包 `dist/core` 里 Evidence、Measurement 的字段对应关系写在文件头注释里 |
 
 ## 分期总览
@@ -147,7 +149,18 @@ function ProvScope(props: { scope: 'ui' | 'user' | 'live'; source?: string; fetc
 | `inputs` | jsonb，可空 | 推算用到的编号列表 |
 | `live_source`、`live_fetched_at` | text / timestamptz，可空 | |
 
-`ai_runs` 新增：`citation_contract text`（本期写入 `copilot-citation/1`，旧行为空）、`provenance_summary jsonb`（`{total, sourced, derived, live, unsourced, mismatch}`）。
+`ai_runs` 新增六列：
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| `citation_contract` | text，可空 | 第 4 期起写入 `copilot-citation/1`；旧行为空 |
+| `provenance_summary` | jsonb，可空 | `{total, sourced, derived, live, unsourced, mismatch}` |
+| `origin` | text，非空，默认 `'user'`，取值 `user`、`eval` | 评测运行不计入用户用量，也不计入线上覆盖率读数 |
+| `eval_set` | text，可空 | 评测集标识；`origin = 'eval'` 时必填（check 约束），`user` 时必须为空 |
+| `provider`、`model` | text，可空 | 本次运行最后实际使用的供应商与模型（发生回退时是回退后的）|
+| `key_source` | text，可空，取值 `platform`、`byo` | 用的是平台密钥还是用户自带密钥 |
+
+`createAiRun` 增加可选入参 `origin`、`evalSet`（默认用户运行）；`completeAiRun`、`failAiRun` 增加可选入参 `provider`、`model`、`keySource`，由 `route.ts` 在收尾处传入它已经掌握的实际供应商信息（与写用量记录处同源）。本期不新增任何产生评测运行的入口，只留列和入参。索引加一条 `(origin, created_at)`，供按来源分期限删除和读数过滤。
 
 索引：两张表各建 `(run_id)`、`(user_id)`、`(created_at)`。行级策略：启用 RLS；登录用户只能 `select` 自己 `user_id` 的行；没有面向登录角色的 `insert`、`update`、`delete` 策略，写入只走服务端的管理连接。匿名角色无任何权限。
 
@@ -166,11 +179,11 @@ function writeProvenanceSummary(db: TraceDb, runId: string, summary: ProvenanceS
 
 - 写入前沿用 `src/lib/copilot/runs.ts` 里对密钥形态的脱敏（把那两个正则导出复用，不复制）。
 - 任何留痕写入失败都只 `console.warn` 一条带 `run_id` 的记录，不影响回答，不向用户报错。
-- 用例：`seq` 连续；超 64 KB 截断且哈希是截断前全文的；带 `sk-` 形态的字符串被脱敏；数据库报错时 `flush` 返回 `failed > 0` 而不抛出。
+- `runs.test.ts` 补用例：默认 `origin='user'`；传入 `origin='eval'` 与 `evalSet` 时写入两列；完成时写入供应商、模型、密钥来源。`trace.test.ts` 用例：`seq` 连续；超 64 KB 截断且哈希是截断前全文的；带 `sk-` 形态的字符串被脱敏；数据库报错时 `flush` 返回 `failed > 0` 而不抛出。
 
 任务 3：`LoopOpts` 增加可选 `onStep?: (kind: StepKind, name: string | null, payload: unknown) => void`。循环在四个位置调用：开始时的系统提示词（由 `route.ts` 在调用循环前上报）、每次模型返回、每次工具调用的参数、每次工具结果（完整结果，不是截断后的）。`route.ts` 在运行结束处 `await writer.flush()`，放在现有 `completeAiRun` / `failAiRun` 的同一个 `try` 里。用例：一次“模型 → 两个工具 → 模型”的假运行产生 1 + 1 + 2 + 2 + 1 = 7 步且顺序正确；`onStep` 抛错不打断循环。
 
-任务 4 用例：用户甲能读到自己的步骤和引用行，读不到用户乙的；登录角色直接插入被拒；删除一条 `ai_runs` 后两张表对应行被级联删除。
+任务 4 用例：用户甲能读到自己的步骤和引用行，读不到用户乙的；登录角色直接插入被拒；删除一条 `ai_runs` 后两张表对应行被级联删除；`origin='eval'` 而 `eval_set` 为空的插入被 check 约束拒绝。
 
 收尾：通用约束第 8 条全部命令。PR 标题 `feat(copilot): record run steps and per-number citations`。PR 描述写明：含一个迁移，生产执行须 owner 同意；保留期限与用户删除由安全与运维加固统一处理。
 
@@ -233,6 +246,8 @@ function renderPackForModel(pack: EvidencePack, budgetChars: number): string;
 ## 第 4 期：引用约定、校验与助理界面
 
 规格 §5.3–§5.5。画板 `Prov-Answer`、`Prov-Answer-States`、`Prov-Calc`、`M-Prov-Answer`。
+
+开工前置条件：十块画板先在浏览器里逐块看一遍渲染并修好（画板发布时只检查过标签闭合），截图附在给 owner 的报告里。第 5 期同此条件。第 1、2、3 期不受它阻塞。
 
 | # | 任务 | 主要文件 | 验证 |
 |---|---|---|---|
