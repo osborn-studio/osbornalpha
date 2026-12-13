@@ -201,7 +201,7 @@ PR 2 是一个迁移文件加测试。分五个任务写，每个任务往同一
 **可见性**（代答对规格 §14 第 3 项的要求：对账结果必须进日常检查，不为空时看得见）：
 
 - `drift.ts` 导出 `recordEntityMasterDrift(deps): Promise<{ total: number, byCategory: Record<string, number> }>`：调用对账函数，把结果写入 `dq_freshness`，数据集名 `entity_master.drift`，写法与 `src/lib/dq/` 里日历同步写新鲜度的做法相同；有不一致时状态为非新鲜，`detail` 里放各类别的数量和每类前 20 个键。
-- 证券同步的定时任务（`src/app/api/cron/securities-sync/route.ts`）在同步结束后调用它，把 `drift` 放进返回的 JSON。`unknown_exchange` 以外的类别数量大于零时，返回里的 `ok` 为假。对账调用本身失败不影响同步结果，只在返回里标 `drift: null` 并记日志。
+- 证券同步的定时任务（`src/app/api/cron/securities-sync/route.ts`）在同步结束后调用它，把 `drift` 和 `drift_ok` 放进返回的 JSON。返回里的 `ok` 仍只反映同步本身，不受对账影响；`unknown_exchange` 以外的类别数量大于零时 `drift_ok` 为假。两种状态分开记，对账只写自己的数据集 `entity_master.drift`，不改写证券同步的新鲜度状态。对账调用本身失败不影响同步结果，只在返回里标 `drift: null` 并记日志。
 - `docs/runbooks/entity-master.md` 写明：去哪里看、各类别的含义和处理办法。
 
 **测试用例**：

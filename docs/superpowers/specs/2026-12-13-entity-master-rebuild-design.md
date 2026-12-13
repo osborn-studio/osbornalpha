@@ -207,7 +207,7 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 - `identifier_mismatch`：旧列有值而没有对应的有效标识符行，或反过来。
 - `membership_mismatch`：三个指数的当前成分两边不同。
 
-`unknown_exchange` 是数据问题，其余类别在正常情况下必须为空。测试和上线后的检查都调用这个函数。每次证券同步结束后调用一次，结果写入 `dq_freshness`（数据集 `entity_master.drift`）并放进同步任务的返回；除 `unknown_exchange` 外有任何不一致时同步任务的 `ok` 为假。
+`unknown_exchange` 是数据问题，其余类别在正常情况下必须为空。测试和上线后的检查都调用这个函数。每次证券同步结束后调用一次，结果写入 `dq_freshness`（数据集 `entity_master.drift`）并放进同步任务的返回；同步是否成功与两边是否一致分开记：同步任务返回里的 `ok` 只反映同步本身，另有 `drift_ok` 字段反映对账（除 `unknown_exchange` 外无不一致时为真）；新鲜度表里对账用自己的数据集名，不改写证券同步数据集的状态。
 
 ## 7. 时点解析
 
