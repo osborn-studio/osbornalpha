@@ -10,9 +10,10 @@ PM 查询分析师名单后，可以接着问「第二位说准的比例是多�
 
 在本机连接器的 `feishu-app.env` 设置 `FEISHU_LLM_KEEP_WARM=true`，可让运行中的服务为本机 Ollama 模型续期，减少空闲后的首问等待。连接器停止后，模型按有限租期释放内存。重复问题只可能复用查询类型和对象的判断，每次查业务结果都会重新校验权限并取数。
 
-正式连接器支持用阿里云百炼作为本机模型的备用接口。以下配置放在同一份私有 `feishu-app.env` 中，`FEISHU_LLM_FALLBACK_API_KEY` 填与该地域匹配的百炼密钥。北京地域的一个配置如下。[百炼地域与接入地址](https://help.aliyun.com/zh/model-studio/base-url)
+正式连接器支持用阿里云百炼作为本机模型的备用接口。默认关闭，只有将 `FEISHU_LLM_FALLBACK_ENABLED` 设为小写的 `true` 才会启用。每个群首次调用备用模型时，机器人会在群内提示，本地模型响应较慢时，去除标识和联系方式的当前消息可能交由云端模型服务处理。提示送达后重启也不会重复发送，发送失败则在下次调用时重试。以下配置放在同一份私有 `feishu-app.env` 中，`FEISHU_LLM_FALLBACK_API_KEY` 填与该地域匹配的百炼密钥。北京地域的一个配置如下。[百炼地域与接入地址](https://help.aliyun.com/zh/model-studio/base-url)
 
 ```dotenv
+FEISHU_LLM_FALLBACK_ENABLED=true
 FEISHU_LLM_FALLBACK_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 FEISHU_LLM_FALLBACK_MODEL=qwen-plus
 FEISHU_LLM_FALLBACK_API_KEY=
@@ -26,7 +27,7 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 审批人和提案作者可以直接回复已发出的摘要提问，例如「这个是每股成交价吗？」。机器人按该条摘要的标的、动作、模拟成交参数和记录状态回答。提问和继续追问不会触发登记。
 
-私有运行目录默认为 `build/feishu`。启动命令从该目录的 `feishu-app.env` 加载飞书、模型和正式接入凭据。群、分析师、审批人和正式模拟账号放在 `feishu-bindings.json`。`FEISHU_DATA_DIR` 可指定绑定和 SQLite 所在目录。迁移时先停止原接收进程，再通过 SQLite 备份复制 `feishu-workflow.sqlite`，保留原提案及送达记录。每个飞书应用只运行一个接收进程。
+私有运行目录默认为 `build/feishu`。启动命令从该目录的 `feishu-app.env` 加载飞书、模型和正式接入凭据。群、分析师、审批人和正式模拟账号放在 `feishu-bindings.json`。`FEISHU_DATA_DIR` 可指定绑定和 SQLite 所在目录。迁移时先停止原接收进程，再通过 SQLite 备份复制 `feishu-workflow.sqlite`，保留原提案及送达记录。每个飞书应用只运行一个接收进程。`FEISHU_TEXT_RETENTION_DAYS` 可设置事件和回复正文的保留天数，取 7 至 3650 的整数，未设置或无效时默认为 90 天。连接器随聊天记录过期检查清空超期正文，未完成的任务、草稿和待确认提案仍需的内容暂时保留，事件去重、提案和送达记录不受影响。
 
 分析师可直接说「模拟买入小米 200 股，成交价每股 38.50 港元」。只写拟买卖的总金额时，连接器会追问股数和每股模拟成交价。回复「仅登记建议」可跳过成交。PM 确认摘要后，已有正式接口会在一个事务里登记建议、采纳决定、成交和持仓，并返回正式回执。卖出时以正式模拟组合的可卖股数为准。
 

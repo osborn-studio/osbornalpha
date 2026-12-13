@@ -92,7 +92,7 @@ export function openFeishuRuntime(directory, {assistantEnv, ...options}) {
       const redactNames = (assistantEnv.FEISHU_OPTIMIZATION_REDACT_NAMES || '').split(/[,，\n]/).map(name => name.trim());
       monitor = openFrictionMonitor(resolve(file),{redactNames});
     }
-    const workflow = openFeishuWorkflow(db,transaction,{searchSecurity:lookupFeishuListings,
+    const workflow = openFeishuWorkflow(db,transaction,{env:assistantEnv,searchSecurity:lookupFeishuListings,
       ...options,...assistantOptions,config,monitor,
       queryFormal:options.queryFormal && createGroupScopedReader(options.queryFormal,config)});
     const closeDatabases = () => { monitor?.close(); db.close(); lock.close(); };

@@ -10,6 +10,7 @@ import {createFeishuChatResponder, createFeishuLlmExtractor} from './feishu-llm.
 const localBase='http://127.0.0.1:11434/v1';
 const cloudBase='https://dashscope.aliyuncs.com/compatible-mode/v1';
 const env={
+  FEISHU_LLM_FALLBACK_ENABLED:'true',
   FEISHU_LLM_BASE_URL:localBase, FEISHU_LLM_MODEL:'local-fixture', FEISHU_LLM_API_KEY:'fixture-local-key',
   FEISHU_LLM_FALLBACK_BASE_URL:cloudBase, FEISHU_LLM_FALLBACK_MODEL:'qwen-flash',
   FEISHU_LLM_FALLBACK_API_KEY:'fixture-cloud-key',
@@ -38,6 +39,22 @@ function modelStub(handleLocal,handleCloud) {
   };
   return {calls,fetchImpl,allowCloudFallback:true,formalTrades:true};
 }
+
+test('only explicit true permits a cloud request after a local timeout',async()=>{
+  const destinations=[];
+  for (const value of [undefined,'false','1','TRUE',' true ']) {
+    const settings={...env,FEISHU_LLM_TIMEOUT_MS:'80',FEISHU_LLM_FALLBACK_AFTER_MS:'10'};
+    if (value===undefined) delete settings.FEISHU_LLM_FALLBACK_ENABLED;
+    else settings.FEISHU_LLM_FALLBACK_ENABLED=value;
+    for (const factory of [createFeishuChatResponder,createFeishuLlmExtractor]) {
+      const mock=modelStub(({options})=>delay(500,null,{signal:options.signal}),down);
+      await assert.rejects(factory(settings,mock)({text:proposalText,receivedAt}));
+      destinations.push(...mock.calls.slice(1).map(call=>call.url));
+      assert.equal(mock.calls[0].url,localBase+'/chat/completions');
+    }
+  }
+  assert.deepEqual(destinations,[]);
+});
 
 test('a healthy primary serves chat and extraction; offline callers never use fallback credentials',async t=>{
   const settings={...env,FEISHU_LLM_TIMEOUT_MS:'35000',FEISHU_LLM_FALLBACK_AFTER_MS:'6500'};
@@ -429,7 +446,8 @@ test('a late local completion cannot delay either receipt or duplicate a cloud-e
   assert.deepEqual(writes.map(write=>write.sourceId),[pending.id]);
   assert.equal(writes[0].execution.quantity,2);
   assert.deepEqual(flow.view().proposals.map(p=>p.formalStatus),['registered']);
-  assert.equal(messages.length,3); // Summary, confirmation receipt, formal result.
+  assert.match(messages[0],/云端模型/);
+  assert.equal(messages.length,4);
   assert.match(messages.at(-1),/模拟成交已登记/);
 });
 
@@ -445,4 +463,56 @@ test('backup navigation uses a destination key while the linked receipt stays lo
   assert.deepEqual(await extract({text:'刚才那条对应的网页入口呢',receivedAt:'2026-11-26T08:02:06Z'}),packet);
   const invalid=modelStub(down,()=>completion({...query,url:'https://example.org'}));
   await assert.rejects(createFeishuChatResponder(env,invalid)({text:'入口呢'}));
+});
+
+function noticeFixture(t,sendNotice) {
+  const directory=mkdtempSync(join(tmpdir(),'feishu-notice-'));
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const notices=[],replies=[];
+  const model=modelStub(down,()=>completion({reply:'听到了。'}));
+  t.mock.method(globalThis,'fetch',model.fetchImpl);
+  let seq=0;
+  async function ask(chatId) {
+    writeFileSync(join(directory,'feishu-bindings.json'),JSON.stringify({chatId,approverIds:['ou_pm'],
+      analystBySender:{ou_author:'A'},analystNamesByRole:{A:'示例分析师'},
+      simulationAccount:{id:'91000000-0000-4000-8000-00000000000a',confirmed:true}}));
+    const flow=createFormalFeishuWorkflow({
+      env:{...env,FEISHU_DATA_DIR:directory,FEISHU_SIMULATION_ORIGIN:'https://formal-fixture.invalid',
+        FEISHU_SIMULATION_INGEST_TOKEN:'fixture-ingest-key'},
+      sendMessage:async message=>{
+        if (message.replyTo) replies.push(message.text);
+        else {
+          notices.push(message);
+          if (sendNotice) return sendNotice(notices.length);
+        }
+        return {messageId:'om_sent_'+(++seq)};
+      },
+    });
+    try {
+      flow.receive({eventId:'ev_'+(++seq),messageId:'om_'+seq,chatId,senderId:'ou_pm',
+        createdAt:receivedAt,directedToBot:true,text:'能听到我这句话吗？'});
+      await flow.drain();
+      assert.equal(replies.pop(),'听到了。');
+    } finally { await flow.close(); }
+  }
+  return {ask,notices};
+}
+
+test('cloud notice is delivered once per chat across restarts',async t=>{
+  const {ask,notices}=noticeFixture(t);
+  await ask('oc_first');
+  await ask('oc_first');
+  await ask('oc_second');
+  assert.deepEqual(notices.map(m=>m.chatId),['oc_first','oc_second']);
+  assert.match(notices[0].text,/本地模型.*标识.*联系方式.*云端模型/);
+});
+
+test('failed or unconfirmed cloud notices retry without interrupting replies',async t=>{
+  const {ask,notices}=noticeFixture(t,attempt=>{
+    if (attempt===1) throw Error('unavailable');
+    if (attempt===3) return {messageId:'om_notice'};
+  });
+  for (let i=0;i<4;i++) await ask('oc_retry');
+  assert.equal(notices.length,3);
+  assert.equal(new Set(notices.map(m=>m.uuid)).size,1);
 });

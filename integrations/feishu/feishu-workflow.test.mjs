@@ -1479,3 +1479,91 @@ test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only th
     ['000333.SZ',100,70],
   ]);
 });
+
+const dayMs=86_400_000;
+test('expiry clears only old finished text, preserves workflow references and rejects replays',async t=>{
+  const {db,open,advance}=harness(t);
+  const flow=open({respondToChat:async()=>'好',env:{FEISHU_TEXT_RETENTION_DAYS:'7'}});
+  const old=Date.parse(approvedAt)-8*dayMs;
+  const replay=event(1,{createdAt:new Date(old).toISOString()});
+  flow.receive(replay);
+  db.exec("UPDATE feishu_workflow_events SET status='processed'");
+  const insert=db.prepare(`INSERT INTO feishu_workflow_events(event_id,message_id,chat_id,sender_id,kind,text,status,received_at)
+    VALUES (?,?,?,?,'proposal','原文',?,?)`);
+  for (const id of ['recent','queued','draft','proposal','deferred']) {
+    insert.run(id,id,group,proposer,['queued','deferred'].includes(id)?'pending':'processed',id==='recent'?approvedAt:replay.createdAt);
+  }
+  db.prepare("INSERT INTO feishu_event_deferrals VALUES ('deferred',?)").run(old+10*dayMs);
+  db.prepare("INSERT INTO feishu_workflow_drafts VALUES ('d','draft',?,?,'A',?,'{}')").run(group,proposer,replay.createdAt);
+  db.prepare(`INSERT INTO feishu_workflow_proposals(id,origin,chat_id,sender_id,role,body,simulation_status,summary_id)
+    VALUES ('p','proposal',?,?,'A','{}','not_requested','sent_summary')`).run(group,proposer);
+  const message=db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,proposal_id,message_id,status,first_attempt_at)
+    VALUES (?,?,'om_1',?,?,?,?,?,?)`);
+  for (const id of ['finished','recent','pending','sending_webhook','clarification','summary','assistant_reply','blocked']) {
+    message.run(id,group,id==='assistant_reply'?'本群待确认 1 条 · 第 1/1 页\n1. 张三 · NVDA 买入 · p':'答复',id,
+      id==='clarification'?'d':id==='summary'?'p':null,'sent_'+id,
+      ['pending','sending_webhook','blocked'].includes(id)?id:'sent',id==='recent'?Date.parse(approvedAt):id==='blocked'?null:old);
+  }
+  const rows=table=>db.prepare('SELECT * FROM feishu_workflow_'+table+' ORDER BY seq').all();
+  const events=rows('events'),messages=rows('messages');
+  events[0].text='';
+  for (const m of messages) if (['finished','blocked'].includes(m.id)) m.text='';
+  await flow.drainChat();
+  advance(60_000);
+  await flow.drainChat();
+  assert.deepEqual(rows('events'),events);
+  assert.deepEqual(rows('messages'),messages);
+  assert.equal(flow.receive(replay).duplicate,true);
+  db.exec("DELETE FROM feishu_workflow_drafts; UPDATE feishu_workflow_proposals SET demo_status='withdrawn',formal_status='withdrawn'");
+  advance(60_000);
+  await flow.drainChat();
+  assert.deepEqual(rows('messages').filter(m=>m.text).map(m=>m.id),['recent','pending','sending_webhook']);
+  assert.deepEqual(rows('events').filter(e=>e.text).map(e=>e.event_id),['recent','queued','deferred']);
+});
+
+test('invalid text retention uses 90 days and valid bounds are inclusive',async t=>{
+  const now=Date.parse(approvedAt);
+  for (const value of [undefined,'','6','3651','12.5','10days','1e2','7','3650']) {
+    const days=['7','3650'].includes(value)?Number(value):90;
+    const {db,open}=harness(t);
+    const flow=open({respondToChat:async()=>'好',env:{FEISHU_TEXT_RETENTION_DAYS:value}});
+    const save=db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,status,first_attempt_at)
+      VALUES (?,?,'om_1','答复','chat','sent',?)`);
+    save.run('old',group,now-days*dayMs-1);
+    save.run('boundary',group,now-days*dayMs);
+    await flow.drainChat();
+    assert.deepEqual(db.prepare('SELECT text FROM feishu_workflow_messages ORDER BY seq').all().map(m=>m.text),['','答复'],String(value));
+  }
+});
+
+test('unsent terminal messages can age from their chat time or parent summary',async t=>{
+  const {db,open}=harness(t);
+  const flow=open({respondToChat:async()=>'好'});
+  const old=Date.parse(approvedAt)-91*dayMs;
+  db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,status,message_id,first_attempt_at,chat_at)
+    VALUES ('summary',?,'om_1','摘要','summary','sent','om_summary',?,NULL),
+    ('reminder',?,'om_summary','提醒','reminder','superseded',NULL,NULL,NULL),
+    ('report',?,'om_2','报表','formal_report','blocked',NULL,NULL,?)`).run(group,old,group,group,old);
+  await flow.drainChat();
+  assert.deepEqual(db.prepare('SELECT text FROM feishu_workflow_messages ORDER BY seq').all().map(m=>m.text),['','','']);
+});
+
+test('a new reply blocked before delivery does not inherit an old input date',async t=>{
+  const {db,open,advance,config}=harness(t);
+  const flow=open({wake:()=>{},respondToChat:async()=>'好'});
+  advance(100*dayMs);
+  flow.receive(event(1,{text:'同意',senderId:approver}));
+  await flow.drainPrimary();
+  config.chatId='oc_other';
+  await flow.drainDelivery();
+  const reply=()=>db.prepare('SELECT text,status FROM feishu_workflow_messages').get();
+  assert.equal(reply().status,'blocked');
+  advance(dayMs);
+  await flow.drainChat();
+  advance(60_000);
+  await flow.drainChat();
+  assert.ok(reply().text);
+  advance(90*dayMs);
+  await flow.drainChat();
+  assert.equal(reply().text,'');
+});
