@@ -9,11 +9,12 @@
 // validated per market; tickerAsOf picks the ticker's owner at that date. `conflicts` = the cross-issuer
 // conflicts withheld from current values (same shape as the facts route), read from a
 // read_facts_lineage call inside the same before/after bracket (live branch: the envelope itself).
+import {viewerLevel} from '@/lib/sources/audience';
 import {NextResponse} from 'next/server';
 import {MAPPING_GEN} from '@/lib/facts/concepts';
 import {lineageRevsEqual} from '@/lib/facts/db';
 import {DERIVE_CONCEPTS,FORMULA_VERSION,deriveLineageMetrics,metricNames} from '@/lib/facts/derive';
-import {FRESH_METRICS_CACHE_CONTROL,STALE_CACHE_CONTROL,QueryError,TICKER_RE,dateParam,decodeTicker,errorResponse,failureResponse,intParam,listParam,paramErrorResponse,publicClients,publicConflict,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
+import {FRESH_METRICS_CACHE_CONTROL,STALE_CACHE_CONTROL,QueryError,TICKER_RE,dateParam,decodeTicker,errorResponse,failureResponse,filterByFiling,intParam,lineageFilings,listParam,paramErrorResponse,publicClients,publicConflict,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
 import {FactsDbError} from '@/lib/facts/types';
 import type {LineageConflict,MetricRow} from '@/lib/facts/types';
 
@@ -35,6 +36,7 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   listParam(p,'metrics',ALL_METRICS,ALL_METRICS.size);   // syntax and vocabulary of either market first: a bad value is 400 even for an unknown ticker
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
+  const viewer=await viewerLevel();
   const {tables,db}=publicClients();
   const issuer=await resolvePublicIssuer(tables,ticker,today,tickerAsOf);
   if(!issuer)return errorResponse('unknown_ticker','no issuer for ticker',404);
@@ -65,7 +67,9 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   }
   const wanted=metrics?new Set(metrics):null;
   rows=rows.filter(m=>(!wanted||wanted.has(m.metric))&&(from===undefined||m.period_end>=from)&&(to===undefined||m.period_end<=to)).slice(0,limit);
-  const body={issuerId:target,ticker:issuer.ticker,market:issuer.market,asOf:asOf??null,mappingGen:MAPPING_GEN,formulaVersion:FORMULA_VERSION,truncated,stale,lineage,resolution:publicResolution(issuer),conflicts:conflicts.map(publicConflict),metrics:rows.map(publicMetric)};
-  return NextResponse.json(body,{headers:stale?{'Cache-Control':STALE_CACHE_CONTROL}:asOf===undefined&&rows.length>0?{'Cache-Control':FRESH_METRICS_CACHE_CONTROL}:successHeaders(now,asOf,rows.length===0||truncated)});
+  const filings=rows.length?await lineageFilings(db,lineage,issuer.market):[];
+  const {visible,withheld,responseHeaders}=filterByFiling(rows,filings,viewer,m=>m.inputs);
+  const body={withheld,issuerId:target,ticker:issuer.ticker,market:issuer.market,asOf:asOf??null,mappingGen:MAPPING_GEN,formulaVersion:FORMULA_VERSION,truncated,stale,lineage,resolution:publicResolution(issuer),conflicts:conflicts.map(publicConflict),metrics:visible.map(publicMetric)};
+  return NextResponse.json(body,{headers:responseHeaders(stale?{'Cache-Control':STALE_CACHE_CONTROL}:asOf===undefined&&rows.length>0?{'Cache-Control':FRESH_METRICS_CACHE_CONTROL}:successHeaders(now,asOf,rows.length===0||truncated))});
  }catch(e){return failureResponse(e,'facts/metrics','metrics read failed');}
 }

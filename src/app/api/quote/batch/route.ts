@@ -1,6 +1,8 @@
+import { viewerLevel } from '@/lib/sources/audience';
+import { privateResponse, sourceRestricted } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import { KlineProviderError } from '@/lib/data/kline/types';
-import { quoteSourcesFor } from '@/lib/data/sources/registry';
+import { quoteProviders } from '@/lib/quotes/providers';
 import { fetchTwseQuotesBatch, twseQuoteRetentionStart } from '@/lib/data/sources/twse';
 import { classifyMarket } from '@/lib/utils';
 import {
@@ -21,7 +23,6 @@ import { withQuoteSourceTimeout } from '@/lib/quotes/source-timeout';
 import { fetchDatagatewayRealtimeQuotes, isDatagatewayConfigured } from '@/lib/data/sources/datagateway-quote';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 30;
 export const maxDuration = 30;
 
 const FRESH_TTL_MS = 60_000;
@@ -189,10 +190,9 @@ interface QuoteResolution {
   selectedSource: string | null;
 }
 
-async function resolveQuote(ticker: string, skipDatagateway: boolean, signal: AbortSignal): Promise<QuoteResolution> {
+async function resolveQuote(ticker: string, providers: ReturnType<typeof quoteProviders>, signal: AbortSignal): Promise<QuoteResolution> {
   const attempts: SourceAttempt[] = [];
-  for (const s of quoteSourcesFor(classifyMarket(ticker))) {
-    if (skipDatagateway && s.name === 'datagateway-wind') continue;
+  for (const s of providers.sources) {
     const result = await withRetry(ticker, s.name, (signal) => s.fetch(ticker, signal), signal);
     attempts.push(result.attempt);
     if (result.value) {
@@ -201,7 +201,7 @@ async function resolveQuote(ticker: string, skipDatagateway: boolean, signal: Ab
   }
 
   // Final layer: Tushare (A-share only, costs 积分)
-  if (/\.(SH|SZ|BJ)$/i.test(ticker)) {
+  if (providers.tushare) {
     const result = await withRetry(ticker, 'tushare', () => tushareFallback(ticker), signal);
     attempts.push(result.attempt);
     if (result.value) return { quote: result.value, attempts, selectedSource: 'tushare' };
@@ -212,7 +212,7 @@ async function resolveQuote(ticker: string, skipDatagateway: boolean, signal: Ab
 
 export async function GET(req: Request) {
   try {
-    return await withQuoteRequestBudget(req.signal, signal => quoteBatch(req, signal));
+    return privateResponse(await withQuoteRequestBudget(req.signal, signal => quoteBatch(req, signal)));
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') {
       return NextResponse.json({ error: 'quote_request_timeout' }, { status: 503 });
@@ -228,10 +228,6 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
   const startedAt = Date.now();
   const retentionStart = performance.now();
   const generation = ++quoteRequestGeneration;
-  const retain = (ticker: string, quote: QuoteShape, providerStart?: number) => {
-    if ((quoteCache.get(ticker)?.generation ?? 0) > generation) return;
-    quoteCache.set(ticker, { quote, ts: Math.min(retentionStart, providerStart ?? retentionStart), generation });
-  };
   const url = new URL(req.url);
   const tickersParam = url.searchParams.get('tickers') || '';
   const tickers = tickersParam
@@ -255,13 +251,24 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
     });
   }
 
+  const viewer = await viewerLevel();
+  signal.throwIfAborted();
+  const gateway = isDatagatewayConfigured();
+  const plans = new Map(tickers.map(t => [t, quoteProviders(t, viewer, { gateway })]));
+  if (tickers.every(t => plans.get(t)!.restricted)) return sourceRestricted();
+  const cacheKey = (ticker: string) => JSON.stringify([ticker, plans.get(ticker)!.allowed]);
+  const retain = (ticker: string, quote: QuoteShape, providerStart?: number) => {
+    if ((quoteCache.get(cacheKey(ticker))?.generation ?? 0) > generation) return;
+    quoteCache.set(cacheKey(ticker), { quote, ts: Math.min(retentionStart, providerStart ?? retentionStart), generation });
+  };
+
   const force = url.searchParams.has('_');
   const now = performance.now();
   const freshQuotes: Record<string, QuoteShape> = {};
   const selectedSources: Record<string, string> = {};
   const toFetch: string[] = [];
   for (const ticker of tickers) {
-    const cached = quoteCache.get(ticker);
+    const cached = quoteCache.get(cacheKey(ticker));
     if (!force && cached && now - cached.ts < FRESH_TTL_MS) {
       freshQuotes[ticker] = cached.quote;
       selectedSources[ticker] = 'cache';
@@ -278,7 +285,8 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
   let windFailureKind = 'unknown';
   let windHttpStatus: number | null = null;
   const windStartedAt = performance.now();
-  if (isDatagatewayConfigured() && toFetch.length > 0) {
+  const useGateway = toFetch.length > 0 && toFetch.every(t => plans.get(t)!.allowed.includes('datagateway-wind'));
+  if (useGateway) {
     windAttempts = 1;
     try {
       windMap = await withQuoteSourceTimeout(s => fetchDatagatewayRealtimeQuotes(toFetch, { signal: s }), 5_000, signal);
@@ -326,20 +334,20 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
   const twStartedAt = Date.now();
   let twFailure: Exclude<SourceOutcome, 'success' | 'empty'> | null = null;
   const [twMap, results] = await Promise.all([
-    twTickers.length > 0
+    twTickers.length > 0 && twTickers.every(t => plans.get(t)!.allowed.includes('twse'))
       ? withQuoteSourceTimeout(child => fetchTwseQuotesBatch(twTickers, child), 5_000, signal).catch((error) => {
           twFailure = classifySourceFailure(error);
           return new Map<string, QuoteShape | null>();
         })
       : Promise.resolve(new Map<string, QuoteShape | null>()),
     Promise.allSettled(otherTickers.map((ticker) =>
-      withQuoteSourceTimeout(child => resolveQuote(ticker, true, child), 14_000, signal))),
+      withQuoteSourceTimeout(child => resolveQuote(ticker, plans.get(ticker)!, child), 14_000, signal))),
   ]);
 
   signal.throwIfAborted(); // Late provider completion must not update caches.
   const quotes: Record<string, QuoteShape | null> = { ...freshQuotes };
   const sourceAttempts: SourceAttempt[] = [];
-  if (isDatagatewayConfigured()) {
+  if (useGateway) {
     for (const ticker of toFetch) {
       const value = gatewayHit(ticker);
       sourceAttempts.push({
@@ -380,7 +388,7 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
       if (resolution.selectedSource) selectedSources[ticker] = resolution.selectedSource;
       return;
     }
-    const cached = quoteCache.get(ticker);
+    const cached = quoteCache.get(cacheKey(ticker));
     if (cached && performance.now() - cached.ts < STALE_TTL_MS) {
       stale += 1;
       quotes[ticker] = { ...cached.quote, delayed: true };
@@ -391,7 +399,7 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
   });
   for (const t of twTickers) {
     const value = (twMap.get(t) as QuoteShape | undefined) ?? null;
-    sourceAttempts.push({
+    if (plans.get(t)!.allowed.includes('twse')) sourceAttempts.push({
       ticker: t,
       source: 'twse',
       outcome: value ? 'success' : twFailure ?? 'empty',
@@ -404,7 +412,7 @@ async function quoteBatch(req: Request, signal: AbortSignal) {
       selectedSources[t] = 'twse';
       continue;
     }
-    const cached = quoteCache.get(t);
+    const cached = quoteCache.get(cacheKey(t));
     if (cached && performance.now() - cached.ts < STALE_TTL_MS) {
       stale += 1;
       quotes[t] = { ...cached.quote, delayed: true };

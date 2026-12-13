@@ -1,3 +1,5 @@
+import { mayServe, viewerLevel } from '@/lib/sources/audience';
+import { privateResponse } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import { MOCK_UNIVERSE } from '@/lib/data/mock';
 import { legacySearchGET } from '@/lib/securities/legacy-search';
@@ -8,7 +10,6 @@ import { classifyAssetType } from '@/lib/stocks/asset-type';
 import { searchUniverse } from '@/lib/stocks/search';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 60;
 
 function normalizeQuery(query: string): string {
   const market = inferCoreMarket(query);
@@ -28,7 +29,13 @@ function developerFallback(query: string, limit: number) {
 }
 
 export async function GET(request: Request) {
-  if (process.env.SECURITY_MASTER_SEARCH_ENABLED === 'false') return legacySearchGET(request);
+  if (process.env.SECURITY_MASTER_SEARCH_ENABLED === 'false') {
+    const viewer = await viewerLevel();
+    // Legacy search merges Eastmoney suggestions with a combined TWSE/TPEx registry.
+    if (['eastmoney', 'twse', 'tpex'].every(id => mayServe(id, 'security_master', viewer))) {
+      return privateResponse(await legacySearchGET(request));
+    }
+  }
 
   const { searchParams } = new URL(request.url);
   const rawQuery = (searchParams.get('q') ?? '').trim();

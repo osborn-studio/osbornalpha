@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'anon'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 // src/app/api/facts/[ticker]/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {FactRow,FilingRow} from '@/lib/facts/types';
@@ -38,9 +42,31 @@ describe('GET /api/facts/[ticker]',()=>{
   expect(mocks.readFacts).toHaveBeenCalledWith(ISSUER,'US',{concepts:['revenue'],asOf:'2024-06-30',from:undefined,to:undefined,history:false,limit:200});
   expect(mocks.resolve).toHaveBeenCalledWith(expect.anything(),{ticker:'AAPL'},{asOf:TODAY});
  });
+ it.each(['admin','anon','signed_in'])('filters each filing in both modes for %s',async level=>{
+  mocks.filingsOfIssuer.mockResolvedValue([filing({market:'CN',source:'tushare'})]);
+  mocks.readFacts.mockResolvedValue({stateRev:1,rows:[fact({market:'CN'})],truncated:false});
+  mocks.factsByIds.mockResolvedValue([fact({market:'CN'})]);
+  for(const query of ['concepts=revenue','factIds='+F1]){
+   viewer.mockResolvedValueOnce(level);
+   const res=await get('600519.SH',query);
+   const body=await res.json();
+   if(level==='admin'){
+    expect(body.facts).toHaveLength(1);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+   }else expect(body).toMatchObject({facts:[],filings:[],withheld:{sourceRestricted:1,reason:'source_restricted'}});
+  }
+ });
+ it('filters by filing even when sources share a ticker',async()=>{
+  mocks.filingsOfIssuer.mockResolvedValue([filing(),filing({filing_id:'other',source:'tushare'})]);
+  mocks.readFacts.mockResolvedValue({stateRev:1,rows:[fact(),fact({filing_id:'other',value_text:'999'})],truncated:false});
+  expect(await (await get('AAPL','concepts=revenue')).json()).toMatchObject({
+   facts:[{filingId:FID}],filings:[{filingId:FID}],withheld:{sourceRestricted:1},
+  });
+ });
  it('CN tickers: market CN, citation linked/pending from document_ref',async()=>{
   mocks.readFacts.mockResolvedValue({stateRev:1,rows:[fact({market:'CN',unit:'CNY'}),fact({fact_id:'d'.repeat(36),filing_id:'e'.repeat(36),market:'CN',unit:'CNY'})],truncated:false});
   mocks.filingsOfIssuer.mockResolvedValue([filing({market:'CN',source:'tushare',origin:'sse',form_type:'annual',document_ref:'1217982000'}),filing({filing_id:'e'.repeat(36),market:'CN',source:'tushare',origin:'sse',form_type:'q1'}),filing({filing_id:'f'.repeat(36),market:'CN'})]);
+  viewer.mockResolvedValueOnce('admin');
   const body=await (await get('600519.SH','concepts=revenue')).json();
   expect(body.market).toBe('CN');
   expect(body.filings.map((f:{citation:string})=>f.citation)).toEqual(['linked','pending']);   // only filings referenced by returned facts

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import * as audience from '@/lib/sources/audience';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readLanding, type LandingDeps } from './read';
 
 const figure = {
@@ -29,8 +30,20 @@ const complete = {
   },
 };
 
-describe('readLanding', () => {
-  it('reads only the licensed series and projects only public fields', async () => {
+it('skips restricted observations and excludes Shenwan from the count', async () => {
+  const readers = deps();
+  expect(await readLanding(readers)).toEqual({
+    figure: unavailable,
+    coverage: { ...complete.coverage, industries: { ...complete.coverage.industries, count: 120, shenwan: null } },
+  });
+  expect(readers.figure).not.toHaveBeenCalled();
+});
+
+describe('readLanding with public inputs', () => {
+  beforeEach(() => { vi.spyOn(audience, 'mayServe').mockReturnValue(true); });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads only the selected series and projects public fields', async () => {
     const readers = deps();
     expect(await readLanding(readers)).toEqual(complete);
     expect(readers.figure).toHaveBeenCalledExactlyOnceWith('US_CPI_YOY');

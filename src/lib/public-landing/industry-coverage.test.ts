@@ -28,14 +28,28 @@ beforeEach(() => {
   mocks.universe.mockReset().mockImplementation((level: number) => Array.from({ length: level }, () => ({})));
 });
 
-it('counts the same Shenwan list taxonomy for the active vendor levels through the anonymous client', async () => {
+it('skips the restricted Shenwan store', async () => {
   const { landingDeps } = await import('./read');
-  expect(await landingDeps.industries()).toMatchObject({ sic: 2, shenwan: 6 });
-  expect(mocks.vendorDb).toHaveBeenCalledWith(mocks.anon);
+  expect(await landingDeps.industries()).toMatchObject({ sic: 2, shenwan: null });
+  expect(mocks.vendorDb).not.toHaveBeenCalled();
   expect(mocks.classificationTree.mock.calls).toEqual([['sic', 'sec-current']]);
 });
 
+async function allowShenwan() {
+  const audience = await import('@/lib/sources/audience');
+  vi.spyOn(audience, 'mayServe').mockImplementation((source, domain, viewer) =>
+    source === 'gildata' && domain === 'industry_classification' && viewer === 'anon');
+}
+
+it('counts public Shenwan levels through the anonymous client', async () => {
+  await allowShenwan();
+  const { landingDeps } = await import('./read');
+  expect(await landingDeps.industries()).toMatchObject({ sic: 2, shenwan: 6 });
+  expect(mocks.vendorDb).toHaveBeenCalledWith(mocks.anon);
+});
+
 it.each(['unreadable', 'empty'])('still returns SIC when vendor coverage is %s', async state => {
+  await allowShenwan();
   if (state === 'unreadable') mocks.activeRun.mockRejectedValue(new Error('permission denied'));
   else mocks.activeRun.mockResolvedValue(null);
   const { landingDeps } = await import('./read');

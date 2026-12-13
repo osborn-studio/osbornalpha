@@ -10,6 +10,8 @@
 // conflicts withheld from current values, each row's recordedIssuerId and each filing's acceptedAt.
 // Note: a past asOf answer is cached for 1h (s-maxage=3600) and can change after a LATER merge (the
 // lineage grows); that cache bounds the staleness.
+import {countWithheld} from '../company/withheld';
+import {mayServe, type ViewerLevel} from '../sources/audience';
 import {NextResponse} from 'next/server';
 import {getAnonSupabase} from '../supabase/anon';
 import {supabaseTableClient} from '../db/table-client';
@@ -146,4 +148,20 @@ export const publicResolution=(i:PublicIssuer)=>({tickerAsOf:i.tickerAsOf,issuer
 export async function lineageFilings(db:FactsDb,lineage:readonly string[],market:Market,opts:{from?:string;to?:string}={}):Promise<FilingRow[]>{
  const all=(await Promise.all(lineage.map(i=>db.filingsOfIssuer(i,market,opts)))).flat().filter(isPublished);
  return all.sort((a,b)=>a.available_date<b.available_date?1:a.available_date>b.available_date?-1:a.filing_id<b.filing_id?-1:a.filing_id>b.filing_id?1:0);
+}
+
+// Both raw facts and metric inputs refer to a published filing. Missing provenance fails closed.
+export function filterByFiling<T>(rows: T[], filings: FilingRow[], viewer: ViewerLevel,
+  inputsOf: (row: T) => readonly {filing_id: string}[]) {
+  const allowed = new Set(filings.filter(f => mayServe(f.source, 'financial_facts', viewer)).map(f => f.filing_id));
+  const visible = rows.filter(row => {
+    const inputs = inputsOf(row);
+    return inputs.length > 0 && inputs.every(input => allowed.has(input.filing_id));
+  });
+  const sourceRestricted = rows.length - visible.length;
+  return {
+    visible, withheld: countWithheld([], sourceRestricted),
+    responseHeaders: (publicHeaders: Record<string, string>) => viewer === 'anon' && !sourceRestricted
+      ? publicHeaders : {'Cache-Control': 'private, no-store'},
+  };
 }

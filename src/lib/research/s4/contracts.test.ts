@@ -7,6 +7,9 @@ import observationSchema from '../../../../docs/handoffs/alpha-s4/alpha-observat
 import golden from '../../../../docs/handoffs/alpha-s4/alpha-observation-golden.json';
 import klineSchema from '../../../../docs/handoffs/alpha-s4/kline-dto.schema.json';
 import hashes from '../../../../docs/handoffs/alpha-s4/contract-hashes.json';
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: async () => 'admin',
+}));
 const mocks=vi.hoisted(()=>({resolve:vi.fn()}));
 vi.mock('@/lib/data/kline/reliability',async original=>({...await original<typeof import('@/lib/data/kline/reliability')>(),resolveKline:mocks.resolve}));
 import {GET} from '@/app/api/kline/[ticker]/route';
