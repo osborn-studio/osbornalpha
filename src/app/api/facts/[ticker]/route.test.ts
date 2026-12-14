@@ -38,7 +38,7 @@ describe('GET /api/facts/[ticker]',()=>{
   const res=await get('AAPL','concepts=revenue&asOf=2024-06-30');
   expect(res.status).toBe(200);
   const body=await res.json();
-  expect(body).toMatchObject({issuerId:ISSUER,ticker:'AAPL',market:'US',asOf:'2024-06-30',mappingGen:1,truncated:false});
+  expect(body).toMatchObject({issuerId:ISSUER,ticker:'AAPL',market:'US',asOf:'2024-06-30',mappingGen:2,truncated:false});
   expect(body.facts[0]).toMatchObject({factId:F1,concept:'revenue',sourceConcept:'Revenues',value:'383285000000',availableDate:'2023-11-03',disclosureSeq:1,isCurrent:true,isRevision:false,mappingGen:1,filingId:FID,recordedIssuerId:ISSUER});
   expect(body.filings).toEqual([{filingId:FID,formType:'10-K',periodEnd:'2023-09-30',availableDate:'2023-11-03',sourceRef:'0000320193-23-000106',url:'https://www.sec.gov/x',documentRef:null,documentUrl:null,citation:'edgar',acceptedAt:null,recordedIssuerId:ISSUER}]);
   expect(res.headers.get('cache-control')).toBe('public, max-age=600, s-maxage=3600');
@@ -79,6 +79,12 @@ describe('GET /api/facts/[ticker]',()=>{
   const res=await get('AAPL','concepts=revenue');
   expect(await res.json()).toMatchObject({truncated:true,facts:[]});
   expect(res.headers.get('cache-control')).toBe('no-store');
+ });
+ it('factIds exclude nonstandard periods even for published filings',async()=>{
+  mocks.factsByIds.mockResolvedValue([{...fact(),duration:'NONSTANDARD'}]);
+  const res=await get('AAPL','factIds='+F1);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({facts:[],filings:[]});
  });
  it('factIds evidence mode: ≤100 uuids, no concepts, other issuers filtered out, no limit/durations',async()=>{
   mocks.factsByIds.mockResolvedValue([fact(),fact({fact_id:OTHER,issuer_id:'other'})]);

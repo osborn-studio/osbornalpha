@@ -27,3 +27,9 @@ describe('operational alert delivery', () => {
     expect(message.html).not.toContain('<script');
   });
 });
+
+it('keeps the daily DQ text intact and escapes it for email', () => {
+  const message = formatOperationalAlert({ checkName: 'dq_daily', subject: '周报', body: '数据质量\n<timeout>' });
+  expect(message).toMatchObject({ subject: '周报', text: '数据质量\n<timeout>' });
+  expect(message.html).toContain('&lt;timeout&gt;');
+});

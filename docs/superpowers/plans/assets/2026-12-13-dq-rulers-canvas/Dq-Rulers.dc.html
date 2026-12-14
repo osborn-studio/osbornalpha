@@ -45,6 +45,7 @@ a{color:#a1a1aa}a:hover{color:#fafafa}
         <a href="#d-recon" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
           <span class="cap">② 两个来源一致</span>
           <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#fafafa">[n]%</span><span class="chip err">不通过</span></span>
+          <span style="color:#fafafa">覆盖 <span class="m">[n] / [n]</span> 家公司</span>
           <span class="tiny">通过线 <span class="m">一致 100% · 未关联 0</span></span>
           <span class="tiny">美股 一致 <span class="m">[n] / [n]</span> · 未关联 <span class="m">[n]</span> · A 股 <span class="m">无第二来源</span></span>
           <svg viewBox="0 0 160 28" width="100%" height="28" role="img" aria-label="近 8 周读数走势"><polyline fill="none" stroke="#a1a1aa" stroke-width="1.5" points="2,10 24,10 46,9 68,9 90,9 112,8 134,8 158,8"></polyline><line x1="0" y1="4" x2="160" y2="4" stroke="#ca8a04" stroke-width="1" stroke-dasharray="3 3"></line></svg>
@@ -69,7 +70,8 @@ a{color:#a1a1aa}a:hover{color:#fafafa}
         <a href="#d-fresh" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
           <span class="cap">⑤ 按时更新</span>
           <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#fafafa">[n] / [n]</span><span class="chip warn">有过期</span></span>
-          <span class="tiny">通过线 <span class="m">启用中的全部新鲜</span></span>
+          <span style="color:#fafafa">另 <span class="m">[n]</span> 个未启动</span>
+          <span class="tiny">通过线 <span class="m">已启动的全部新鲜</span></span>
           <span class="tiny">过期 <span class="m">[n]</span> · 失败 <span class="m">[n]</span> · 从未成功 <span class="m">[n]</span></span>
           <svg viewBox="0 0 160 28" width="100%" height="28" role="img" aria-label="近 8 周读数走势"><polyline fill="none" stroke="#a1a1aa" stroke-width="1.5" points="2,16 24,12 46,12 68,18 90,10 112,10 134,8 158,8"></polyline><line x1="0" y1="4" x2="160" y2="4" stroke="#ca8a04" stroke-width="1" stroke-dasharray="3 3"></line></svg>
           <span class="tiny">上次量 <span class="m">[时刻]</span></span>
@@ -102,6 +104,7 @@ a{color:#a1a1aa}a:hover{color:#fafafa}
         <tr><td><span class="m">macro.akshare</span></td><td>每日</td><td><span class="m">3 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip on"><span class="dot"></span>新鲜</span></td><td><span class="tiny">单机采集：依赖一台本地机器</span></td></tr>
         <tr><td><span class="m">documents.cninfo</span></td><td>每日</td><td>—</td><td>—</td><td>—</td><td><span class="chip" style="color:#8b8b94">已停用</span></td><td><span class="tiny">功能开关关闭，不计入读数</span></td></tr>
         <tr><td><span class="m">reconcile.cn.tushare_vs_cninfo_pdf_gold</span></td><td>每周</td><td><span class="m">9 天</span></td><td>—</td><td>—</td><td><span class="chip err">从未成功</span></td><td><span class="tiny">金标文件尚不存在</span></td></tr>
+        <tr><td><span class="m">facts.hk</span></td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="chip">未启动</span></td><td><span class="tiny">功能尚未启动：<span class="m">[原因]</span>。不计入读数；启动后进分母</span></td></tr>
         <tr><td><span class="m">entities.windows</span></td><td>一次性</td><td>复查 <span class="m">[日期]</span></td><td><span class="m">[时刻]</span></td><td>—</td><td><span class="chip">一次性</span></td><td><span class="tiny">到复查日期后变“待复查”</span></td></tr>
       </tbody></table></div>
     </section>

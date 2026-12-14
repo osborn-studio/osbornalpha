@@ -87,11 +87,12 @@ describe('loadReconciliationsByPair',()=>{
   await t.insert('dq_reconciliations',{id:'r3',pair:'sec.filer_category',natural_key:'k3',passed:false,created_at:'2026-11-01T00:00:00Z'});
   await t.insert('dq_reconcile_cycles',{pair:'us.companyfacts_vs_ixbrl',cycle_id:'a',started_at:'2026-11-01T02:00:00Z',status:'complete',finished_at:'2026-11-01T02:03:00Z'});
   await t.insert('dq_reconcile_cycles',{pair:'us.companyfacts_vs_ixbrl',cycle_id:'b',started_at:'2026-11-04T02:00:00Z',status:'running',finished_at:null});
+  for(const outcome of ['left_unlinked','unsupported'])await t.insert('dq_reconciliations',{id:outcome,pair:'us.companyfacts_vs_ixbrl',natural_key:outcome,passed:false,outcome});
   const b=await loadReconciliationsByPair(t);
   expect(Object.keys(b)).toEqual([...RECONCILE_PAIR_IDS]);
-  expect(b['us.companyfacts_vs_ixbrl']).toEqual({failed:1,lastCycle:{cycle_id:'b',status:'running',finished_at:null}});
-  expect(b['sec.filer_category']).toEqual({failed:1,lastCycle:null});
-  expect(b['facts.lineage_same_day']).toEqual({failed:0,lastCycle:null});
+  expect(b['us.companyfacts_vs_ixbrl']).toEqual({matched:1,failed:1,unlinked:1,notCompared:1,lastCycle:{cycle_id:'b',status:'running',finished_at:null}});
+  expect(b['sec.filer_category']).toEqual({matched:0,failed:1,unlinked:0,notCompared:0,lastCycle:null});
+  expect(b['facts.lineage_same_day']).toEqual({matched:0,failed:0,unlinked:0,notCompared:0,lastCycle:null});
  });
  it('counts distinct natural keys by their latest row, not raw rows (Task 14c best-effort dedupe)',async()=>{
   const t=memoryTableClient();

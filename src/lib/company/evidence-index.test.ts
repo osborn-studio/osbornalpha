@@ -176,10 +176,12 @@ describe('buildEvidenceIndex — fault accounting',()=>{
   const broken=await buildEvidenceIndex({reader:{...base,get:async()=>{throw new Error('snapshot_download_failed');}}},{issuerId:ISSUER,market:'US',rows:[x.fact],filings:[x.f]});
   expect(broken.stats).toMatchObject({missingObject:0,storageError:1,indexed:0});
  });
- it('Tushare ambiguous candidates are indexed (the synthetic set has one)',async()=>{
-  const snaps=loadTushareFixtures('600519.SH',SYNTHETIC_DIR);
-  const amb=snaps.flatMap(s=>parseTushareStatements([s],{sinceYear:2000}).ambiguous.flatMap(a=>a.candidates)) as Located[];
-  expect(amb.length).toBeGreaterThan(0);
+ it('indexes both Tushare candidates when two updated rows disagree',async()=>{
+  const fields=['ts_code','ann_date','end_date','report_type','update_flag','total_revenue'];
+  const items=[811,822].map(value=>['777714.SH','20250411','20241231',1,1,value]);
+  const snaps=[snapshotOf(new TextEncoder().encode(JSON.stringify({code:0,data:{fields,items}})),{source:'tushare',api:'income',params:{ts_code:'777714.SH',report_type:'1'},page:1})];
+  const amb=parseTushareStatements(snaps,{sinceYear:2000}).ambiguous.flatMap(a=>a.candidates);
+  expect(amb).toHaveLength(2);
   const store=await stored(snaps,'tushare');
   const {rows,filings}=factsFrom(amb,'CN','tushare');
   const res=await buildEvidenceIndex({reader:memorySnapshotObjectStore(store.objects)},{issuerId:ISSUER,market:'CN',rows,filings});

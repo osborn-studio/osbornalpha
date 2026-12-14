@@ -11,8 +11,9 @@ const PLAN2='src/lib/facts/fixtures/gold/plan2.json';
 const codeOf=(f:()=>unknown)=>{try{f();return null;}catch(e){expect(e).toBeInstanceOf(EvalError);return (e as EvalError).code;}};
 
 describe('repository fixtures',()=>{
- it('recorders.json: version 1, the owner only',()=>{
-  expect(loadRecorders()).toEqual({version:1,recorders:[{id:'owner',role:'owner',modules:['facts','metrics','macro'],added_at:'2026-11-06',approved_by:'owner'}]});
+ it('recorders.json: version 2, owner and versioned facts methods',()=>{
+  expect(loadRecorders()).toEqual({version:2,recorders:[{id:'owner',role:'owner',modules:['facts','metrics','macro'],added_at:'2026-11-06',approved_by:'owner'},
+   ...['method:ixbrl-display/1','method:llm-table/1'].map(id=>({id,role:'method',modules:['facts'],added_at:'2026-12-15',approved_by:'owner',description:expect.any(String)}))]});
  });
  it('lock.json pins plan2.json by its current byte hash',()=>{
   // toContainEqual, not toEqual: Task 9 appends the synthetic set's entry to the same lock file.

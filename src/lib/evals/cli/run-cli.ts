@@ -18,6 +18,7 @@ import {exitCodeOf} from '../summary';
 import type {EvalEnv,EvalKind,EvalMode,EvalModule,EvalReport,ExitCode,GoldLock,GoldSet,RunOutcome} from '../types';
 import {evaluatorVersion} from '../version';
 import {buildRunDeps} from './deps';
+import {runDual} from './run-dual';
 import {runReplay} from './run-replay';
 import type {RunDeps} from './deps';
 
@@ -53,6 +54,7 @@ export function parseRunArgs(argv:string[]):RunArgs{
   }
  }
  if(!KINDS.includes(kind as EvalKind))throw new UsageError(`--kind must be one of ${KINDS.join('|')}`);
+ if(kind==='dual_source'&&moduleArg===undefined)moduleArg='facts';
  if(!MODULES.includes(moduleArg as EvalModule))throw new UsageError(`--module must be one of ${MODULES.join('|')}`);
  if(mode!=='ci'&&mode!=='report')throw new UsageError('--mode must be ci or report');
  if(writeDb&&mode!=='report')throw new UsageError('--write-db needs --mode report (ci never writes the tables)');
@@ -98,9 +100,7 @@ export const runOfficial:KindRunner=async(args,deps)=>{
   return {outcome,run};
  }catch(e){await run.close().catch(()=>{});throw e;}
 };
-/** Runner per kind. Task 11 adds replay_consistency; dual_source, reference_regression, extraction_gold and judgment_calibration stay absent —
- *  kinds/registry.ts (Task 14) is the one enablement table and records why; its test asserts these keys equal the enabled kinds. */
-export const KIND_RUNNERS:Partial<Record<EvalKind,KindRunner>>={official_reconciliation:runOfficial,replay_consistency:runReplay};
+export const KIND_RUNNERS:Partial<Record<EvalKind,KindRunner>>={official_reconciliation:runOfficial,replay_consistency:runReplay,dual_source:runDual};
 
 const message=(e:unknown)=>(e instanceof Error?e.message:String(e)).slice(0,500);
 /** The stored report_ref / receipt path: writeReportFiles returns paths relative to its root (--out, default the cwd). A path inside the

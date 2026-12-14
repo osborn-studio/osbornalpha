@@ -390,7 +390,47 @@
       "sha256": "270e06dbf3573d50610338a0673cdde5fbf6c8a023548136fc815c4864ccb32f"
     },
     {
-      "file": "20261224090000_llm_fallback_consent.sql",
+      "file": "20261227090000_dq_freshness_checked.sql",
+      "sha256": "00894356a9f6473f91f3f776d23a79e488871d7ba2cd3c843aaa8a3199e1e7ba"
+    },
+    {
+      "file": "20261227090500_fact_abandon_manifest.sql",
+      "sha256": "dcaad9bf1f56b292af7b0db7dcc4c7903216aad69f422b18624574ff1e9a0b5c"
+    },
+    {
+      "file": "20261227091000_dq_ruler_snapshots.sql",
+      "sha256": "d36fdfa783d2a9cff92b712ad2f2af1ebc6418740eac7048ebfe20009a4e2eb6"
+    },
+    {
+      "file": "20261227091500_dq_reconcile_unlinked.sql",
+      "sha256": "229dc3149036d91d24dd90b9d9125dec63fbbc23cd4f2e3e29f57fc85783a946"
+    },
+    {
+      "file": "20261227092000_dq_disposition_rules.sql",
+      "sha256": "6ec452e79c9ffc127a299249182065b302d86ebe90c30b1d79e92b9bb0636a0d"
+    },
+    {
+      "file": "20261227093000_facts_nonstandard_duration.sql",
+      "sha256": "9c490e7c20e90f97ec99feface2f784f06cebfa0b654cf32ca233f9feb5cddb6"
+    },
+    {
+      "file": "20261227094000_industry_activation_batches.sql",
+      "sha256": "f97404d221a33e2e687b10de87589c11ac9fa6defe95f61999cd4985bdfaa1a5"
+    },
+    {
+      "file": "20261227095000_dq_unlinked_reasons.sql",
+      "sha256": "b14efd06fcf58d19916473d9271ab9d9907e5eebab0984d52c3dcba1e8d41d21"
+    },
+    {
+      "file": "20261227096000_dq_reconcile_coverage.sql",
+      "sha256": "ce730031f6397a229cf7f4db8a7ba51b706a8badfe7c0b5db8d0db819f312f5b"
+    },
+    {
+      "file": "20261227100000_company_fact_evidence_audience.sql",
+      "sha256": "82aa884e754f487a5b4e8ab38a1fd57b5a31a30803ec56e4fc17c85a90a6a824"
+    },
+    {
+      "file": "20261228090000_llm_fallback_consent.sql",
       "sha256": "b58a86a3875f546a027d1e990c95c3d546bc824a9b5993d452e0e4cb60270ba3"
     }
   ]

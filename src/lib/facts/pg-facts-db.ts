@@ -9,9 +9,10 @@ import type {Pool} from 'pg';
 import {ident,typeParsers} from '../db/pg-table-client';
 import {adoptFromJson,applyOutcomeFromJson,assertAllStaged,calendarFilingFromRow,chunk,conflictFromItem,conflictPrefix,countsFromJson,factRowFromTable,fenceArgs,fenceFromJson,filingArgs,filingFactFromJson,filingFromTable,lineageResultFromEnvelope,lineageRevsFrom,linkPatch,metricArgs,metricFromTable,openCycleFromJson,readArgs,readLineageArgs,restoreFromJson,resultFromEnvelope,scopeFromTable,toFactsDbError} from './db';
 import type {PgErrorLike,ReadFactsEnvelope,ReadFactsLineageEnvelope} from './db';
-import type {FactsDb,Market,ReadFactsOptions} from './types';
+import type {SyncFactsDb} from './abandon';
+import type {Market,ReadFactsOptions} from './types';
 
-export function pgFactsDb(pool:Pool):FactsDb{
+export function pgFactsDb(pool:Pool):SyncFactsDb{
  const run=async(text:string,values:unknown[])=>{
   try{return await pool.query({text,values,types:typeParsers});}
   catch(e){throw toFactsDbError(e as PgErrorLike);}
@@ -33,17 +34,20 @@ export function pgFactsDb(pool:Pool):FactsDb{
   async stageFacts(runId,input){let n=0;for(const part of chunk(input))n+=Number(await fn<number>('public.stage_facts($1,$2::jsonb)',[runId,JSON.stringify(part)]));return n;},
   quarantineFacts:(runId,ids,item)=>fn<number>('public.quarantine_facts($1,$2::uuid[],$3)',[runId,ids,item]),
   publishRun:(runId,manifest,expectedRev)=>fn<number>('public.publish_sync_run($1,$2::uuid[],$3::bigint)',[runId,manifest,expectedRev??null]),
-  async abandonRun(runId){await fn('public.abandon_sync_run($1)',[runId]);},
+  async abandonRun(runId,detail){
+   if(detail)await fn('public.abandon_sync_run($1,$2,$3::text[])',[runId,detail.reason,detail.completed_steps]);
+   else await fn('public.abandon_sync_run($1)',[runId]);
+  },
   async releaseLease(issuer,market,batch,outcome,nextDue){await fn('public.release_fact_sync_lease($1,$2,$3,$4,$5::timestamptz)',[issuer,market,batch,outcome,nextDue]);},
   resolveFactsQuarantine:(item,chosen,by)=>fn<{promoted:number;skipped:number;chosen_fact_ids:string[]}>('public.resolve_facts_quarantine($1,$2::uuid[],$3)',[item,chosen,by]).then(x=>({promoted:Number(x.promoted),skipped:Number(x.skipped),chosenFactIds:x.chosen_fact_ids??[]})),
   replaceMetrics:(issuer,market,rev,input)=>fn<number>('public.replace_financial_metrics($1,$2,$3,$4::jsonb)',[issuer,market,rev,JSON.stringify(input.map(metricArgs))]),
   async readFacts(issuer,market,opts){
    const a=readArgs(issuer,market,opts);
-   return resultFromEnvelope(await fn<ReadFactsEnvelope>('public.read_facts($1,$2,$3::text[],$4::date,$5::date,$6::date,$7,$8,$9)',[a.p_issuer,a.p_market,a.p_concepts,a.p_as_of,a.p_from,a.p_to,a.p_history,a.p_limit,a.p_include_non_ok]));
+   return resultFromEnvelope(await fn<ReadFactsEnvelope>(`public.${opts.forWrite?'read_facts_for_write':'read_facts'}($1,$2,$3::text[],$4::date,$5::date,$6::date,$7,$8,$9)`,[a.p_issuer,a.p_market,a.p_concepts,a.p_as_of,a.p_from,a.p_to,a.p_history,a.p_limit,a.p_include_non_ok]));
   },
   async factsByIds(ids){
    if(ids.length===0)return [];
-   return (await run(`select * from ${rel('financial_facts')} where fact_id = any($1::uuid[]) order by fact_id`,[[...new Set(ids)]])).rows.map(r=>factRowFromTable(r));   // deduped, ordered by fact_id
+   return (await run(`select * from ${rel('financial_facts')} where fact_id = any($1::uuid[]) and duration <> 'NONSTANDARD' order by fact_id`,[[...new Set(ids)]])).rows.map(r=>factRowFromTable(r));   // deduped, ordered by fact_id
   },
   async openConflicts(issuer,market){
    return (await run(`select id, natural_key, payload from ${rel('dq_quarantine')} where table_name = 'financial_facts' and reason_code = 'same_day_conflict' and status = 'open' and natural_key like $1 order by created_at, id`,[`${conflictPrefix(issuer,market)}%`])).rows.map(conflictFromItem);

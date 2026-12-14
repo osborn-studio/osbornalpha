@@ -241,6 +241,8 @@
     "colPeriodEnd": "period_end",
     "colSource": "来源",
     "colCitation": "引用",
+    "nonstandardSummary": "非标准期间（{n}）",
+    "nonstandardNote": "这些期间不是标准的季度、半年、九个月或年度，原样展示，不进入序列和同比。",
     "colFacts": "事实数",
     "colActions": "操作",
     "sourceEdgar": "EDGAR",

@@ -15,7 +15,9 @@
 // page (audit round-1 #7); an explicit `limit` caps the total instead.
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {FactsDbError} from './types';
-import type {CalendarFiling,ConflictItem,FactRow,FactsDb,FactsDbErrorCode,FilingFactRow,FilingInsert,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,ReadFactsResult,RunStatus,ScopeRow} from './types';
+import {standardPeriod,type DisclosedFact} from './period-class';
+import type {SyncFactsDb} from './abandon';
+import type {CalendarFiling,ConflictItem,FactRow,FactsDbErrorCode,FilingFactRow,FilingInsert,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,ReadFactsResult,RunStatus,ScopeRow} from './types';
 import type {ApplyReconcileOutcome,CyclePairId,Fence,MemberCounts,OpenCycleResult} from '../dq/reconcile/types';
 export {FactsDbError} from './types';
 export type {FactsDb} from './types';
@@ -45,13 +47,13 @@ export function toFactsDbError(e:PgErrorLike):FactsDbError{
  return new FactsDbError('unknown',message||'unknown');
 }
 
-export interface ReadFactsEnvelope{state_rev:number|string;rows:Record<string,unknown>[];truncated:boolean;row_count:number}
+export interface ReadFactsEnvelope{write_keys?:Record<string,unknown>[];state_rev:number|string;rows:Record<string,unknown>[];truncated:boolean;row_count:number}
 export function rowFromEnvelope(r:Record<string,unknown>):FactRow{
  const seq=r.disclosure_seq;
  return {...(r as unknown as FactRow),value:String(r.value_text),disclosure_seq:seq===null||seq===undefined?undefined:Number(seq),is_current:r.is_current===true,is_revision:r.is_revision===true};
 }
-export function resultFromEnvelope(env:ReadFactsEnvelope):ReadFactsResult{
- return {stateRev:Number(env.state_rev),rows:(env.rows??[]).map(rowFromEnvelope),truncated:env.truncated===true};
+export function resultFromEnvelope(env:ReadFactsEnvelope):ReadFactsResult&{writeKeys?:DisclosedFact[]}{
+ return {...(env.write_keys?{writeKeys:env.write_keys.map(factRowFromTable)}:{}),stateRev:Number(env.state_rev),rows:(env.rows??[]).map(rowFromEnvelope).filter(standardPeriod),truncated:env.truncated===true};
 }
 /** Timestamps arrive as '2030-01-01T00:00:00+00:00' / microseconds (PostgREST) or '2030-01-01 00:00:00+00' (pg text): every adapter returns toISOString() form. */
 export const isoTs=(v:unknown):string=>new Date(String(v)).toISOString();
@@ -90,7 +92,7 @@ export function readLineageArgs(issuers:string[],market:Market,o:ReadFactsOption
 export interface ReadFactsLineageEnvelope{state_revs:unknown;lineage:unknown;rows:Record<string,unknown>[];conflicts:unknown;truncated:boolean;row_count:number}
 export function lineageResultFromEnvelope(env:ReadFactsLineageEnvelope):ReadFactsLineageResult{
  const conflicts=(Array.isArray(env.conflicts)?env.conflicts:[]) as {key?:unknown;available_date?:unknown;fact_ids?:unknown}[];
- return {stateRevs:lineageRevsFrom(env.state_revs),lineage:Array.isArray(env.lineage)?env.lineage.map(String):[],rows:(env.rows??[]).map(rowFromEnvelope),
+ return {stateRevs:lineageRevsFrom(env.state_revs),lineage:Array.isArray(env.lineage)?env.lineage.map(String):[],rows:(env.rows??[]).map(rowFromEnvelope).filter(standardPeriod),
   conflicts:conflicts.map((c):LineageConflict=>({key:(c.key&&typeof c.key==='object'?c.key:{}) as Record<string,string|null>,available_date:String(c.available_date),fact_ids:Array.isArray(c.fact_ids)?c.fact_ids.map(String):[]})),
   truncated:env.truncated===true};
 }
@@ -161,7 +163,7 @@ interface RpcResult{data:unknown;error:PgErrorLike|null;count?:number|null}
 interface NarrowClient{rpc:(fn:string,args:Record<string,unknown>)=>PromiseLike<RpcResult>;from:(table:string)=>any}
 type Query=PromiseLike<RpcResult>&{range:(from:number,to:number)=>Query};
 
-export function supabaseFactsDb(client:SupabaseClient):FactsDb{
+export function supabaseFactsDb(client:SupabaseClient):SyncFactsDb{
  const c=client as unknown as NarrowClient;
  const call=async<T>(fn:string,args:Record<string,unknown>):Promise<T>=>{const {data,error}=await c.rpc(fn,args);if(error)throw toFactsDbError(error);return data as T;};
  const rows=async<T>(q:PromiseLike<RpcResult>):Promise<T[]>=>{const {data,error}=await q;if(error)throw toFactsDbError(error);return (data??[]) as T[];};
@@ -187,15 +189,15 @@ export function supabaseFactsDb(client:SupabaseClient):FactsDb{
   async stageFacts(run,input){let n=0;for(const part of chunk(input))n+=Number(await call<number>('stage_facts',{p_run:run,p_rows:part}));return n;},
   async quarantineFacts(run,ids,item){return Number(await call<unknown>('quarantine_facts',{p_run:run,p_fact_ids:ids,p_item:item}));},
   async publishRun(run,manifest,expectedRev){return Number(await call<unknown>('publish_sync_run',{p_run:run,p_manifest:manifest,p_expected_rev:expectedRev??null}));},
-  async abandonRun(run){await call('abandon_sync_run',{p_run:run});},
+  async abandonRun(run,detail){await call('abandon_sync_run',{p_run:run,...(detail?{p_reason:detail.reason,p_steps:detail.completed_steps}:{})});},
   async releaseLease(issuer,market,batch,outcome,nextDue){await call('release_fact_sync_lease',{p_issuer:issuer,p_market:market,p_batch:batch,p_outcome:outcome,p_next_due:nextDue});},
   async resolveFactsQuarantine(item,chosen,by){const x=await call<{promoted:unknown;skipped:unknown;chosen_fact_ids?:unknown}>('resolve_facts_quarantine',{p_item:item,p_chosen:chosen,p_resolved_by:by});return {promoted:Number(x.promoted),skipped:Number(x.skipped),chosenFactIds:Array.isArray(x.chosen_fact_ids)?x.chosen_fact_ids.map(String):[]};},
   async replaceMetrics(issuer,market,rev,input){return Number(await call<unknown>('replace_financial_metrics',{p_issuer:issuer,p_market:market,p_based_on_rev:rev,p_rows:input.map(metricArgs)}));},
-  async readFacts(issuer,market,opts){return resultFromEnvelope(await call<ReadFactsEnvelope>('read_facts',readArgs(issuer,market,opts)));},
+  async readFacts(issuer,market,opts){return resultFromEnvelope(await call<ReadFactsEnvelope>(opts.forWrite?'read_facts_for_write':'read_facts',readArgs(issuer,market,opts)));},
   async factsByIds(ids){
    const out:FactRow[]=[];
    for(const part of chunkIds([...new Set(ids)]))out.push(...(await pageAll<Record<string,unknown>>(()=>c.from('financial_facts').select('*').in('fact_id',part).order('fact_id'))).map(factRowFromTable));
-   return out.sort((a,b)=>a.fact_id<b.fact_id?-1:a.fact_id>b.fact_id?1:0);   // deduped, ordered by fact_id across chunks
+   return out.filter(standardPeriod).sort((a,b)=>a.fact_id<b.fact_id?-1:a.fact_id>b.fact_id?1:0);   // deduped, ordered by fact_id across chunks
   },
   async openConflicts(issuer,market){
    return (await pageAll<{id:string;natural_key:string;payload:Record<string,unknown>}>(()=>c.from('dq_quarantine').select('id,natural_key,payload').eq('table_name','financial_facts').eq('reason_code','same_day_conflict').eq('status','open').like('natural_key',`${conflictPrefix(issuer,market)}%`).order('created_at').order('id'))).map(conflictFromItem);

@@ -83,6 +83,14 @@ async function harness(o:{market?:Market;members?:string[];filings?:Record<strin
 const rowsOf=(tables:ReturnType<typeof memoryTableClient>,issuer:string)=>tables.rows('dq_filing_expectations').filter(r=>r.issuer_id===issuer&&!r.deleted) as unknown as ExpectationRow[];
 
 describe('runCalendarSync (US)',()=>{
+ it.each([4,5,6])('applies the US registry deadline to a %i-day pass',async days=>{
+  const h=await harness();
+  await h.passes.holdBy('US','previous');
+  await h.tables.update('dq_calendar_passes',{market:'US'},{started_at:new Date(NOW.getTime()-days*86_400_000).toISOString()});
+  h.passes.expire();
+  expect((await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'})).passStatus).toBe('complete');
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_ok_at:days<=5?NOW.toISOString():null,consecutive_errors:days<=5?0:1});
+ });
  it('claims a pass, writes profiles and rows for every member, settles complete and records fresh',async()=>{
   const h=await harness({filings:{[A]:[published(A,'10-Q','2026-06-30','2026-08-03')]}});
   const r=await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'});
@@ -160,7 +168,7 @@ describe('runCalendarSync (US)',()=>{
   const h=await harness();
   const first=await runCalendarSync(h.deps,{market:'US',limit:1,triggeredBy:'cron'});
   expect(first).toMatchObject({passStatus:'running',counts:{fetched:1,inserted:1}});
-  expect(h.tables.rows('dq_freshness')).toHaveLength(0);
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_checked_at:NOW.toISOString(),last_ok_at:null,consecutive_errors:0});
   const low=await harness({budgetMs:59_000});
   const none=await runCalendarSync(low.deps,{market:'US',limit:100,triggeredBy:'cron'});
   expect(none.errors).toContainEqual({code:'deadline_hit',message:JSON.stringify({not_started:2})});
@@ -188,7 +196,7 @@ describe('runCalendarSync (US)',()=>{
   h.passes.replaceExpectations=async(...a)=>{h.passes.expire();return real(...a);};
   const r=await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'});
   expect(r.passStatus).toBe('running');
-  expect(r.errors).toContainEqual({code:'fence_failed',key:A});
+  expect(r.errors).toContainEqual({code:'fence_failed',key:A,message:'fence_failed'});
   expect(r.counts.fetched).toBe(1);
  });
 });
@@ -197,10 +205,10 @@ describe('review fixes (Task 18a)',()=>{
  const batchStatuses=(h:Awaited<ReturnType<typeof harness>>)=>h.tables.rows('ingest_batches').map(b=>b.status);
  it('a claim failure finishes the batch (not left running) and rethrows',async()=>{
   const h=await harness();
-  h.deps.passes={...h.passes,claimPass:async()=>{throw new Error('rpc down');}};
+  h.deps.passes={...h.passes,claimPass:async()=>{throw new Error('rpc down'+'x'.repeat(350));}};
   await expect(runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'})).rejects.toThrow('rpc down');
   expect(batchStatuses(h)).toEqual(['failed']);
-  expect(h.tables.rows('ingest_batches')[0].errors).toContainEqual(expect.objectContaining({code:'run_aborted'}));
+  expect(h.tables.rows('ingest_batches')[0].errors).toContainEqual({code:'run_aborted',message:'rpc down'+'x'.repeat(292)});
  });
  it('a failure after the pass settled (freshness write) still finishes the batch; the pass stays settled',async()=>{
   const h=await harness();
@@ -271,7 +279,7 @@ describe('review fixes (Task 18a)',()=>{
   expect(r).toMatchObject({passStatus:'running',counts:{failed:1,inserted:0}});
   expect(h.tables.rows('dq_calendar_pass_members')[0]).toMatchObject({state:'failed',attempts:1});
   expect(h.tables.rows('dq_filing_expectations')).toHaveLength(0);
-  expect(h.tables.rows('dq_freshness')).toHaveLength(0);
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_checked_at:NOW.toISOString(),last_ok_at:null,consecutive_errors:0});
  });
 });
 

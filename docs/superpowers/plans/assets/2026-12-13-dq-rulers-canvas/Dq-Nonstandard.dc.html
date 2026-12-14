@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>公司页 · 申报明细里的非标准期间</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="width:1440px;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;gap:16px">
+  <div class="col" style="gap:2px"><span class="tiny">公司 01 / 申报</span><h1 class="h1">申报明细里的非标准期间 <span class="en">Non-standard periods in filing detail</span></h1></div>
+  <span class="sub" style="max-width:940px">只改“申报”页签里事实数那一格。非标准期间的数值原样展示并带标记，不出现在报表、指标、序列和同比里。</span>
+  <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start">
+    <section class="card" aria-labelledby="n-a">
+      <div class="row"><h2 id="n-a" class="h2">桌面 <span class="en">Desktop</span></h2></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:720px"><thead><tr><th>表单</th><th>报告期末</th><th>可得日期</th><th style="text-align:right">事实数</th><th>原件</th></tr></thead><tbody>
+        <tr><td><span class="m">10-K</span></td><td><span class="m">[日期]</span></td><td><span class="m">[日期]</span></td><td style="text-align:right"><span class="m">[n]</span></td><td><a href="#src">打开申报</a></td></tr>
+        <tr><td><span class="m">10-Q</span></td><td><span class="m">[日期]</span></td><td><span class="m">[日期]</span></td><td style="text-align:right">
+          <span class="m">[n]</span>
+          <details open style="margin-top:4px;text-align:left">
+            <summary style="min-height:28px;color:#ca8a04">非标准期间（[n]）</summary>
+            <span class="tiny" style="display:block;max-width:420px;white-space:normal">这些期间不是标准的季度、半年、九个月或年度，原样展示，不进入序列和同比。</span>
+            <span class="m" style="display:block;padding:4px 0;white-space:nowrap">[概念] · [起] – [止] · [值] [单位]</span>
+            <span class="m" style="display:block;padding:4px 0;white-space:nowrap">[概念] · [起] – [止] · [值] [单位]</span>
+          </details>
+        </td><td><a href="#src">打开申报</a></td></tr>
+        <tr><td><span class="m">10-Q</span></td><td><span class="m">[日期]</span></td><td><span class="m">[日期]</span></td><td style="text-align:right"><span class="m">[n]</span><details style="margin-top:4px;text-align:left"><summary style="min-height:28px;color:#ca8a04">非标准期间（[n]）</summary></details></td><td><a href="#src">打开申报</a></td></tr>
+      </tbody></table></div>
+      <span class="tiny">没有非标准期间的申报，这一格只有事实数，不出现标记。事实数含非标准期间。</span>
+    </section>
+    <section class="card" aria-labelledby="n-b">
+      <div class="row"><h2 id="n-b" class="h2">手机与英文 <span class="en">Phone &amp; EN</span></h2></div>
+      <div class="col" style="gap:8px;width:358px;max-width:100%">
+        <div class="col" style="gap:2px;padding:10px 0;border-top:1px solid #27272a"><span class="row"><span class="m" style="color:#fafafa">10-Q</span><span class="sp"></span><span class="m">[日期]</span></span><span class="tiny">事实数 <span class="m">[n]</span> · <a href="#src">打开申报</a></span>
+          <details open><summary style="min-height:44px;color:#ca8a04">非标准期间（[n]）</summary><span class="tiny" style="display:block;white-space:normal">这些期间不是标准的季度、半年、九个月或年度，原样展示，不进入序列和同比。</span><span class="m" style="display:block;padding:4px 0;white-space:normal">[概念] · [起] – [止] · [值] [单位]</span></details>
+        </div>
+        <div class="col" style="gap:2px;padding:10px 0;border-top:1px solid #27272a"><span class="row"><span class="m" style="color:#fafafa">10-Q</span><span class="sp"></span><span class="m">[date]</span></span><span class="tiny">Facts <span class="m">[n]</span> · <a href="#src">Open filing</a></span>
+          <details open><summary style="min-height:44px;color:#ca8a04">Non-standard periods ([n])</summary><span class="tiny" style="display:block;white-space:normal">These periods are not a standard quarter, half-year, nine months or year. They are shown as filed and are left out of series and year-over-year figures.</span><span class="m" style="display:block;padding:4px 0;white-space:normal">[concept] · [start] – [end] · [value] [unit]</span></details>
+        </div>
+      </div>
+      <span class="tiny">手机上标记的点按区域不小于 44px；长行换行，不横向滚动。</span>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

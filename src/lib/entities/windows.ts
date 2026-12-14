@@ -10,7 +10,7 @@
 import {MAX_PAGE,callRpc,type RangeOptions,type Row,type TableClient} from '../db/table-client';
 import {emptyCounts,type BatchCounts,type BatchError,type BatchStatus} from '../dq/batches';
 import {isUnique} from './claims';
-import {errorMessage,loaderOutcome,parkConflict,withSkippedSummary,type ApplyResult} from './load-sec';
+import {errorMessage,partialLoaderOutcome,parkConflict,withSkippedSummary,type ApplyResult} from './load-sec';
 import {sanitizeProvenance} from './provenance';
 
 export const WINDOWS_RULES_VERSION='windows/1';
@@ -82,7 +82,7 @@ export function planWindowBackfill(rows:readonly WindowRow[],universe:ReadonlyMa
 
 /** Freshness/exit policy of the window backfill: rows moved by a backfill (versioned) are landed rows, so a partial run that backfilled and only quarantined conflicts is still a good attempt. */
 export function windowsOutcome(status:BatchStatus,counts:BatchCounts):{ok:boolean;exitCode:0|1}{
- return loaderOutcome(status,{...counts,duplicates:counts.duplicates+counts.versioned});
+ return partialLoaderOutcome(status,{...counts,duplicates:counts.duplicates+counts.versioned});
 }
 
 export async function applyWindowBackfill(tables:TableClient,plan:WindowPlan,opts:{batchId:string;dataset:string}):Promise<ApplyResult>{

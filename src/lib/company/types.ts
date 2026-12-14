@@ -66,11 +66,11 @@ export type StatementKind='IS'|'BS'|'CF';
 export type Basis='disclosed'|'annual'|'quarterly';
 export interface PeriodCol{key:string;periodStart:string;periodEnd:string;duration:Duration|MetricDuration}
 export interface GridRow{concept:string;unit:string|null;unitKind:'money'|'shares'|'per_share'|'ratio';sourceConcepts:string[];notes:string|null;cells:Record<string,Cell>}
-export interface FilingSummary{filingId:string;formType:string;fiscalYear:number|null;fiscalPeriod:string|null;periodEnd:string|null;availableDate:string;sourceRef:string;source:'edgar'|'tushare';url:string|null;documentUrl:string|null;citation:'edgar'|'linked'|'pending';linkAttempts:number;factCount:number;mappingGen:number}
+export interface FilingSummary{nonstandard?:{concept:string;duration:'NONSTANDARD';start:string;end:string;value:string;unit:string}[];filingId:string;formType:string;fiscalYear:number|null;fiscalPeriod:string|null;periodEnd:string|null;availableDate:string;sourceRef:string;source:'edgar'|'tushare';url:string|null;documentUrl:string|null;citation:'edgar'|'linked'|'pending';linkAttempts:number;factCount:number;mappingGen:number}
 
 /** company_read_snapshot result: read_facts envelope + same-statement filings (§0.1 item 3). */
 export interface ReadSnapshotResult{stateRev:number;rows:FactRow[];truncated:boolean;filings:FilingSummary[]}
-export interface ReadSnapshotOptions{concepts:string[]|null;asOf:string;from?:string|null;to?:string|null;history:boolean;limit?:number}
+export interface ReadSnapshotOptions{includeNonstandard?:boolean;concepts:string[]|null;asOf:string;from?:string|null;to?:string|null;history:boolean;limit?:number}
 
 export class CompanyDbError extends Error{constructor(public code:'stale_computation'|'stale_attempt'|'invalid_event'|'unknown_stream'|'watch_limit'|'invalid_read'|'invalid_evidence'|'internal',message?:string){super(message??code);this.name='CompanyDbError';}}
 

@@ -11,7 +11,7 @@ let n=0;
 const ins=(concept:string,value:string,over:Partial<FactInsert>={}):FactInsert=>({fact_id:`30000000-0000-4000-8000-${String(++n).padStart(12,'0')}`,issuer_id:ISSUER,market:'US',filing_id:F1,concept,source_concept:concept,statement:'BS',period_start:null,period_end:'2023-09-30',duration:'INSTANT',value,unit:'USD',consolidation:'consolidated',available_date:'2023-11-03',mapping_gen:1,mapping_version:'facts-map/1',raw_hash:'h',...over});
 const ok=(concept:string,value:string,over:Partial<FactRow>={}):FactRow=>({...ins(concept,value),run_id:'r',value_text:value,status:'ok',created_at:'2024-01-01T00:00:00Z',...over});
 const IS={statement:'IS' as const,period_start:'2022-10-01',duration:'12M' as const};
-const run=(newRows:FactInsert[],okRows:FactRow[]=[])=>evaluateFactRules({newRows,okRows,sourceRefOf,issuerId:ISSUER,market:'US',mappingGen:1});
+const run=(newRows:FactInsert[],okRows:FactRow[]=[])=>evaluateFactRules({newRows,okRows,sourceRefOf,filings:new Map([[F1,{period_end:'2023-09-30'}]]),issuerId:ISSUER,market:'US',mappingGen:1});
 
 describe('evaluateFactRules',()=>{
  it('passes a balanced sheet and quarantines only the new rows of an unbalanced one',()=>{
@@ -31,13 +31,35 @@ describe('evaluateFactRules',()=>{
   // the identity is checked inside one filing: an ok row from another filing is not an input
   expect(run([ins('total_assets','1000')],[ok('liabilities_and_equity','1100',{filing_id:F2})]).quarantine).toEqual([]);
  });
+ const gpRows=(gp:string,revenue='Revenues',cost='CostOfRevenue',period=IS)=>[
+  ins('gross_profit',gp,{...period,source_concept:'us-gaap:GrossProfit'}),
+  ins('revenue','1500',{...period,source_concept:'us-gaap:'+revenue}),
+  ins('cost_of_revenue','500',{...period,source_concept:'us-gaap:'+cost}),
+ ];
+ it.each([
+  ['Revenues','CostOfRevenue'],
+  ['RevenueFromContractWithCustomerExcludingAssessedTax','CostOfGoodsAndServicesSold'],
+  ['SalesRevenueNet','CostOfGoodsSold'],
+ ])('checks current %s and %s at 0.5% tolerance',(revenue,cost)=>{
+  for(const gp of ['997','995'])expect(run(gpRows(gp,revenue,cost)).quarantine).toEqual([]);
+  expect(run(gpRows('990',revenue,cost)).quarantine.map(q=>q.reason)).toEqual(['identity_gp']);
+ });
+ it('skips a 10% difference on prior-year comparatives even without current facts',()=>{
+  const prior={...IS,period_start:'2021-10-01',period_end:'2022-09-30'};
+  expect(run(gpRows('900','Revenues','CostOfRevenue',prior)).quarantine).toEqual([]);
+ });
+ it('warns once instead of quarantining a 10% difference on mixed tags',()=>{
+  const out=run(gpRows('900','Revenues','CostOfGoodsAndServicesSold'));
+  expect.soft(out.quarantine).toEqual([]);
+  expect(out.warnings.get('identity_gp_basis_mismatch')).toEqual([`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:1`]);
+ });
  it('checks gross profit only when disclosed and names identity_gp with the IS key',()=>{
-  const gp=ins('gross_profit','40',IS);
-  const out=run([gp,ins('revenue','100',IS),ins('cost_of_revenue','70',IS)]);
+  const [gp,rev,cost]=gpRows('40');
+  const out=run([gp,rev,cost]);
   expect(out.quarantine).toHaveLength(1);
   expect(out.quarantine[0]).toMatchObject({reason:'identity_gp',naturalKey:`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:1`,factIds:[gp.fact_id,expect.any(String),expect.any(String)]});
-  expect(run([ins('gross_profit','30',IS),ins('revenue','100',IS),ins('cost_of_revenue','70',IS)]).quarantine).toEqual([]);
-  expect(run([ins('revenue','100',IS),ins('cost_of_revenue','70',IS)]).quarantine).toEqual([]);
+  expect(run(gpRows('1000')).quarantine).toEqual([]);
+  expect(run([rev,cost]).quarantine).toEqual([]);
  });
  it('does not quarantine when every input of a failing identity is an old ok row',()=>{
   expect(run([ins('cash','5')],[ok('total_assets','1000'),ok('liabilities_and_equity','1100')]).quarantine).toEqual([]);

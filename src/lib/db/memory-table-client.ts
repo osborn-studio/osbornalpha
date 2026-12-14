@@ -37,14 +37,52 @@ const isObj=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const sameEvidence=(a:unknown,b:Row)=>isObj(a)&&a.source===b.source&&a.evidence_sha256===b.evidence_sha256;
 const SHA256=/^[0-9a-f]{64}$/;
 const MEMORY_RPC:Record<string,(rowsOf:(t:string)=>Row[],a:Row)=>unknown>={
+ dq_disposition_stats(rowsOf,a){
+  const rules=rowsOf('dq_disposition_rules'),groups=new Map<string,Row[]>();
+  for(const q of rowsOf('dq_quarantine')){
+   if(q.status!=='open')continue;
+   const key=JSON.stringify([q.dataset,q.reason_code]),group=groups.get(key)??[];
+   group.push(q);groups.set(key,group);
+  }
+  return [...groups.values()].map(rows=>{
+   const {dataset,reason_code}=rows[0],dates=rows.map(r=>String(r.created_at)).sort();
+   const issuers=rows.map(r=>(r.payload as {key?:Row})?.key?.issuer_id??(r.detail as Row)?.issuer_id).filter(Boolean);
+   return {dataset,reason_code,open:rows.length,issuers:new Set(issuers).size,oldest_at:dates[0],
+    over_14d:dates.filter(d=>Date.parse(String(a.p_now))-Date.parse(d)>14*86400000).length,
+    approved:rules.some(r=>r.status==='approved'&&r.dataset===dataset&&r.reason_code===reason_code)};
+  });
+ },
+ dq_auto_close_on_pass(rowsOf,a){
+  let n=0;
+  for(const q of rowsOf('dq_quarantine')){
+   if(q.status!=='open'||q.dataset!==a.p_dataset||!(a.p_keys as unknown[]).includes(q.natural_key))continue;
+   const rule=rowsOf('dq_disposition_rules').find(r=>r.status==='approved'&&r.action==='auto_close_on_pass'&&
+    r.dataset===q.dataset&&r.reason_code===q.reason_code&&r.selector_id==='all_open_for_reason');
+   if(!rule)continue;
+   Object.assign(q,{status:'resolved_accept',resolution_kind:'auto',resolved_by:rule.approved_by,resolved_at:new Date().toISOString(),disposition_rule_id:rule.rule_id});n++;
+  }
+  return n;
+ },
  // twin of dq_reconcile_failed_counts: distinct (pair, natural_key) by latest row (created_at, then id), failures per pair
- dq_reconcile_failed_counts(rowsOf){
+ dq_reconcile_failed_counts(rowsOf,a){
   const latest=new Map<string,Row>();
   const key=(r:Row)=>`${String(r.created_at??'')}\u0000${String(r.id)}`;
-  for(const r of rowsOf('dq_reconciliations')){const k=`${String(r.pair)}\u0000${String(r.natural_key)}`;const cur=latest.get(k);if(!cur||key(r)>key(cur))latest.set(k,r);}
-  const out=new Map<string,number>();
-  for(const r of latest.values())if(r.passed===false)out.set(String(r.pair),(out.get(String(r.pair))??0)+1);
-  return [...out].map(([pair,failed])=>({pair,failed}));
+  for(const r of rowsOf('dq_reconciliations')){if(a.p_cycle_id!=null&&r.cycle_id!==a.p_cycle_id)continue;const k=`${String(r.pair)}\u0000${String(r.natural_key)}`;const cur=latest.get(k);if(!cur||key(r)>key(cur))latest.set(k,r);}
+  const issuers=new Map<string,Set<string>>();
+  const out=new Map<string,{pair:string;matched:number;failed:number;unlinked:number;not_compared:number}>();
+  for(const r of latest.values()){
+   const pair=String(r.pair),c=out.get(pair)??{pair,matched:0,failed:0,unlinked:0,not_compared:0};
+   if(r.issuer_id!=null){
+    const ids=issuers.get(pair)??new Set<string>();
+    ids.add(String(r.issuer_id));
+    issuers.set(pair,ids);
+   }
+   if((r.outcome??'compared')==='compared')r.passed?c.matched++:c.failed++;
+   else if(r.outcome==='left_unlinked')c.unlinked++;
+   else c.not_compared++;
+   out.set(pair,c);
+  }
+  return [...out.values()].map(c=>'p_cycle_id' in a?{...c,covered_issuers:issuers.get(c.pair)?.size??0}:c);
  },
  // Task 14b review: twins of settle_reconcile_cycle / record_cycle_freshness (migration 20261107091000 section 14); detail is only ever
  // touched at the freshness key, so a pending_members entry registered meanwhile survives.

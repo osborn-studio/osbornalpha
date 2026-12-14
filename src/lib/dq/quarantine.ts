@@ -57,7 +57,7 @@ export async function resolveQuarantine(client:TableClient,id:string,input:{stat
  if(row.status!=='open')return 'already_resolved';
  // Matching on status='open' keeps a concurrent resolution from being overwritten; zero
  // rows means another resolver won after our read.
- const n=await client.update(TABLE,{id,status:'open'},{status:input.status,resolved_by:input.resolvedBy,resolved_at:new Date().toISOString()});
+ const n=await client.update(TABLE,{id,status:'open'},{status:input.status,resolution_kind:'manual',resolved_by:input.resolvedBy,resolved_at:new Date().toISOString()});
  return n===1?'resolved':'already_resolved';
 }
 
@@ -81,4 +81,10 @@ export async function listOpenQuarantine(client:TableClient,dataset?:string,limi
 export async function patchQuarantineDetail(client:TableClient,id:string,key:'hook'|'audit_written',value:unknown,expectHookAt?:string):Promise<boolean|'stale'>{
  const r=await callRpc(client,'patch_quarantine_detail',{p_id:id,p_key:key,p_value:value,...(expectHookAt!==undefined?{p_expect_hook_at:expectHookAt}:{})});
  return r==='stale'?'stale':r===true;
+}
+
+export async function autoCloseOnPass(client:TableClient,dataset:string,naturalKey:string|readonly string[]){
+ const keys=typeof naturalKey==='string'?[naturalKey]:[...new Set(naturalKey)];
+ if(!keys.length)return 0;
+ return await callRpc(client,'dq_auto_close_on_pass',{p_dataset:dataset,p_keys:keys}) as number;
 }

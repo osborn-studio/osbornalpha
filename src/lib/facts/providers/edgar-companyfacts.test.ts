@@ -174,9 +174,9 @@ describe('parseCompanyFacts (landed-code additions)',()=>{
   const r=parseCompanyFacts(doc({'us-gaap':{Revenues:{units:{USD:[{...entry({start:'2022-09-25',end:'2023-09-30',val:8}),filed:undefined}]}}}}),{concepts:[revenue],sinceYear:2019});
   expect(r.missingAvailableDate).toEqual([expect.objectContaining({accn:'0000320193-23-000106',tag:'us-gaap:Revenues',start:'2022-09-25',end:'2023-09-30',unit:'USD'})]);
  });
- it('an undecodable or non-date entry is skipped as entry_shape, not thrown',()=>{
+ it('skips undecodable values and parks invalid dates',()=>{
   const r=parseCompanyFacts(doc({'us-gaap':{Revenues:{units:{USD:[entry({start:'2022-09-25',end:'2023-09-30',val:'abc'}),entry({start:'2022-02-30',end:'2023-09-30',val:1})]}}}}),{concepts:[revenue],sinceYear:2019});
-  expect(r.candidates).toEqual([]);expect(r.skipped).toContainEqual({reason:'entry_shape',n:2});
+  expect(r.candidates).toEqual([]);expect(r.skipped).toContainEqual({reason:'entry_shape',n:1});expect(r.oddDuration).toMatchObject([{periodStart:'2022-02-30'}]);
  });
  it('raw_hash is sha256(snapshot.sha256 + newline + row-level locator with the array index)',()=>{
   const s=doc({'us-gaap':{Revenues:{units:{USD:[entry({start:'2022-09-25',end:'2023-09-30',val:1})]}}}});

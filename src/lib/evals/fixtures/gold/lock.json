@@ -11,6 +11,12 @@
    "sha256": "8f8e9abb10e60b0b6a3157af8792806c9efe8b8a7550332a0527a8a702cdba85",
    "version": 1,
    "format": "f6"
+  },
+  {
+   "path": "src/lib/evals/fixtures/gold/facts/us-annual-v1.json",
+   "sha256": "d9ee8525b9897ef47cf980019af40e87b8ee49750933e03ec030f8f3540d755b",
+   "version": 1,
+   "format": "f6"
   }
  ]
 }

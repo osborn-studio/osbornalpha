@@ -8,3 +8,7 @@ export type SyncErrorCode='quota_exhausted'|'sec_unavailable'|'no_companyfacts'|
 export class SyncError extends Error{
  constructor(public code:SyncErrorCode,message?:string){super(message===undefined?code:`${code}: ${message}`);this.name='SyncError';}
 }
+/** Only diagnostics built from structured response fields may cross the batch boundary. */
+export class TushareSyncError extends SyncError{
+ constructor(code:'quota_exhausted'|'tushare_unavailable',readonly diagnostic:string){super(code,diagnostic);}
+}

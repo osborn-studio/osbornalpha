@@ -6,11 +6,10 @@
 // (TUSHARE_NUMBER_SCHEMA is built from the catalogue, the single source; an unlisted numeric column would
 // silently become a JS number), YTD period_start = Jan 1 of end_date's year, source_ref
 // '<ts_code>:<end_date>:<report_type>:<f_ann_date ?? ann_date>', form_type 1/5 by month and 4 → restatement,
-// same filing + same key + different values → ambiguous_value, is_calc = 1 skipped. coverageSummary feeds
+// prefer update_flag=1 per filing and key; remaining different values → ambiguous_value, is_calc = 1 skipped. coverageSummary feeds
 // the coverage_summary info code.
-// Deviations from the first plan text: (1) fetch errors carry fixed tokens only (api_code_<n>, http_429,
-// request_failed_<n>): sync stores non-parse_error SyncError messages verbatim, so a Tushare msg/body must
-// never reach them. (2) Parked rows (oddDuration, ambiguous candidates, missingAvailableDate) carry a
+// Fetch failures keep redacted API diagnostics, never transport exception text or response bodies.
+// (2) Parked rows (oddDuration, ambiguous candidates, missingAvailableDate) carry a
 // row-level `locator` (EDGAR convention); missingAvailableDate entries also carry the lossless value columns
 // of the row (`values`, decimal strings) and `snapshot_sha256`. (3) A page that repeats the previous page's
 // bytes (offset ignored upstream) stops the fetch with tushare_unavailable instead of looping.
@@ -32,6 +31,8 @@ import type {NumberSchema} from '../json-numbers';
 import {TUSHARE_CONTROL_FIELDS,canonicalDecimal,decodeColumns,scanJsonNumbers} from '../json-numbers';
 import {classifyDuration,isDate} from '../classify';
 import {tushareCallRaw,type TushareRaw} from '../../data/sources/tushare';
+import {diagnosticMessage} from '../../dq/error-message';
+import {TushareSyncError} from '../errors';
 import {tusharePacer} from '../../sources/tushare-transport';
 import {nearestDuration,PacerError,ProviderError,rawHashOf,sleep,snapshotOf,ymd} from './shared';
 
@@ -72,21 +73,24 @@ export async function fetchTushareStatements(tsCode:string,sinceYear:number,budg
   const params={ts_code:tsCode,start_date:`${sinceYear}0101`,report_type:String(rt)};
   {
    const page=1,offset=0;   // single page per stream (see deviation 6)
-   try{await tusharePacer.admit({budget,reserveMs:RESERVE_MS,now,sleep:wait});}catch(e){throw new ProviderError('tushare_unavailable',e instanceof PacerError?e.code:'budget_aborted');}
+   const failure=(reason:string,http:number|null=null,quota=false)=>new TushareSyncError(quota?'quota_exhausted':'tushare_unavailable',
+    `${api} HTTP ${http??'n/a'} timeout=${reason==='request_timeout'} ${reason}`);
+   try{await tusharePacer.admit({budget,reserveMs:RESERVE_MS,now,sleep:wait});}catch(e){throw failure(e instanceof PacerError?e.code:'budget_aborted');}
    let raw:TushareRaw;
    try{raw=await call(api,params,fields,{limit:pageSize,offset,budget,reserveMs:0,timeoutMs:Math.min(CALL_TIMEOUT_MS,budget.remainingMs()-RESERVE_MS)});}
    catch(e){
     const code=(e as {code?:unknown}).code;
-    if(code===429)throw new ProviderError('quota_exhausted','http_429');
-    if(code===-2)throw new ProviderError('tushare_unavailable','budget_exhausted');
+    if(code===429)throw failure('http_429',429,true);
+    if(code===-2)throw failure('budget_exhausted');
     if(code===-4)throw new ProviderError('snapshot_too_large','response_too_large');
-    if(budget.signal.aborted)throw new ProviderError('tushare_unavailable','budget_aborted');
+    if(budget.signal.aborted)throw failure('budget_aborted');
     const name=(e as {name?:unknown}).name;
-    if(name==='AbortError'||name==='TimeoutError')throw new ProviderError('tushare_unavailable','request_timeout');
-    throw new ProviderError('tushare_unavailable',`request_failed_${typeof code==='number'&&Number.isInteger(code)?code:'x'}`);
+    if(name==='AbortError'||name==='TimeoutError')throw failure('request_timeout');
+    const status=typeof code==='number'&&Number.isInteger(code)&&code>=100&&code<=599?code:null;
+    throw failure('request_failed',status);
    }
-   if(raw.code!==0)throw new ProviderError(isTushareQuotaMessage(raw.msg)?'quota_exhausted':'tushare_unavailable',`api_code_${Number.isInteger(raw.code)?raw.code:'x'}`);
-   if(raw.hasMore)throw new ProviderError('tushare_unavailable',`multi_page_unverified:${api}:rt${rt}`);
+   if(raw.code!==0)throw failure(`code=${Number.isInteger(raw.code)?raw.code:'x'} msg=${diagnosticMessage(raw.msg)}`,raw.httpStatus,isTushareQuotaMessage(raw.msg));
+   if(raw.hasMore)throw failure(`multi_page_unverified:${api}:rt${rt}`,raw.httpStatus);
    out.push(snapshotOf(raw.bytes,{source:'tushare',api,params:{...params,limit:pageSize,offset},fields,http_status:raw.httpStatus,has_more:raw.hasMore,page}));
   }
  }
@@ -129,15 +133,20 @@ const formTypeOf=(rt:number,endDate:string):FormType=>rt===4?'restatement':FORM_
 const originOf=(tsCode:string):Origin=>tsCode.endsWith('.SH')?'sse':tsCode.endsWith('.SZ')?'szse':'bse';
 const unitOf=(c:ConceptDef)=>c.unitKind==='money'?'CNY':c.unitKind==='per_share'?'CNY/share':'shares';
 
+type TushareCandidate=FactCandidate&{locator:string;superseded_rows?:{locator:string;rawHash:string}[]};
+interface TushareParseResult extends ParseResult{
+ candidates:TushareCandidate[];
+ ambiguous:{key:string;candidates:TushareCandidate[]}[];
+}
 export interface ParseTushareOptions{concepts?:readonly ConceptDef[];sinceYear?:number;today?:Date}
-export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushareOptions={}):ParseResult{
+export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushareOptions={}):TushareParseResult{
  const concepts=opts.concepts??FACT_CONCEPTS;
  const sinceYear=opts.sinceYear??(opts.today??new Date()).getUTCFullYear()-10;
- const out:ParseResult={candidates:[],filings:[],skipped:[],ambiguous:[],oddDuration:[],missingAvailableDate:[]};
+ const out:TushareParseResult={candidates:[],filings:[],skipped:[],ambiguous:[],oddDuration:[],missingAvailableDate:[]};
  const skip=new Map<string,number>();const bump=(r:string)=>skip.set(r,(skip.get(r)??0)+1);
  let issuerCode:string|null=null;
  const filings=new Map<string,FilingCandidate>();
- const groups=new Map<string,{first:FactCandidate;values:Set<string>;all:FactCandidate[]}>();
+ const groups=new Map<string,{updated:TushareCandidate[];other:TushareCandidate[]}>();
  for(const s of snapshots){
   const d=decodeSnapshot(s);
   if(issuerCode===null)issuerCode=d.tsCode;else if(issuerCode!==d.tsCode)throw new ProviderError('parse_error','ts_code_mismatch');
@@ -174,15 +183,24 @@ export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushare
     const periodStart=c.nature==='instant'?null:`${endDate.slice(0,4)}-01-01`;
     const duration:Duration|'odd'=periodStart?classifyDuration(periodStart,periodEnd):'INSTANT';
     const days=periodStart?Math.round((Date.parse(periodEnd)-Date.parse(periodStart))/86_400_000):0;
-    const cand:FactCandidate&{locator:string}={concept:c.id,sourceConcept:`${d.api}.${'field' in t?t.field:t.sum.join('+')}`,statement:c.statement,periodStart,periodEnd,duration:duration==='odd'?nearestDuration(days):duration,value,unit:unitOf(c),consolidation:'consolidated',filingRef:sourceRef,rawHash:rawHashOf(d.sha256,locator),locator};
+    const cand:TushareCandidate={concept:c.id,sourceConcept:`${d.api}.${'field' in t?t.field:t.sum.join('+')}`,statement:c.statement,periodStart,periodEnd,duration:duration==='odd'?nearestDuration(days):duration,value,unit:unitOf(c),consolidation:'consolidated',filingRef:sourceRef,rawHash:rawHashOf(d.sha256,locator),locator};
     if(duration==='odd'){out.oddDuration.push(Object.assign(cand,{periodDays:days}));continue;}
     const key=`${sourceRef}|${c.id}|${periodStart??''}|${periodEnd}|${cand.unit}`;
-    const g=groups.get(key);
-    if(!g)groups.set(key,{first:cand,values:new Set([value]),all:[cand]});else{g.values.add(value);g.all.push(cand);}
+    let g=groups.get(key);
+    if(!g){g={updated:[],other:[]};groups.set(key,g);}
+    (updateFlag===1?g.updated:g.other).push(cand);
    }
   });
  }
- for(const [key,g] of groups){if(g.values.size>1)out.ambiguous.push({key,candidates:g.all});else out.candidates.push(g.first);}
+ for(const [key,{updated,other}] of groups){
+  const kept=updated.length?updated:other;
+  if(updated.length&&other.length){
+   const superseded_rows=other.map(({locator,rawHash})=>({locator,rawHash}));
+   for(const c of updated)c.superseded_rows=superseded_rows;
+  }
+  if(kept.some(c=>c.value!==kept[0].value))out.ambiguous.push({key,candidates:kept});
+  else out.candidates.push(kept[0]);
+ }
  out.filings=[...filings.values()].sort((a,b)=>a.availableDate.localeCompare(b.availableDate)||a.sourceRef.localeCompare(b.sourceRef));
  out.skipped=[...skip].map(([reason,n])=>({reason,n}));
  return out;

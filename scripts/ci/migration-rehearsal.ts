@@ -19,7 +19,7 @@ async function main() {
   try {
     states.push(await startLocalDatabase({ rehearsalDefaultTableGrants: true }));
     states.push(await startLocalDatabase({ rehearsalDefaultTableGrants: true, beforeMigration: async (db, file) => {
-      if (file === '20261224090000_llm_fallback_consent.sql') {
+      if (file === '20261228090000_llm_fallback_consent.sql') {
         await db.query(`insert into public.llm_settings(user_id,provider,model,api_key_cipher)
           values ('00000000-0000-4000-8000-000000000001','synthetic','example','fixture')`);
       }

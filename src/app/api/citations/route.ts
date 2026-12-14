@@ -32,7 +32,7 @@ export async function GET(request:Request){
   const anon=getAnonSupabase() as unknown as AnonClient;
   const db=supabaseDocumentsDb(getAnonSupabase());
   const result=await readPublicFactCitations(factId,{
-   fact:id=>read<Record<string,unknown>|null>(anon.from('financial_facts').select('fact_id,concept,period_start,period_end,unit,value_text,filing_id,status').eq('fact_id',id).eq('status','ok').maybeSingle()),
+   fact:id=>read<Record<string,unknown>|null>(anon.from('financial_facts').select('fact_id,concept,period_start,period_end,unit,value_text,filing_id,status').eq('fact_id',id).neq('duration','NONSTANDARD').eq('status','ok').maybeSingle()),
    filing:id=>read<{mapping_gen:number|string}|null>(anon.from('filings').select('mapping_gen').eq('filing_id',id).maybeSingle()),
    links:async(id,from,to)=>(await read<{role:string;citation_id:string}[]|null>(anon.from('fact_citations').select('role,citation_id').eq('fact_id',id).order('role').order('citation_id').range(from,to)))??[],
   },db);

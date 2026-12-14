@@ -17,7 +17,7 @@ export const DUE_SOON_DAYS=7;
 export type ByMarket=Record<Market,number>;
 export interface CalendarBlock{overdueByMarket:ByMarket;filedNotIngestedByMarket:ByMarket;unknownUpstreamByMarket:ByMarket;noRuleByMarket:ByMarket;estimatedByMarket:ByMarket;rows:Row[];noRuleRows:Row[]}
 export interface ClaimsBlock{rows:Row[];total:number;securitiesByIssuer:Record<string,Row[]>}
-export type ReconciliationsByPair=Record<string,{failed:number;lastCycle:{cycle_id:string;status:string;finished_at:string|null}|null}>;
+export type ReconciliationsByPair=Record<string,{matched:number;failed:number;unlinked:number;notCompared:number;lastCycle:{cycle_id:string;status:string;finished_at:string|null}|null}>;
 
 const addDaysIso=(iso:string,n:number)=>new Date(Date.parse(`${iso}T00:00:00Z`)+n*86_400_000).toISOString().slice(0,10);
 async function byMarket(client:TableClient,match:Row):Promise<ByMarket>{
@@ -68,6 +68,12 @@ export async function loadClaimsBlock(client:TableClient):Promise<ClaimsBlock>{
  return {rows,total,securitiesByIssuer};
 }
 
+export async function reconciliationCounts(client:TableClient,cycleId?:string){
+ const rows=await callRpc(client,'dq_reconcile_failed_counts',cycleId?{p_cycle_id:cycleId}:{}) as Row[];
+ return new Map(rows.map(r=>[String(r.pair),{matched:Number(r.matched),failed:Number(r.failed),unlinked:Number(r.unlinked),notCompared:Number(r.not_compared),
+  ...(r.covered_issuers!=null?{coveredIssuers:Number(r.covered_issuers)}:{})}]));
+}
+
 /**
  * Failed count per pair = distinct natural keys whose LATEST row failed, aggregated in SQL (dq_reconcile_failed_counts):
  * out-of-cycle recordReconciliation dedupe is best-effort (Task 14c), so raw row counts would double-count.
@@ -75,12 +81,17 @@ export async function loadClaimsBlock(client:TableClient):Promise<ClaimsBlock>{
  */
 export async function loadReconciliationsByPair(client:TableClient):Promise<ReconciliationsByPair>{
  const cyclePairs=new Set<string>(CYCLE_PAIR_IDS);
- const counts=await callRpc(client,'dq_reconcile_failed_counts',{});
- const failedBy=new Map<string,number>(Array.isArray(counts)?counts.map((r:Row)=>[String(r.pair),Number(r.failed)] as [string,number]):[]);
+ const counts=await reconciliationCounts(client);
  const entries=await Promise.all(RECONCILE_PAIR_IDS.map(async pair=>{
   const cycles=cyclePairs.has(pair)?await client.select('dq_reconcile_cycles',{pair},{orderBy:'started_at',desc:true,limit:1}):[] as Row[];
   const c=cycles[0];
-  return [pair,{failed:failedBy.get(pair)??0,lastCycle:c?{cycle_id:String(c.cycle_id),status:String(c.status),finished_at:c.finished_at==null?null:String(c.finished_at)}:null}] as const;
+  return [pair,{...counts.get(pair)??{matched:0,failed:0,unlinked:0,notCompared:0},lastCycle:c?{cycle_id:String(c.cycle_id),status:String(c.status),finished_at:c.finished_at==null?null:String(c.finished_at)}:null}] as const;
  }));
  return Object.fromEntries(entries);
+}
+
+export interface UnlinkedGroup{pair:string;reason:string;n:number;oldestAt:string}
+export async function loadUnlinkedGroups(client:TableClient):Promise<UnlinkedGroup[]>{
+ const rows=await callRpc(client,'dq_unlinked_reasons',{}) as Row[];
+ return rows.map(r=>({pair:String(r.pair),reason:String(r.reason),n:Number(r.n),oldestAt:String(r.oldest_at)}));
 }

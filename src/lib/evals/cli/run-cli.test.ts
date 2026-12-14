@@ -3,6 +3,8 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,relative} from 'node:path';
 import {describe,expect,it} from 'vitest';
+import {memoryTableClient} from '../../db/memory-table-client';
+import {pairSourceDb} from '../adapters/pair-source-db';
 import {loadGoldSet} from '../gold/load';
 import {loadSetup,sealSetup} from '../replay/setup';
 import {buildRunDeps} from './deps';
@@ -56,6 +58,18 @@ describe('parseRunArgs (spec §7.1 flags)',()=>{
 });
 
 describe('runCli (spec §7.1, §3.2 exit codes, §6.3 order, §14)',()=>{
+ it('dual_source reports unlinked as incomplete and persists only full runs',async()=>{
+  const pair='us.companyfacts_vs_ixbrl',t=memoryTableClient(),h=harness();
+  await t.insert('dq_reconciliations',{id:'a',pair,cycle_id:'recent',natural_key:'0000012345:fixture:assets::2025-12-31:USD',outcome:'left_unlinked'});
+  const build=h.deps.buildDeps;
+  h.deps.buildDeps=async(m,p)=>({...await build(m,p),pairSource:pairSourceDb(t)});
+  const args=['--kind','dual_source','--module','facts','--pair',pair,'--mode','report','--write-db'];
+  expect(await runCli(args,h.io,h.deps)).toBe(3);
+  expect(h.persisted[0].report).toMatchObject({set:{id:pair},summary:{gate:'incomplete',execution:{read_error:1}},
+   cases:[{tolerance:'0.005',outcome:{result:'read_error',reason:'filing_not_linked'}}]});
+  expect(await runCli([...args,'--limit','1'],h.io,h.deps)).toBe(3);
+  expect(h.persisted).toHaveLength(1);
+ });
  it('ci: report written, one JSON receipt line, exit = the gate (pass → 0), nothing persisted',async()=>{
   const h=harness();
   expect(await runCli([...OFFICIAL,'--mode','ci'],h.io,h.deps)).toBe(0);

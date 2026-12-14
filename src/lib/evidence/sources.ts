@@ -18,7 +18,7 @@ export interface IndustryCellKey{run_id:string;code:string;metric:string;period_
 export interface IndustryCell{
  run:{run_id:string;scheme:'sw2021'|'sic';version:string;level:number;generation:number;status:'building'|'active'|'superseded'|'failed';
   history_class:'point_in_time'|'reconstruction';activated_at:string|null;method_version:string;code_version:string};
- row:{status:'ok'|'missing';missing_reason:string|null;value_text:string|null;unit:string;duration:string;n_members:number;n_with_data:number}|null;
+ row:{manifestHash?:string|null;updatedAt?:string|null;status:'ok'|'missing';missing_reason:string|null;value_text:string|null;unit:string;duration:string;n_members:number;n_with_data:number}|null;
  label:Bi;
 }
 export interface IndustrySource{
@@ -27,8 +27,9 @@ export interface IndustrySource{
  activeCell(scheme:'sw2021'|'sic',version:string,level:number,key:Omit<IndustryCellKey,'run_id'>):Promise<{run_id:string;value_text:string|null;unit:string;activated_at:string}|null>;
  latestPeriodEnd(scheme:'sw2021'|'sic',version:string,level:number,code:string,metric:string):Promise<string|null>;
 }
-export type FactEligibility={ok:true}|{ok:false;reason:'evidence_incomplete'|'citation_pending'};
-export interface FactInfo{row:FactRow;issuer:{name:Bi;ticker:string|null};filing:{form_type:string|null;source_ref:string|null;url:string|null}|null;publisher:string}
+export interface FactArchive {sha256:string;locator:string|null}
+export type FactEligibility={ok:true;archive?:FactArchive}|{ok:false;reason:'evidence_incomplete'|'citation_pending'};
+export interface FactInfo{archive?:FactArchive;row:FactRow;issuer:{name:Bi;ticker:string|null};filing:{form_type:string|null;source_ref:string|null;url:string|null}|null;publisher:string}
 export interface FactSource{
  facts(ids:readonly string[]):Promise<FactInfo[]>;                           // any status, any market
  eligibility(rows:readonly FactRow[],opts:{admin:boolean}):Promise<Map<string,FactEligibility>>;

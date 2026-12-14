@@ -91,7 +91,7 @@ describe('runDualSource',()=>{
  });
  it('unregistered pair → gold_invalid; a write-capable source is refused before any read',async()=>{
   await expect(runDualSource(source(),'nope',[reg()])).rejects.toMatchObject({code:'gold_invalid'});
-  await expect(runDualSource(source(),reg().pair_id)).rejects.toMatchObject({code:'gold_invalid'});   // F6_PAIRS is empty until plan 3
+  expect((await runDualSource(source(),reg().pair_id)).trend.pass).toBe(1);
   let read=false;
   const writable={...source({registration:async()=>{read=true;return reg();}}),upsertResult:async()=>undefined} as unknown as PairSource;
   await expect(runDualSource(writable,reg().pair_id,[reg()])).rejects.toMatchObject({code:'gold_invalid',detail:{reason:'pair_source_write_capable'}});

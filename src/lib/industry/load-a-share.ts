@@ -36,7 +36,7 @@ import {buildClaimDetail,claimEvidence,fileClaim} from '../entities/claims';
 import type {ClaimEvidence} from '../entities/types';
 import {attachSecurity} from '../entities/securities';
 import {isCurrentSecurity} from '../entities/resolve';
-import {errorMessage,loaderOutcome,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
+import {errorMessage,partialLoaderOutcome,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
 import {resolveOrgId} from '../research/ingest/collectors/cninfo';
 import type {OrgLookup} from '../research/ingest/collectors/cninfo';
 import type {IndustryDeps} from './types-us';
@@ -284,7 +284,7 @@ export async function runLoadAShare(deps:IndustryDeps,opts:RunLoadAShareOptions)
  if(selected&&result.counts.inserted+result.counts.duplicates<selected.length)
   result.errors.push({code:'explicit_ticker_unresolved',message:'At least one selected ticker did not land or match an existing security; see skipped summary and row errors.'});
  const status=await finishBatch(deps.tables,batchId,{counts:result.counts,errors:result.errors},deps.now());
- const outcome=loaderOutcome(status,result.counts,result.rejectedSummary);
+ const outcome=partialLoaderOutcome(status,result.counts,result.rejectedSummary);
  if(!selected)await recordAttempt(deps.tables,A_SHARE_DATASET,{ok:outcome.ok,cadence:'daily',now:deps.now(),detail:{issuers:result.issuers,lookups:result.lookups}});
  return {status,batchId,plan:planSummary,apply:result,exitCode:selected&&status!=='success'?1:outcome.exitCode};
 }

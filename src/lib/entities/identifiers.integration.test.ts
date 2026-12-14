@@ -89,7 +89,8 @@ async function withPreMigrationDatabase(adminUrl:string,version:string|null,body
  * Keep replays on a fully migrated disposable database, away from parallel suites.
  */
 async function withReplayDatabase(body:(db:Pool)=>Promise<void>):Promise<void>{
- await withPreMigrationDatabase(adminUrl,null,body);
+ // Replay before the later migration changes the no-argument RPC's return type.
+ await withPreMigrationDatabase(adminUrl,'20261227091500',body);
 }
 
 /**

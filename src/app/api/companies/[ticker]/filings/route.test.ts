@@ -23,7 +23,7 @@ describe('GET /api/companies/[ticker]/filings',()=>{
   (mocks.deps.snapshot as ReturnType<typeof vi.fn>).mockResolvedValue(emptySnapshot({stateRev:3,filings:[older,newer]}));
   const res=await get(GET,'AAPL','asOf=2024-06-30');
   const body=await res.json();
-  expect(mocks.deps.snapshot).toHaveBeenCalledWith(US,'US',{concepts:['revenue'],asOf:'2024-06-30',history:false,limit:1});
+  expect(mocks.deps.snapshot).toHaveBeenCalledWith(US,'US',{concepts:['revenue'],asOf:'2024-06-30',history:false,limit:1,includeNonstandard:true});
   expect(body).toMatchObject({issuerId:US,ticker:'AAPL',market:'US',asOf:'2024-06-30',stateRev:3});
   expect(body.filings.map((f:{filingId:string})=>f.filingId)).toEqual([newer.filingId,older.filingId]);
   expect(res.headers.get('cache-control')).toBe('public, max-age=600, s-maxage=3600');
@@ -45,7 +45,7 @@ describe('GET /api/companies/[ticker]/filings',()=>{
    expect(body).toMatchObject({issuerId:US,stateRev:3,lineage:[US,OLD],stateRevs:[{issuer_id:US,state_rev:3},{issuer_id:OLD,state_rev:7}]});
    expect(body.filings).toEqual([current,old]);
   }
-  expect(mocks.deps.snapshot).toHaveBeenCalledWith(OLD,'US',{concepts:['revenue'],asOf:'2024-06-30',history:false,limit:1});
+  expect(mocks.deps.snapshot).toHaveBeenCalledWith(OLD,'US',{concepts:['revenue'],asOf:'2024-06-30',history:false,limit:1,includeNonstandard:true});
  });
  it('retries a changed predecessor revision and never returns the first mixed read',async()=>{
   vi.mocked(mocks.deps.facts.lineageOf).mockResolvedValue([US,OLD]);
