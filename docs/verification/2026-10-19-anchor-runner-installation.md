@@ -6,14 +6,14 @@ First installation of the I1b runner and its independent checkpoint registry, au
 
 | ADR | Installed | Reason |
 |---|---|---|
-| C1 on the Shanghai managed PostgreSQL | Singapore `postgres-nujo9j7v` (PG 18, private 10.60.2.10), database `alpha_anchor_checkpoint` | The Shanghai instance is only retained; the Singapore instance is the one the Brain ledger runs on, privately routed from the host with verified TLS, and millisecond latency instead of 2.5–4.5 s. Approved by the owner before installation. |
+| Managed PostgreSQL | Regional private endpoint | Verified TLS and lower latency. |
 | Node via package manager | Node v22.23.3 tarball from nodejs.org, SHA256-verified, under `/opt/alpha-anchor/node` | No Node, bun or psql on the host; no system repository change. |
-| Direct database host | Supabase pooler `aws-1-ap-northeast-1.pooler.supabase.com:5432` (session mode), user `alpha_anchor_app.mzfcaabhuwtfvsvadvsv` | The direct host resolves to IPv6 only and the host has no IPv6. |
+| Direct database host | Session pooler | The host required IPv4. |
 | B1 backup key | Reuse `/etc/osborn-brain/backup-recipient.pem` | Owner's choice; private key stays on the owner's Mac. |
 
-## Host (`lhins-cafjip8t`, Daoplatform, ap-singapore)
+## Shared host
 
-All host actions ran as root through Tencent TAT from the operator's Mac (`tccli`), never SSH. Created: user `alpha-anchor`, `/var/lib/alpha-anchor/store` (0700), `/etc/alpha-anchor` (manifest 0600 owned by the runner user; `runner.env` 0640 root:alpha-anchor; `registry-ca.pem` from the ledger release; `supabase-ca.pem` pinned, see below), `/opt/alpha-anchor` (Node and the esbuild bundle of `scripts/anchor/runner.ts`, 545 KB, built from `main` at the #98 merge), `alpha-anchor-runner.service` (enabled, `--watch` every 60 s, exit status 2 not auto-restarted), `alpha-anchor-export.{service,timer}` (daily 03:40 host time; first export `anchor-20261019T231013Z.cms`, 1080 bytes). Manifest: `store_id 47939775-b654-4139-abad-feffdb7fea8f`, `database_identity fe1c12c5-e095-44a2-81cd-6e9a06a2b37d`, `deployment_generation 1`, one owner scope.
+All host actions ran as root through Tencent TAT from the operator's Mac (`tccli`), never SSH. Created: user `alpha-anchor`, `/var/lib/alpha-anchor/store` (0700), `/etc/alpha-anchor` (manifest 0600 owned by the runner user; `runner.env` 0640 root:alpha-anchor; `registry-ca.pem` from the ledger release; `supabase-ca.pem` pinned, see below), `/opt/alpha-anchor` (Node and the esbuild bundle of `scripts/anchor/runner.ts`, 545 KB, built from `main` at the #98 merge), `alpha-anchor-runner.service` (enabled, `--watch` every 60 s, exit status 2 not auto-restarted), `alpha-anchor-export.{service,timer}` (daily 03:40 host time; first export `anchor-20261019T231013Z.cms`, 1080 bytes). The operator maintains the manifest and deployment identities privately.
 
 ## Registry (C1)
 
@@ -30,7 +30,7 @@ No password or token was typed, displayed or stored by the operator model. Runne
 ## TLS findings fixed before the first green cycle
 
 - Supabase pooler chain: `*.pooler.supabase.com` ← `Supabase Intermediate 2021 CA` ← `Supabase Root 2021 CA` (self-signed, not in system stores). The root was captured from two independent networks (the owner's Mac and the host) with identical SHA-256 fingerprint `80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA`, pinned as `/etc/alpha-anchor/supabase-ca.pem`, and `ALPHA_ANCHOR_DB_CA_FILE` support added (#97).
-- Registry certificate from `TencentDB for PostgreSQL CA` with `IP Address:10.60.2.10` as SAN: node-postgres sets no SNI for an IP host, so Node reported `ERR_TLS_CERT_ALTNAME_INVALID`; verified with a raw STARTTLS probe on the host and fixed by binding `checkServerIdentity` to the configured IP (#98). Pooler-style login names and no startup `options` (#93).
+- Registry certificate from `TencentDB for PostgreSQL CA` with `an IP address as the SAN` as SAN: node-postgres sets no SNI for an IP host, so Node reported `ERR_TLS_CERT_ALTNAME_INVALID`; verified with a raw STARTTLS probe on the host and fixed by binding `checkServerIdentity` to the configured IP (#98). Pooler-style login names and no startup `options` (#93).
 
 ## Cycles
 

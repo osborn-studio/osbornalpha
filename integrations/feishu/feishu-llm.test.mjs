@@ -503,16 +503,16 @@ test('exchange-qualified numeric evidence grounds the selected listing without c
       completion(JSON.stringify({intent,fields}))});
     return extract({...input,text,isSupplement:true,priorFields:{action:'buy',quantity:100}});
   }
-  const name={value:'美的集团',evidence:'美的集团'};
-  const digits={value:'000333',evidence:'000333'};
+  const name={value:'样星集团',evidence:'样星集团'};
+  const digits={value:'000991',evidence:'000991'};
   const fields={ticker:digits,market:{value:'HK',evidence:'ch'},securityName:name};
-  assert.deepEqual((await read('000333 ch 美的集团',fields)).fields,
-    {ticker:digits,market:{value:'A',evidence:'000333 ch'},securityName:name});
-  assert.deepEqual((await read('300 HK 美的集团',{ticker:{value:'300 HK',evidence:'300 HK'},securityName:name})).fields,
-    {ticker:{value:'300',evidence:'300'},market:{value:'HK',evidence:'300 HK'},securityName:name});
-  for (const text of ['000333 后来提到 ch','1000333 ch','000333 cheap','000333 chengdu']) {
+  assert.deepEqual((await read('000991 ch 样星集团',fields)).fields,
+    {ticker:digits,market:{value:'A',evidence:'000991 ch'},securityName:name});
+  assert.deepEqual((await read('991 HK 样星集团',{ticker:{value:'991 HK',evidence:'991 HK'},securityName:name})).fields,
+    {ticker:{value:'991',evidence:'991'},market:{value:'HK',evidence:'991 HK'},securityName:name});
+  for (const text of ['000991 后来提到 ch','1000991 ch','000991 cheap','000991 chengdu']) {
     assert.equal((await read(text,{ticker:digits})).fields.market,undefined,text);
   }
-  assert.equal((await read('港股 000333 CH',{ticker:digits,market:{value:'HK',evidence:'港股'}})).intent,'ambiguous');
-  assert.deepEqual(await read('000333 ch 美的集团',fields,'other'),{intent:'other',fields:{}});
+  assert.equal((await read('港股 000991 CH',{ticker:digits,market:{value:'HK',evidence:'港股'}})).intent,'ambiguous');
+  assert.deepEqual(await read('000991 ch 样星集团',fields,'other'),{intent:'other',fields:{}});
 });

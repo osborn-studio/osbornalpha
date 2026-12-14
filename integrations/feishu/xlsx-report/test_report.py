@@ -28,37 +28,37 @@ BINDINGS = {
 
 def export(trades=True):
     recs = [
-        {'id': 'c0527049-aaaa', 'analystKey': 'analyst-a', 'ticker': '01810.HK', 'market': 'HK', 'action': 'buy',
-         'recommendedAt': '2026-11-24T07:51:07Z', 'createdAt': '2026-11-24T07:51:49Z', 'withdrawnAt': None,
+        {'id': 'a0000001-aaaa', 'analystKey': 'analyst-a', 'ticker': '01810.HK', 'market': 'HK', 'action': 'buy',
+         'recommendedAt': '2026-11-24T01:00:00Z', 'createdAt': '2026-11-24T01:05:00Z', 'withdrawnAt': None,
          'referencePrice': None, 'targetPrice': 30, 'stopLoss': None, 'confidence': 70, 'horizon': 'mid', 'rationale': '',
          'adopted': False, 'decidedAt': None,
-         'score': {'hit': True, 'score': 14.7, 'forward5dPct': 3.1, 'forward20dPct': None, 'forward60dPct': None}},
-        {'id': '4cfcddf4-bbbb', 'analystKey': 'analyst-a', 'ticker': '00300.HK', 'market': 'HK', 'action': 'buy',
-         'recommendedAt': '2026-11-26T07:57:05Z', 'createdAt': '2026-11-26T08:00:44Z', 'withdrawnAt': None,
+         'score': {'hit': True, 'score': 12.5, 'forward5dPct': 4.5, 'forward20dPct': None, 'forward60dPct': None}},
+        {'id': 'a0000002-bbbb', 'analystKey': 'analyst-a', 'ticker': '00991.HK', 'market': 'HK', 'action': 'buy',
+         'recommendedAt': '2026-11-26T02:00:00Z', 'createdAt': '2026-11-26T02:10:00Z', 'withdrawnAt': None,
          'referencePrice': None, 'targetPrice': None, 'stopLoss': None, 'confidence': 70, 'horizon': None, 'rationale': None,
-         'adopted': True, 'decidedAt': '2026-11-26T08:00:44Z', 'score': None},
-        {'id': '9f00aa11-cccc', 'analystKey': 'analyst-b', 'ticker': 'NVDA', 'market': 'US', 'action': 'sell',
+         'adopted': True, 'decidedAt': '2026-11-26T02:10:00Z', 'score': None},
+        {'id': 'a0000003-cccc', 'analystKey': 'analyst-b', 'ticker': 'NVDA', 'market': 'US', 'action': 'sell',
          'recommendedAt': '2026-11-25T14:00:00Z', 'createdAt': '2026-11-25T14:01:00Z', 'withdrawnAt': '2026-11-25T15:00:00Z',
          'referencePrice': 180, 'targetPrice': None, 'stopLoss': None, 'confidence': None, 'horizon': 'short', 'rationale': '到价',
          'adopted': True, 'decidedAt': '2026-11-25T14:30:00Z', 'score': None},
     ]
-    tr = [{'id': '2279fcd0-dddd', 'recommendationId': '4cfcddf4-bbbb', 'analystKey': 'analyst-a', 'ticker': '00300.HK',
-           'direction': 'buy', 'price': 102.8, 'quantity': 100, 'fee': 5, 'currency': 'HKD', 'executedAt': '2026-11-26T08:00:44Z'}]
-    pos = [{'ticker': '00300.HK', 'shares': 100, 'avgCost': 102.85, 'realizedPnl': 0, 'currency': 'HKD', 'attributedOnly': True}]
+    tr = [{'id': 'b0000001-dddd', 'recommendationId': 'a0000002-bbbb', 'analystKey': 'analyst-a', 'ticker': '00991.HK',
+           'direction': 'buy', 'price': 25.2, 'quantity': 100, 'fee': 5, 'currency': 'HKD', 'executedAt': '2026-11-26T02:10:00Z'}]
+    pos = [{'ticker': '00991.HK', 'shares': 100, 'avgCost': 25.25, 'realizedPnl': 0, 'currency': 'HKD', 'attributedOnly': True}]
     return {'ownerId': OWNER, 'analysts': [{'key': 'analyst-a', 'analystId': 'x', 'displayName': 'analyst-a'},
                                            {'key': 'analyst-b', 'analystId': 'y', 'displayName': 'analyst-b'}],
             'recommendations': recs, 'trades': tr if trades else [], 'positions': pos if trades else []}
 
 
 class FakeSources:
-    """No DataGateway and no DaoPlatform by default: exercises the fallbacks."""
+    """No DataGateway and no 净值服务 by default: exercises the fallbacks."""
 
     def __init__(self, gateway=None, fx=None, size=None, bars=None, refresh_error=None):
         self.gateway, self.fx, self.size = gateway or {}, fx or {}, size
         self.bars = bars if bars is not None else {
-            '00300.HK': {dt.date(2026, 11, 26): 102.7, dt.date(2026, 11, 27): 103.4},
-            '01810.HK': {dt.date(2026, 11, 26): 26.6},
-            'NVDA': {dt.date(2026, 11, 26): 188.3},
+            '00991.HK': {dt.date(2026, 11, 26): 25.0, dt.date(2026, 11, 27): 26.0},
+            '01810.HK': {dt.date(2026, 11, 26): 28.0},
+            'NVDA': {dt.date(2026, 11, 26): 190.0},
         }
         self.refresh_error, self.calls = refresh_error, []
 
@@ -78,7 +78,7 @@ class FakeSources:
         return self.bars.get(ticker, {})
 
     def search_name(self, ticker):
-        return {'00300.HK': '美的集团'}.get(ticker)
+        return {'00991.HK': '样本制造'}.get(ticker)
 
     def gateway_closes(self, symbols, day):
         return {s: v for s, v in self.gateway.items() if s in symbols and v[1] == day.isoformat()}
@@ -93,16 +93,36 @@ class FakeSources:
         return self.size
 
 
+class NavSourceTest(unittest.TestCase):
+    def test_misconfigured_nav_template_never_sends_an_unscoped_request(self):
+        with mock.patch.object(gather, 'http_json') as fetch:
+            for url in ('https://demo.invalid/{date}', 'https://demo.invalid/{fund}'):
+                source = gather.Sources('https://example.invalid', 'fixture', nav_url=url, nav_token='fixture')
+                self.assertIsNone(source.fund_size('demo', dt.date(2026, 1, 2)))
+            fetch.assert_not_called()
+
+    def test_external_contract_and_no_implicit_fund(self):
+        source = gather.Sources('https://example.invalid', 'fixture',
+                                nav_url='https://nav.invalid/demo?book={fund}&date={date}',
+                                nav_token='fixture', nav_fields=('assets', 'asOf'))
+        with mock.patch.object(gather, 'http_json', return_value={'data': {'assets': 500000, 'asOf': '2026-01-02'}}) as fetch:
+            day = dt.date(2026, 1, 2)
+            self.assertIsNone(source.fund_size(None, day))
+            fetch.assert_not_called()
+            self.assertEqual(source.fund_size('demo / 1', day), {'value': 500000, 'date': '2026-01-02'})
+            fetch.assert_called_once_with('GET', 'https://nav.invalid/demo?book=demo%20%2F%201&date=2026-01-02', 'fixture')
+
+
 class CodesTest(unittest.TestCase):
     def test_formal_tickers_map_to_display_and_wind_codes(self):
-        self.assertEqual(gather.codes('00300.HK', 'HK'), ('300 HK', ['0300.HK']))
+        self.assertEqual(gather.codes('00991.HK', 'HK'), ('991 HK', ['0991.HK']))
         self.assertEqual(gather.codes('01810.HK', 'HK'), ('1810 HK', ['1810.HK']))
         self.assertEqual(gather.codes('600519.SH', 'A'), ('600519 CH', ['600519.SH']))
         self.assertEqual(gather.codes('NVDA', 'US'), ('NVDA US', ['NVDA.O', 'NVDA.N', 'NVDA']))
 
     def test_beijing_time(self):
-        self.assertEqual(gather.beijing('2026-11-26T08:00:44Z'), '2026-11-26 16:00:44')
-        self.assertEqual(gather.beijing('2026-11-26T16:00:44+08:00'), '2026-11-26 16:00:44')
+        self.assertEqual(gather.beijing('2026-11-26T02:10:00Z'), '2026-11-26 10:10:00')
+        self.assertEqual(gather.beijing('2026-11-26T10:10:00+08:00'), '2026-11-26 10:10:00')
 
 
 class DefaultDayTest(unittest.TestCase):
@@ -117,36 +137,36 @@ class DefaultDayTest(unittest.TestCase):
 class GatherTest(unittest.TestCase):
     day = dt.date(2026, 11, 27)
 
-    def test_maps_formal_records_with_fallback_prices_manual_fx_and_daoplatform_nav(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 203817593.7}
-        d = gather.gather(FakeSources(size=size), BINDINGS, self.day, fx_override='HKD=0.85004,USD=6.6643', approver='示例 PM（PM）')
+    def test_maps_formal_records_with_fallback_prices_manual_fx_and_remote_nav(self):
+        size = {'date': '2026-11-27', 'value': 10000000}
+        d = gather.gather(FakeSources(size=size), BINDINGS, self.day, fx_override='HKD=0.8,USD=7.0', approver='示例 PM（PM）')
         self.assertEqual(d['analysts'], ['示例分析师甲（analyst-a）', '示例分析师乙（analyst-b）'])
-        self.assertEqual(d['nav'], 203817593.7)
-        self.assertIn('DaoPlatform（2026-11-27）', d['navNote'])
-        self.assertEqual(d['fx'], [['CNY', 1.0], ['HKD', 0.85004], ['USD', 6.6643]])
+        self.assertEqual(d['nav'], 10000000)
+        self.assertIn('净值服务（2026-11-27）', d['navNote'])
+        self.assertEqual(d['fx'], [['CNY', 1.0], ['HKD', 0.8], ['USD', 7.0]])
         self.assertIn('手工输入', d['fxNote'])
-        self.assertEqual(d['securities']['300 HK'], {'wind': '0300.HK', 'name': '美的集团', 'currency': 'HKD', 'close': 103.4})
-        self.assertEqual(d['securities']['1810 HK']['close'], 26.6)  # last close before the report date
+        self.assertEqual(d['securities']['991 HK'], {'wind': '0991.HK', 'name': '样本制造', 'currency': 'HKD', 'close': 26.0})
+        self.assertEqual(d['securities']['1810 HK']['close'], 28.0)  # last close before the report date
         self.assertTrue(any(k == '价格日期' and '1810 HK 用 2026-11-26' in v for k, v in d['notes']))
         by = {r['id']: r for r in d['recommendations']}
-        self.assertEqual(by['c0527049']['adopted'], '否')
-        self.assertEqual(by['c0527049']['approvedAt'], '2026-11-24 15:51:49')  # registration time
-        self.assertAlmostEqual(by['c0527049']['r5'], 0.031)
-        self.assertEqual(by['c0527049']['hit'], '是')
-        self.assertEqual(by['c0527049']['horizon'], '中期')
-        self.assertEqual(by['4cfcddf4']['mode'], '模拟成交 100 股 × 102.80 HKD')
-        self.assertEqual(by['4cfcddf4']['approvedAt'], '2026-11-26 16:00:44')
-        self.assertEqual((by['9f00aa11']['status'], by['9f00aa11']['adopted']), ('已撤回', '是'))
-        self.assertEqual(d['trades'], [{'id': '2279fcd0', 'time': '2026-11-26 16:00:44', 'ticker': '300 HK', 'direction': 'Buy',
-                                        'quantity': 100, 'price': 102.8, 'close': 102.7, 'fee': 5, 'analyst': '示例分析师甲（analyst-a）',
-                                        'recommendationId': '4cfcddf4', 'approver': '示例 PM（PM）'}])
+        self.assertEqual(by['a0000001']['adopted'], '否')
+        self.assertEqual(by['a0000001']['approvedAt'], '2026-11-24 09:05:00')  # registration time
+        self.assertAlmostEqual(by['a0000001']['r5'], 0.045)
+        self.assertEqual(by['a0000001']['hit'], '是')
+        self.assertEqual(by['a0000001']['horizon'], '中期')
+        self.assertEqual(by['a0000002']['mode'], '模拟成交 100 股 × 25.20 HKD')
+        self.assertEqual(by['a0000002']['approvedAt'], '2026-11-26 10:10:00')
+        self.assertEqual((by['a0000003']['status'], by['a0000003']['adopted']), ('已撤回', '是'))
+        self.assertEqual(d['trades'], [{'id': 'b0000001', 'time': '2026-11-26 10:10:00', 'ticker': '991 HK', 'direction': 'Buy',
+                                        'quantity': 100, 'price': 25.2, 'close': 25.0, 'fee': 5, 'analyst': '示例分析师甲（analyst-a）',
+                                        'recommendationId': 'a0000002', 'approver': '示例 PM（PM）'}])
 
     def test_prefers_datagateway(self):
-        sources = FakeSources(gateway={'0300.HK': (104.0, '2026-11-27', 'wind'), 'NVDA.N': (190.0, '2026-11-27', 'wind')},
+        sources = FakeSources(gateway={'0991.HK': (104.0, '2026-11-27', 'wind'), 'NVDA.N': (190.0, '2026-11-27', 'wind')},
                               fx={'HKD': (0.9, '2026-11-27', 'wind'), 'USD': (7.1, '2026-11-27', 'wind')},
-                              size={'fund': '1', 'report_date': '2026-11-26', 'fund_size_rmb': 1e8})
+                              size={'date': '2026-11-26', 'value': 1e8})
         d = gather.gather(sources, BINDINGS, self.day)
-        self.assertEqual(d['securities']['300 HK']['close'], 104.0)
+        self.assertEqual(d['securities']['991 HK']['close'], 104.0)
         self.assertEqual(d['securities']['NVDA US']['wind'], 'NVDA.N')
         self.assertEqual(d['fx'][1:], [['HKD', 0.9], ['USD', 7.1]])
         self.assertIn('DataGateway', d['priceNote'])
@@ -162,7 +182,7 @@ class GatherTest(unittest.TestCase):
             gather.gather(FakeSources(bars={}), BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66', nav_override='1e8')
 
     def test_refreshes_scores_before_reading_and_survives_a_failed_refresh(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 1e8}
+        size = {'date': '2026-11-27', 'value': 1e8}
         sources = FakeSources(size=size)
         d = gather.gather(sources, BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
         self.assertEqual(sources.calls, ['refresh', 'export'])
@@ -172,7 +192,7 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(down.calls, ['refresh', 'export'])
         self.assertTrue(any(k == '评分刷新' and '503' in v for k, v in d['notes']))
         by = {r['id']: r for r in d['recommendations']}
-        self.assertEqual(by['c0527049']['hit'], '是')  # the saved score is still used
+        self.assertEqual(by['a0000001']['hit'], '是')  # the saved score is still used
 
     def test_score_refresh_pages_by_ticker_until_done(self):
         sources = gather.Sources('https://alpha.example/', 'tok')
@@ -215,18 +235,18 @@ class WorkbookTest(unittest.TestCase):
         self.assertAlmostEqual(pooled['hitRate'], 2 / 3)
 
     def test_gathered_data_reconciles_with_the_formal_position(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 203817593.7}
-        raw = gather.gather(FakeSources(size=size), BINDINGS, dt.date(2026, 11, 27), fx_override='HKD=0.85004,USD=6.6643')
+        size = {'date': '2026-11-27', 'value': 10000000}
+        raw = gather.gather(FakeSources(size=size), BINDINGS, dt.date(2026, 11, 27), fx_override='HKD=0.8,USD=7.0')
         errors, problems, groups = self.pipeline(model.from_dict(raw))
         self.assertEqual((errors, problems), ([], []))
         self.assertEqual((groups[1]['held'], groups[1]['adopted'], groups[2]['withdrawn']), (1, 1, 1))
 
     def test_verify_reports_a_formal_position_that_disagrees(self):
         raw = json.loads((HERE / 'fixtures' / 'example.json').read_text(encoding='utf-8'))
-        raw['positions'] = [{'ticker': '300 HK', 'shares': 20000, 'avgCost': 99.0, 'realizedPnl': 0, 'attributedOnly': True},
-                            {'ticker': '700 HK', 'shares': 1, 'avgCost': 1, 'realizedPnl': 0, 'attributedOnly': False}]
+        raw['positions'] = [{'ticker': '991 HK', 'shares': 20000, 'avgCost': 99.0, 'realizedPnl': 0, 'attributedOnly': True},
+                            {'ticker': '992 HK', 'shares': 1, 'avgCost': 1, 'realizedPnl': 0, 'attributedOnly': False}]
         _, problems, _ = self.pipeline(model.from_dict(raw))
-        self.assertEqual(problems, ['formal position 300 HK avg cost: want 99.0, got 102.804'])
+        self.assertEqual(problems, ['formal position 991 HK avg cost: want 99.0, got 25.204'])
 
 
 class BitableTest(unittest.TestCase):
@@ -255,8 +275,8 @@ class BitableTest(unittest.TestCase):
         self.assertEqual((pooled['持仓只数'], pooled['已采纳'], pooled['模拟成交笔数']), (5, 9, 9))
         self.assertEqual(len(tables['每日汇总']['rows']), 4)
         held = {r['持仓键']: r for r in tables['当前持仓']['rows']}
-        self.assertNotIn('全组 NVDA US', held)  # closed positions are not current holdings
-        self.assertEqual((held['全组 1810 HK']['股数'], held['分析师A 1810 HK']['股数'], held['分析师C 1810 HK']['股数']), (30000, 20000, 10000))
+        self.assertNotIn('全组 ZZEX US', held)  # closed positions are not current holdings
+        self.assertEqual((held['全组 9894 HK']['股数'], held['分析师A 9894 HK']['股数'], held['分析师C 9894 HK']['股数']), (30000, 20000, 10000))
         self.assertEqual(len(tables['模拟成交']['rows']), 9)
         sold = next(r for r in tables['模拟成交']['rows'] if r['成交编号'] == 't07')
         self.assertEqual(sold['方向'], '卖出')

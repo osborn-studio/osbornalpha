@@ -46,7 +46,7 @@ vercel --prod --yes                  # 直接发 Production
 | `CRON_SECRET` | 建议 | `/api/cron/*` 的 Bearer 鉴权 |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | 通知 | 简报/告警推送 |
 | `RESEND_API_KEY` / `EMAIL_FROM` / `EMAIL_TO` | 通知 | 邮件简报/告警 |
-| `CACHE_PURGE_SECRET` | 可选 | `/api/cache/revalidate` 鉴权 |
+| `CACHE_PURGE_SECRET` | 启用必填（未设时关闭） | `/api/cache/revalidate` 鉴权 |
 | `LLM_DIGEST_TAKE` | 可选 | 摘要 take 开关 |
 
 > 已废弃、务必从所有环境删除：`SITE_PASSWORD`、`SITE_AUTH_SECRET`（共享密码门已下线）。

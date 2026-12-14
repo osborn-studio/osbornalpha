@@ -1,11 +1,13 @@
 import {createElement as h} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {NextIntlClientProvider} from 'next-intl';
-import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
+import type {SourceDrawerPayload as EvidencePayload} from '@/lib/evidence/drawer';
+import {describe,it,expect,expectTypeOf} from 'vitest';
 import zh from '../../../../messages/zh/research.json';
 import en from '../../../../messages/en/research.json';
 import {SourceDrawer} from '../index';
-import {drawerSections,drawerHeader,drawerRevised} from './model';
+import {drawerGrade,drawerSections,drawerHeader,drawerRevised} from './model';
 import {EVIDENCE_KINDS,DRAWER_SECTIONS,type SourceDrawerInput,type SourceDrawerPayload} from './types';
 const labels=(key:string)=>key;
 const payload=(kind:SourceDrawerPayload['kind']):SourceDrawerPayload=>({kind,identity:{id:'[observation_id]',label:'[object]'},source:{publisher:'[publisher-secret]',adapter:'[adapter]',url:null,locator:null,evidence_sha256:null},times:{period:'[period-secret]',available_at:'[available]',ingested_at:null},transform:{code_version:null,mapping_version:null,method_version:null},licence:{status:'[status]',note_key:'[note]'},attribution_key:'[attribution]',links:{module_href:'/module/[id]'}});
@@ -31,8 +33,35 @@ it('models optional rows, links, null relay and header overrides',()=>{
  const input:SourceDrawerInput={...ok,extras:{as_of:'[asof]',relay:null,evidence_href:'/proof',transform_label:'level',states:['stale'],mark:'judgment',links:[{label:'Raw',href:'/raw'}]}};
  const s=drawerSections(input,labels,labels);expect(s[0].rows.at(-1)).toMatchObject({key:'asOf',mono:true});expect(s[1].rows.find(r=>r.key==='relay')?.value).toBe('noRelay');expect(s[1].rows.find(r=>r.key==='sha256')).toMatchObject({copy:true,href:'/proof'});expect(s[5].rows.at(-1)?.href).toBe('/raw');expect(drawerHeader(input)).toMatchObject({mark:'judgment',states:['stale'],period:'[period-secret]'});
 });
+const complete:SourceDrawerPayload={
+ ...ok.payload,source:{...ok.payload.source,url:'https://example.org',locator:'row 1',evidence_sha256:'hash'},
+ times:{...ok.payload.times,ingested_at:'2026-01-01'},transform:{...ok.payload.transform,method_version:'v1'},
+};
+const file={...complete,source:{...complete.source,locator:null}};
+it('grades exposed facts and marks the file locator as missing',()=>{
+ expect(drawerGrade({...ok,payload:complete})).toBe('value');
+ const input={...revised,payload:file};
+ expect(drawerGrade(input)).toBe('file');
+ expect(drawerSections(input,labels,labels)[1].rows.find(r=>r.key==='locator')).toMatchObject({state:'missing',value:'grade.unchecked'});
+ for(const other of [ok,withheld,retracted,{...ok,payload:{...complete,kind:'judgment' as const}}])expect(drawerGrade(other)).toBeNull();
+});
 for(const [locale,messages] of [['zh',zh],['en',en]] as const)describe(locale,()=>{
  const render=(input:SourceDrawerInput|null,props:Partial<Parameters<typeof SourceDrawer>[0]>={})=>renderToStaticMarkup(h(NextIntlClientProvider,{locale,messages:{research:messages},children:h(SourceDrawer,{input,onClose:()=>{},...props})}));
+ it('shows a grade under the title and the archive note only for file grade',()=>{
+  const {grade}=messages.drawer;
+  const note=renderToStaticMarkup(grade.note);
+  const value=render({...ok,payload:complete});
+  expect(value.split('</h2>')[1].split('</header>')[0]).toContain(grade.value);
+  expect(value).not.toContain(note);
+  const html=render({...revised,payload:file});
+  expect(html).toContain(grade.file);
+  expect(html.split('</header>')[1].split('<section')[0]).toContain(note);
+  expect(html.split('data-drawer-section="source"')[1].split('</section>')[0]).toContain(grade.unchecked);
+  for(const input of [ok,withheld,retracted,{...ok,payload:{...file,kind:'judgment' as const}}]){
+   const other=render(input);
+   for(const text of [grade.value,grade.file,note,grade.unchecked])expect(other).not.toContain(text);
+  }
+ });
  it('renders nothing when closed',()=>expect(render(null)).toBe(''));
  it('layers the drawer above the floating Copilot button',()=>{
   expect(render(ok).match(/^<div class="([^"]*)"/)?.[1].split(' ')).toContain('z-[60]');
@@ -154,4 +183,10 @@ it('copies hashes only on success, keeps denied writes retryable and resets on r
   await act(async()=>{root!.update(render(null));});await act(async()=>{root!.update(render(input));});expect(copy()).toBeTruthy();
   vi.stubGlobal('navigator',{});await act(async()=>{await copy().props.onClick();});expect(copy()).toBeTruthy();
  }finally{if(root)await act(async()=>root!.unmount());vi.unstubAllGlobals();}
+});
+
+it('shares one payload definition with the evidence layer',()=>{
+ expectTypeOf<SourceDrawerPayload>().toExtend<EvidencePayload>();
+ expectTypeOf<EvidencePayload>().toExtend<SourceDrawerPayload>();
+ expect(readFileSync(new URL('./types.ts',import.meta.url),'utf8')).not.toMatch(/interface SourceDrawerPayload\b/);
 });

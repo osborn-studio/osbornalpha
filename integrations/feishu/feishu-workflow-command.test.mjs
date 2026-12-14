@@ -270,45 +270,45 @@ test('a sized order that gives only a reference price fills at it, and the summa
 });
 
 test('the candidate the bot listed can be chosen in any case, inside a longer reply, or by a plain confirmation', () => {
-  const choices = [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}];
-  for (const text of ['ant','ANT','标的代码ant','ANT，模拟成交价110.76','就是这个','对，就是这个','是的','ok'])
-    assert.equal(candidatePick(text,choices)?.ticker,'ANT',text);
-  for (const text of ['anthropic','不是这个','MSFT','我再想想','就是这个吗？'])
+  const choices = [{ticker:'ZED',market:'US',name:'Zedwave Demo Class A Common Stock',suggestionOnly:true}];
+  for (const text of ['zed','ZED','标的代码zed','ZED，模拟成交价12.25','就是这个','对，就是这个','是的','ok'])
+    assert.equal(candidatePick(text,choices)?.ticker,'ZED',text);
+  for (const text of ['zedwave','不是这个','MSFT','我再想想','就是这个吗？'])
     assert.equal(candidatePick(text,choices),null,text);
-  assert.equal(candidatePick('ANT',choices,'MSFT'),null);
-  const two = [{ticker:'000333.SZ',market:'A',name:'美的集团'},{ticker:'00300.HK',market:'HK',name:'美的集团'}];
+  assert.equal(candidatePick('ZED',choices,'MSFT'),null);
+  const two = [{ticker:'000991.SZ',market:'A',name:'样星集团'},{ticker:'00991.HK',market:'HK',name:'样星集团'}];
   assert.equal(candidatePick('就是这个',two),null);
-  assert.equal(candidatePick('000333',two)?.ticker,'000333.SZ');
-  assert.equal(candidatePick('00300.hk',two)?.ticker,'00300.HK');
+  assert.equal(candidatePick('000991',two)?.ticker,'000991.SZ');
+  assert.equal(candidatePick('00991.hk',two)?.ticker,'00991.HK');
 });
 
-test('today\'s Anthropic messages reach a PM summary without asking for the code again', () => {
-  const choices = [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}];
-  const first = '我要买入anthropic 美股 100股，参考价格110.76';
-  const fields = {action:quote('buy','买入'),securityName:quote('anthropic','anthropic'),market:quote('US','美股'),
-    quantity:quote(100,'100股'),reference_price:quote(110.76,'参考价格110.76'),executionMode:quote('simulate','我要买入')};
+test('synthetic orders reach a PM summary without asking for the code again', () => {
+  const choices = [{ticker:'ZED',market:'US',name:'Zedwave Demo Class A Common Stock',suggestionOnly:true}];
+  const first = '请为我买入zedwave 美股 32股，参考价格12.25';
+  const fields = {action:quote('buy','买入'),securityName:quote('zedwave','zedwave'),market:quote('US','美股'),
+    quantity:quote(32,'32股'),reference_price:quote(12.25,'参考价格12.25'),executionMode:quote('simulate','请为我买入')};
   const direct = evaluateProposal('A','分析师 A',first,sentAt,[],{},{intent:'proposal',fields},choices);
   assert.deepEqual(direct.missing,[]);
-  assert.equal(direct.body.recommendation.ticker,'ANT');
-  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/ANT（Anthropic PBC Class A Common Stock） · US · 买入/);
-  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/100 股 × 110.76 USD（按参考价）/);
-  // Without a stated market the single prefix match is offered, then any of today's replies picks it.
+  assert.equal(direct.body.recommendation.ticker,'ZED');
+  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/ZED（Zedwave Demo Class A Common Stock） · US · 买入/);
+  assert.match(summary(direct.body,'12345678-0000','分析师 A',null),/32 股 × 12.25 USD（按参考价）/);
+  // Without a stated market the single prefix match is offered, then a reply picks it.
   const {market,...unmarked} = fields;
-  const draft = evaluateProposal('A','分析师 A','我要买入anthropic 100股，参考价格110.76',sentAt,[],{},{intent:'proposal',fields:unmarked},choices);
+  const draft = evaluateProposal('A','分析师 A','请为我买入zedwave 32股，参考价格12.25',sentAt,[],{},{intent:'proposal',fields:unmarked},choices);
   assert.deepEqual(draft.missing,['交易市场或标的代码']);
   for (const [reply,replyFields] of [
-    ['ant',{}],
-    ['ANT，模拟成交价110.76',{price:quote(110.76,'模拟成交价110.76')}],
-    ['标的代码ant',{ticker:quote('ant','标的代码ant')}],
+    ['zed',{}],
+    ['ZED，模拟成交价12.25',{price:quote(12.25,'模拟成交价12.25')}],
+    ['标的代码zed',{ticker:quote('zed','标的代码zed')}],
     ['就是这个',{}],
   ]) {
     const result = evaluateProposal('A','分析师 A',reply,sentAt,[],draft.fields,{intent:'proposal',fields:replyFields},choices);
     assert.deepEqual(result.missing,[],reply);
-    assert.equal(result.body.recommendation.ticker,'ANT',reply);
+    assert.equal(result.body.recommendation.ticker,'ZED',reply);
   }
   // A Latin query must match whole words of the listing name.
-  const partial = evaluateProposal('A','分析师 A','买入anthrop 美股 100股，参考价格110.76',sentAt,[],{},
-    {intent:'proposal',fields:{...fields,securityName:quote('anthrop','anthrop')}},choices);
+  const partial = evaluateProposal('A','分析师 A','买入zedwa 美股 32股，参考价格12.25',sentAt,[],{},
+    {intent:'proposal',fields:{...fields,securityName:quote('zedwa','zedwa')}},choices);
   assert.ok(partial.missing.length);
 });
 
@@ -344,37 +344,37 @@ test('an explicitly labeled acronym needs an exact US listing before reaching a 
 });
 
 test('draft prices support postposed roles and a complete compound currency', () => {
-  const draft = {ticker:'600900.SH',market:'A',action:'buy',executionMode:'simulate',quantity:200};
-  const text = '46.2是参考价，模拟成交用每股45.8元人民币。';
-  const fields = {reference_price:quote(46.2,'46.2是参考价'),price:quote(45.8,'每股45.8元人民币'),
-    currency:quote('CNY','45.8元人民币')};
-  for (const reference of [fields.reference_price,quote(46.2,'46.2')]) {
+  const draft = {ticker:'600993.SH',market:'A',action:'buy',executionMode:'simulate',quantity:250};
+  const text = '56.5是参考价，模拟成交用每股54.5元人民币。';
+  const fields = {reference_price:quote(56.5,'56.5是参考价'),price:quote(54.5,'每股54.5元人民币'),
+    currency:quote('CNY','54.5元人民币')};
+  for (const reference of [fields.reference_price,quote(56.5,'56.5')]) {
     const result = interpret(text,{...fields,reference_price:reference},draft);
     assert.deepEqual(result.missing,[]);
-    assert.equal(result.body.recommendation.reference_price,46.2);
-    assert.deepEqual(result.body.simulation,{quantity:200,price:45.8,fee:0,direction:'buy'});
+    assert.equal(result.body.recommendation.reference_price,56.5);
+    assert.deepEqual(result.body.simulation,{quantity:250,price:54.5,fee:0,direction:'buy'});
     assert.equal(result.fields.currency,'CNY');
   }
-  assert.equal(interpret(text,{price:quote(45.8,'模拟成交用每股45.8元人民币')},draft).body.simulation.price,45.8);
+  assert.equal(interpret(text,{price:quote(54.5,'模拟成交用每股54.5元人民币')},draft).body.simulation.price,54.5);
   const swapped = interpret(text,{reference_price:fields.price,price:fields.reference_price},draft);
   assert.equal(swapped.fields.reference_price,undefined);
   assert.deepEqual(swapped.missing,['模拟成交价']);
-  assert.throws(()=>interpret('模拟成交用每股45.8元人民币',{price:quote(45.8,'每股45.8元')},
+  assert.throws(()=>interpret('模拟成交用每股54.5元人民币',{price:quote(54.5,'每股54.5元')},
     {...draft,ticker:'00700.HK',market:'HK'}),/币种/);
 });
 
 test('postposed price evidence must be current, exact, and unqualified', () => {
-  const draft = {ticker:'600900.SH',market:'A',action:'buy',executionMode:'simulate',quantity:200};
+  const draft = {ticker:'600993.SH',market:'A',action:'buy',executionMode:'simulate',quantity:250};
   for (const [text,key,amount,evidence] of [
-    ['46.2是参考价上限','reference_price',46.2,'46.2是参考价'],
-    ['146.2是参考价','reference_price',46.2,'46.2是参考价'],
-    ['-46.2是参考价','reference_price',46.2,'46.2是参考价'],
-    ['昨天46.2是参考价','reference_price',46.2,'46.2是参考价'],
-    ['41至46.2是参考价','reference_price',46.2,'46.2是参考价'],
-    ['46.2是参考价吗？','reference_price',46.2,'46.2是参考价'],
-    ['上次模拟成交用每股45.8元人民币','price',45.8,'每股45.8元人民币'],
-    ['模拟成交用每股45.8元人民币以内','price',45.8,'每股45.8元人民币'],
-    ['模拟成交用每股45.8元人民币','price',45.81,'每股45.8元人民币'],
+    ['56.5是参考价上限','reference_price',56.5,'56.5是参考价'],
+    ['156.5是参考价','reference_price',56.5,'56.5是参考价'],
+    ['-56.5是参考价','reference_price',56.5,'56.5是参考价'],
+    ['昨天56.5是参考价','reference_price',56.5,'56.5是参考价'],
+    ['41至56.5是参考价','reference_price',56.5,'56.5是参考价'],
+    ['56.5是参考价吗？','reference_price',56.5,'56.5是参考价'],
+    ['上次模拟成交用每股54.5元人民币','price',54.5,'每股54.5元人民币'],
+    ['模拟成交用每股54.5元人民币以内','price',54.5,'每股54.5元人民币'],
+    ['模拟成交用每股54.5元人民币','price',54.51,'每股54.5元人民币'],
   ]) {
     const result = interpret(text,{[key]:quote(amount,evidence)},draft);
     assert.equal(result.fields[key],undefined,text);
@@ -384,44 +384,44 @@ test('postposed price evidence must be current, exact, and unqualified', () => {
 
 test('issuer shorthand and listing suggestions require an unambiguous selection consistent with the draft', () => {
   const group = [
-    {ticker:'000333.SZ',market:'A',name:'美的集团'},
-    {ticker:'00300.HK',market:'HK',name:'美的集团'},
+    {ticker:'000991.SZ',market:'A',name:'样星集团'},
+    {ticker:'00991.HK',market:'HK',name:'样星集团'},
   ];
-  const realEstate = {ticker:'03990.HK',market:'HK',name:'美的置业'};
+  const realEstate = {ticker:'03991.HK',market:'HK',name:'样星置业'};
   const other = {ticker:'600519.SH',market:'A',name:'贵州茅台'};
   const suggestions = [...group,realEstate].map(row => ({...row,suggestionOnly:true}));
-  const draft = {securityName:'美的',action:'buy',quantity:100};
+  const draft = {securityName:'样星',action:'buy',quantity:100};
   const name = value => ({securityName:quote(value,value)});
   const code = value => ({ticker:quote(value,value)});
   const clarify = (text,fields,catalogue,priorCatalogue) => evaluateProposal(
     'A','analystA',text,sentAt,[],draft,{intent:'proposal',fields},catalogue,priorCatalogue);
 
-  const onlySuggestion = clarify('美的',name('美的'),[suggestions[0]]);
-  const bothMarkets = clarify('美的集团',name('美的集团'),group,suggestions);
+  const onlySuggestion = clarify('样星',name('样星'),[suggestions[0]]);
+  const bothMarkets = clarify('样星集团',name('样星集团'),group,suggestions);
   for (const result of [onlySuggestion,bothMarkets]) {
     assert.equal(result.fields.ticker,undefined);
     assert.equal(result.body,null);
   }
   for (const wrong of [realEstate,other]) {
-    assert.throws(() => clarify('美的集团 '+wrong.ticker,{...name('美的集团'),...code(wrong.ticker)},group,suggestions),
+    assert.throws(() => clarify('样星集团 '+wrong.ticker,{...name('样星集团'),...code(wrong.ticker)},group,suggestions),
       /不同的标的/);
   }
   assert.throws(() => clarify('贵州茅台 600519.SH',{...name('贵州茅台'),...code(other.ticker)},[other],suggestions),
-    /前面提到的是「美的」/);
-  const confirmed = clarify('000333.SZ',code('000333.SZ'),suggestions);
+    /前面提到的是「样星」/);
+  const confirmed = clarify('000991.SZ',code('000991.SZ'),suggestions);
   assert.equal(confirmed.fields.ticker,group[0].ticker);
   assert.equal(confirmed.fields.quantity,100);
   assert.deepEqual(confirmed.missing,['模拟成交价']);
 });
 
 test('a first order with both an issuer and a code needs matching security master evidence', () => {
-  const text = '买入美的集团 03990.HK 100股，模拟成交价3港元';
-  const fields = {securityName:quote('美的集团','美的集团'),ticker:quote('03990.HK','03990.HK'),
+  const text = '买入样星集团 03991.HK 100股，模拟成交价3港元';
+  const fields = {securityName:quote('样星集团','样星集团'),ticker:quote('03991.HK','03991.HK'),
     action:quote('buy','买入'),quantity:quote(100,'100股'),price:quote(3,'模拟成交价3港元')};
   const order = listings => evaluateProposal('A','analystA',text,sentAt,[],{},{intent:'proposal',fields},listings);
   assert.throws(() => order([]),/无法从证券主表核实/);
   assert.throws(() => order([
-    {name:'美的集团',ticker:'00300.HK',market:'HK'},
-    {name:'美的置业',ticker:'03990.HK',market:'HK',suggestionOnly:true},
+    {name:'样星集团',ticker:'00991.HK',market:'HK'},
+    {name:'样星置业',ticker:'03991.HK',market:'HK',suggestionOnly:true},
   ]),/不同的标的/);
 });

@@ -18,7 +18,7 @@ describe('Feishu score refresh', () => {
     vi.stubEnv('FEISHU_SIMULATION_INGEST_ENABLED', 'true');
     vi.stubEnv('FEISHU_SIMULATION_INGEST_TOKEN', token);
     vi.stubEnv('FEISHU_SIMULATION_OWNER_ID', owner);
-    vi.stubEnv('FEISHU_SIMULATION_ANALYSTS', JSON.stringify({ lina: analyst }));
+    vi.stubEnv('FEISHU_SIMULATION_ANALYSTS', JSON.stringify({ sampleB: analyst }));
     mocks.refresh.mockResolvedValue({ scored: 2, skipped: 1, reasons: { price_unavailable: 0, before_window: 0, too_recent: 1 }, nextTicker: '01810.HK' });
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -35,7 +35,7 @@ describe('Feishu score refresh', () => {
   it('refuses other tokens, owners and parameters', async () => {
     expect((await post(`owner=${owner}`, 'Bearer ' + 'x'.repeat(40))).status).toBe(401);
     expect((await post(`owner=${analyst}`)).status).toBe(403);
-    expect((await post(`owner=${owner}&analyst=lina`)).status).toBe(400);
+    expect((await post(`owner=${owner}&analyst=sampleB`)).status).toBe(400);
     expect((await post(`owner=${owner}&afterTicker=A&afterTicker=B`)).status).toBe(400);
     expect((await post(`owner=${owner}&afterTicker=${'A'.repeat(33)}`)).status).toBe(400);
     expect(mocks.refresh).not.toHaveBeenCalled();

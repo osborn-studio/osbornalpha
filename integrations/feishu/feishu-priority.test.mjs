@@ -15,7 +15,7 @@ function harness(t,{summaryDelivery,...options}={}) {
   const model = deferred(), write = deferred();
   const messages = [], writes = [];
   const config = {chatId:'group',approverIds:['pm'],analystBySender:{author:'analystA',second:'analystB'},
-    analystNamesByRole:{analystA:'示例分析师甲',analystB:'示例分析师乙'},simulationAccount:{id:'916597ee-ac91-4197-aa57-04ed5d6d4e9a',confirmed:true}};
+    analystNamesByRole:{analystA:'示例分析师甲',analystB:'示例分析师乙'},simulationAccount:{id:'81000007-0000-4000-8000-000000000001',confirmed:true}};
   const transaction = fn => {
     db.exec('BEGIN IMMEDIATE');
     try { const value=fn();db.exec('COMMIT');return value; }
@@ -71,7 +71,7 @@ test('submission receipt and validated PM decision bypass occupied inference; du
   await h.flow.drainReceipts();
   assert.equal(h.messages.filter(m=>m.text.includes('已收到你的确认')).length,1);
   assert.equal(h.flow.view().proposals[0].formalStatus,'pending_formal_sync');
-  h.write.resolve({recommendationId:'9e69bf30-0527-4c80-bfc7-75dcf3e55099',decisionId:null,tradeId:null});
+  h.write.resolve({recommendationId:'81000008-0000-4000-8000-000000000001',decisionId:null,tradeId:null});
   await saving;
   await h.flow.drainProposalReplies();
   assert.equal(h.flow.view().proposals[0].formalStatus,'registered');
@@ -115,7 +115,7 @@ test('a PM reply received before Feishu returns the summary ID is confirmed as s
   const received=h.messages.filter(m=>m.text.includes('已收到你的确认'));
   assert.deepEqual(received.map(m=>m.replyTo),['in_4']);
   assert.ok(h.messages.every(m=>m.replyTo!=='in_3'));
-  h.write.resolve({recommendationId:'9e69bf30-0527-4c80-bfc7-75dcf3e55099',decisionId:null,tradeId:null});
+  h.write.resolve({recommendationId:'81000008-0000-4000-8000-000000000001',decisionId:null,tradeId:null});
   await h.flow.drainFormal();
   h.model.resolve({intent:'other',fields:{}}); await busy;
   await h.flow.drain();

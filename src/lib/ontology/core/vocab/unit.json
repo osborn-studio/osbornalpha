@@ -1,0 +1,148 @@
+{
+  "items": [
+    {
+      "code": "CNY",
+      "currency": "CNY",
+      "kind": "currency",
+      "name_en": "Chinese yuan",
+      "name_zh": "人民币",
+      "xbrl": "iso4217:CNY"
+    },
+    {
+      "code": "CNY/shares",
+      "currency": "CNY",
+      "kind": "per_share",
+      "name_en": "Chinese yuan per share",
+      "name_zh": "每股人民币",
+      "xbrl": "iso4217:CNY/xbrli:shares"
+    },
+    {
+      "code": "EUR",
+      "currency": "EUR",
+      "kind": "currency",
+      "name_en": "Euro",
+      "name_zh": "欧元",
+      "xbrl": "iso4217:EUR"
+    },
+    {
+      "code": "EUR/shares",
+      "currency": "EUR",
+      "kind": "per_share",
+      "name_en": "Euro per share",
+      "name_zh": "每股欧元",
+      "xbrl": "iso4217:EUR/xbrli:shares"
+    },
+    {
+      "code": "GBP",
+      "currency": "GBP",
+      "kind": "currency",
+      "name_en": "Pound sterling",
+      "name_zh": "英镑",
+      "xbrl": "iso4217:GBP"
+    },
+    {
+      "code": "GBP/shares",
+      "currency": "GBP",
+      "kind": "per_share",
+      "name_en": "Pound sterling per share",
+      "name_zh": "每股英镑",
+      "xbrl": "iso4217:GBP/xbrli:shares"
+    },
+    {
+      "code": "HKD",
+      "currency": "HKD",
+      "kind": "currency",
+      "name_en": "Hong Kong dollar",
+      "name_zh": "港元",
+      "xbrl": "iso4217:HKD"
+    },
+    {
+      "code": "HKD/shares",
+      "currency": "HKD",
+      "kind": "per_share",
+      "name_en": "Hong Kong dollar per share",
+      "name_zh": "每股港元",
+      "xbrl": "iso4217:HKD/xbrli:shares"
+    },
+    {
+      "code": "JPY",
+      "currency": "JPY",
+      "kind": "currency",
+      "name_en": "Japanese yen",
+      "name_zh": "日元",
+      "xbrl": "iso4217:JPY"
+    },
+    {
+      "code": "JPY/shares",
+      "currency": "JPY",
+      "kind": "per_share",
+      "name_en": "Japanese yen per share",
+      "name_zh": "每股日元",
+      "xbrl": "iso4217:JPY/xbrli:shares"
+    },
+    {
+      "code": "KRW",
+      "currency": "KRW",
+      "kind": "currency",
+      "name_en": "South Korean won",
+      "name_zh": "韩元",
+      "xbrl": "iso4217:KRW"
+    },
+    {
+      "code": "KRW/shares",
+      "currency": "KRW",
+      "kind": "per_share",
+      "name_en": "South Korean won per share",
+      "name_zh": "每股韩元",
+      "xbrl": "iso4217:KRW/xbrli:shares"
+    },
+    {
+      "code": "TWD",
+      "currency": "TWD",
+      "kind": "currency",
+      "name_en": "New Taiwan dollar",
+      "name_zh": "新台币",
+      "xbrl": "iso4217:TWD"
+    },
+    {
+      "code": "TWD/shares",
+      "currency": "TWD",
+      "kind": "per_share",
+      "name_en": "New Taiwan dollar per share",
+      "name_zh": "每股新台币",
+      "xbrl": "iso4217:TWD/xbrli:shares"
+    },
+    {
+      "code": "USD",
+      "currency": "USD",
+      "kind": "currency",
+      "name_en": "US dollar",
+      "name_zh": "美元",
+      "xbrl": "iso4217:USD"
+    },
+    {
+      "code": "USD/shares",
+      "currency": "USD",
+      "kind": "per_share",
+      "name_en": "US dollar per share",
+      "name_zh": "每股美元",
+      "xbrl": "iso4217:USD/xbrli:shares"
+    },
+    {
+      "code": "pure",
+      "kind": "pure",
+      "name_en": "Pure number",
+      "name_zh": "纯数",
+      "xbrl": "xbrli:pure"
+    },
+    {
+      "code": "shares",
+      "kind": "shares",
+      "name_en": "Shares",
+      "name_zh": "股",
+      "xbrl": "xbrli:shares"
+    }
+  ],
+  "version": 1,
+  "vocab": "unit"
+}

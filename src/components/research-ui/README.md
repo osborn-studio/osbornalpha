@@ -98,3 +98,9 @@ Foreign research (PR #252): map to `broker_report_meta`; the PDF row is a `Drawe
 ## Not provided
 
 Drawer stacking, a provider/opener API, and per-module data fetching.
+
+## Number provenance
+
+Pass a formatted number and an explicit `prov` to `Num`. Its `onOpen` receives the same object for value and file sources or derived formulas. Live and unsourced values render as text.
+
+Use `ProvScope` to mark a group of UI numbers, user inputs or live values. For live groups pass `source` and `fetchedAt` and render the visible label inside the group. The wrapper only supplies data attributes.

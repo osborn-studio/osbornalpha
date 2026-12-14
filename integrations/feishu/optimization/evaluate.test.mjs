@@ -5,7 +5,7 @@ import {evaluateExample,pairedSummary,selectForHoldout} from './evaluate.mjs';
 import {activePrompt,validatePromptCandidate} from '../feishu-prompt.mjs';
 
 const settings = {FEISHU_LLM_BASE_URL:'http://127.0.0.1:11434/v1',FEISHU_LLM_MODEL:'local-fixture'};
-const cases = JSON.parse(await readFile(new URL('cases.json',import.meta.url),'utf8'));
+const cases = JSON.parse(await readFile(new URL('cases.example.json',import.meta.url),'utf8'));
 const metrics = (score,other={}) => ({score,passed:score===1,latencyMs:300,critical:false,...other});
 
 test('paired decision rejects critical errors, per-task regressions, delays and ties', () => {

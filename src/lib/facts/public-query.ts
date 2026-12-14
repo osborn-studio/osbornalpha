@@ -62,4 +62,3 @@ export async function metricsPage(db:FactsDb,q:MetricsQuery){
   const filings=rows.length?await lineageFilings(db,lineage,market):[];
   return {rows,filings,truncated,stale,conflicts};
 }
-

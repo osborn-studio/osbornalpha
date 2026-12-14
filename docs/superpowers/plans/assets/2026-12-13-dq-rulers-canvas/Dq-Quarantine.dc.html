@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据质量 · 隔离区按原因处置</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column">
+  <main class="wrap">
+    <div class="ph">
+      <div class="col" style="gap:2px">
+        <span class="tiny">管理 / 数据质量 / 隔离区</span>
+        <h1 class="h1">按原因处置 <span class="en">Disposition by reason</span> <span class="chip">仅管理员</span></h1>
+      </div>
+    </div>
+    <span class="sub" style="max-width:940px">被隔离的数值不会出现在页面上。先改规则并重跑，能自动通过的自动关闭；剩下的按规则批量处置或逐条处理。每次处置都留一条记录。</span>
+
+    <section class="card" aria-labelledby="q-a">
+      <div class="row"><h2 id="q-a" class="h2">各原因现状 <span class="en">By reason</span></h2></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:1040px"><thead><tr><th>原因</th><th>数据集</th><th>未处理</th><th>涉及公司</th><th>最早</th><th>成因</th><th>处置规则</th><th></th></tr></thead><tbody>
+        <tr><td>期间长度异常 <span class="m dim">odd_duration</span></td><td><span class="m">facts.us</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[日期]</span></td><td>规则过严：非标准期间</td><td><span class="chip on">重跑后入库并标“非标准期间”</span></td><td><a href="#r1">打开</a></td></tr>
+        <tr><td>同键多值 <span class="m dim">ambiguous_value</span></td><td><span class="m">facts.cn</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[日期]</span></td><td>规则过严：更新前后两行</td><td><span class="chip on">取更新后的一行</span></td><td><a href="#r2">打开</a></td></tr>
+        <tr><td>毛利恒等式不符 <span class="m dim">identity_gp</span></td><td><span class="m">facts.us</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[日期]</span></td><td>映射口径不一致</td><td><span class="chip on">同口径重算，仍不符留人工</span></td><td><a href="#r3">打开</a></td></tr>
+        <tr><td>厂商接口错误 <span class="m dim">rpc_error 等</span></td><td><span class="m">vendor.*</span></td><td><span class="m">[n]</span></td><td>—</td><td><span class="m">[日期]</span></td><td>上游临时失败</td><td><span class="chip on">后续同步成功即关闭</span></td><td><a href="#r4">打开</a></td></tr>
+        <tr><td>同日冲突 <span class="m dim">same_day_conflict</span></td><td><span class="m">facts.us · facts.cn</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[日期]</span></td><td>需要看原件</td><td><span class="chip warn">无规则 · 逐条</span></td><td><a href="#l5">逐条处理</a></td></tr>
+        <tr><td>资产负债表恒等式 <span class="m dim">identity_bs</span></td><td><span class="m">facts.us</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[日期]</span></td><td>需要看原件</td><td><span class="chip warn">无规则 · 逐条</span></td><td><a href="#l6">逐条处理</a></td></tr>
+      </tbody></table></div>
+    </section>
+
+    <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start">
+      <section class="card" aria-labelledby="q-b">
+        <div class="row"><h2 id="q-b" class="h2">处置规则 <span class="en">Rule</span></h2><span class="sp"></span><span class="chip">草稿</span></div>
+        <div class="col" style="gap:10px">
+          <div class="row" style="gap:12px;flex-wrap:wrap">
+            <label class="col" style="gap:4px"><span class="tiny">原因</span><select class="inp" style="width:220px"><option>期间长度异常</option></select></label>
+            <label class="col" style="gap:4px"><span class="tiny">数据集</span><select class="inp" style="width:160px"><option>facts.us</option></select></label>
+            <label class="col" style="gap:4px"><span class="tiny">动作</span><select class="inp" style="width:260px"><option>重跑后自动关闭</option><option>采纳指定候选</option><option>接受并放行</option><option>拒绝并保持不显示</option></select></label>
+          </div>
+          <label class="col" style="gap:4px"><span class="tiny">选中条件（只读，由代码里的规则定义给出）</span><span class="m" style="padding:8px;border:1px solid #27272a;border-radius:6px">期间在 [n]–[n] 天或 [n]–[n] 天，且同一申报内有对应的标准期间</span></label>
+          <label class="col" style="gap:4px"><span class="tiny">理由（必填，写进记录）</span><textarea class="inp" rows="2" style="width:100%"></textarea></label>
+          <div class="note">预览：本规则现在选中 <span class="m">[n]</span> 条，涉及 <span class="m">[n]</span> 家公司。执行后 <span class="m">[n]</span> 个数值入库并带“非标准期间”标记，不进入季度与年度序列，不参与同比。</div>
+          <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:560px"><thead><tr><th>样本（随机 5 条）</th><th>期间</th><th>概念</th><th>值</th><th>原件</th></tr></thead><tbody>
+            <tr><td>公司 01</td><td><span class="m">[起] – [止]</span></td><td><span class="m">[概念]</span></td><td><span class="m">[值]</span></td><td><a href="#src">打开申报</a></td></tr>
+            <tr><td>公司 02</td><td><span class="m">[起] – [止]</span></td><td><span class="m">[概念]</span></td><td><span class="m">[值]</span></td><td><a href="#src">打开申报</a></td></tr>
+          </tbody></table></div>
+          <div class="row" style="gap:8px"><button class="inp" type="button" style="min-height:44px;padding:0 16px;border-color:#ca8a04;color:#fafafa">批准并执行</button><button class="inp" type="button" style="min-height:44px;padding:0 16px">只保存草稿</button><span class="tiny">执行前再次按当前数据重算选中范围；数量与预览相差超过 5% 则停下来让你重新确认。</span></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="q-c">
+        <div class="row"><h2 id="q-c" class="h2">处置记录 <span class="en">Log</span></h2></div>
+        <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:420px"><thead><tr><th>时间</th><th>规则</th><th>动作</th><th>条数</th><th>批准人</th><th></th></tr></thead><tbody>
+          <tr><td><span class="m">[时刻]</span></td><td><span class="m">[规则号]</span></td><td>取更新后的一行</td><td><span class="m">[n]</span></td><td>[管理员]</td><td><a href="#undo">撤销</a></td></tr>
+          <tr><td><span class="m">[时刻]</span></td><td><span class="m">[规则号]</span></td><td>后续同步成功即关闭</td><td><span class="m">[n]</span></td><td>自动</td><td>—</td></tr>
+          <tr><td><span class="m">[时刻]</span></td><td>逐条</td><td>拒绝</td><td><span class="m">1</span></td><td>[管理员]</td><td><a href="#undo">撤销</a></td></tr>
+        </tbody></table></div>
+        <span class="tiny">每条隔离记录都指回关闭它的那条规则或那次逐条处理。撤销会把这批条目恢复为未处理，并撤回因此入库的数值。</span>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

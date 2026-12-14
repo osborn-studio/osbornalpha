@@ -75,6 +75,10 @@
       "schedule": "20 * * * *"
     },
     {
+      "path": "/api/cron/judgments-ledger",
+      "schedule": "30 0 * * *"
+    },
+    {
       "path": "/api/cron/judgments-settle",
       "schedule": "0 3 * * *"
     },

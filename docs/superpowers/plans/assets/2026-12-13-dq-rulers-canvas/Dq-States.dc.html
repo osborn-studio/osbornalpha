@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据质量 · 状态与告警</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="width:1440px;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;gap:16px">
+  <h1 class="h1">状态与告警 <span class="en">States &amp; alerts</span></h1>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">尺子格 · 通过</span><span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:24px;font-weight:600;color:#fafafa">[n]%</span><span class="chip on"><span class="dot"></span>通过</span></span><span class="tiny">读数达到通过线</span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">尺子格 · 不通过</span><span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:24px;font-weight:600;color:#fafafa">[n]%</span><span class="chip err">不通过</span></span><span class="tiny">写明差在哪一项：<span class="m">未关联 [n]</span></span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">尺子格 · 未量</span><span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:24px;font-weight:600;color:#8b8b94">未量</span><span class="chip">第二期</span></span><span class="tiny">从未运行过。不写 0，不写百分比</span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">尺子格 · 读数过旧</span><span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:24px;font-weight:600;color:#8b8b94">[n]%</span><span class="chip warn">[n] 天前量的</span></span><span class="tiny">尺子自己超过期限没跑，读数变灰</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+    <div class="card in" style="gap:8px;display:flex;flex-direction:column"><span class="cap">数据集状态词表</span>
+      <span class="row" style="gap:6px;flex-wrap:wrap"><span class="chip on"><span class="dot"></span>新鲜</span><span class="chip warn">过期 [n] 天</span><span class="chip err">失败 ×[n]</span><span class="chip err">从未成功</span><span class="chip warn">未排期</span><span class="chip">一次性</span><span class="chip warn">待复查</span><span class="chip" style="color:#8b8b94">已停用</span></span>
+      <span class="tiny">红绿只用于资产涨跌。这里用铜色表示要留意，玫红表示出了错。</span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">无权访问</span><span style="color:#fafafa">此页仅管理员可见</span><span class="tiny">非管理员看到这一条，没有任何读数</span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">部分读取失败</span><span style="color:#fafafa">对账读数暂时读不出</span><span class="tiny">只有出错的那一格写“读取失败”，其余照常显示；<a href="#retry">重试</a></span></div>
+    <div class="card in" style="gap:6px;display:flex;flex-direction:column"><span class="cap">趋势不足</span><span class="tiny">快照少于 2 次时不画线，写“还没有趋势”</span><span class="tiny">快照缺某一周：线在那一周断开，不连过去</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+    <div class="card" style="gap:8px;display:flex;flex-direction:column"><span class="cap">每日告警 · 有变化（邮件与 Telegram 同文）</span>
+      <pre class="m" style="margin:0;white-space:pre-wrap;color:#fafafa">OsbornAlpha 数据质量 · [日期]
+变差 [n] 项
+· industry.agg.sic 新鲜 → 过期（上次成功 [日期]；上次失败：[错误说明]）
+· universe.csi300 新鲜 → 失败 ×2（[错误说明]）
+恢复 [n] 项
+· facts.cn 过期 → 新鲜
+仍未解决 [n] 项（最久 [n] 天）
+尺子：① [n]% 通过 · ② [n]% 不通过 · ③ 未量 · ④ 未量 · ⑤ [n]/[n]
+[管理页链接]</pre>
+      <span class="tiny">只在有状态变化的那天发。超过 3 天仍未解决的，每 3 天再提一次。</span></div>
+    <div class="card" style="gap:8px;display:flex;flex-direction:column"><span class="cap">每日告警 · 没有变化</span>
+      <span style="color:#fafafa">不发送</span>
+      <span class="tiny">每周一发一条周报，即使全部正常：五把尺子的读数、与上周相比的变化、未解决事项的数量。这样“没收到告警”和“告警坏了”能分得开。</span>
+      <span class="cap" style="margin-top:8px">告警自己失败</span>
+      <span class="tiny">汇总任务本身登记为一个数据集（<span class="m">dq.digest</span>），它过期时在页面顶部显示一条横幅。</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
