@@ -1,10 +1,11 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
-import {publishedPromptPath} from '../feishu-prompt.mjs';
-import {join} from 'node:path';
+import {dirname,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
+import {feishuDataDirectory} from '../feishu-prompt.mjs';
+import {promptHash} from './prompt-store.mjs';
 import {labelIncident} from './friction-label.mjs';
 import {runAutoCycle,holdoutTextHash,usedHoldoutTexts} from './auto-cycle.mjs';
 import {acceptanceFamilies,freshAcceptance} from './auto-acceptance.mjs';
@@ -15,7 +16,7 @@ const day=86400000;
 const load=path=>JSON.parse(readFileSync(path,'utf8'));
 const digest=text=>createHash('sha256').update(text).digest('hex');
 const clockNow=()=>Date.now();
-const terminal=new Set(['published','eligible','rejected','no_challenger']);
+const terminal=new Set(['published','pending','eligible','rejected','no_challenger']);
 const workflowTopics=new Set(Object.keys(acceptanceFamilies));
 export const defaultSettings=fileURLToPath(new URL('../../../build/feishu-optimization/auto/settings.json',import.meta.url));
 
@@ -63,7 +64,7 @@ function retryRun(db,id,now){
     db.prepare("UPDATE runs SET status='retry',ended=? WHERE id=?").run(now,id);
   });
 }
-function recover(db,config,now,activePath){
+function recover(db,config,now,dataDir){
   for(const r of db.prepare("SELECT id FROM runs WHERE status='running'").all()){
     const path=join(config.directory,'runs',r.id);
     let status;
@@ -72,12 +73,11 @@ function recover(db,config,now,activePath){
     };
     status=readArtifact('decision.json')?.status;
     if(!terminal.has(status)&&config.apply){
-      const trial=readArtifact('trial.json'),baseline=readArtifact('baseline.json');
-      let active;
-      try{active=load(activePath);}catch{/* Retry an incomplete run when the live version is unavailable. */}
-      if(typeof trial?.extraction==='string'&&typeof trial?.chat==='string'&&active&&baseline&&
-          trial.extraction===active.extraction&&trial.chat===active.chat&&
-          (trial.extraction!==baseline.extraction||trial.chat!==baseline.chat))status='published';
+      const trial=readArtifact('trial.json');
+      try{
+        const pending=load(join(dataDir,'prompt','pending.json'));
+        if(trial&&pending.sha256===promptHash(trial)&&pending.sha256===promptHash(pending.candidate))status='pending';
+      }catch{/* Retry if the candidate was not saved. */}
     }
     if(terminal.has(status))finish(db,r.id,status,now); else retryRun(db,r.id,now);
   }
@@ -140,14 +140,15 @@ export function workerStatus(config){
 // launchd runs at most one job. The database lock also serializes manual runs and recovers after process death.
 export async function workerTick(config,{now=clockNow,label=labelIncident,cycle=runAutoCycle,queueBusy=connectorHasPriority,cycleOptions={},signal}={}){
   validateSettings(config);
-  const dir=config.directory, activePath=cycleOptions.activePath??publishedPromptPath();
+  const dir=config.directory;
+  const dataDir=config.dataDir??(config.liveQueuePath?dirname(config.liveQueuePath):feishuDataDirectory());
   const db=openLedger(dir),lock=new DatabaseSync(join(dir,'worker-lock.sqlite'));
   let source,priorityWatch;
   try{
     try{lock.exec('BEGIN EXCLUSIVE');}catch(err){if(err.errcode===5||err.errcode===6)return {state:'already_running'};throw err;}
     const start=now();
     heartbeat(db,'lastChecked',start);
-    recover(db,config,start,activePath);purge(db,dir,start);
+    recover(db,config,start,dataDir);purge(db,dir,start);
     source=openSource(config.monitorPath);
     if(!source){heartbeat(db,'state','waiting_for_connector');return {state:'waiting_for_connector'};}
     const incoming=source.prepare('SELECT id,component,created_at FROM friction_incidents WHERE created_at>=? ORDER BY created_at,id').all(start-14*day);
@@ -186,7 +187,7 @@ export async function workerTick(config,{now=clockNow,label=labelIncident,cycle=
     if(offlineSignal.aborted||pause()){heartbeat(db,'state','deferring_to_group');return {state:'deferring_to_group'};}
     const dueItems=db.prepare("SELECT * FROM items WHERE state='eligible' AND due<=? ORDER BY created,id").all(start);
     const recent=db.prepare(`SELECT 1 FROM runs WHERE component=? AND (task=? OR (task IS NULL AND family=?))
-      AND status IN ('published','rejected','eligible','no_challenger') AND ended>? LIMIT 1`);
+      AND status IN ('published','pending','rejected','eligible','no_challenger') AND ended>? LIMIT 1`);
     const since=start-(config.cooldownMs??6*3600000);
     const item=dueItems.find(row=>!recent.get(row.component,row.reason,row.family,since));
     if(!item){
@@ -225,7 +226,7 @@ export async function workerTick(config,{now=clockNow,label=labelIncident,cycle=
     try{
       const outcome=await cycle({component:item.component,development,...sealed,runDirectory,model:config.model,
         baseUrl:config.baseUrl,timeoutMs:config.timeoutMs,budget:config.budget??72,apply:config.apply},
-        {...cycleOptions,activePath,registryPath,liveQueuePath:config.liveQueuePath,signal:offlineSignal});
+        {...cycleOptions,dataDir,registryPath,liveQueuePath:config.liveQueuePath,signal:offlineSignal});
       if(!terminal.has(outcome.status))throw Error('无效实验状态');
       finish(db,runId,outcome.status,now());
       heartbeat(db,'state','watching');heartbeat(db,'lastCycle',now());

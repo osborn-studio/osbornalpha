@@ -5,13 +5,15 @@ import {mkdir, open, readFile, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve, sep} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
-import {publishedPromptPath, readPromptBaseline, validatePromptCandidate} from '../feishu-prompt.mjs';
+import {currentPrompt} from './prompt-store.mjs';
+import {validatePromptCandidate} from '../feishu-prompt.mjs';
 import {checkChatRelease, checkExtractionRelease, publishPrompt} from './publish.mjs';
 
 const scripts=fileURLToPath(new URL('.',import.meta.url));
 const repo=resolve(scripts,'../../..');
 const experimentRoot=join(repo,'build','feishu-optimization');
 const defaultRegistry=join(experimentRoot,'auto-holdouts.sqlite');
+
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const read=async path=>JSON.parse(await readFile(path,'utf8'));
 const save=(path,value)=>writeFile(path,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:'wx'});
@@ -132,7 +134,7 @@ export async function runAutoCycle({component,development,holdout,businessFixtur
   const env=localSettings(model,baseUrl,timeoutMs);
   if (options.liveQueuePath) env.FEISHU_OPT_QUEUE_DB=resolve(options.liveQueuePath);
   const dir=resolve(runDirectory);
-  const activePath=options.activePath??publishedPromptPath();
+  const {dataDir}=options;
   const historicalPath=component==='extraction'?join(scripts,'extraction-cases','acceptance.example.json'):join(scripts,'chat-acceptance.example.json');
   const historicalFixtures=join(scripts,'extraction-cases','business-fixtures.example.json');
   const history=await read(historicalPath);
@@ -153,7 +155,7 @@ export async function runAutoCycle({component,development,holdout,businessFixtur
   signal.throwIfAborted();
   await mkdir(dir,{recursive:true,mode:0o700});
   const at=name=>join(dir,name);
-  const baseline=readPromptBaseline(activePath);
+  const baseline=currentPrompt(dataDir);
   const manifest={schema:1,createdAt:new Date().toISOString(),component,model,budget,repeat:2,targetIds,
     baselineHash:hash(baseline),developmentHash:hash(development),holdoutHash:hash(holdout),historyHash:hash(history),
     businessHash:component==='extraction'?hash(businessFixtures):null};
@@ -215,6 +217,6 @@ export async function runAutoCycle({component,development,holdout,businessFixtur
     return finish('rejected',{eligible:false,decision:fresh.decision,regression:guard,reasons:['已知回归集未通过。',...regressions]});
   }
   signal.throwIfAborted();
-  const publication=publishPrompt(fresh.input,{component,apply,activePath,lockPath:options.lockPath});
-  return finish(publication.applied?'published':'eligible',{eligible:true,applied:publication.applied,decision:publication,regression:guard});
+  const publication=publishPrompt(fresh.input,{component,apply,dataDir});
+  return finish(publication.pending?'pending':'eligible',{eligible:true,decision:publication,regression:guard});
 }

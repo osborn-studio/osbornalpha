@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { isUuid } from '../../src/lib/portfolio/validate.ts';
 import { createFeishuChatResponder, createFeishuLlmExtractor } from './feishu-llm.mjs';
 import {createFormalReader} from './feishu-formal-read.mjs';
@@ -7,19 +5,17 @@ import {makeReportSender, readReportDelivery} from './feishu-report-delivery.mjs
 import { createFormalSync } from './feishu-formal-api.mjs';
 import { openFeishuRuntime, readFeishuBindings } from './feishu-runtime.mjs';
 import { validateAnalystAliases } from './feishu-pairing.mjs';
-import {createPublishedPromptReader,publishedPromptPath} from './feishu-prompt.mjs';
+import {approvedPromptPath,createPublishedPromptReader,feishuDataDirectory} from './feishu-prompt.mjs';
 import {startFeishuModelWarmth} from './feishu-model-warmth.mjs';
 import {createFeishuNavigation} from './feishu-navigation.mjs';
 import {createSiteLinks, withSiteLinks} from './feishu-shared-link.mjs';
 import {createXlsxReporter} from './feishu-xlsx-report.mjs';
 
-const defaultDirectory = fileURLToPath(new URL('../../build/feishu/',import.meta.url));
-
 export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,extractWithModel,respondToChat,searchSecurity} = {}) {
-  const directory = resolve(env.FEISHU_DATA_DIR || defaultDirectory);
+  const directory = feishuDataDirectory(env);
   const config = readFeishuBindings(directory);
   const syncFormal = createFormalSync(env);
-  const modelOptions = {readPrompt:createPublishedPromptReader(publishedPromptPath(env)),allowCloudFallback:true,
+  const modelOptions = {readPrompt:createPublishedPromptReader(approvedPromptPath(directory),env),allowCloudFallback:true,
     onFallback:({component,success,reason}) => console.info('飞书模型备用调用',component,reason,success ? '成功' : '失败')};
   const extractor = extractWithModel ?? createFeishuLlmExtractor(env,{...modelOptions,formalTrades:true});
   const chat = respondToChat ?? createFeishuChatResponder(env,modelOptions);

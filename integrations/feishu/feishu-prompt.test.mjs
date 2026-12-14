@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createPublishedPromptReader} from './feishu-prompt.mjs';
+import {activePrompt,createPublishedPromptReader} from './feishu-prompt.mjs';
 import {createFeishuLlmExtractor,createFeishuChatResponder} from './feishu-llm.mjs';
 
 test('both running formal model adapters pick up the next published supplement and tolerate a partial file',async t=>{
@@ -38,6 +38,31 @@ test('both running formal model adapters pick up the next published supplement a
   await verify('乙');
 });
 
+test('approved prompts override the baseline until removed, including across invalid updates',t=>{
+  const directory=mkdtempSync(join(tmpdir(),'feishu-approved-'));
+  const previous=process.env.FEISHU_DATA_DIR;
+  t.after(()=>{
+    if(previous===undefined)delete process.env.FEISHU_DATA_DIR;
+    else process.env.FEISHU_DATA_DIR=previous;
+    rmSync(directory,{recursive:true,force:true});
+  });
+  process.env.FEISHU_DATA_DIR=directory;
+  const read=createPublishedPromptReader();
+  const path=join(directory,'prompt','approved.json');
+  mkdirSync(join(directory,'prompt'));
+  writeFileSync(path,'{}');
+  assert.deepEqual(read(),activePrompt);
+  const version={chat:'新版',extraction:'提取'};
+  writeFileSync(path,JSON.stringify(version));
+  assert.deepEqual(read(),version);
+  writeFileSync(path,'{"chat":1}');
+  assert.deepEqual(read(),version);
+  rmSync(path);
+  assert.deepEqual(read(),activePrompt);
+  writeFileSync(path,JSON.stringify(version));
+  assert.deepEqual(read(),version);
+});
+
 test('a configured external file can appear after startup and missing or broken files use safe defaults', t=>{
   const dir=mkdtempSync(join(tmpdir(),'feishu-external-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -58,4 +83,20 @@ test('a configured external file can appear after startup and missing or broken 
   rmSync(path);
   assert.deepEqual(read(),example);
   assert.deepEqual(createPublishedPromptReader()(),fallback);
+});
+
+test('approval overrides a private baseline and revert picks up its latest version without loading pending edits',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'feishu-layered-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const baseline=join(dir,'baseline.json'),approved=join(dir,'approved.json');
+  const read=createPublishedPromptReader(approved,{FEISHU_ACTIVE_PROMPT_PATH:baseline});
+  const save=(path,chat)=>writeFileSync(path,JSON.stringify({extraction:'测试',chat}));
+  save(baseline,'原版');
+  save(join(dir,'pending.json'),'待审');
+  assert.equal(read().chat,'原版');
+  save(approved,'已批准');
+  save(baseline,'更新基线');
+  assert.equal(read().chat,'已批准');
+  rmSync(approved);
+  assert.equal(read().chat,'更新基线');
 });
