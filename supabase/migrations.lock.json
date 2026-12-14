@@ -372,6 +372,14 @@
     {
       "file": "20261219090000_industry_vendor_levels.sql",
       "sha256": "de971616c8735f6398f49e39f3055bf3b096bce87816d237a09ccb4cbda62e8c"
+    },
+    {
+      "file": "20261220090000_profiles_onboarding.sql",
+      "sha256": "8735ac0dbbedad58d8b61e0194c28b1f8877dd4eac78f8f14361135274666d60"
+    },
+    {
+      "file": "20261221090000_judgment_ledger.sql",
+      "sha256": "4eb57133be4349e05c50000f8238c9ce7bfe2d29c6b82b877343fe1532d3a975"
     }
   ]
 }

@@ -123,7 +123,7 @@ middleware 对 `/api/*` 整体放行（前缀豁免），因此**每个需要保
 
 - **用户数据路由**（如 `src/app/api/watchlist/route.ts`）：`getServerSupabase().auth.getUser()`，无 user 返回 `401 Not authenticated`；写入显式带 `user_id: user.id`，再叠加 RLS 双保险。
 - **Cron 路由**（`src/app/api/cron/daily-radar`、`daily-brief`）：用 `Authorization: Bearer ${CRON_SECRET}` 校验；`?preview=1` 跳过鉴权只返回渲染结果不发送；`?force=1` 可在设了 secret 时手动触发。**注意**：若 `CRON_SECRET` 未设置，鉴权被跳过（`if (secret && ...)`）—— 生产必须设置该变量。
-- **缓存清除**（`src/app/api/cache/revalidate`）：有 `CACHE_PURGE_SECRET` 时校验 `X-Purge-Secret` 头；否则注释假设"middleware 的会话门已挡住未认证请求"。**这条假设在当前 auth gate 下不再成立**（`/api/*` 被前缀豁免，middleware 不再拦 API），故**生产务必设置 `CACHE_PURGE_SECRET`**，否则该端点对任何人开放。
+- **缓存清除**（`POST /api/cache/revalidate`）：未配置 `CACHE_PURGE_SECRET` 时接口关闭（503），配置后校验 `X-Purge-Secret` 头。
 
 ---
 
@@ -144,7 +144,7 @@ middleware 对 `/api/*` 整体放行（前缀豁免），因此**每个需要保
 | 生产 Supabase env 缺失 → auth gate 自动关闭 → 全站公开 | 部署校验：上线前确认 `NEXT_PUBLIC_SUPABASE_URL/ANON_KEY` 已设且不含 `placeholder`；监控首屏是否要求登录 |
 | service_role key 泄露 → 绕过全部 RLS | 永不加 `NEXT_PUBLIC_`；仅服务端 admin client 读取；发布前只验证存在性，不输出值/指纹 |
 | API 路由漏写鉴权 → 数据越权 | RLS 兜底（越权写入被拒）；新增 `/api` 路由 checklist 必含 `getUser()` + 401 |
-| Cron / 缓存清除端点 secret 未设 → 公开触发 | 生产必设 `CRON_SECRET`、`CACHE_PURGE_SECRET`；§7 已标注 |
+| Cron / 缓存清除端点密钥配置 | 生产必设 `CRON_SECRET`、`CACHE_PURGE_SECRET`；§7 已标注 |
 | OAuth 回调白名单过宽 → 开放重定向 | 域名前缀通配 + 显式路径；回调失败统一跳 `/login?error=auth_failed` |
 | RLS 策略遗漏某表 → 跨租户泄露 | "RLS-by-default"硬规则（见 `20_SQL_SAFETY_AND_AUDIT_POLICY.md`）；建表即写策略，code review 检查 |
 | 注册触发器失败 → 用户无默认行 | `handle_new_user()` 为 security definer + `on conflict do nothing`；迁移含回填 |

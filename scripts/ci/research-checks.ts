@@ -40,6 +40,7 @@ criticalSuites.push('src/lib/company/handlers/target-fence.test.ts', 'src/lib/co
 // F4
 criticalSuites.push('src/lib/judgments/judgments.integration.test.ts', 'src/lib/judgments/judgments-db.integration.test.ts', 'src/lib/judgments/settle.integration.test.ts', 'src/lib/judgments/calibrate.integration.test.ts');
 criticalSuites.push('src/lib/judgments/integration/macro-bridge.integration.test.ts');
+criticalSuites.push('src/lib/judgments/track-record/ledger-db.integration.test.ts');
 // /F4
 // FOREIGN ↓ broker research critical suites
 criticalSuites.push('src/lib/broker-research/broker-research.integration.test.ts', 'src/lib/broker-research/pipeline.integration.test.ts');
@@ -47,6 +48,8 @@ criticalSuites.push('src/lib/broker-research/broker-research.integration.test.ts
 // TOPICS ↓ topic research critical suites
 criticalSuites.push('src/lib/topics/topics.integration.test.ts');
 // TOPICS ↑
+// Manual trades and Feishu fills must agree on currency.
+criticalSuites.push('src/lib/portfolio/trade-currency.integration.test.ts');
 
 export function migrationInventory(root = process.cwd()) {
   const directory = join(root, 'supabase/migrations');

@@ -1,0 +1,150 @@
+{
+  "items": [
+    {
+      "code": "ARCX",
+      "market": "US",
+      "name_en": "NYSE Arca",
+      "name_zh": "纽约证券交易所 Arca 市场"
+    },
+    {
+      "code": "BJSE",
+      "market": "CN",
+      "name_en": "Beijing Stock Exchange",
+      "name_zh": "北京证券交易所"
+    },
+    {
+      "code": "CCFX",
+      "market": "CN",
+      "name_en": "China Financial Futures Exchange",
+      "name_zh": "中国金融期货交易所"
+    },
+    {
+      "code": "ROCO",
+      "market": "TW",
+      "name_en": "Taipei Exchange",
+      "name_zh": "台北证券柜台买卖中心"
+    },
+    {
+      "code": "XAMS",
+      "market": "NL",
+      "name_en": "Euronext Amsterdam",
+      "name_zh": "泛欧交易所阿姆斯特丹市场"
+    },
+    {
+      "code": "XASE",
+      "market": "US",
+      "name_en": "NYSE American LLC",
+      "name_zh": "纽约证券交易所美国市场"
+    },
+    {
+      "code": "XCBO",
+      "market": "US",
+      "name_en": "Cboe Options Exchange (C1)",
+      "name_zh": "芝加哥期权交易所"
+    },
+    {
+      "code": "XDCE",
+      "market": "CN",
+      "name_en": "Dalian Commodity Exchange",
+      "name_zh": "大连商品交易所"
+    },
+    {
+      "code": "XETR",
+      "market": "DE",
+      "name_en": "Xetra",
+      "name_zh": "德意志交易所 Xetra 市场"
+    },
+    {
+      "code": "XHKG",
+      "market": "HK",
+      "name_en": "Hong Kong Exchanges and Clearing Ltd",
+      "name_zh": "香港交易及结算所有限公司"
+    },
+    {
+      "code": "XKOS",
+      "market": "KR",
+      "name_en": "Korea Exchange (KOSDAQ)",
+      "name_zh": "韩国交易所 KOSDAQ 市场"
+    },
+    {
+      "code": "XKRX",
+      "market": "KR",
+      "name_en": "Korea Exchange (Stock Market)",
+      "name_zh": "韩国交易所股票市场"
+    },
+    {
+      "code": "XLON",
+      "market": "GB",
+      "name_en": "London Stock Exchange",
+      "name_zh": "伦敦证券交易所"
+    },
+    {
+      "code": "XMIL",
+      "market": "IT",
+      "name_en": "Borsa Italiana",
+      "name_zh": "意大利证券交易所"
+    },
+    {
+      "code": "XNAS",
+      "market": "US",
+      "name_en": "NASDAQ - All Markets",
+      "name_zh": "纳斯达克（所有市场）"
+    },
+    {
+      "code": "XNYS",
+      "market": "US",
+      "name_en": "New York Stock Exchange",
+      "name_zh": "纽约证券交易所"
+    },
+    {
+      "code": "XPAR",
+      "market": "FR",
+      "name_en": "Euronext Paris",
+      "name_zh": "泛欧交易所巴黎市场"
+    },
+    {
+      "code": "XSGE",
+      "market": "CN",
+      "name_en": "Shanghai Futures Exchange",
+      "name_zh": "上海期货交易所"
+    },
+    {
+      "code": "XSHE",
+      "market": "CN",
+      "name_en": "Shenzhen Stock Exchange",
+      "name_zh": "深圳证券交易所"
+    },
+    {
+      "code": "XSHG",
+      "market": "CN",
+      "name_en": "Shanghai Stock Exchange",
+      "name_zh": "上海证券交易所"
+    },
+    {
+      "code": "XSWX",
+      "market": "CH",
+      "name_en": "SIX Swiss Exchange",
+      "name_zh": "瑞士证券交易所"
+    },
+    {
+      "code": "XTAI",
+      "market": "TW",
+      "name_en": "Taiwan Stock Exchange",
+      "name_zh": "台湾证券交易所"
+    },
+    {
+      "code": "XTKS",
+      "market": "JP",
+      "name_en": "Tokyo Stock Exchange",
+      "name_zh": "东京证券交易所"
+    },
+    {
+      "code": "XZCE",
+      "market": "CN",
+      "name_en": "Zhengzhou Commodity Exchange",
+      "name_zh": "郑州商品交易所"
+    }
+  ],
+  "version": 1,
+  "vocab": "mic"
+}
