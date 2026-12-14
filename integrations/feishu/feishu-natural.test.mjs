@@ -122,13 +122,13 @@ test('rejects contradictory directions, range guesses and malformed explicit num
 
 test('a quoted numeric code can use its adjacent mainland or Hong Kong market identifier', () => {
   for (const [text,code,ticker,market] of [
-    ['000333 ch 美的集团','000333','000333.SZ','A'],
+    ['000991 ch 样星集团','000991','000991.SZ','A'],
     ['600519 CH 贵州茅台','600519','600519.SH','A'],
-    ['300 hk 美的集团','300','00300.HK','HK'],
+    ['991 hk 样星集团','991','00991.HK','HK'],
   ]) assert.deepEqual(resolveModelSecurity(text,code),{ticker,market,securityName:undefined});
-  assert.deepEqual(resolveModelSecurity('买 300 HK 的供应商','300'),{});
-  assert.deepEqual(resolveModelSecurity('300 HKD','300'),{});
-  assert.throws(()=>resolveModelSecurity('000333 CH','000333',{market:'HK'}),/市场不一致/);
+  assert.deepEqual(resolveModelSecurity('买 991 HK 的供应商','991'),{});
+  assert.deepEqual(resolveModelSecurity('991 HKD','991'),{});
+  assert.throws(()=>resolveModelSecurity('000991 CH','000991',{market:'HK'}),/市场不一致/);
 });
 
 test('numeric model output can use only the entire exchange-qualified token in the original message', () => {

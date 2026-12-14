@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loginReturnDestination } from '@/lib/auth/return-destination';
-import { matchesSharedLoginToken, sharedLoginConfig, signInAsOwner } from '@/lib/auth/shared-login';
+import { matchesSharedLoginToken, sharedLoginConfig, sharedLoginTargetAllowed, signInAsOwner } from '@/lib/auth/shared-login';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { getServerSupabase } from '@/lib/supabase/server';
 
@@ -27,7 +27,9 @@ export async function GET(request: Request, { params }: Ctx) {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (user?.id?.toLowerCase() !== config.ownerId) {
-      await signInAsOwner(getAdminSupabase(), supabase, config.ownerId);
+      const admin = getAdminSupabase();
+      if (!await sharedLoginTargetAllowed(admin, config.ownerId)) return notFound();
+      await signInAsOwner(admin, supabase, config.ownerId);
       await (supabase.from('user_events') as any).insert({
         user_id: config.ownerId,
         event_name: 'shared_login',

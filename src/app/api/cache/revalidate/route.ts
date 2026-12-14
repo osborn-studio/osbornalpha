@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 
@@ -17,9 +18,8 @@ const KNOWN_TAGS = [
 /**
  * POST /api/cache/revalidate?tag=tushare-daily-basic
  *
- * Manually purge a cache tag. Requires CACHE_PURGE_SECRET in header
- * `X-Purge-Secret` if env var is set; otherwise password-gate (cookie auth)
- * is enough since middleware blocks unauthenticated requests.
+ * Manually purge a cache tag. Requires a configured CACHE_PURGE_SECRET
+ * and a matching `X-Purge-Secret` header.
  *
  * Useful when: ① Tushare data has been updated mid-day and you need fresh
  *               numbers ② Testing the cache layer ③ Major schema change
@@ -27,11 +27,13 @@ const KNOWN_TAGS = [
  */
 export async function POST(req: Request) {
   const purgeSecret = process.env.CACHE_PURGE_SECRET;
-  if (purgeSecret) {
-    const got = req.headers.get('x-purge-secret');
-    if (got !== purgeSecret) {
-      return NextResponse.json({ error: 'invalid X-Purge-Secret' }, { status: 401 });
-    }
+  if (!purgeSecret) {
+    return NextResponse.json({ error: 'purge_unavailable' }, { status: 503 });
+  }
+  const supplied = req.headers.get('x-purge-secret');
+  const digest = (text: string) => createHash('sha256').update(text).digest();
+  if (!supplied || !timingSafeEqual(digest(supplied), digest(purgeSecret))) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
   const url = new URL(req.url);

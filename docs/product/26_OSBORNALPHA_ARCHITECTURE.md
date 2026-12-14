@@ -57,7 +57,7 @@
 | `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | 推送需 | Telegram 投递 | 否 |
 | `RESEND_API_KEY` + `EMAIL_FROM` + `EMAIL_TO` | 邮件需 | Resend 邮件投递 | 否 |
 | `CRON_SECRET` | cron 需 | cron Bearer 鉴权 | 否 |
-| `CACHE_PURGE_SECRET` | 可选 | `/api/cache/revalidate` 的 `X-Purge-Secret` 鉴权 | 否 |
+| `CACHE_PURGE_SECRET` | 启用必填（未设时关闭） | `/api/cache/revalidate` 的 `X-Purge-Secret` 鉴权 | 否 |
 | `ALPHAVANTAGE_API_KEY` | 可选 | 美股（东财+EDGAR 已覆盖大部分） | 否 |
 
 **已移除（不再使用）**：`SITE_PASSWORD`、`SITE_AUTH_SECRET`（共享口令门已删，改 Supabase 会话 + RLS）。Vercel Production 已删除这两项并重新部署。

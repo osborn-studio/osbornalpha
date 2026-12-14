@@ -1,4 +1,4 @@
-"""Build the Feishu simulated-fund workbook, laid out after the fund summary sheet (report(9).xlsm).
+"""Build the Feishu simulated-fund workbook.
 
 Usage: build.py <data.json> <out.xlsx>
 Cost basis follows the formal system (ingest_feishu_simulation): moving average including fees on buys;

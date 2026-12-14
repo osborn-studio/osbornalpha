@@ -1367,27 +1367,27 @@ test('PM 不同意 on a summary closes it with the reason, and a later 同意 ca
 });
 
 test('a reply naming the listed candidate in lower case, or 就是这个, completes the draft',async t => {
-  const first = '我要买入anthropic 100股，参考价格110.76';
+  const first = '请为我买入zedwave 32股，参考价格12.25';
   const models = new Map([
-    [first,packet({action:quote('buy','买入'),securityName:quote('anthropic'),quantity:quote(100,'100股'),
-      reference_price:quote(110.76,'参考价格110.76')})],
-    ['ant',{intent:'other',fields:{}}],
+    [first,packet({action:quote('buy','买入'),securityName:quote('zedwave'),quantity:quote(32,'32股'),
+      reference_price:quote(12.25,'参考价格12.25')})],
+    ['zed',{intent:'other',fields:{}}],
     ['就是这个',{intent:'other',fields:{}}],
-    ['ANT，模拟成交价110.76',packet({price:quote(110.76,'模拟成交价110.76')})],
-    ['标的代码ant',packet({ticker:quote('ant','标的代码ant')})],
+    ['ZED，模拟成交价12.25',packet({price:quote(12.25,'模拟成交价12.25')})],
+    ['标的代码zed',packet({ticker:quote('zed','标的代码zed')})],
   ]);
-  for (const reply of ['ant','就是这个','ANT，模拟成交价110.76','标的代码ant']) {
+  for (const reply of ['zed','就是这个','ZED，模拟成交价12.25','标的代码zed']) {
     const h = harness(t);
     const flow = h.open({extractWithModel:async ({text}) => models.get(text),
-      searchSecurity:async query => query === 'anthropic' ?
-        [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock',suggestionOnly:true}] : []});
+      searchSecurity:async query => query === 'zedwave' ?
+        [{ticker:'ZED',market:'US',name:'Zedwave Demo Class A Common Stock',suggestionOnly:true}] : []});
     flow.receive(event(1,{text:first}));
     await flow.drain();
     assert.match(h.messages[0].text,/你指哪一只/);
     flow.receive(event(2,{text:reply,parentId:'om_sent_1'}));
     await flow.drain();
-    assert.match(h.messages.at(-1).text,/ANT（Anthropic PBC Class A Common Stock） · US · 买入/,reply);
-    assert.match(h.messages.at(-1).text,reply.includes('模拟成交价') ? /100 股 × 110.76 USD，/ : /100 股 × 110.76 USD（按参考价）/,reply);
+    assert.match(h.messages.at(-1).text,/ZED（Zedwave Demo Class A Common Stock） · US · 买入/,reply);
+    assert.match(h.messages.at(-1).text,reply.includes('模拟成交价') ? /32 股 × 12.25 USD，/ : /32 股 × 12.25 USD（按参考价）/,reply);
   }
 });
 
@@ -1396,16 +1396,16 @@ test('a failed security lookup is retried once, then reported instead of asking 
     const h = harness(t);
     let calls = 0;
     const errors = t.mock.method(console,'error',() => {});
-    const flow = h.open({extractWithModel:async () => packet({action:quote('hold','持有'),securityName:quote('ANT')}),
+    const flow = h.open({extractWithModel:async () => packet({action:quote('hold','持有'),securityName:quote('ZED')}),
       searchSecurity:async () => {
         if (++calls <= failures) throw Error('offline');
-        return [{ticker:'ANT',market:'US',name:'Anthropic PBC Class A Common Stock'}];
+        return [{ticker:'ZED',market:'US',name:'Zedwave Demo Class A Common Stock'}];
       }});
-    flow.receive(event(1,{text:'ANT 持有'}));
+    flow.receive(event(1,{text:'ZED 持有'}));
     await flow.drain();
     assert.equal(calls,2);
     if (failures === 1) {
-      assert.match(h.messages[0].text,/ANT · US · 持有/);
+      assert.match(h.messages[0].text,/ZED · US · 持有/);
       assert.equal(errors.mock.callCount(),0);
     } else {
       assert.match(h.messages[0].text,/证券主表这次没有响应/);
@@ -1416,30 +1416,30 @@ test('a failed security lookup is retried once, then reported instead of asking 
   }
 });
 
-test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only the outstanding execution price', async t => {
+test('analystA can clarify 样星 with 000991 ch 样星集团 and supply only the outstanding execution price', async t => {
   const h = harness(t,{analystNamesByRole:{A:'analystA'},simulationAccount:{confirmed:true,id:owner}});
-  const buy = '我想买入美的 100股';
-  const listing = '000333 ch 美的集团';
-  const price = '每股模拟成交价70元';
+  const buy = '请模拟买入样星 40股';
+  const listing = '000991 ch 样星集团';
+  const price = '每股模拟成交价15元';
   const replies = new Map([
-    [buy,packet({securityName:quote('美的'),action:quote('buy','买入'),quantity:quote(100,'100股')})],
-    [listing,packet({securityName:quote('美的集团'),ticker:quote('000333.SZ','000333 ch'),market:quote('A','ch')})],
-    [price,packet({price:quote(70,'模拟成交价70元')})],
+    [buy,packet({securityName:quote('样星'),action:quote('buy','买入'),quantity:quote(40,'40股')})],
+    [listing,packet({securityName:quote('样星集团'),ticker:quote('000991.SZ','000991 ch'),market:quote('A','ch')})],
+    [price,packet({price:quote(15,'模拟成交价15元')})],
   ]);
   const groupListings = [
-    {ticker:'000333.SZ',market:'A',name:'美的集团'},
-    {ticker:'00300.HK',market:'HK',name:'美的集团'},
+    {ticker:'000991.SZ',market:'A',name:'样星集团'},
+    {ticker:'00991.HK',market:'HK',name:'样星集团'},
   ];
   const writes = [];
   const workflow = h.open({register:undefined,
     extractWithModel:async ({text}) => replies.get(text),
     searchSecurity:async (query,{includeSuggestions} = {}) => {
-      if (query === '美的' && includeSuggestions) {
-        return [...groupListings,{ticker:'03990.HK',market:'HK',name:'美的置业'}]
+      if (query === '样星' && includeSuggestions) {
+        return [...groupListings,{ticker:'03991.HK',market:'HK',name:'样星置业'}]
           .map(item => ({...item,suggestionOnly:true}));
       }
-      if (query === '美的集团') return groupListings;
-      if (['000333','000333.SZ'].includes(query)) return [groupListings[0]];
+      if (query === '样星集团') return groupListings;
+      if (['000991','000991.SZ'].includes(query)) return [groupListings[0]];
       return [];
     },
     syncFormal:async request => { writes.push(request); return {recommendationId,decisionId,tradeId}; },
@@ -1448,10 +1448,10 @@ test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only th
   workflow.receive(event(1,{text:buy}));
   await workflow.drain();
   const choices = h.messages.at(-1).text;
-  assert.match(choices,/美的集团/);
-  assert.match(choices,/000333\.SZ/);
-  assert.match(choices,/00300\.HK/);
-  assert.match(choices,/美的置业/);
+  assert.match(choices,/样星集团/);
+  assert.match(choices,/000991\.SZ/);
+  assert.match(choices,/00991\.HK/);
+  assert.match(choices,/样星置业/);
   assert.match(choices,/模拟成交价/);
   assert.doesNotMatch(choices,/模拟成交股数|请按本次拟成交的股数/);
   assert.deepEqual(workflow.view().proposals,[]);
@@ -1459,7 +1459,7 @@ test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only th
   workflow.receive(event(2,{text:listing,parentId:'om_sent_1'}));
   await workflow.drain();
   const pendingPrice = h.messages.at(-1).text;
-  assert.match(pendingPrice,/000333\.SZ/);
+  assert.match(pendingPrice,/000991\.SZ/);
   assert.match(pendingPrice,/模拟成交价/);
   assert.doesNotMatch(pendingPrice,/补充交易市场|请回复它的上市市场|模拟成交股数|请按本次拟成交的股数/);
   assert.deepEqual(workflow.view().proposals,[]);
@@ -1468,14 +1468,102 @@ test('analystA can clarify 美的 with 000333 ch 美的集团 and supply only th
   workflow.receive(event(3,{text:price,parentId:'om_sent_2'}));
   await workflow.drain();
   const proposal = workflow.view().proposals[0];
-  assert.match(h.messages.at(-1).text,/正式系统模拟成交申请 买入 100 股 × 70 CNY/);
-  assert.match(h.messages.at(-1).text,/000333\.SZ · A · 买入/);
+  assert.match(h.messages.at(-1).text,/正式系统模拟成交申请 买入 40 股 × 15 CNY/);
+  assert.match(h.messages.at(-1).text,/000991\.SZ · A · 买入/);
   assert.deepEqual(writes,[]);
   workflow.receive(approval(4,proposal.summaryId));
   await workflow.drain();
   workflow.receive(approval(5,proposal.summaryId));
   await workflow.drain();
   assert.deepEqual(writes.map(row=>[row.recommendation.ticker,row.execution.quantity,row.execution.price]),[
-    ['000333.SZ',100,70],
+    ['000991.SZ',40,15],
   ]);
+});
+
+const dayMs=86_400_000;
+test('expiry clears only old finished text, preserves workflow references and rejects replays',async t=>{
+  const {db,open,advance}=harness(t);
+  const flow=open({respondToChat:async()=>'好',env:{FEISHU_TEXT_RETENTION_DAYS:'7'}});
+  const old=Date.parse(approvedAt)-8*dayMs;
+  const replay=event(1,{createdAt:new Date(old).toISOString()});
+  flow.receive(replay);
+  db.exec("UPDATE feishu_workflow_events SET status='processed'");
+  const insert=db.prepare(`INSERT INTO feishu_workflow_events(event_id,message_id,chat_id,sender_id,kind,text,status,received_at)
+    VALUES (?,?,?,?,'proposal','原文',?,?)`);
+  for (const id of ['recent','queued','draft','proposal','deferred']) {
+    insert.run(id,id,group,proposer,['queued','deferred'].includes(id)?'pending':'processed',id==='recent'?approvedAt:replay.createdAt);
+  }
+  db.prepare("INSERT INTO feishu_event_deferrals VALUES ('deferred',?)").run(old+10*dayMs);
+  db.prepare("INSERT INTO feishu_workflow_drafts VALUES ('d','draft',?,?,'A',?,'{}')").run(group,proposer,replay.createdAt);
+  db.prepare(`INSERT INTO feishu_workflow_proposals(id,origin,chat_id,sender_id,role,body,simulation_status,summary_id)
+    VALUES ('p','proposal',?,?,'A','{}','not_requested','sent_summary')`).run(group,proposer);
+  const message=db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,proposal_id,message_id,status,first_attempt_at)
+    VALUES (?,?,'om_1',?,?,?,?,?,?)`);
+  for (const id of ['finished','recent','pending','sending_webhook','clarification','summary','assistant_reply','blocked']) {
+    message.run(id,group,id==='assistant_reply'?'本群待确认 1 条 · 第 1/1 页\n1. 张三 · NVDA 买入 · p':'答复',id,
+      id==='clarification'?'d':id==='summary'?'p':null,'sent_'+id,
+      ['pending','sending_webhook','blocked'].includes(id)?id:'sent',id==='recent'?Date.parse(approvedAt):id==='blocked'?null:old);
+  }
+  const rows=table=>db.prepare('SELECT * FROM feishu_workflow_'+table+' ORDER BY seq').all();
+  const events=rows('events'),messages=rows('messages');
+  events[0].text='';
+  for (const m of messages) if (['finished','blocked'].includes(m.id)) m.text='';
+  await flow.drainChat();
+  advance(60_000);
+  await flow.drainChat();
+  assert.deepEqual(rows('events'),events);
+  assert.deepEqual(rows('messages'),messages);
+  assert.equal(flow.receive(replay).duplicate,true);
+  db.exec("DELETE FROM feishu_workflow_drafts; UPDATE feishu_workflow_proposals SET demo_status='withdrawn',formal_status='withdrawn'");
+  advance(60_000);
+  await flow.drainChat();
+  assert.deepEqual(rows('messages').filter(m=>m.text).map(m=>m.id),['recent','pending','sending_webhook']);
+  assert.deepEqual(rows('events').filter(e=>e.text).map(e=>e.event_id),['recent','queued','deferred']);
+});
+
+test('invalid text retention uses 90 days and valid bounds are inclusive',async t=>{
+  const now=Date.parse(approvedAt);
+  for (const value of [undefined,'','6','3651','12.5','10days','1e2','7','3650']) {
+    const days=['7','3650'].includes(value)?Number(value):90;
+    const {db,open}=harness(t);
+    const flow=open({respondToChat:async()=>'好',env:{FEISHU_TEXT_RETENTION_DAYS:value}});
+    const save=db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,status,first_attempt_at)
+      VALUES (?,?,'om_1','答复','chat','sent',?)`);
+    save.run('old',group,now-days*dayMs-1);
+    save.run('boundary',group,now-days*dayMs);
+    await flow.drainChat();
+    assert.deepEqual(db.prepare('SELECT text FROM feishu_workflow_messages ORDER BY seq').all().map(m=>m.text),['','答复'],String(value));
+  }
+});
+
+test('unsent terminal messages can age from their chat time or parent summary',async t=>{
+  const {db,open}=harness(t);
+  const flow=open({respondToChat:async()=>'好'});
+  const old=Date.parse(approvedAt)-91*dayMs;
+  db.prepare(`INSERT INTO feishu_workflow_messages(id,chat_id,reply_to,text,kind,status,message_id,first_attempt_at,chat_at)
+    VALUES ('summary',?,'om_1','摘要','summary','sent','om_summary',?,NULL),
+    ('reminder',?,'om_summary','提醒','reminder','superseded',NULL,NULL,NULL),
+    ('report',?,'om_2','报表','formal_report','blocked',NULL,NULL,?)`).run(group,old,group,group,old);
+  await flow.drainChat();
+  assert.deepEqual(db.prepare('SELECT text FROM feishu_workflow_messages ORDER BY seq').all().map(m=>m.text),['','','']);
+});
+
+test('a new reply blocked before delivery does not inherit an old input date',async t=>{
+  const {db,open,advance,config}=harness(t);
+  const flow=open({wake:()=>{},respondToChat:async()=>'好'});
+  advance(100*dayMs);
+  flow.receive(event(1,{text:'同意',senderId:approver}));
+  await flow.drainPrimary();
+  config.chatId='oc_other';
+  await flow.drainDelivery();
+  const reply=()=>db.prepare('SELECT text,status FROM feishu_workflow_messages').get();
+  assert.equal(reply().status,'blocked');
+  advance(dayMs);
+  await flow.drainChat();
+  advance(60_000);
+  await flow.drainChat();
+  assert.ok(reply().text);
+  advance(90*dayMs);
+  await flow.drainChat();
+  assert.equal(reply().text,'');
 });

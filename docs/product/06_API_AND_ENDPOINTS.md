@@ -184,7 +184,7 @@
 
 ### `POST /api/cache/revalidate`
 - 查询参数：`tag`（`tushare`|`tushare-daily`|`tushare-daily-basic`|`tushare-fina-indicator`|`tushare-income`|`tushare-balance`|`tushare-cashflow`|`tushare-holders`|`all`，默认 `tushare`）。
-- 鉴权：若设了 `process.env.CACHE_PURGE_SECRET`，则请求头 `X-Purge-Secret` 必须匹配，否则 401。
+- 鉴权：未配置 `CACHE_PURGE_SECRET` 时接口关闭（503 `purge_unavailable`）。配置后，请求头 `X-Purge-Secret` 缺失或不匹配时返回 401 `unauthorized`。
 - 数据源：无（调用 `revalidateTag()`）。响应：`{ revalidated: string|string[], ok: true }`。`force-dynamic`。
 
 ---
@@ -223,5 +223,5 @@
 | `/api/cron/daily-radar` | GET | Bearer CRON_SECRET | radarDigest+投递 | — |
 | `/api/cron/daily-brief` | GET | Bearer CRON_SECRET | brief+投递 | — |
 | `/api/diag/tushare` | GET | env token（不回显） | Tushare 透传 | — |
-| `/api/cache/revalidate` | POST | X-Purge-Secret 头 | revalidateTag | — |
+| `/api/cache/revalidate` | POST | X-Purge-Secret 头（未配置密钥时关闭） | revalidateTag | — |
 | `/api/auth/logout` | GET/POST | Supabase signOut | — | — |

@@ -362,7 +362,7 @@ def output_path(path, input_paths):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, default=HERE / "cases.json")
+    parser.add_argument("--dataset", type=Path, default=HERE / "cases.example.json")
     parser.add_argument("--seed", type=Path, help="JSON with extraction and chat supplements")
     parser.add_argument("--output", type=Path, required=True, help="offline candidate JSON")
     parser.add_argument("--pool", type=Path, help="optional shortlist of GEPA candidates and validation scores")

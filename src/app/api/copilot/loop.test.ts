@@ -112,3 +112,46 @@ describe('runCopilotLoop (OpenAI tool-calling)', () => {
     expect(events.some((event) => event.type === 'done')).toBe(false);
   });
 });
+
+it('traces full tool results in call order while keeping the model slice', async () => {
+  const onStep = vi.fn();
+  const onEvent = vi.fn();
+  const long = 'x'.repeat(7000);
+  const calls = ['slow', 'fast'].map((name) => ({ id: name, name, arguments: {} }));
+  const model = vi.fn()
+    .mockResolvedValueOnce({ content: '', toolCalls: calls, finishReason: 'tool_calls' })
+    .mockResolvedValueOnce({ content: 'ok', toolCalls: [], finishReason: 'stop' });
+  let release!: () => void;
+  const slow = new Promise<void>((resolve) => { release = resolve; });
+  await runCopilotLoop({
+    ticker: 'NVDA', maxHops: 3, model, onStep, onEvent,
+    runTool: async (name) => {
+      if (name === 'fast') {
+        release();
+        throw new Error('offline');
+      }
+      await slow;
+      return long;
+    },
+  });
+  expect(onEvent.mock.calls.filter(([e]) => e.type === 'tool_result').map(([e]) => e.name)).toEqual(['fast', 'slow']);
+  expect(onStep.mock.calls).toEqual([
+    ['model_turn', null, { hop: 0, content: '', tool_calls: calls.map(({ name }) => ({ name, arguments: {} })), finish_reason: 'tool_calls' }],
+    ['tool_call', 'slow', { id: 'slow', arguments: {} }],
+    ['tool_call', 'fast', { id: 'fast', arguments: {} }],
+    ['tool_result', 'slow', { id: 'slow', ok: true, result: long }],
+    ['tool_result', 'fast', { id: 'fast', ok: false, result: { error: 'Error: offline' } }],
+    ['model_turn', null, { hop: 1, content: 'ok', tool_calls: [], finish_reason: 'stop' }],
+  ]);
+  expect(model.mock.calls[1][0][2].content).toHaveLength(6000);
+});
+
+it('continues when the trace hook throws', async () => {
+  const onEvent = vi.fn();
+  await runCopilotLoop({
+    ticker: 'NVDA', maxHops: 1, onEvent, onStep: () => { throw new Error('offline'); },
+    model: async () => ({ content: 'ok', toolCalls: [], finishReason: 'stop' }),
+    runTool: vi.fn(),
+  });
+  expect(onEvent).toHaveBeenCalledWith({ type: 'token', text: 'ok' });
+});

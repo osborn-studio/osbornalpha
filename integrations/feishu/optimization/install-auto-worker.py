@@ -60,13 +60,13 @@ def main():
     node = Path(arguments[0])
     env_file = Path(next(arg.split("=", 1)[1] for arg in arguments if arg.startswith("--env-file=")))
     process_env = connector.get("EnvironmentVariables", {})
-    keys = ["FEISHU_DATA_DIR", "FEISHU_LLM_BASE_URL", "FEISHU_LLM_MODEL", "FEISHU_LLM_TIMEOUT_MS",
+    keys = ["FEISHU_ACTIVE_PROMPT_PATH", "FEISHU_DATA_DIR", "FEISHU_LLM_BASE_URL", "FEISHU_LLM_MODEL", "FEISHU_LLM_TIMEOUT_MS",
             "FEISHU_OPTIMIZATION_MONITOR_DB", "FEISHU_OPTIMIZATION_REDACT_NAMES"]
     # Nothing else from the connector environment passes to either stdout or the optimizer.
     script = "console.log(JSON.stringify(Object.fromEntries(process.argv.slice(1).map(k=>[k,process.env[k]]))))"
     result = subprocess.check_output([node, "--env-file="+str(env_file), "-e", script, *keys], env=process_env, cwd=ROOT)
     env = json.loads(result)
-    data = Path(env.get("FEISHU_DATA_DIR") or ROOT/"build/feishu").resolve()
+    data = (ROOT / (env.get("FEISHU_DATA_DIR") or "build/feishu")).resolve()
     directory = ROOT/"build/feishu-optimization/auto"
     python = ROOT/"build/feishu-optimization/venv/bin/python"
     raw_env = env_file.read_text()
@@ -83,7 +83,7 @@ def main():
                 url.username or url.password or url.query or url.fragment or url.path.rstrip("/") != "/v1" or not env.get("FEISHU_LLM_MODEL")):
             raise SystemExit("请先在正式连接器配置可用的本机模型。")
         subprocess.run([python, "-c", "import gepa"], cwd=ROOT, check=True)
-        settings = dict(directory=str(directory), monitorPath=str(Path(env.get("FEISHU_OPTIMIZATION_MONITOR_DB") or data/"optimization-monitor.sqlite").resolve()),
+        settings = dict(directory=str(directory), dataDir=str(data), monitorPath=str(Path(env.get("FEISHU_OPTIMIZATION_MONITOR_DB") or data/"optimization-monitor.sqlite").resolve()),
                         liveQueuePath=str(data/"feishu-workflow.sqlite"), model=env["FEISHU_LLM_MODEL"],
                         baseUrl=base_url, timeoutMs=int(env.get("FEISHU_LLM_TIMEOUT_MS") or 35000), apply=True)
         directory.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -94,6 +94,8 @@ def main():
                    WorkingDirectory=str(ROOT), EnvironmentVariables={"PATH": str(node.parent)+":/opt/homebrew/bin:/usr/bin:/bin", "NODE_NO_WARNINGS": "1"},
                    RunAtLoad=True, StartInterval=300, Nice=10, LowPriorityIO=True, Umask=0o077,
                    StandardOutPath=str(directory/"worker.log"), StandardErrorPath=str(directory/"worker.err.log"))
+        if env.get("FEISHU_ACTIVE_PROMPT_PATH"):
+            job["EnvironmentVariables"]["FEISHU_ACTIVE_PROMPT_PATH"] = env["FEISHU_ACTIVE_PROMPT_PATH"]
         plist = plistlib.dumps(job)
         changed_job = not plist_path.exists() or plist_path.read_bytes() != plist
     if args.disable or changed_job:

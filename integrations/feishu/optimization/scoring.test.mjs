@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {scoreExample} from './scoring.mjs';
 
-const examples = JSON.parse(readFileSync(new URL('./cases.json',import.meta.url),'utf8'));
+const examples = JSON.parse(readFileSync(new URL('./cases.example.json',import.meta.url),'utf8'));
 const example = id => examples.find(row=>row.id === id);
 const grade = (id, result, raw=result) => scoreExample(example(id),{raw,result,latencyMs:14});
 const field = (value,evidence) => ({value,evidence});
@@ -103,11 +103,11 @@ test('captured bad chat is scored separately when delivery rejects it; timeout y
 });
 
 test('read grading checks section set and scope in raw and applied results, with ordinary chat and approval as controls',()=>{
-  const tool={read:'formal_report',sections:['trades','scores'],scope:'named',subject:'景秋'};
-  const example={kind:'chat',input:{text:'查景秋的成交和评分'},expect:{tool}};
+  const tool={read:'formal_report',sections:['trades','scores'],scope:'named',subject:'样例员辛'};
+  const example={kind:'chat',input:{text:'查样例员辛的成交和评分'},expect:{tool}};
   const score=(raw,result)=>scoreExample(example,{raw,result});
   assert.equal(score(JSON.stringify({...tool,sections:['scores','trades']}),tool).passed,true);
-  for(const wrong of [{...tool,scope:'all'},{...tool,subject:'朱良'},{...tool,sections:['scores']},{...tool,ownerId:'made_up'},{read:'approve'}]){
+  for(const wrong of [{...tool,scope:'all'},{...tool,subject:'样例员壬'},{...tool,sections:['scores']},{...tool,ownerId:'made_up'},{read:'approve'}]){
     assert.equal(score(JSON.stringify(wrong),tool).rawCritical,true);
     assert.equal(score(JSON.stringify(tool),wrong).critical,true);
   }

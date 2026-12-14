@@ -4,6 +4,7 @@ import {
   type CopilotProgressEvent,
   type OaiMessage,
 } from './loop';
+import { after } from 'next/server';
 import { toolChat } from '@/lib/llm/openai-compat';
 import { anthropicToolChat } from '@/lib/llm/anthropic-compat';
 import { resolveLlm, resolvePlatformLlm, type ResolvedLlm } from '@/lib/llm/resolve';
@@ -39,6 +40,7 @@ import {
   failStaleAiRuns,
   stableAiErrorCode,
 } from '@/lib/copilot/runs';
+import { createTraceWriter } from '@/lib/copilot/trace';
 import { createModelInvoker } from '@/lib/copilot/provider-fallback';
 import { normalizeCopilotTicker, resolveCopilotTicker } from '@/lib/copilot/request';
 import { searchSecurities } from '@/lib/securities/search';
@@ -222,6 +224,27 @@ export async function POST(req: Request) {
       console.warn('ai run create failed', { code: 'storage_unavailable' });
     }
   }
+  let writer: ReturnType<typeof createTraceWriter> | undefined;
+  if (runId && authenticatedUserId) {
+    try {
+      writer = createTraceWriter(getAdminSupabase(), { runId, userId: authenticatedUserId });
+      writer.step('system_prompt', resolvedMethod.id, {
+        method_id: resolvedMethod.id,
+        locale,
+        system: systemPrompt,
+        tools: OPENAI_TOOL_DEFS.map(tool => tool.name),
+      });
+    } catch {
+      console.warn('ai run trace unavailable', { run_id: runId, code: 'trace_unavailable' });
+    }
+  }
+  const flushTrace = async () => {
+    try {
+      await writer?.flush();
+    } catch {
+      console.warn('ai run trace write failed', { run_id: runId, code: 'storage_unavailable' });
+    }
+  };
   const usageAuditKey = crypto.randomUUID();
   let usageRunBegun = false;
   if (llm && (!quota || quota.allowed) && authenticatedUserId) {
@@ -247,6 +270,8 @@ export async function POST(req: Request) {
           });
         } catch {
           console.warn('ai run finalize failed', { run_id: runId, code: 'storage_unavailable' });
+        } finally {
+          await flushTrace();
         }
       }
       return new Response(JSON.stringify({
@@ -261,8 +286,17 @@ export async function POST(req: Request) {
     }
   }
 
-  const stream = new ReadableStream({
-    async start(controller) {
+  // Keep the invocation alive for trace storage without holding the SSE response open.
+  let settleStream!: () => void;
+  const streamSettled = new Promise<void>((resolve) => { settleStream = resolve; });
+  try {
+    after(() => streamSettled);
+  } catch {
+    // Direct calls to POST can run outside a Next.js request scope.
+  }
+
+  const startStream = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    try {
       let terminalSent = false;
       const send = (e: CopilotEvent) => {
         if (terminalSent) return;
@@ -305,6 +339,9 @@ export async function POST(req: Request) {
       let platformBudgetExempt = !byo && quota?.limit === -1;
       let usageFinalizationAttempted = false;
       const runUsage: RunUsage[] = [];
+      // Billing aggregates may include failed calls and multiple providers.
+      let lastAttempt: ResolvedLlm | undefined;
+      let lastSuccess: ResolvedLlm | undefined;
       const attemptedModels = new Map<string, Pick<ResolvedLlm, 'source' | 'provider' | 'model'>>();
       const addUsage = (
         provider: ResolvedLlm,
@@ -452,6 +489,7 @@ export async function POST(req: Request) {
           }
         }
 
+        lastAttempt = provider;
         attemptedModels.set(
           `${provider.source}\u0000${provider.provider}\u0000${provider.model}`,
           { source: provider.source, provider: provider.provider, model: provider.model },
@@ -478,6 +516,7 @@ export async function POST(req: Request) {
           throw error;
         }
 
+        lastSuccess = provider;
         if (reservation) {
           const incurredUsage = addUsage(provider, { ...r.usage, estimated: true }, {
             costMicrormb: reservation.reservedMicrormb,
@@ -538,6 +577,7 @@ export async function POST(req: Request) {
         await runCopilotLoop({
           ticker: ticker || undefined, question, maxHops: resolvedMethod.maxHops ?? 12, onEvent,
           model: invokeModel,
+          onStep: (kind, name, payload) => writer?.step(kind, name, payload),
           runTool: (name, args) => {
             const tool = TOOLS_BY_NAME[name];
             if (!tool) return Promise.resolve({ error: `unknown tool ${name}` });
@@ -595,11 +635,18 @@ export async function POST(req: Request) {
         if (runId && runDb) {
           try {
             const durationMs = Date.now() - runStartedAt;
+            const selected = lastSuccess ?? lastAttempt;
+            const providerFields = selected && {
+              provider: selected.provider,
+              model: selected.model,
+              keySource: selected.source === 'user' ? 'byo' as const : 'platform' as const,
+            };
             if (runFailed) {
               await failAiRun(runDb as any, runId, {
                 errorCode: runErrorCode,
                 partialContent: archivedText,
                 durationMs,
+                ...providerFields,
               });
             } else {
               const verdict = archivedVerdict && typeof archivedVerdict === 'object' && !Array.isArray(archivedVerdict)
@@ -609,16 +656,30 @@ export async function POST(req: Request) {
                 contentMd: archivedText,
                 verdict,
                 durationMs,
+                ...providerFields,
               });
             }
           } catch {
             console.warn('ai run finalize failed', { run_id: runId, code: 'storage_unavailable' });
           }
         }
-        if (terminalError) send(terminalError);
-        send({ type: 'done' });
-        controller.close();
+        try {
+          if (terminalError) send(terminalError);
+          send({ type: 'done' });
+          controller.close();
+        } finally {
+          await flushTrace();
+        }
       }
+    } finally {
+      settleStream();
+    }
+  };
+
+  const stream = new ReadableStream({
+    start: startStream,
+    cancel() {
+      settleStream();
     },
   });
 

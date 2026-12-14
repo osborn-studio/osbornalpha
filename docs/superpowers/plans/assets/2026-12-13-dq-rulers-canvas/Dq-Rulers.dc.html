@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据质量 /admin/dq · 尺子总览</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column">
+  <header class="top">
+    <a href="MacroLanding.dc.html" class="logo">Osborn<b>Alpha</b></a>
+    <nav class="topnav" aria-label="Main"><a href="#n0">宏观</a><a href="#n1">研究</a><a href="#n2">助理</a><a href="#n3">我的投资</a><a href="#n4">设置</a></nav>
+    <span class="sp"></span>
+    <label class="row" style="gap:6px"><span class="tiny">搜索</span><input class="inp" type="search" style="width:240px"></label>
+  </header>
+  <main class="wrap">
+    <div class="ph">
+      <div class="col" style="gap:2px">
+        <span class="tiny">管理 / 数据质量</span>
+        <h1 class="h1">数据质量 <span class="en">Data quality</span> <span class="chip">仅管理员</span></h1>
+      </div>
+    </div>
+
+    <section class="card" aria-labelledby="s-r">
+      <div class="row"><h2 id="s-r" class="h2">尺子总览 <span class="en">Rulers</span></h2><span class="sp"></span><span class="tiny">读数每天存一次快照 · 最近快照 <span class="m">[时刻]</span></span></div>
+      <span class="sub" style="max-width:940px">五把尺子，每把一个读数和一条通过线。没量过的写“未量”，不留空也不写 0。点任一格跳到下面的明细。</span>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+        <a href="#d-gold" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
+          <span class="cap">① 事实与原件一致</span>
+          <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#fafafa">[n]%</span><span class="chip on"><span class="dot"></span>通过</span></span>
+          <span class="tiny">通过线 <span class="m">100%</span> · 相符 <span class="m">[n] / [n]</span> 条</span>
+          <span class="tiny">美股金标 <span class="m">[n]</span> 条 · A 股 <span class="m">第二期</span></span>
+          <svg viewBox="0 0 160 28" width="100%" height="28" role="img" aria-label="近 8 周读数走势"><polyline fill="none" stroke="#a1a1aa" stroke-width="1.5" points="2,20 24,20 46,14 68,14 90,8 112,8 134,6 158,6"></polyline><line x1="0" y1="4" x2="160" y2="4" stroke="#ca8a04" stroke-width="1" stroke-dasharray="3 3"></line></svg>
+          <span class="tiny">上次量 <span class="m">[时刻]</span></span>
+        </a>
+        <a href="#d-recon" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
+          <span class="cap">② 两个来源一致</span>
+          <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#fafafa">[n]%</span><span class="chip err">不通过</span></span>
+          <span class="tiny">通过线 <span class="m">一致 100% · 未关联 0</span></span>
+          <span class="tiny">美股 一致 <span class="m">[n] / [n]</span> · 未关联 <span class="m">[n]</span> · A 股 <span class="m">无第二来源</span></span>
+          <svg viewBox="0 0 160 28" width="100%" height="28" role="img" aria-label="近 8 周读数走势"><polyline fill="none" stroke="#a1a1aa" stroke-width="1.5" points="2,10 24,10 46,9 68,9 90,9 112,8 134,8 158,8"></polyline><line x1="0" y1="4" x2="160" y2="4" stroke="#ca8a04" stroke-width="1" stroke-dasharray="3 3"></line></svg>
+          <span class="tiny">上次量 <span class="m">[时刻]</span></span>
+        </a>
+        <a href="#d-prov" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
+          <span class="cap">③ 出处可打开且正确</span>
+          <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#8b8b94">未量</span><span class="chip">第二期</span></span>
+          <span class="tiny">通过线 <span class="m">带出处 ≥ 95% · 不符 0</span></span>
+          <span class="tiny">页面 <span class="m">未量</span> · 助理 <span class="m">未量</span></span>
+          <span class="tiny" style="min-height:28px">趋势：还没有读数</span>
+          <span class="tiny">读数来自“出处”检查与助理运行留痕</span>
+        </a>
+        <a href="#d-cal" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
+          <span class="cap">④ 判断校准</span>
+          <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#8b8b94">未量</span><span class="chip">第二期</span></span>
+          <span class="tiny">通过线 <span class="m">未定</span>：没有概率方法之前不判通过与否</span>
+          <span class="tiny">已结算判断 <span class="m">[n]</span> 条</span>
+          <span class="tiny" style="min-height:28px">趋势：还没有读数</span>
+          <span class="tiny">第二期先出命中表</span>
+        </a>
+        <a href="#d-fresh" class="card in" style="text-decoration:none;gap:6px;display:flex;flex-direction:column">
+          <span class="cap">⑤ 按时更新</span>
+          <span class="row" style="gap:8px;align-items:baseline"><span class="m" style="font-size:26px;font-weight:600;color:#fafafa">[n] / [n]</span><span class="chip warn">有过期</span></span>
+          <span class="tiny">通过线 <span class="m">启用中的全部新鲜</span></span>
+          <span class="tiny">过期 <span class="m">[n]</span> · 失败 <span class="m">[n]</span> · 从未成功 <span class="m">[n]</span></span>
+          <svg viewBox="0 0 160 28" width="100%" height="28" role="img" aria-label="近 8 周读数走势"><polyline fill="none" stroke="#a1a1aa" stroke-width="1.5" points="2,16 24,12 46,12 68,18 90,10 112,10 134,8 158,8"></polyline><line x1="0" y1="4" x2="160" y2="4" stroke="#ca8a04" stroke-width="1" stroke-dasharray="3 3"></line></svg>
+          <span class="tiny">上次量 <span class="m">[时刻]</span></span>
+        </a>
+      </div>
+      <span class="tiny">虚线是通过线，实线是近 8 周每周最后一次快照。快照不足 8 周时只画已有的部分。</span>
+    </section>
+
+    <section class="card" aria-labelledby="s-todo">
+      <div class="row"><h2 id="s-todo" class="h2">需要处理 <span class="en">Needs attention</span></h2></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:760px"><thead><tr><th>事项</th><th>数量</th><th>最久</th><th>属于哪把尺子</th><th></th></tr></thead><tbody>
+        <tr><td>过期或失败超过 3 天的数据集</td><td><span class="m">[n]</span></td><td><span class="m">[n] 天</span></td><td>⑤</td><td><a href="#d-fresh">看列表</a></td></tr>
+        <tr><td>未处理超过 14 天的隔离条目</td><td><span class="m">[n]</span></td><td><span class="m">[n] 天</span></td><td>隔离区</td><td><a href="Dq-Quarantine.dc.html">去处置</a></td></tr>
+        <tr><td>没有处置规则的隔离原因</td><td><span class="m">[n]</span></td><td>—</td><td>隔离区</td><td><a href="Dq-Quarantine.dc.html">去处置</a></td></tr>
+        <tr><td>对账未关联</td><td><span class="m">[n]</span></td><td><span class="m">[n] 天</span></td><td>②</td><td><a href="#d-recon">看列表</a></td></tr>
+        <tr><td>金标待抽检</td><td><span class="m">[n]</span></td><td>—</td><td>①</td><td><a href="#d-gold">去抽检</a></td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="card" id="d-fresh" aria-labelledby="s-f">
+      <div class="row"><h2 id="s-f" class="h2">⑤ 新鲜度 <span class="en">Freshness</span></h2><span class="sp"></span><span class="row" style="gap:6px"><span class="chip on">全部</span><span class="chip">只看有问题的</span><span class="chip">已停用</span></span></div>
+      <span class="sub">状态在打开页面时按期限重算。“上次成功”只在该次确实完成了应做的事时更新；“上次检查”是任务跑过但没有到期工作。</span>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:980px"><thead><tr><th>数据集</th><th>周期</th><th>期限</th><th>上次成功</th><th>上次检查</th><th>状态</th><th>说明</th></tr></thead><tbody>
+        <tr><td><span class="m">facts.us</span></td><td>每日</td><td><span class="m">3 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip on"><span class="dot"></span>新鲜</span></td><td><span class="tiny">—</span></td></tr>
+        <tr><td><span class="m">industry.agg.sic</span></td><td>每周</td><td><span class="m">9 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip warn">过期 [n] 天</span></td><td><span class="tiny">上次失败：<span class="m">[错误说明]</span></span></td></tr>
+        <tr><td><span class="m">facts.cn</span></td><td>每日</td><td><span class="m">3 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip on"><span class="dot"></span>新鲜</span></td><td><span class="tiny"><span class="m">[n]</span> 家公司连续失败</span></td></tr>
+        <tr><td><span class="m">universe.csi300</span></td><td>每月</td><td><span class="m">34 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip err">失败 ×[n]</span></td><td><span class="tiny">上次失败：<span class="m">[错误说明]</span></span></td></tr>
+        <tr><td><span class="m">entities.sec</span></td><td>事件型</td><td><span class="m">35 天</span></td><td><span class="m">[时刻]</span></td><td>—</td><td><span class="chip warn">过期 [n] 天</span></td><td><span class="tiny">事件型也有最长间隔</span></td></tr>
+        <tr><td><span class="m">industry.vendor-sync</span></td><td>每周</td><td><span class="m">9 天</span></td><td><span class="m">[时刻]</span></td><td>—</td><td><span class="chip warn">未排期</span></td><td><span class="tiny">有定时路由，没有排期；靠手动</span></td></tr>
+        <tr><td><span class="m">macro.akshare</span></td><td>每日</td><td><span class="m">3 天</span></td><td><span class="m">[时刻]</span></td><td><span class="m">[时刻]</span></td><td><span class="chip on"><span class="dot"></span>新鲜</span></td><td><span class="tiny">单机采集：依赖一台本地机器</span></td></tr>
+        <tr><td><span class="m">documents.cninfo</span></td><td>每日</td><td>—</td><td>—</td><td>—</td><td><span class="chip" style="color:#8b8b94">已停用</span></td><td><span class="tiny">功能开关关闭，不计入读数</span></td></tr>
+        <tr><td><span class="m">reconcile.cn.tushare_vs_cninfo_pdf_gold</span></td><td>每周</td><td><span class="m">9 天</span></td><td>—</td><td>—</td><td><span class="chip err">从未成功</span></td><td><span class="tiny">金标文件尚不存在</span></td></tr>
+        <tr><td><span class="m">entities.windows</span></td><td>一次性</td><td>复查 <span class="m">[日期]</span></td><td><span class="m">[时刻]</span></td><td>—</td><td><span class="chip">一次性</span></td><td><span class="tiny">到复查日期后变“待复查”</span></td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="card" id="d-recon" aria-labelledby="s-rc">
+      <div class="row"><h2 id="s-rc" class="h2">② 对账 <span class="en">Reconciliation</span></h2></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>配对</th><th>市场</th><th>一致</th><th>不一致</th><th>未关联</th><th>未比</th><th>最近一轮</th></tr></thead><tbody>
+        <tr><td>公司事实接口 对 申报内联标记</td><td><span class="m">US</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span> <a href="#u">看原因</a></td><td><span class="m">[n]</span></td><td><span class="m">[时刻]</span></td></tr>
+        <tr><td>同日多版本</td><td><span class="m">US · CN</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td>—</td><td><span class="m">[n]</span></td><td><span class="m">[时刻]</span></td></tr>
+        <tr><td>Tushare 对 巨潮年报印刷值</td><td><span class="m">CN</span></td><td colspan="4"><span class="tiny">无第二来源读数：金标第二期录入后开始</span></td><td>—</td></tr>
+      </tbody></table></div>
+      <span class="tiny">“未关联”单列，不再计入“不一致”。每一对未关联都写明原因：本地没有这份申报、申报号对不上、期间对不上。</span>
+    </section>
+
+    <section class="card" id="d-gold" aria-labelledby="s-g">
+      <div class="row"><h2 id="s-g" class="h2">① 金标与评测运行 <span class="en">Gold sets &amp; eval runs</span></h2></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:900px"><thead><tr><th>金标集</th><th>市场</th><th>条数</th><th>两次读数一致</th><th>待抽检</th><th>抽检不符</th><th>状态</th></tr></thead><tbody>
+        <tr><td><span class="m">us-annual-v1</span></td><td><span class="m">US</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span> <a href="#spot">去抽检</a></td><td><span class="m">[n]</span></td><td><span class="chip on"><span class="dot"></span>可用</span></td></tr>
+        <tr><td><span class="m">cn-annual-v1</span></td><td><span class="m">CN</span></td><td><span class="m">48</span></td><td>—</td><td>—</td><td>—</td><td><span class="chip">第二期</span></td></tr>
+      </tbody></table></div>
+      <div class="tw" style="overflow-x:auto"><table class="t" style="min-width:900px"><thead><tr><th>运行时间</th><th>尺子</th><th>集合</th><th>模式</th><th>通过</th><th>不通过</th><th>未能比</th><th>结果</th><th>报告</th></tr></thead><tbody>
+        <tr><td><span class="m">[时刻]</span></td><td>①</td><td><span class="m">us-annual-v1</span></td><td>线上读数</td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="chip on"><span class="dot"></span>通过</span></td><td><a href="#rep">打开</a></td></tr>
+        <tr><td><span class="m">[时刻]</span></td><td>②</td><td><span class="m">us.companyfacts_vs_ixbrl</span></td><td>线上读数</td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="m">[n]</span></td><td><span class="chip err">不通过</span></td><td><a href="#rep">打开</a></td></tr>
+      </tbody></table></div>
+      <span class="tiny">金标规则：程序从申报原文读出印刷值和位置；第二种独立方法再读一遍；两次一致才入金标。美股抽检 10%，A 股逐条确认。</span>
+    </section>
+
+    <section class="card" aria-labelledby="s-q">
+      <div class="row"><h2 id="s-q" class="h2">隔离区 <span class="en">Quarantine</span></h2><span class="sp"></span><a href="Dq-Quarantine.dc.html">按原因处置 →</a></div>
+      <span class="sub">未处理 <span class="m">[n]</span> 条 · 超过 14 天 <span class="m">[n]</span> 条 · 已有处置规则的原因 <span class="m">[n] / [n]</span>。逐条列表和原有按钮保留在下方。</span>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2360}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

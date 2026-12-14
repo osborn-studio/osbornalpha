@@ -216,7 +216,7 @@ export function candidatePick(text, choices = [], modelTicker) {
   return !hits.length && choices.length === 1 && modelTicker == null && isConfirmation(text) ? choices[0] : null;
 }
 
-// 「anthropic」 names 「Anthropic PBC ...」: the query is the listing name's first word(s).
+// 「zedwave」 names 「Zedwave Demo ...」: the query is the listing name's first word(s).
 function namePrefix(listingName, query) {
   const name = comparable(listingName).toLowerCase();
   const prefix = comparable(query).toLowerCase();

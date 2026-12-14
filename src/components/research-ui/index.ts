@@ -16,3 +16,4 @@ export {lineSegments} from './chart-gaps';
 export {SourceDrawer, type SourceDrawerProps} from './source-drawer/SourceDrawer';
 export * from './source-drawer/types';
 export {drawerSections, drawerHeader, drawerRevised, type SectionRow, type SectionModel, type Labels} from './source-drawer/model';
+export * from './provenance';

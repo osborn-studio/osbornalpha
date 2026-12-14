@@ -219,7 +219,7 @@ function modelSettings(env) {
 const billingByEnv=new WeakMap();
 const billingCooldownMs=5*60_000;
 function fallbackSettings(env, primary, allowed) {
-  if (allowed !== true || !primary || primary.bailian) return null;
+  if (env.FEISHU_LLM_FALLBACK_ENABLED !== 'true' || allowed !== true || !primary || primary.bailian) return null;
   try {
     const backup = modelSettings({
       FEISHU_LLM_BASE_URL:env.FEISHU_LLM_FALLBACK_BASE_URL,
@@ -274,7 +274,7 @@ function mayFailOver(error) {
   return error.code === 'MODEL_HTTP' && ([404,408,425,429].includes(error.status) || error.status >= 500);
 }
 
-async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback) {
+async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
   if (!makeCloudRequest || backup.billing.pausedUntil>Date.now()) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
   const reserve = Math.min(backup.timeoutMs,Math.floor(primary.timeoutMs/2));
   if (!reserve) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
@@ -289,9 +289,10 @@ async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest,
     let success = false;
     let reason=error.code;
     try {
-      const cloudAnswer = await requestCompletion({...backup,timeoutMs:Math.min(remaining,backup.timeoutMs)},
+      const cloudAnswer = requestCompletion({...backup,timeoutMs:Math.min(remaining,backup.timeoutMs)},
         fetchImpl,makeCloudRequest());
-      const result = parse(cloudAnswer,true);
+      onCloudRequest?.();
+      const result = parse(await cloudAnswer,true);
       success = true;
       return result;
     } catch (cloudError) {
@@ -351,7 +352,7 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
   if (!settings) return undefined;
   const allowReads=formalTrades && !settings.bailian;
   const backup=fallbackSettings(env,settings,allowCloudFallback);
-  return async ({text, priorFields = {}, pendingFields, receivedAt, isSupplement = false, pendingApproval = false, conversation = [], readContext, onRawPacket}) => {
+  return async ({text, priorFields = {}, pendingFields, receivedAt, isSupplement = false, pendingApproval = false, conversation = [], readContext, onRawPacket},onCloudRequest) => {
     if (typeof text !== 'string' || !text.trim() || text.length > 12_000 || !isRecord(priorFields) ||
         typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt)) || typeof isSupplement !== 'boolean' ||
         (pendingFields !== undefined && !Array.isArray(pendingFields))) {
@@ -387,7 +388,7 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
       });
       return await infer(settings,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) =>
         readInterpretation(answer,{text,priorFields,pendingFields,isSupplement,formalTrades,allowReads,
-          onRawPacket:cloud ? undefined : onRawPacket}),'extraction',onFallback);
+          onRawPacket:cloud ? undefined : onRawPacket}),'extraction',onFallback,onCloudRequest);
     } catch {
       // Provider errors can echo credentials and message content.
       throw Error('飞书建议识别模型暂时不可用。');
@@ -488,7 +489,7 @@ export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,
   const backup=fallbackSettings(env,settings,allowCloudFallback);
   // Cache only the read decision. The workflow reauthorizes and retrieves fresh data on every request.
   const readDecisions=new Map();
-  return async ({text,history = [],groupContext = [],isAnalyst = false,isApprover = false,proposalContext = null,readContext,onSentHistory}) => {
+  return async ({text,history = [],groupContext = [],isAnalyst = false,isApprover = false,proposalContext = null,readContext,onSentHistory},onCloudRequest) => {
     if (typeof text !== 'string' || !text.trim()) throw new Error('群聊助手收到无效的消息内容。');
     const priorRead=(isAnalyst===true || isApprover===true) && publicFeishuReadContext(readContext);
     const captured = {text:chatText(text,1800),history:scopedChatHistory(history,6,1200),
@@ -518,7 +519,7 @@ export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,
           readDecisions.set(key,{query:structuredClone(result),until:Date.now()+300_000});
         }
         return result;
-      },'chat',onFallback);
+      },'chat',onFallback,onCloudRequest);
     } catch (error) {
       if (error instanceof ModelFailure) throw error;
       throw new ModelFailure('MODEL_OUTPUT');
