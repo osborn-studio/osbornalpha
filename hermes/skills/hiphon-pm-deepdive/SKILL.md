@@ -2,6 +2,7 @@
 name: hiphon-pm-deepdive
 description: John Cameron 个股深度研究（Hermes 入口）。"深度分析X/该不该买X/投资报告" → 商业模式/护城河/财务/产业链位置/估值/催化剂/风险 全套报告 + 操作建议（评级/仓位/止损）。
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../../FROZEN.md)
 
 # Hiphon PM Deepdive（Hermes 薄壳）
 

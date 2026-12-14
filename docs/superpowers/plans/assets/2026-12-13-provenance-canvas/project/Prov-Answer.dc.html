@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>助理回答 带出处</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column"><header class="top"><a href="#home" class="logo">Osborn<b>Alpha</b></a><nav class="topnav" aria-label="主导航 Main"><a href="#research">研究</a><a href="Prov-Answer.dc.html" class="on">助理</a><a href="Prov-Live.dc.html">自选</a><a href="#pf">我的投资</a><a href="#settings">设置</a></nav><span class="sp"></span><label class="row" style="gap:6px"><span class="tiny">搜索</span><input class="inp" type="search" placeholder="股票 / 指标 / 行业" style="width:220px"></label><div class="seg" role="group" aria-label="语言 Language"><button type="button" class="on" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button></div></header>
+<main class="wrap" style="max-width:1100px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">/copilot</span><h1 class="h1">助理 <span class="en">Assistant</span></h1><span class="sub">回答里的每个数字都标明来历。带点线的可以点开。</span></div><span class="sp"></span><span class="chip">今日已用 <span class="m">[n] / 20</span></span></div>
+<section class="card in" style="gap:6px"><span class="cap">你的问题</span><span style="font-size:14px">[公司 01] 最近一个季度的经营情况怎么样？和行业比呢？</span><span class="tiny">方法：通用问答</span></section>
+<div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">12</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">5</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">3</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">2</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">1</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:5"></i><i class="c" style="flex:3"></i><i class="l" style="flex:2"></i><i class="n" style="flex:1"></i></div></div>
+<section class="card" style="gap:14px"><div class="row"><h2 class="h2">回答 <span class="en">Answer</span></h2><span class="sp"></span><button type="button" class="btn" style="min-height:44px">复制（保留标注）</button></div>
+<p class="ans">[公司 01] 2026 财年第三季度营收 <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button><span class="hd">F1</span>，上年同期 <button type="button" class="pv v" aria-label="119.3 亿美元，打开出处">119.3 亿美元</button><span class="hd">F2</span>，同比增长 <button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button>。毛利率 <button type="button" class="pv c" aria-label="41.2%，推算，打开算式">41.2%</button>，由毛利 <button type="button" class="pv v" aria-label="52.9 亿美元，打开出处">52.9 亿美元</button><span class="hd">F3</span> 除以营收得出。</p>
+<p class="ans">宏观上，美国失业率 <button type="button" class="pv v" aria-label="4.2%，打开出处">4.2%</button><span class="hd">M1</span>（2026-09），所在行业（SIC 7372）净利率中位数 <button type="button" class="pv v" aria-label="18.4%，打开出处">18.4%</button><span class="hd">I1</span>，公司净利率 <button type="button" class="pv c" aria-label="21.5%，推算，打开算式">21.5%</button> 高于行业。</p>
+<p class="ans">今日股价 <span class="pv l">52.31 美元</span><span class="pm l">实时</span><span class="hd">L1</span>，对应市值 <span class="pv l">1,204 亿美元</span><span class="pm l">实时</span><span class="hd">L2</span>。按我的估计，明年营收增速大约在 <span class="pv n">8% 到 10%</span><span class="pm n">无出处</span> 之间。</p>
+<div class="note"><b>1 个数字没有出处。</b>它来自模型自己的估计，没有可以打开的来源，请不要当作事实引用。</div>
+</section>
+<section class="card judg" style="gap:8px"><div class="row"><span class="tag judg">判断</span><h2 class="h2">结论 <span class="en">Verdict</span></h2></div>
+<span style="font-size:13px">经营稳健，盈利能力高于行业中位。结论是模型的判断，不是事实；卡内数字不计入上面的统计。</span>
+<div class="row"><button type="button" class="btn" style="min-height:44px">记入我的决策</button></div></section>
+<section class="card"><h2 class="h2">本次引用的出处 <span class="en">Sources cited</span></h2>
+<div class="tw"><table class="t" style="min-width:560px"><thead><tr><th>编号</th><th>内容</th><th>期间</th><th>来源</th><th>级别</th></tr></thead><tbody>
+<tr><td class="m" style="color:var(--ac)">F1</td><td>[公司 01] · 营收</td><td class="m">FY2026 Q3</td><td>SEC EDGAR · 10-Q</td><td><span class="chip"><span class="dot"></span>值级</span></td></tr>
+<tr><td class="m" style="color:var(--ac)">F2</td><td>[公司 01] · 营收</td><td class="m">FY2025 Q3</td><td>SEC EDGAR · 10-Q</td><td><span class="chip"><span class="dot"></span>值级</span></td></tr>
+<tr><td class="m" style="color:var(--ac)">F3</td><td>[公司 01] · 毛利</td><td class="m">FY2026 Q3</td><td>SEC EDGAR · 10-Q</td><td><span class="chip"><span class="dot"></span>值级</span></td></tr>
+<tr><td class="m" style="color:var(--ac)">M1</td><td>美国失业率</td><td class="m">2026-09</td><td>BLS via FRED</td><td><span class="chip"><span class="dot"></span>值级</span></td></tr>
+<tr><td class="m" style="color:var(--ac)">I1</td><td>SIC 7372 · 净利率中位数</td><td class="m">FY2025</td><td>本站行业聚合 · 运行 [run_id]</td><td><span class="chip"><span class="dot"></span>值级</span></td></tr>
+<tr><td class="m dim">L1</td><td>[公司 01] · 最新价</td><td class="m">[读取时刻]</td><td>[数据商名] · 未存档</td><td><span class="pm l" style="margin:0">实时</span></td></tr>
+<tr><td class="m dim">L2</td><td>[公司 01] · 市值</td><td class="m">[读取时刻]</td><td>[数据商名] · 未存档</td><td><span class="pm l" style="margin:0">实时</span></td></tr>
+</tbody></table></div><span class="tiny">每行可点开同一个来源抽屉。实时行不能打开，只有数据商名和读取时刻。</span></section>
+<section class="card" style="gap:0"><details class="fold"><summary><span class="car"></span>过程：调用了 4 个工具，用时 [n] 秒 <span class="en">Process</span></summary>
+<div class="tw"><table class="t" style="min-width:560px"><thead><tr><th>顺序</th><th>工具</th><th>取回</th><th>状态</th></tr></thead><tbody>
+<tr><td class="m">1</td><td class="m">financials</td><td>[公司 01] 披露事实 <span class="m">[n]</span> 行 → F1–F[n]</td><td><span class="chip"><span class="dot"></span>完成</span></td></tr>
+<tr><td class="m">2</td><td class="m">macro_series</td><td>美国失业率 <span class="m">[n]</span> 期 → M1</td><td><span class="chip"><span class="dot"></span>完成</span></td></tr>
+<tr><td class="m">3</td><td class="m">industry_metrics</td><td>SIC 7372 <span class="m">[n]</span> 格 → I1</td><td><span class="chip"><span class="dot"></span>完成</span></td></tr>
+<tr><td class="m">4</td><td class="m">quote</td><td>最新价、市值 → L1、L2</td><td><span class="chip"><span class="dot o"></span>实时 · 未存档</span></td></tr>
+</tbody></table></div></details></section>
+<section class="card" style="gap:10px"><h2 class="h2">继续提问 <span class="en">Ask</span></h2>
+<label class="col" style="gap:6px"><span class="tiny">问题</span><textarea class="inp" rows="3" style="width:100%;height:auto;padding:10px" placeholder="例如：把毛利率拆到近八个季度"></textarea></label>
+<div class="row"><span class="sp"></span><button type="button" class="btn pri" style="min-height:44px">发送</button></div></section>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

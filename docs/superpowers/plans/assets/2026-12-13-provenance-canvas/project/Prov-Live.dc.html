@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实时数据 标法</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column"><header class="top"><a href="#home" class="logo">Osborn<b>Alpha</b></a><nav class="topnav" aria-label="主导航 Main"><a href="#research">研究</a><a href="Prov-Answer.dc.html">助理</a><a href="Prov-Live.dc.html" class="on">自选</a><a href="#pf">我的投资</a><a href="#settings">设置</a></nav><span class="sp"></span><label class="row" style="gap:6px"><span class="tiny">搜索</span><input class="inp" type="search" placeholder="股票 / 指标 / 行业" style="width:220px"></label><div class="seg" role="group" aria-label="语言 Language"><button type="button" class="on" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button></div></header>
+<main class="wrap">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">实时数据 Live data</span><h1 class="h1">实时 · 未存档的标法</h1><span class="sub">这类数字不逐个加标记：整块区域带一条说明，区域内的数字不带下划线、不可点开。</span></div></div>
+<div class="note"><b>能否显示不由本设计决定。</b>行情类数据对某类用户能否展示，由“来源 → 受众”判定决定；判定为不可展示时，整块按“受限”处理。本设计只规定显示出来时怎么标。</div>
+<div class="g2" style="align-items:start">
+<section class="card"><div class="row"><h2 class="h2">自选 <span class="en">Watchlist</span></h2><span class="sp"></span><span class="chip"><span class="dot o"></span>实时 · 未存档 · [数据商名] · 读取于 <span class="m">[时:分:秒]</span></span></div>
+<div class="tw"><table class="t" style="min-width:420px"><thead><tr><th>名称</th><th class="r">最新价</th><th class="r">涨跌</th><th class="r">市值</th></tr></thead><tbody><tr><td><b>[公司 01]</b> <span class="m dim">[代码]</span></td><td class="m r">52.31</td><td class="m r">+1.2%</td><td class="m r">1,204 亿</td></tr><tr><td><b>[公司 02]</b> <span class="m dim">[代码]</span></td><td class="m r">18.07</td><td class="m r">−0.4%</td><td class="m r">362 亿</td></tr><tr><td><b>[公司 03]</b> <span class="m dim">[代码]</span></td><td class="m r">—</td><td class="m r">—</td><td class="m r">—</td></tr></tbody></table></div>
+<span class="tiny">取不到时写“—”，不写 0。区域标记写在容器上，覆盖率检查把区域内的数字都计为“实时”。</span></section>
+<section class="card"><div class="row"><h2 class="h2">K 线 <span class="en">Chart</span></h2><span class="sp"></span><span class="chip"><span class="dot o"></span>实时 · 未存档 · [数据商名] · 读取于 <span class="m">[时:分:秒]</span></span></div>
+<div class="slot" style="height:180px;display:flex;align-items:center;justify-content:center">[K 线图区域]</div>
+<div class="row"><span class="tiny">十字线读数</span><span class="m">开 51.80 · 高 52.60 · 低 51.42 · 收 52.31</span></div></section>
+<section class="card"><div class="row"><h2 class="h2">我的投资 <span class="en">Portfolio</span></h2><span class="sp"></span><span class="chip"><span class="dot o"></span>实时 · 未存档 · [数据商名] · 读取于 <span class="m">[时:分:秒]</span></span></div>
+<div class="tw"><table class="t" style="min-width:420px"><thead><tr><th>持仓</th><th class="r">数量</th><th class="r">成本价</th><th class="r">现价</th><th class="r">浮动盈亏</th></tr></thead><tbody>
+<tr><td><b>[公司 01]</b></td><td class="m r dim">100</td><td class="m r dim">48.00</td><td class="m r">52.31</td><td class="m r">+431.00</td></tr></tbody></table></div>
+<span class="tiny">数量、成本价是你输入的（灰字），不计入统计。现价是实时；浮动盈亏由实时数据算出，同样归为实时。</span></section>
+<section class="card"><h2 class="h2">区域受限时 <span class="en">When not permitted</span></h2>
+<div class="row"><span class="st held">受限</span><span class="sub">这部分数据暂不对当前账户类型展示。</span></div>
+<span class="tiny">整块替换，不留空表头，也不显示旧值。</span></section>
+</div>
+<section class="card"><h2 class="h2">公司页里实时与事实同屏 <span class="en">Mixed on one page</span></h2>
+<div class="row" style="gap:24px"><span>最新价 <span class="pv l">52.31</span><span class="pm l">实时</span></span><span>市值 <span class="pv l">1,204 亿美元</span><span class="pm l">实时</span></span><span>营收（FY2026 Q3） <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button></span><span>净利率 <button type="button" class="pv c" aria-label="21.5%，推算，打开算式">21.5%</button></span></div>
+<span class="tiny">同屏混排时不能用区域说明，改为逐个标记：实时的带“实时”小标，事实的带点线。</span></section>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

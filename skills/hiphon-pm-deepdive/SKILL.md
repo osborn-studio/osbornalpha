@@ -2,6 +2,7 @@
 name: hiphon-pm-deepdive
 description: John Cameron 的个股深度研究。对单只股票做系统性基本面分析（商业模式/护城河/财务质量/估值/催化剂/风险），结合宏观与信号面，产出完整投资报告 + 明确操作建议（评级/仓位%/进场区间/止损）。复用 Stock Monitor 实时数据，并把结论落入战绩记录。Triggers on "深度分析", "深研", "investment report", "基本面报告", "该不该买", "deep dive", "帮我看看 <股票>", "<股票> 值不值得买".
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../hiphon-pm/FROZEN.md)
 
 # Hiphon PM — Single-Stock Deep Dive (个股深研)
 

@@ -56,7 +56,49 @@ describe('parseTradeInput', () => {
   it('accepts a valid trade with defaults', () => {
     const r = parseTradeInput({ ticker: 'NVDA', direction: 'buy', price: 120.5, quantity: 10 });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.value).toMatchObject({ fee: 0, currency: 'CNY' });
+    if (r.ok) expect(r.value).toMatchObject({ fee: 0, currency: 'USD' });
+  });
+
+  const trade = { direction: 'buy', price: 42, quantity: 8 };
+
+  it.each([
+    ['NVDA', 'USD'], ['BRK.B', 'USD'], ['nvda', 'USD'],
+    ['00700.HK', 'HKD'], ['7.HK', 'HKD'],
+    ['600519.SH', 'CNY'], ['000001.SZ', 'CNY'], ['430047.BJ', 'CNY'],
+    ['9876.T', 'JPY'], ['987654.KS', 'KRW'], ['987653.KQ', 'KRW'],
+    ['9876.TW', 'TWD'], ['9875.TWO', 'TWD'],
+  ])('derives the currency for %s as %s', (ticker, currency) => {
+    expect(parseTradeInput({ ...trade, ticker })).toMatchObject({
+      ok: true, value: { ticker: ticker.toUpperCase(), currency },
+    });
+  });
+
+  it.each(['600519', '700', '12345.XX', '600519.SS', '12345.SH', '123456.HK'])(
+    'rejects %s when the listing venue is unclear', ticker => {
+      const r = parseTradeInput({ ...trade, ticker });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toMatch(/market|currency|venue/i);
+        expect(r.error).toMatch(/unknown|unclear|ambiguous|cannot|can't|unable|undetermined|unrecognized|could not/i);
+      }
+    },
+  );
+
+  it.each([['NVDA', 'USD'], ['00700.HK', 'HKD']])('accepts a matching currency for %s', (ticker, currency) => {
+    expect(parseTradeInput({ ...trade, ticker, currency })).toMatchObject({ ok: true, value: { currency } });
+  });
+
+  it.each([['NVDA', 'CNY'], ['NVDA', 'usd'], ['00700.HK', 'USD']])(
+    'rejects %s with mismatched currency %s', (ticker, currency) => {
+      expect(parseTradeInput({ ...trade, ticker, currency })).toMatchObject({
+        ok: false, error: expect.stringMatching(/mismatch|match|conflict|expected|must be/i),
+      });
+    },
+  );
+
+  it.each([['NVDA', 'USD'], ['00700.HK', 'HKD']])('infers currency for the TradeForm payload for %s', (ticker, currency) => {
+    const r = parseTradeInput({ ticker, direction: 'buy', price: 42, quantity: 8, fee: 0, decision_id: undefined, executed_at: undefined });
+    expect(r).toMatchObject({ ok: true, value: { currency } });
   });
 
   it('rejects non-positive price/quantity', () => {
