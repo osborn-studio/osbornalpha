@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { freshMigratedDatabase, type FreshDatabase } from '../documents/fresh-db';
+import { checkEntityFunctionAccess, hostedFunctionGrants, schemaFile } from '../../../scripts/ci/entity-master';
+import { migrationInventory } from '../../../scripts/ci/research-checks';
+import { freshMigratedDatabase, replayFiles, type FreshDatabase } from '../documents/fresh-db';
 import { resolveIdentifier, listingForTicker, tickerForListing } from './resolve';
 import { memoryTableClient } from '../db/memory-table-client';
 
@@ -9,7 +11,10 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master resolution', () => {
   let database: FreshDatabase;
   let db: PoolClient;
   beforeAll(async () => {
-    database = await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!, 'utf8')).adminUrl);
+    database = await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!, 'utf8')).adminUrl, schemaFile);
+    await database.pool.query(hostedFunctionGrants);
+    await replayFiles(database.pool, migrationInventory()
+      .filter(m => m.file >= schemaFile).map(m => 'supabase/migrations/' + m.file));
   }, 120_000);
   afterAll(async () => { await database?.drop(); });
   beforeEach(async () => {
@@ -46,6 +51,31 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master resolution', () => {
     await db.query(`insert into issuer_securities(issuer_id,ticker,share_class,valid_from,valid_from_method,source)
       values($1,'600519.SH','A',$2,'curated','fixture')`, [issuer.rows[0].issuer_id, day]);
   };
+
+  it('restricts reader EXECUTE to the two invoker resolvers under hosted grants', async () => {
+    await expect(checkEntityFunctionAccess(db)).resolves.toBeUndefined();
+  });
+
+  it('filters projected identifiers by scheme for each reader role', async () => {
+    const listing = await stock();
+    await attach('2012-01-01');
+    await db.query("update issuer_securities set isin='CN1234567890' where ticker='600519.SH'");
+    await db.query(`insert into security_aliases(ticker,alias,alias_type,source)
+      values('600519.SH','vendor1','vendor','tushare')`);
+    const instrument = (await db.query('select instrument_id from listings where id=$1', [listing])).rows[0].instrument_id;
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      await db.query('set local role ' + role);
+      const service = role === 'service_role';
+      expect(await find()).toBe(listing);
+      expect(await tickerForListing(client, listing)).toBe('600519.SH');
+      expect(await resolveIdentifier(client, 'TUSHARE', 'vendor1'))
+        .toEqual(service ? { target_type: 'Listing', target_id: listing } : null);
+      expect(await resolveIdentifier(client, 'ISIN', 'CN1234567890'))
+        .toEqual(service ? { target_type: 'Instrument', target_id: instrument } : null);
+      if (service) expect((await db.query('select * from public.entity_master_drift()')).rows).toEqual([]);
+      await db.query('reset role');
+    }
+  });
 
   it('1. selects the owner on either side of a ticker change', async () => {
     const first = await stock();

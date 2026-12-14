@@ -117,7 +117,9 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master snapshot conformance'
   it('5. accounts for every database column', () => checkColumns(db));
 
   it('6. matches all vocabulary entries and their persisted fields', async () => {
-    const { rows: codes } = await db.query('select * from public.identifier_schemes');
+    const { rows: codes } = await db.query(
+      'select code, name, issuing_body, pattern, is_public, applies_to from public.identifier_schemes',
+    );
     for (const { code, name_en, pattern, is_public, applies_to } of schemes.items) {
       expect(codes).toContainEqual({ code, name: name_en, issuing_body: null, pattern, is_public, applies_to });
     }
@@ -135,6 +137,13 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master snapshot conformance'
       code: 'OSA_TICKER', applies_to: ['Listing'], is_public: false,
       pattern: '^(?:[0-9]{6}\\.(?:SH|SZ|BJ)|[0-9]{5}\\.HK|[A-Z][A-Z0-9.]{0,7})$',
     }));
+  });
+
+  it('pins the local serving policy independently of snapshot is_public', async () => {
+    const { rows } = await db.query('select code from public.identifier_schemes where served_publicly');
+    expect(rows.map(r => r.code).sort()).toEqual([
+      'CIK', 'CNINFO_ORG', 'EXCH_LOCAL', 'HKEX_CODE', 'LEI', 'OSA_TICKER', 'USCI',
+    ]);
   });
 
   it('detects an undeclared column', async () => {

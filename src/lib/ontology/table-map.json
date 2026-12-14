@@ -96,7 +96,9 @@
         "pattern": "pattern"
       },
       "not_implemented": {},
-      "local_columns": [],
+      "local_columns": [
+        "served_publicly"
+      ],
       "legacy_columns": []
     },
     "Identifier": {

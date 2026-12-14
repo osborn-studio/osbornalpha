@@ -431,7 +431,11 @@
     },
     {
       "file": "20261228090000_entity_master.sql",
-      "sha256": "e29352141628b573657397a6b28ab5dc3f967ad85c86fa68176d4bd74149ec5d"
+      "sha256": "446d6dd3d21f7d850788473c60ac14667a4816b71ff03143e072ad5d584e3a43"
+    },
+    {
+      "file": "20261228091000_entity_master_backfill.sql",
+      "sha256": "ff5c01cf82a07fe775f65b0f9e93d58ec9eae3ba3c61e9a2ebce4281a75582d3"
     }
   ]
 }

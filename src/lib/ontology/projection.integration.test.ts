@@ -64,6 +64,10 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await ids()).toEqual([{ scheme: 'FIGI', target_id: before.listing_id }, { scheme: 'ISIN', target_id: before.instrument_id }]);
     await rows("update issuer_securities set isin=null,figi='BBGAAAAAAAAA' where issuer_id=$1", [id]);
     expect(await ids()).toEqual([]);
+    expect(await rows("select category,key,detail from entity_master_drift()")).toEqual([{
+      category: 'identifier_mismatch', key: '781001.SH',
+      detail: { scheme: 'FIGI', value: 'BBGAAAAAAAAA', missing: true },
+    }]);
     await rows('update issuer_securities set figi=null where issuer_id=$1', [id]);
     await rows("update issuer_securities set valid_from='2011-01-01',valid_from_method='listing_date' where issuer_id=$1", [id]);
     expect(await rows("select target_id,valid_from::text,valid_from_method from identifiers where scheme='OSA_TICKER' and value='781001.SH'"))
@@ -102,6 +106,8 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
       ('ZXBAD','Fixture','US','ARCX','stock'),('INVALID!','Fixture','US','NASDAQ','stock')`);
     expect(await rows("select listing_id,project_security(ticker) as result from stocks_universe where ticker in ('ZXBAD','INVALID!')"))
       .toEqual(Array(2).fill({ listing_id: null, result: null }));
+    expect(await rows("select id from identifiers where scheme='OSA_TICKER' and value='INVALID!'")).toEqual([]);
+    expect(await drift()).toContainEqual({ category: 'unprojected', key: 'INVALID!' });
   });
 
   it('6. propagates suspension and delisting dates', async () => {

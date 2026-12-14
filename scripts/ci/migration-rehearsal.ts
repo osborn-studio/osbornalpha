@@ -5,11 +5,12 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { startLocalDatabase, stopLocalDatabase, ownedPool } from '../s4/local-db';
 import { migrationInventory, recoveredMigration } from './research-checks';
+import { backfillFile, checkEntityFunctionAccess, entityFunctions, hostedFunctionGrants, schemaFile } from './entity-master';
 
 const onboardingMigration = '20261220090000_profiles_onboarding.sql';
 
 async function rehearseEntityMasterRollback(db: ReturnType<typeof ownedPool>) {
-  const migration = readFileSync(join('supabase/migrations', '20261228090000_entity_master.sql'), 'utf8');
+  await checkEntityFunctionAccess(db);
   const runbook = readFileSync('docs/runbooks/entity-master.md', 'utf8');
   const rollback = /<!-- entity-master-rollback:start -->\s*```sql\r?\n([\s\S]+?)\r?\n```\s*<!-- entity-master-rollback:end -->/.exec(runbook)?.[1];
   if (!rollback) throw new Error('Entity master rollback SQL missing from runbook');
@@ -39,14 +40,17 @@ async function rehearseEntityMasterRollback(db: ReturnType<typeof ownedPool>) {
   const remaining = await db.query(`select tablename as name from pg_tables where schemaname='public'
       and tablename in ('exchanges','instruments','listings','identifier_schemes','identifiers','indexes','index_memberships')
     union all select proname from pg_proc where pronamespace='public'::regnamespace
-      and proname in ('identifiers_validate','identifiers_guard_delete','project_code','project_index_membership',
-        'project_security_alias','project_link_codes','project_issuer_identifiers','project_retire_listing','project_security',
-        'project_stock_change','project_link_change','project_issuer_change','project_alias_change','project_membership_change',
-        'entity_master_drift','entity_master_drift_summary','resolve_identifier','ticker_for_listing','entity_master_backfill')
+      and proname=any($1::name[])
     union all select column_name from information_schema.columns
-      where table_schema='public' and table_name='stocks_universe' and column_name='listing_id'`);
+      where table_schema='public' and table_name='stocks_universe' and column_name='listing_id'`, [entityFunctions]);
   if (remaining.rows.length) throw new Error(`Entity master rollback left objects: ${remaining.rows.map(r => r.name).join(', ')}`);
-  await db.query(migration);
+  // Separate autocommit queries release the schema locks before backfill.
+  await db.query(hostedFunctionGrants);
+  await db.query(readFileSync(join('supabase/migrations', schemaFile), 'utf8'));
+  const pending = await db.query("select listing_id from public.stocks_universe where ticker='SYNTH'");
+  if (pending.rows[0]?.listing_id !== null) throw new Error('Expected SYNTH to await backfill');
+  await db.query(readFileSync(join('supabase/migrations', backfillFile), 'utf8'));
+  await checkEntityFunctionAccess(db);
   const drift = await db.query('select * from public.entity_master_drift() limit 1');
   if (drift.rows.length) throw new Error(`Entity master drift after replay: ${JSON.stringify(drift.rows[0])}`);
 }

@@ -49,6 +49,7 @@ create table if not exists public.identifier_schemes (
   issuing_body text,
   pattern text,
   is_public boolean,
+  served_publicly boolean not null default false,
   applies_to text[] not null
 );
 
@@ -148,6 +149,10 @@ insert into public.identifier_schemes (code, name, pattern, is_public, applies_t
   ('OSA_TICKER', 'Local ticker', '^(?:[0-9]{6}\.(?:SH|SZ|BJ)|[0-9]{5}\.HK|[A-Z][A-Z0-9.]{0,7})$', false, array['Listing'])
 on conflict (code) do nothing;
 
+-- Local distribution policy is independent of the snapshot's is_public flag.
+update public.identifier_schemes
+set served_publicly = code in ('OSA_TICKER','EXCH_LOCAL','HKEX_CODE','CIK','LEI','USCI','CNINFO_ORG');
+
 create or replace function public.identifiers_validate() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -201,8 +206,7 @@ begin
 end $$;
 revoke execute on function public.identifiers_guard_delete() from public, anon, authenticated, service_role;
 
-drop trigger if exists identifiers_guard_delete on public.issuers;
-create trigger identifiers_guard_delete before delete on public.issuers
+create or replace trigger identifiers_guard_delete before delete on public.issuers
   for each row execute function public.identifiers_guard_delete('LegalEntity');
 drop trigger if exists identifiers_guard_delete on public.instruments;
 create trigger identifiers_guard_delete before delete on public.instruments
@@ -221,9 +225,14 @@ do $$ declare t text; begin
     execute format('grant select on public.%I to anon, authenticated', t);
     execute format('grant select, insert, update, delete on public.%I to service_role', t);
     execute format('drop policy if exists "%s public read" on public.%I', t, t);
-    execute format('create policy "%s public read" on public.%I for select using (true)', t, t);
+    if t <> 'identifiers' then
+      execute format('create policy "%s public read" on public.%I for select using (true)', t, t);
+    end if;
   end loop;
 end $$;
+
+create policy "identifiers public read" on public.identifiers for select to anon, authenticated
+  using (scheme in (select code from public.identifier_schemes where served_publicly));
 
 -- ============================================================================
 -- Task 3: projection
@@ -651,21 +660,16 @@ begin
   return null;
 end $$;
 
-drop trigger if exists project_stock on public.stocks_universe;
-create trigger project_stock after insert or update of ticker,symbol,market,exchange,asset_type,instrument_form,
+create or replace trigger project_stock after insert or update of ticker,symbol,market,exchange,asset_type,instrument_form,
   fund_subtype,name,name_en,currency,list_status,list_date,delist_date or delete on public.stocks_universe
   for each row execute function public.project_stock_change();
-drop trigger if exists project_link on public.issuer_securities;
-create trigger project_link after insert or update or delete on public.issuer_securities
+create or replace trigger project_link after insert or update or delete on public.issuer_securities
   for each row execute function public.project_link_change();
-drop trigger if exists project_issuer on public.issuers;
-create trigger project_issuer after insert or update or delete on public.issuers
+create or replace trigger project_issuer after insert or update or delete on public.issuers
   for each row execute function public.project_issuer_change();
-drop trigger if exists project_alias on public.security_aliases;
-create trigger project_alias after insert or update or delete on public.security_aliases
+create or replace trigger project_alias after insert or update or delete on public.security_aliases
   for each row execute function public.project_alias_change();
-drop trigger if exists project_membership on public.security_universe_memberships;
-create trigger project_membership after insert or update or delete on public.security_universe_memberships
+create or replace trigger project_membership after insert or update or delete on public.security_universe_memberships
   for each row execute function public.project_membership_change();
 
 do $$
@@ -812,20 +816,20 @@ $$;
 revoke execute on function public.entity_master_drift(), public.entity_master_drift_summary()
   from public, anon, authenticated;
 grant execute on function public.entity_master_drift(), public.entity_master_drift_summary() to service_role;
--- End Task 4: B1/B2 follows Task 5 so the data pass runs last.
+-- End Task 4: B1/B2 runs in the next migration.
 
 -- ============================================================================
 -- Task 5: point-in-time identifier resolution
 -- ============================================================================
 create or replace function public.resolve_identifier(p_scheme text,p_value text,p_as_of date default current_date)
 returns table(target_type text,target_id uuid)
-language sql stable set search_path = '' as $$
+language sql stable security invoker set search_path = '' as $$
   select d.target_type,d.target_id from public.identifiers d
   where d.scheme=p_scheme and d.value=p_value and daterange(d.valid_from,d.valid_to,'[)') @> p_as_of;
 $$;
 
 create or replace function public.ticker_for_listing(p_listing_id uuid,p_as_of date default current_date)
-returns text language sql stable set search_path = '' as $$
+returns text language sql stable security invoker set search_path = '' as $$
   select d.value from public.identifiers d
   where d.target_type='Listing' and d.target_id=p_listing_id and d.scheme='OSA_TICKER'
     and daterange(d.valid_from,d.valid_to,'[)') @> p_as_of
@@ -868,7 +872,3 @@ begin
 end $$;
 revoke execute on function public.entity_master_backfill() from public, anon, authenticated;
 grant execute on function public.entity_master_backfill() to service_role;
-
--- Begin B1/B2
-select public.entity_master_backfill();
--- End B1/B2
