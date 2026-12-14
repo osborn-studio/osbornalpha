@@ -1,16 +1,18 @@
-import type {PacketSection} from '@/lib/company/handlers/packet';
-import type {SeedResult} from '@/lib/company/dcf-seed';
+import type {PacketValue} from '@/lib/company/handlers/packet';
+type Section=Record<'IS'|'BS'|'CF',{values:Record<string,Pick<PacketValue,'factId'>&{withheld?:string}>}[]>;
 import {createHandleRegistry,type EvidencePack} from '@/lib/copilot/evidence-pack';
 import {productionResolver} from '@/lib/evidence';
+import {gradeOf} from '@/lib/evidence/grade';
 import {asOfFromDate} from '@/lib/evidence/ref';
 import type {Resolver} from '@/lib/evidence/resolve';
 
 interface FactResponse {
-  annual?:PacketSection;
-  recent?:PacketSection;
+  annual?:Section;
+  recent?:Section;
   asOf?:string;
   clipped?:{annual:number;recent:number};
-  factProvenance?:SeedResult['provenance'];
+  factProvenance?:Record<string,{factIds:string[]}>;
+  result?:unknown;
   status?:string|number;
 }
 
@@ -39,16 +41,16 @@ export async function factsPack(tool:'financials'|'dcf',data:FactResponse,handle
   if(refs.length){
     // Resolve the original decimals, including unscaled leaf inputs behind composite DCF assumptions.
     const {resolved}=await (resolver??productionResolver()).resolve(refs,{audience:'public',locale:'zh',now});
-    for(const {ref,state,display} of resolved){
+    for(const {ref,state,display,drawer} of resolved){
+      const grade=drawer&&'source' in drawer?gradeOf(drawer):'incomplete';
       const slots=display.fact?.slots;
       const value=slots?.value;
-      if(state!=='ok'||!value||typeof value==='string'){
+      if(state!=='ok'||grade==='incomplete'||!value||typeof value==='string'){
         blocked.add(ref.id);
         continue;
       }
-      // Public fact eligibility requires a verified snapshot and a per-value locator.
       const label=[display.label.zh,slots.concept,slots.duration].join(' · ');
-      pack.rows.push(handles.assign('F',{ref,label,...value,period:display.period,grade:'value'}));
+      pack.rows.push(handles.assign('F',{ref,label,...value,period:display.period,grade}));
     }
   }
   const notes=[];

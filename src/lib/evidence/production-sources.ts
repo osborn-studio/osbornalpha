@@ -89,7 +89,12 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
      const filingMap=new Map(filings.map(f=>[f.filing_id,filingSummaryOf(f,0)]));
      const eligibleRows=group.filter(r=>filingMap.has(r.filing_id));
      const gated=await gateFacts(gateDeps,{issuerId,market,admin:opts.admin,factIds:group.map(r=>r.fact_id),facts:new Map(eligibleRows.map(r=>[r.fact_id,r])),filings:filingMap});
-     for(const [id,eligibility] of gated.eligibility)result.set(id,eligibility);
+     for(const [id,eligibility] of gated.eligibility){
+      const dto=gated.evidence[id];
+      if(!eligibility.ok||!dto){result.set(id,eligibility);continue;}
+      const locator=market==='US'?dto.locator.jsonPointer:dto.locator.pdf?JSON.stringify(dto.locator.pdf):null;
+      result.set(id,{ok:true,archive:{sha256:dto.snapshot.sha256,locator}});
+     }
     }
     return result;
    },

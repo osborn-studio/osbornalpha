@@ -12,8 +12,16 @@ it('shares US facts across statements and DCF without computed, withheld or retr
  expect(pack.note).toContain('2 项');
  const dcf=await factsPack('dcf',{factProvenance:{netDebt:{factIds:[FACT.usOk]}},result:999},h,resolver,new Date('2026-12-01'));
  expect(dcf.rows).toEqual(pack.rows);
- expect(JSON.stringify(dcf)).not.toContain('999}');
+ expect(dcf).not.toHaveProperty('result');
  const cn=await factsPack('dcf',{factProvenance:{netDebt:{factIds:[FACT.cnPending]}}},h,resolver);
  expect(cn.rows).toEqual([]);
  expect(cn.note).toBeTruthy();
+});
+
+it('withholds even an eligible fact if its drawer cannot establish a grade',async()=>{
+ const seed=factFixture();
+ seed.facts!.infos![0].filing!.url=null;
+ const result=await factsPack('dcf',{factProvenance:{netDebt:{factIds:[FACT.usOk]}}},createHandleRegistry(),memoryResolver(seed));
+ expect(result.rows).toEqual([]);
+ expect(result.note).toContain('1 项');
 });
