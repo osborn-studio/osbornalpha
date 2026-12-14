@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Hiphon PM channel frozen. Do not install or extend. See hermes/FROZEN.md.
 # install.sh — link Hiphon PM skills into the running Hermes Agent.
 #
 # Symlinks (not copies) each hermes/skills/<name> into ~/.hermes/skills/finance/,
