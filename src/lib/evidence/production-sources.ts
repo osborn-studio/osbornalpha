@@ -52,7 +52,7 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
     const node=(await industry.classificationTree(run.scheme,run.version)).find(n=>n.code===key.code&&n.level===run.level);
     return {run:{run_id:run.run_id,scheme:run.scheme,version:run.version,level:run.level,generation:header.generation,status:run.status,
      history_class:header.historyClass,activated_at:header.activatedAt,method_version:header.methodVersion,code_version:header.codeVersion},
-     row:row?{status:row.status,missing_reason:row.missingReason,value_text:row.value,unit:row.unit,duration:row.duration,n_members:row.nMembers,n_with_data:row.nWithData}:null,
+     row:row?{manifestHash:row.manifestHash,updatedAt:row.updatedAt,status:row.status,missing_reason:row.missingReason,value_text:row.value,unit:row.unit,duration:row.duration,n_members:row.nMembers,n_with_data:row.nWithData}:null,
      label:{zh:node?.name_zh??key.code,en:node?.name_en??node?.name_zh??key.code}};
    },
    datasetPublic:(scheme,version)=>industry.isDatasetPublic(schemeReadKey(scheme,version as SchemeVersion)),

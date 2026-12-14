@@ -18,7 +18,7 @@ export interface IndustryCellKey{run_id:string;code:string;metric:string;period_
 export interface IndustryCell{
  run:{run_id:string;scheme:'sw2021'|'sic';version:string;level:number;generation:number;status:'building'|'active'|'superseded'|'failed';
   history_class:'point_in_time'|'reconstruction';activated_at:string|null;method_version:string;code_version:string};
- row:{status:'ok'|'missing';missing_reason:string|null;value_text:string|null;unit:string;duration:string;n_members:number;n_with_data:number}|null;
+ row:{manifestHash?:string|null;updatedAt?:string|null;status:'ok'|'missing';missing_reason:string|null;value_text:string|null;unit:string;duration:string;n_members:number;n_with_data:number}|null;
  label:Bi;
 }
 export interface IndustrySource{
