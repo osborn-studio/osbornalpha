@@ -189,10 +189,18 @@ declare
 begin
   if tg_argv[0] = 'LegalEntity' then
     deleted_id := old.issuer_id;
+    -- Legacy deletes must still work. Close generated column history here:
+    -- identifiers_validate needs the issuer to exist during the UPDATE.
+    update public.identifiers set valid_to=greatest(current_date,valid_from+1),
+      valid_to_method='unrecorded',updated_at=now()
+      where target_type='LegalEntity' and target_id=deleted_id and source='issuers'
+        and scheme in ('CIK','LEI','USCI','CNINFO_ORG') and valid_to is null;
   else
     deleted_id := old.id;
   end if;
-  if exists (select 1 from public.identifiers where target_type = tg_argv[0] and target_id = deleted_id) then
+  if exists (select 1 from public.identifiers where target_type = tg_argv[0] and target_id = deleted_id
+    and not (target_type='LegalEntity' and source is not distinct from 'issuers'
+      and scheme in ('CIK','LEI','USCI','CNINFO_ORG') and valid_to is not null)) then
     raise exception 'Identifiers still reference % %', tg_argv[0], deleted_id using errcode = '23503';
   end if;
   return old;
@@ -222,3 +230,461 @@ do $$ declare t text; begin
     execute format('create policy "%s public read" on public.%I for select using (true)', t, t);
   end loop;
 end $$;
+
+-- ============================================================================
+-- Task 3: projection
+-- ============================================================================
+insert into public.indexes(id,name_zh,name_en,index_kind,currency,provider) values
+  ('a109ba61-01f9-4e1a-b209-000000000300','沪深300','CSI 300','equity','CNY','CSI'),
+  ('a109ba61-01f9-4e1a-b209-000000000050','科创50','STAR 50','equity','CNY','CSI'),
+  ('a109ba61-01f9-4e1a-b209-000000000500','标普500','S&P 500','equity','USD','S&P DJI')
+on conflict (id) do nothing;
+
+-- Equality lookups for a ticker's entire history (including closed windows).
+create index if not exists identifiers_ticker_history_idx on public.identifiers(value,valid_from)
+  where scheme='OSA_TICKER';
+
+-- Unknown starts are unbounded. If a code was retired and later reappears,
+-- its previous end is the earliest safe start. A conflicting assignment (e.g.
+-- a local symbol used on two exchanges) must not abort the legacy write.
+create or replace function public.project_code(
+  p_scheme text, p_value text, p_type text, p_target uuid, p_source text,
+  p_start date default null, p_end date default null, p_start_method text default null,
+  p_end_method text default null, p_primary boolean default true
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_start date := p_start;
+  v_previous date;
+begin
+  if p_target is null or nullif(btrim(p_value),'') is null or octet_length(p_value)>2000 or p_end <= p_start then return; end if;
+  if exists (select 1 from public.identifier_schemes where code=p_scheme and p_value !~ pattern) then return; end if;
+
+  if exists (select 1 from public.identifiers d where d.target_type=p_type and d.target_id=p_target
+    and d.scheme=p_scheme and d.value=p_value and d.valid_to is not distinct from p_end)
+  then return; end if;
+  if p_start is null or p_end is null then
+    select max(valid_to) into v_previous from public.identifiers
+      where scheme=p_scheme and value=p_value and valid_to is not null
+        and (p_end is null or valid_to < p_end);
+    v_start := greatest(p_start,v_previous);
+  end if;
+  insert into public.identifiers(scheme,value,target_type,target_id,source,is_primary,
+    valid_from,valid_to,valid_from_method,valid_to_method)
+  values(p_scheme,p_value,p_type,p_target,p_source,p_primary,v_start,p_end,
+    case when v_start is distinct from p_start then 'first_observed' else p_start_method end,p_end_method)
+  on conflict do nothing;
+end $$;
+
+create or replace function public.project_index_membership(p_ticker text,p_universe text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_index uuid := case p_universe
+    when 'csi300' then 'a109ba61-01f9-4e1a-b209-000000000300'
+    when 'star50' then 'a109ba61-01f9-4e1a-b209-000000000050'
+    when 'sp500' then 'a109ba61-01f9-4e1a-b209-000000000500' end;
+  v_instrument uuid;
+  m public.security_universe_memberships%rowtype;
+begin
+  if v_index is null then return; end if;
+  select l.instrument_id into v_instrument from public.stocks_universe s
+    join public.listings l on l.id=s.listing_id where s.ticker=p_ticker;
+  if not found then return; end if;
+  select * into m from public.security_universe_memberships where ticker=p_ticker and universe=p_universe;
+  if m.is_active then
+    if exists (select 1 from public.index_memberships where index_id=v_index
+               and instrument_id=v_instrument and valid_to is null) then return; end if;
+    -- An unchanged as_of_date can also be replayed as active after a
+    -- same-day reversal. Restore that observation rather than overlapping it.
+    update public.index_memberships m0 set valid_to=null
+      where m0.index_id=v_index and m0.instrument_id=v_instrument
+        and m0.valid_from=m.as_of_date and m0.valid_to=m.as_of_date+1
+        and not exists (select 1 from public.index_memberships later
+          where later.index_id=v_index and later.instrument_id=v_instrument and later.valid_from>m.as_of_date);
+    if found then return; end if;
+    insert into public.index_memberships(index_id,instrument_id,valid_from,valid_from_method,source,available_at)
+    values(v_index,v_instrument,m.as_of_date,'first_observed',m.source,m.updated_at)
+    on conflict do nothing;
+  else
+    -- commit_security_sync can deactivate without advancing as_of_date.
+    -- A same-day reversal has no representable nonempty half-open interval.
+    update public.index_memberships set valid_to=greatest(coalesce(m.as_of_date,current_date),valid_from+1)
+      where index_id=v_index and instrument_id=v_instrument and valid_to is null;
+  end if;
+end $$;
+
+create or replace function public.project_security_alias(p_ticker text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_listing uuid;
+  a record;
+begin
+  select listing_id into v_listing from public.stocks_universe where ticker=p_ticker;
+  if v_listing is null then return; end if;
+  update public.identifiers d set valid_to=greatest(current_date,d.valid_from+1),
+    valid_to_method='unrecorded',updated_at=now()
+    where d.target_type='Listing' and d.target_id=v_listing and d.source='security_aliases'
+      and d.valid_to is null and not exists (
+        select 1 from public.security_aliases x where x.ticker=p_ticker and x.alias=d.value
+          and ((d.scheme='EXCH_LOCAL' and x.alias_type='symbol')
+            or (d.scheme='TUSHARE' and x.alias_type='vendor' and x.source='tushare')));
+  for a in select alias,alias_type from public.security_aliases where ticker=p_ticker
+    and (alias_type='symbol' or (alias_type='vendor' and source='tushare'))
+  loop
+    perform public.project_code(case a.alias_type when 'symbol' then 'EXCH_LOCAL' else 'TUSHARE' end,
+      a.alias,'Listing',v_listing,'security_aliases',p_primary=>false);
+  end loop;
+end $$;
+
+-- Reconcile ISIN and FIGI on their respective targets, including historical links.
+create or replace function public.project_link_codes(p_link public.issuer_securities,p_listing uuid,p_instrument uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  c record;
+begin
+  for c in select * from (values ('ISIN',p_link.isin,'Instrument',p_instrument),
+    ('FIGI',p_link.figi,'Listing',p_listing)) as codes(scheme,val,kind,target)
+  loop
+    update public.identifiers d set valid_to=greatest(d.valid_from+1,coalesce(p_link.valid_to,current_date)),
+      valid_to_method=coalesce(p_link.valid_to_method,'unrecorded'),updated_at=now()
+      where d.target_type=c.kind and d.target_id=c.target and d.scheme=c.scheme
+        and d.source='issuer_securities' and d.valid_to is null
+        and (d.value is distinct from c.val or p_link.valid_to is not null);
+    perform public.project_code(c.scheme,c.val,c.kind,c.target,'issuer_securities',
+      p_link.valid_from,p_link.valid_to,p_link.valid_from_method,p_link.valid_to_method);
+  end loop;
+end $$;
+
+create or replace function public.project_issuer_identifiers(p_issuer_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  i public.issuers%rowtype;
+  c record;
+  v_primary uuid;
+  r record;
+begin
+  select * into i from public.issuers where issuer_id=p_issuer_id;
+  if not found then return; end if;
+  for c in select * from (values ('CIK',i.cik),('LEI',i.lei),('USCI',i.usci),('CNINFO_ORG',i.cninfo_org_id))
+    as codes(scheme,val)
+  loop
+    update public.identifiers d set valid_to=greatest(current_date,d.valid_from+1),
+      valid_to_method='unrecorded',updated_at=now()
+      where d.target_type='LegalEntity' and d.target_id=p_issuer_id and d.scheme=c.scheme
+        and d.source='issuers' and d.valid_to is null and d.value is distinct from c.val;
+    perform public.project_code(c.scheme,c.val,'LegalEntity',p_issuer_id,'issuers');
+  end loop;
+
+  if i.hkex_stock_code_primary is not null then
+    select s.listing_id into v_primary from public.issuer_securities x
+      join public.stocks_universe s on s.ticker=x.ticker
+      where x.issuer_id=p_issuer_id and x.valid_to is null and s.market='HK' and s.listing_id is not null
+      order by (s.symbol=i.hkex_stock_code_primary) desc,x.is_primary desc,s.ticker limit 1;
+  end if;
+  update public.identifiers d set valid_to=greatest(current_date,d.valid_from+1),
+    valid_to_method='unrecorded',updated_at=now()
+    from public.listings l join public.instruments t on t.id=l.instrument_id
+    where t.issuer_id=p_issuer_id and d.target_type='Listing' and d.target_id=l.id
+      and d.scheme='HKEX_CODE' and d.source='issuers' and d.valid_to is null
+      and (d.target_id is distinct from v_primary or d.value is distinct from i.hkex_stock_code_primary);
+  perform public.project_code('HKEX_CODE',i.hkex_stock_code_primary,'Listing',v_primary,'issuers');
+
+  for r in select x as link,l.id,l.instrument_id from public.issuer_securities x
+    join public.identifiers d on d.scheme='OSA_TICKER' and d.value=x.ticker and d.valid_from=x.valid_from
+    join public.listings l on l.id=d.target_id
+    where x.issuer_id=p_issuer_id
+  loop
+    perform public.project_link_codes(r.link,r.id,r.instrument_id);
+  end loop;
+end $$;
+
+-- A stock deletion can cascade through aliases and memberships after the stock
+-- has disappeared. Use OLD.listing_id rather than looking the ticker up again.
+create or replace function public.project_retire_listing(p_listing uuid,p_end date,p_method text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_instrument uuid;
+begin
+  select instrument_id into v_instrument from public.listings where id=p_listing;
+  if not found then return; end if;
+  update public.identifiers set valid_to=greatest(p_end,valid_from+1),valid_to_method=p_method,updated_at=now()
+    where target_type='Listing' and target_id=p_listing and valid_to is null
+      and source in ('stocks_universe','security_aliases','issuer_securities','issuers');
+  if not exists (select 1 from public.listings l join public.stocks_universe s on s.listing_id=l.id
+                 where l.instrument_id=v_instrument and l.id<>p_listing) then
+    update public.identifiers set valid_to=greatest(p_end,valid_from+1),valid_to_method=p_method,updated_at=now()
+      where target_type='Instrument' and target_id=v_instrument and valid_to is null and source='issuer_securities';
+    update public.index_memberships set valid_to=greatest(p_end,valid_from+1)
+      where instrument_id=v_instrument and valid_to is null;
+  end if;
+end $$;
+
+create or replace function public.project_security(p_ticker text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  s public.stocks_universe%rowtype;
+  x public.issuer_securities%rowtype;
+  v_exchange uuid;
+  v_kind text;
+  v_fund text;
+  v_status text;
+  v_listing uuid;
+  v_current uuid;
+  v_instrument uuid;
+  v_owner uuid;
+  v_start date;
+  v_end date;
+  v_from_method text;
+  v_to_method text;
+  v_scope text;
+  v_code uuid;
+begin
+  select * into s from public.stocks_universe where ticker=p_ticker for no key update;
+  if not found then return null; end if;
+  select id into v_exchange from public.exchanges
+    where country=case when s.market='A' then 'CN' else s.market::text end
+      and mic=case s.exchange when 'SSE' then 'XSHG' when 'SZSE' then 'XSHE' when 'BSE' then 'BJSE'
+        when 'HKEX' then 'XHKG' when 'NASDAQ' then 'XNAS' when 'NYSE' then 'XNYS' when 'AMEX' then 'XASE' end;
+  if s.list_status='pending' or s.asset_type='index' or v_exchange is null
+    or s.delist_date<=s.list_date
+    or not exists (select 1 from public.identifier_schemes where code='OSA_TICKER' and p_ticker ~ pattern)
+  then
+    if s.listing_id is not null then
+      update public.stocks_universe set listing_id=null where ticker=p_ticker;
+    end if;
+    return null;
+  end if;
+
+  v_kind := case when s.asset_type in ('fund','etf') then 'fund_unit'
+    when s.asset_type='convertible_bond' then 'debt'
+    when s.instrument_form='adr' then 'depositary_receipt' else 'equity' end;
+  if v_kind='fund_unit' then
+    v_fund := case s.fund_subtype when 'etf' then 'etf' when 'lof' then 'open_end'
+      when 'closed_end' then 'closed_end' end;
+  end if;
+  v_status := case s.list_status when 'paused' then 'suspended' else s.list_status end;
+
+  -- Newest first: adopt the provisional unlinked listing before filling in
+  -- earlier ownership windows. LEFT JOIN emits one null link for unlinked stock.
+  for x in select link.* from (values (p_ticker)) seed(ticker)
+    left join public.issuer_securities link on link.ticker=seed.ticker and v_kind in ('equity','depositary_receipt')
+    order by link.valid_from desc
+  loop
+    v_owner := x.issuer_id;
+    v_start := coalesce(x.valid_from,s.list_date);
+    v_end := case when v_owner is null then s.delist_date else x.valid_to end;
+    v_from_method := coalesce(x.valid_from_method,case when s.list_date is not null then 'listing_date' end);
+    v_to_method := coalesce(x.valid_to_method,case when v_end is not null then 'delisting' end);
+
+    select l.id,l.instrument_id into v_listing,v_instrument from public.identifiers d
+      join public.listings l on l.id=d.target_id join public.instruments i on i.id=l.instrument_id
+      where d.scheme='OSA_TICKER' and d.value=p_ticker
+        and (
+          -- Exact window, including an in-place correction to the owner.
+          d.valid_from is not distinct from v_start
+          -- A backdated start keeps the owner and the other end of the window.
+          or (i.issuer_id=v_owner and d.valid_to is not distinct from v_end)
+          -- Adopt the provisional listing, or refresh an unlinked stock.
+          or ((d.valid_to is null or l.id=s.listing_id) and (i.issuer_id is null or v_owner is null))
+        )
+      order by (d.valid_from is not distinct from v_start) desc,(l.id=s.listing_id) desc limit 1;
+
+    if v_listing is null then
+      -- Leave conflicting external history for reconciliation. Never create
+      -- an orphan pair that the next projection would be unable to find.
+      if exists (select 1 from public.identifiers d where d.scheme='OSA_TICKER' and d.value=p_ticker
+        and daterange(d.valid_from,d.valid_to,'[)') && daterange(v_start,v_end,'[)'))
+      then continue; end if;
+      insert into public.instruments(instrument_type,issuer_id,name_zh,name_en,currency,share_class,status,fund_kind)
+        values(v_kind,v_owner,s.name,s.name_en,s.currency,nullif(x.share_class,'unknown'),'active',v_fund)
+        returning id into v_instrument;
+      insert into public.listings(instrument_id,exchange_id,trading_currency,status,valid_from,valid_to)
+        values(v_instrument,v_exchange,s.currency,v_status,s.list_date,s.delist_date)
+        returning id into v_listing;
+    else
+      -- Never repoint an existing listing, including a merged second counter.
+      if not exists (select 1 from public.listings where instrument_id=v_instrument and id<>v_listing) then
+        update public.instruments set instrument_type=v_kind,issuer_id=v_owner,name_zh=s.name,
+          name_en=s.name_en,currency=s.currency,share_class=nullif(x.share_class,'unknown'),fund_kind=v_fund
+          where id=v_instrument;
+      end if;
+      update public.listings set exchange_id=v_exchange,trading_currency=s.currency,status=v_status,
+        valid_from=s.list_date,valid_to=s.delist_date where id=v_listing;
+    end if;
+
+    -- Narrow the provisional code interval before opening any older window.
+    for v_code in select d.id from public.identifiers d
+      where d.target_type='Listing' and d.target_id=v_listing and d.source='stocks_universe'
+        and ((d.scheme='OSA_TICKER' and d.value=p_ticker) or (d.scheme='EXCH_LOCAL' and d.value=s.symbol))
+        and (d.valid_from,d.valid_to,d.valid_from_method,d.valid_to_method)
+          is distinct from (v_start,v_end,v_from_method,v_to_method)
+        and (d.valid_to is null or d.valid_from is not distinct from v_start
+             or d.valid_to is not distinct from v_end or d.scheme='OSA_TICKER')
+    loop
+      begin
+        update public.identifiers set valid_from=v_start,valid_to=v_end,valid_from_method=v_from_method,
+          valid_to_method=v_to_method,updated_at=now() where id=v_code;
+      exception when exclusion_violation then
+        -- Local symbols can collide across venues, even in concurrent syncs.
+        -- Keep the last consistent assignment for reconciliation.
+        null;
+      end;
+    end loop;
+    update public.identifiers set valid_to=greatest(current_date,valid_from+1),valid_to_method='unrecorded',updated_at=now()
+      where target_type='Listing' and target_id=v_listing and source='stocks_universe'
+        and scheme='EXCH_LOCAL' and value<>s.symbol and valid_to is null;
+    perform public.project_code('OSA_TICKER',p_ticker,'Listing',v_listing,'stocks_universe',
+      v_start,v_end,v_from_method,v_to_method);
+    perform public.project_code('EXCH_LOCAL',s.symbol,'Listing',v_listing,'stocks_universe',
+      v_start,v_end,v_from_method,v_to_method);
+
+    if x.valid_to is not null then
+      perform public.project_retire_listing(v_listing,x.valid_to,x.valid_to_method);
+    else
+      v_current := v_listing;
+    end if;
+  end loop;
+
+  if s.listing_id is distinct from v_current then
+    update public.stocks_universe set listing_id=v_current where ticker=p_ticker;
+    if v_current is not null then
+      perform public.project_security_alias(p_ticker);
+      for v_scope in select universe from public.security_universe_memberships
+        where ticker=p_ticker and universe in ('csi300','star50','sp500')
+      loop
+        perform public.project_index_membership(p_ticker,v_scope);
+      end loop;
+    end if;
+  end if;
+  return v_current;
+end $$;
+
+create or replace function public.project_stock_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_issuer uuid;
+begin
+  if tg_op='UPDATE' then
+    if (old.ticker,old.symbol,old.market,old.exchange,old.asset_type,old.instrument_form,old.fund_subtype,
+        old.name,old.name_en,old.currency,old.list_status,old.list_date,old.delist_date)
+      is not distinct from
+       (new.ticker,new.symbol,new.market,new.exchange,new.asset_type,new.instrument_form,new.fund_subtype,
+        new.name,new.name_en,new.currency,new.list_status,new.list_date,new.delist_date)
+    then return null; end if;
+  end if;
+  if tg_op='DELETE' or (tg_op='UPDATE' and old.ticker<>new.ticker) then
+    perform public.project_retire_listing(old.listing_id,current_date,'unrecorded');
+    if tg_op='DELETE' then return null; end if;
+  end if;
+  perform public.project_security(new.ticker);
+  for v_issuer in select distinct issuer_id from public.issuer_securities where ticker=new.ticker loop
+    perform public.project_issuer_identifiers(v_issuer);
+  end loop;
+  return null;
+end $$;
+
+create or replace function public.project_link_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_listing uuid;
+begin
+  if tg_op='UPDATE' and
+    (old.ticker,old.issuer_id,old.valid_from,old.valid_to,old.valid_from_method,old.valid_to_method,
+      old.share_class,old.is_primary,old.isin,old.figi)
+    is not distinct from
+    (new.ticker,new.issuer_id,new.valid_from,new.valid_to,new.valid_from_method,new.valid_to_method,
+      new.share_class,new.is_primary,new.isin,new.figi)
+  then return null; end if;
+  if tg_op='DELETE' or (tg_op='UPDATE' and old.ticker<>new.ticker) then
+    select target_id into v_listing from public.identifiers
+      where scheme='OSA_TICKER' and value=old.ticker and valid_from=old.valid_from;
+    perform public.project_retire_listing(v_listing,current_date,'unrecorded');
+    update public.stocks_universe set listing_id=null where ticker=old.ticker and listing_id=v_listing;
+    update public.instruments i set issuer_id=null,share_class=null
+      from public.listings l where l.id=v_listing and l.instrument_id=i.id and i.issuer_id=old.issuer_id
+        and not exists (select 1 from public.listings where instrument_id=i.id and id<>v_listing);
+    perform public.project_issuer_identifiers(old.issuer_id);
+    if tg_op='DELETE' then return null; end if;
+  end if;
+  perform public.project_security(new.ticker);
+  if tg_op='UPDATE' and old.issuer_id<>new.issuer_id then
+    perform public.project_issuer_identifiers(old.issuer_id);
+  end if;
+  perform public.project_issuer_identifiers(new.issuer_id);
+  return null;
+end $$;
+
+create or replace function public.project_issuer_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op='UPDATE' and (old.cik,old.lei,old.usci,old.cninfo_org_id,old.hkex_stock_code_primary)
+    is not distinct from (new.cik,new.lei,new.usci,new.cninfo_org_id,new.hkex_stock_code_primary)
+  then return null; end if;
+  -- The BEFORE guard retires auto-projected codes while the target still exists.
+  if tg_op<>'DELETE' then perform public.project_issuer_identifiers(new.issuer_id); end if;
+  return null;
+end $$;
+
+create or replace function public.project_alias_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op='UPDATE' and (old.ticker,old.alias,old.alias_type,old.source)
+    is not distinct from (new.ticker,new.alias,new.alias_type,new.source)
+  then return null; end if;
+  if tg_op<>'INSERT' and old.alias_type in ('symbol','vendor') then
+    perform public.project_security_alias(old.ticker);
+    if tg_op='UPDATE' and old.ticker=new.ticker then return null; end if;
+  end if;
+  if tg_op<>'DELETE' and new.alias_type in ('symbol','vendor') then
+    perform public.project_security_alias(new.ticker);
+  end if;
+  return null;
+end $$;
+
+create or replace function public.project_membership_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op='UPDATE' and (old.ticker,old.universe,old.is_active)
+    is not distinct from (new.ticker,new.universe,new.is_active)
+  then return null; end if;
+  if tg_op='DELETE' or (tg_op='UPDATE' and (old.ticker,old.universe)<>(new.ticker,new.universe)) then
+    perform public.project_index_membership(old.ticker,old.universe);
+  end if;
+  if tg_op<>'DELETE' and new.universe in ('csi300','star50','sp500') then
+    perform public.project_index_membership(new.ticker,new.universe);
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists project_stock on public.stocks_universe;
+create trigger project_stock after insert or update of ticker,symbol,market,exchange,asset_type,instrument_form,
+  fund_subtype,name,name_en,currency,list_status,list_date,delist_date or delete on public.stocks_universe
+  for each row execute function public.project_stock_change();
+drop trigger if exists project_link on public.issuer_securities;
+create trigger project_link after insert or update or delete on public.issuer_securities
+  for each row execute function public.project_link_change();
+drop trigger if exists project_issuer on public.issuers;
+create trigger project_issuer after insert or update or delete on public.issuers
+  for each row execute function public.project_issuer_change();
+drop trigger if exists project_alias on public.security_aliases;
+create trigger project_alias after insert or update or delete on public.security_aliases
+  for each row execute function public.project_alias_change();
+drop trigger if exists project_membership on public.security_universe_memberships;
+create trigger project_membership after insert or update or delete on public.security_universe_memberships
+  for each row execute function public.project_membership_change();
+
+do $$
+declare
+  signature text;
+begin
+  foreach signature in array array[
+    'project_security(text)','project_issuer_identifiers(uuid)','project_security_alias(text)',
+    'project_index_membership(text,text)','project_code(text,text,text,uuid,text,date,date,text,text,boolean)',
+    'project_link_codes(public.issuer_securities,uuid,uuid)','project_retire_listing(uuid,date,text)',
+    'project_stock_change()','project_link_change()','project_issuer_change()',
+    'project_alias_change()','project_membership_change()'
+  ] loop
+    execute format('revoke execute on function public.%s from public, anon, authenticated',signature);
+    execute format('grant execute on function public.%s to service_role',signature);
+  end loop;
+end $$;
+-- End Task 3: projection
