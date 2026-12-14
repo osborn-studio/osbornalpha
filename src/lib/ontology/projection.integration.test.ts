@@ -19,6 +19,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
   });
 
   const rows = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows;
+  const drift = () => rows('select category,key from entity_master_drift() order by category,key');
   const stock = () => rows(`insert into stocks_universe(ticker,name,market,exchange,asset_type,currency,list_date)
     values ('781001.SH','Fixture','A','SSE','stock','CNY','2010-01-01')`);
   const issuer = async () => (await rows(`insert into issuers(issuer_id,canonical_name_en)
@@ -45,6 +46,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await codes()).toEqual(Array(3).fill(expect.objectContaining({ active: false })));
     expect(await rows('select valid_to is null as active from index_memberships where instrument_id=$1', [listing.instrument_id]))
       .toEqual([{ active: false }]);
+    expect(await drift()).toEqual([]);
   });
 
   it('2. enriches the same instrument and copies ownership evidence and security identifiers', async () => {
@@ -62,9 +64,11 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await ids()).toEqual([{ scheme: 'FIGI', target_id: before.listing_id }, { scheme: 'ISIN', target_id: before.instrument_id }]);
     await rows("update issuer_securities set isin=null,figi='BBGAAAAAAAAA' where issuer_id=$1", [id]);
     expect(await ids()).toEqual([]);
+    await rows('update issuer_securities set figi=null where issuer_id=$1', [id]);
     await rows("update issuer_securities set valid_from='2011-01-01',valid_from_method='listing_date' where issuer_id=$1", [id]);
     expect(await rows("select target_id,valid_from::text,valid_from_method from identifiers where scheme='OSA_TICKER' and value='781001.SH'"))
       .toEqual([{ target_id: before.listing_id, valid_from: '2011-01-01', valid_from_method: 'listing_date' }]);
+    expect(await drift()).toEqual([]);
   });
 
   it('3. distinguishes HK and US equity, ADR, exchange funds and convertible debt', async () => {
@@ -81,6 +85,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
         { ticker: 'ZXADR', mic: 'XNYS', instrument_type: 'depositary_receipt', fund_kind: null },
         { ticker: 'ZXEQ', mic: 'XNAS', instrument_type: 'equity', fund_kind: null },
       ]);
+    expect(await drift()).toEqual([]);
   });
 
   it('4. skips pending securities and indexes until eligible', async () => {
@@ -89,6 +94,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await rows("select listing_id from stocks_universe where ticker in ('ZXPEND','ZXIDX')")).toEqual([{ listing_id: null }, { listing_id: null }]);
     await rows("update stocks_universe set list_status='listed' where ticker='ZXPEND'");
     expect(await rows("select listing_id from stocks_universe where ticker='ZXPEND'")).toEqual([{ listing_id: expect.any(String) }]);
+    expect(await drift()).toEqual([]);
   });
 
   it('5. skips unknown exchange text and invalid local ticker formats', async () => {
@@ -104,6 +110,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect((await current())[0].status).toBe('suspended');
     await rows("update stocks_universe set list_status='delisted',delist_date='2020-01-01' where ticker='781001.SH'");
     expect((await current())[0]).toMatchObject({ status: 'delisted', valid_to: '2020-01-01' });
+    expect(await drift()).toEqual([]);
   });
 
   it('7. preserves disjoint ownership windows and follows the new listing', async () => {
@@ -122,6 +129,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
       { target_id: first.listing_id, issuer_id: a, valid_from: '2012-01-01', valid_to: '2020-01-01', valid_to_method: 'ticker_change' },
       { target_id: second.listing_id, issuer_id: b, valid_from: '2020-01-01', valid_to: null, valid_to_method: null },
     ]);
+    expect(await drift()).toEqual([]);
   });
 
   it('8. closes changed and cleared issuer codes without removing history', async () => {
@@ -134,7 +142,8 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await codes()).toEqual([{ value: '1717171', active: false }, { value: '2727272', active: false }]);
     await rows("update issuers set cik='3737373' where issuer_id=$1", [id]);
     await rows('delete from issuers where issuer_id=$1', [id]);
-    expect(await codes()).toEqual(['1717171', '2727272', '3737373'].map(value => ({ value, active: false })));
+    expect(await codes()).toEqual([]);
+    expect(await drift()).toEqual([]);
   });
 
   it('9. projects only symbols and tushare vendor aliases and retires deleted aliases', async () => {
@@ -150,6 +159,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     await rows("delete from security_aliases where ticker='781001.SH'");
     expect(await rows('select value from identifiers where target_id=$1 and valid_to is not null order by value', [listing.listing_id]))
       .toEqual([{ value: 'local' }, { value: 'vendor1' }]);
+    expect(await drift()).toEqual([]);
   });
 
   it('10. opens and closes index windows and ignores product scopes', async () => {
@@ -165,6 +175,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await memberships()).toEqual([initial]);
     await rows("update security_universe_memberships set is_active=false,as_of_date='2022-01-01' where ticker='781001.SH'");
     expect(await memberships()).toEqual([{ ...initial, valid_to: '2022-01-01' }]);
+    expect(await drift()).toEqual([]);
   });
 
   it('11. returns the same listing without increasing any projected row count', async () => {
@@ -176,6 +187,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     expect(await rows("select project_security('781001.SH') as id from generate_series(1,3)"))
       .toEqual(Array(3).fill({ id: listing.listing_id }));
     expect(await counts()).toEqual(before);
+    expect(await drift()).toEqual([]);
   });
 
   it('12. projects staged sync, promotion and index snapshot writes as service_role', async () => {
@@ -202,5 +214,106 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
       where ticker in ('781001.SH','781002.SH','ZXUS') order by ticker`)).toEqual([
       { ticker: '781001.SH', mic: 'XSHG' }, { ticker: 'ZXUS', mic: 'XASE' },
     ]);
+  });
+
+  it('4.1 reconciles projected securities, ownership changes, codes and memberships', async () => {
+    await stock();
+    const id = await issuer();
+    await attach(id);
+    await rows("update issuer_securities set valid_to='2020-01-01',valid_to_method='ticker_change' where issuer_id=$1", [id]);
+    await attach(await issuer(), '2020-01-01');
+    await rows("insert into security_aliases(alias,ticker,alias_type,source) values('v','781001.SH','vendor','tushare')");
+    await rows("insert into security_universe_memberships(ticker,universe,as_of_date,source) values('781001.SH','star50','2020-01-01','test')");
+    await rows(`insert into stocks_universe(ticker,name,market,asset_type,list_status) values
+      ('ZXSKIP','Fixture','US','stock','pending'),('ZXIND','Fixture','US','index','listed')`);
+    expect(await drift()).toEqual([]);
+    await rows("update instruments set name_zh='Wrong' where id=$1", [(await current())[0].instrument_id]);
+    await rows('delete from index_memberships');
+    expect((await drift()).map(r => r.category)).toEqual(['instrument_mismatch', 'membership_mismatch']);
+  });
+
+  it('4.2 reports only the changed listing', async () => {
+    await stock();
+    await rows("update listings set status='suspended' where id=$1", [(await current())[0].listing_id]);
+    expect(await drift()).toEqual([{ category: 'listing_mismatch', key: '781001.SH' }]);
+  });
+
+  it('4.3 reports a missing CIK and an unexpected one', async () => {
+    const id = await issuer();
+    await rows("update issuers set cik='1717171' where issuer_id=$1", [id]);
+    await rows("delete from identifiers where scheme='CIK' and target_id=$1", [id]);
+    expect(await drift()).toEqual([{ category: 'identifier_mismatch', key: id }]);
+    await rows('update issuers set cik=null where issuer_id=$1', [id]);
+    await rows("insert into identifiers(scheme,value,target_type,target_id) values('CIK','1717171','LegalEntity',$1)", [id]);
+    expect(await drift()).toEqual([{ category: 'identifier_mismatch', key: id }]);
+  });
+
+  it('4.4 distinguishes unknown exchanges from malformed tickers and limits access', async () => {
+    await rows(`insert into stocks_universe(ticker,name,market,exchange) values
+      ('ZXBAD','Fixture','US','ARCX'),('INVALID!','Fixture','US','NASDAQ')`);
+    expect(await drift()).toEqual([{ category: 'unknown_exchange', key: 'ZXBAD' }, { category: 'unprojected', key: 'INVALID!' }]);
+    for (const fn of ['entity_master_drift()', 'entity_master_drift_summary()']) {
+      expect(await rows(`select has_function_privilege('anon',$1,'execute') as anon,
+        has_function_privilege('authenticated',$1,'execute') as authenticated,
+        has_function_privilege('service_role',$1,'execute') as service`, [fn]))
+        .toEqual([{ anon: false, authenticated: false, service: true }]);
+    }
+    await rows('set local role service_role');
+    expect((await rows('select entity_master_drift_summary() as summary'))[0].summary)
+      .toContainEqual({ category: 'unprojected', count: 1, keys: ['INVALID!'] });
+  });
+
+  it('4.5 ignores delisted history present only in the new tables', async () => {
+    const [instrument] = await rows("insert into instruments(instrument_type) values('equity') returning id");
+    const [listing] = await rows(`insert into listings(instrument_id,exchange_id,status,valid_to)
+      select $1,id,'delisted','2010-01-01' from exchanges where mic='XNAS' returning id`, [instrument.id]);
+    await rows(`insert into identifiers(scheme,value,target_type,target_id,valid_to)
+      values('OSA_TICKER','ZXOLD','Listing',$1,'2010-01-01')`, [listing.id]);
+    expect(await drift()).toEqual([]);
+    await rows("update listings set status='listed',valid_to=null where id=$1", [listing.id]);
+    await rows("update identifiers set valid_to=null where target_id=$1", [listing.id]);
+    expect(await drift()).toEqual([{ category: 'identifier_mismatch', key: 'ZXOLD' }]);
+  });
+
+  it('4.6 replays the migration backfill over unprojected legacy data', async () => {
+    const triggers = ['stocks_universe project_stock', 'issuers project_issuer', 'issuer_securities project_link',
+      'security_aliases project_alias', 'security_universe_memberships project_membership'];
+    const toggle = async (mode: string) => {
+      for (const pair of triggers) {
+        const [table, trigger] = pair.split(' ');
+        await db.query(`alter table ${table} ${mode} trigger ${trigger}`);
+      }
+    };
+    await toggle('disable');
+    await stock();
+    await rows("insert into stocks_universe(ticker,name,market,exchange) values('ZXNEW','Fixture','US','NASDAQ')");
+    const id = await issuer();
+    await rows("update issuers set cik='1717171' where issuer_id=$1", [id]);
+    await attach(id);
+    await rows("insert into security_aliases(alias,ticker,alias_type,source) values('v','781001.SH','vendor','tushare')");
+    await rows(`insert into security_universe_memberships(ticker,universe,as_of_date,source) values
+      ('781001.SH','star50','2020-01-01','test'),('781001.SH','csi300','2020-01-01','test'),
+      ('ZXNEW','sp500','2020-01-01','test')`);
+    await toggle('enable');
+    expect(await drift()).toContainEqual({ category: 'unprojected', key: 'ZXNEW' });
+    const migration = readFileSync('supabase/migrations/20261225090000_entity_master.sql', 'utf8');
+    const backfill = migration.split('-- Begin B1/B2')[1].split('-- End B1/B2')[0];
+    for (let i = 0; i < 2; i++) {
+      await db.query(backfill);
+      expect(await drift()).toEqual([]);
+      expect(await rows("select valid_from_method from identifiers where value='ZXNEW' and scheme='OSA_TICKER'"))
+        .toEqual([{ valid_from_method: 'first_observed' }]);
+    }
+  });
+
+  it('deletes all issuer assignments while retaining strict listing delete protection', async () => {
+    const id = await issuer();
+    await rows("insert into identifiers(scheme,value,target_type,target_id) values('CIK','1717171','LegalEntity',$1)", [id]);
+    await rows('delete from issuers where issuer_id=$1', [id]);
+    expect(await rows('select id from identifiers where target_id=$1', [id])).toEqual([]);
+    await stock();
+    const [listing] = await current();
+    await rows("delete from stocks_universe where ticker='781001.SH'");
+    await expect(rows('delete from listings where id=$1', [listing.listing_id])).rejects.toMatchObject({ code: '23503', message: expect.stringContaining('Identifiers still reference') });
   });
 });

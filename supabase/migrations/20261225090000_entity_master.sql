@@ -189,18 +189,12 @@ declare
 begin
   if tg_argv[0] = 'LegalEntity' then
     deleted_id := old.issuer_id;
-    -- Legacy deletes must still work. Close generated column history here:
-    -- identifiers_validate needs the issuer to exist during the UPDATE.
-    update public.identifiers set valid_to=greatest(current_date,valid_from+1),
-      valid_to_method='unrecorded',updated_at=now()
-      where target_type='LegalEntity' and target_id=deleted_id and source='issuers'
-        and scheme in ('CIK','LEI','USCI','CNINFO_ORG') and valid_to is null;
+    -- Both open and historical assignments require a live target.
+    delete from public.identifiers where target_type='LegalEntity' and target_id=deleted_id;
   else
     deleted_id := old.id;
   end if;
-  if exists (select 1 from public.identifiers where target_type = tg_argv[0] and target_id = deleted_id
-    and not (target_type='LegalEntity' and source is not distinct from 'issuers'
-      and scheme in ('CIK','LEI','USCI','CNINFO_ORG') and valid_to is not null)) then
+  if exists (select 1 from public.identifiers where target_type=tg_argv[0] and target_id=deleted_id) then
     raise exception 'Identifiers still reference % %', tg_argv[0], deleted_id using errcode = '23503';
   end if;
   return old;
@@ -471,8 +465,10 @@ begin
   loop
     v_owner := x.issuer_id;
     v_start := coalesce(x.valid_from,s.list_date);
-    v_end := case when v_owner is null then s.delist_date else x.valid_to end;
-    v_from_method := coalesce(x.valid_from_method,case when s.list_date is not null then 'listing_date' end);
+    -- An open issuer link cannot extend trading beyond delisting.
+    v_end := coalesce(x.valid_to,s.delist_date);
+    if v_end <= v_start then continue; end if;
+    v_from_method := coalesce(x.valid_from_method,case when s.list_date is not null then 'listing_date' else 'first_observed' end);
     v_to_method := coalesce(x.valid_to_method,case when v_end is not null then 'delisting' end);
 
     select l.id,l.instrument_id into v_listing,v_instrument from public.identifiers d
@@ -619,7 +615,7 @@ begin
   if tg_op='UPDATE' and (old.cik,old.lei,old.usci,old.cninfo_org_id,old.hkex_stock_code_primary)
     is not distinct from (new.cik,new.lei,new.usci,new.cninfo_org_id,new.hkex_stock_code_primary)
   then return null; end if;
-  -- The BEFORE guard retires auto-projected codes while the target still exists.
+  -- The BEFORE guard removes issuer assignments while the target still exists.
   if tg_op<>'DELETE' then perform public.project_issuer_identifiers(new.issuer_id); end if;
   return null;
 end $$;
@@ -688,3 +684,186 @@ begin
   end loop;
 end $$;
 -- End Task 3: projection
+
+-- ============================================================================
+-- Task 4: reconciliation and daily visibility
+-- ============================================================================
+create or replace function public.entity_master_drift()
+returns table(category text, key text, detail jsonb)
+language sql stable set search_path = '' as $$
+  with eligible as (
+    select s.ticker,s.symbol,s.market,s.exchange,s.listing_id,s.currency,s.list_date,s.delist_date,
+      s.name,s.name_en,s.fund_subtype,e.id as venue,
+      s.ticker ~ rules.pattern as valid_ticker,
+      case s.list_status when 'paused' then 'suspended' else s.list_status end as expected_status,
+      case when s.asset_type in ('fund','etf') then 'fund_unit'
+        when s.asset_type='convertible_bond' then 'debt'
+        when s.instrument_form='adr' then 'depositary_receipt' else 'equity' end as kind
+    from public.stocks_universe s
+    join public.identifier_schemes rules on rules.code='OSA_TICKER'
+    left join public.exchanges e on e.country=case when s.market='A' then 'CN' else s.market::text end
+      and e.mic=case s.exchange when 'SSE' then 'XSHG' when 'SZSE' then 'XSHE' when 'BSE' then 'BJSE'
+        when 'HKEX' then 'XHKG' when 'NASDAQ' then 'XNAS' when 'NYSE' then 'XNYS' when 'AMEX' then 'XASE' end
+    where s.list_status<>'pending' and s.asset_type<>'index'
+  ), projected as (
+    select s.*,l.instrument_id,x.issuer_id,nullif(x.share_class,'unknown') as share_class,
+      x.isin,x.figi,x.is_primary,coalesce(x.valid_from,s.list_date) as code_start,
+      s.delist_date as code_end,
+      case when s.kind='fund_unit' then case s.fund_subtype when 'etf' then 'etf'
+        when 'lof' then 'open_end' when 'closed_end' then 'closed_end' end end as fund_kind
+    from eligible s join public.listings l on l.id=s.listing_id
+    left join public.issuer_securities x on x.ticker=s.ticker and x.valid_to is null
+      and s.kind in ('equity','depositary_receipt')
+    where s.venue is not null and s.valid_ticker
+  ), primary_hk as (
+    select distinct on (i.issuer_id) s.listing_id,i.hkex_stock_code_primary as code
+    from projected s join public.issuers i on i.issuer_id=s.issuer_id
+    where s.market='HK' and i.hkex_stock_code_primary is not null
+    order by i.issuer_id,(s.symbol=i.hkex_stock_code_primary) desc,s.is_primary desc,s.ticker
+  ), expected_codes(target_type,target_id,scheme,val) as (
+    select 'LegalEntity',i.issuer_id,c.scheme,c.val from public.issuers i
+    cross join lateral (values ('CIK',i.cik),('LEI',i.lei),('USCI',i.usci),('CNINFO_ORG',i.cninfo_org_id)) c(scheme,val)
+    where c.val is not null
+    union
+    select 'Listing',s.listing_id,c.scheme,c.val from projected s
+    cross join lateral (values ('OSA_TICKER',s.ticker),('EXCH_LOCAL',s.symbol)) c(scheme,val)
+    where s.code_end is null
+    union
+    select 'Listing',s.listing_id,case a.alias_type when 'symbol' then 'EXCH_LOCAL' else 'TUSHARE' end,a.alias
+    from projected s join public.security_aliases a on a.ticker=s.ticker
+    where a.alias_type='symbol' or (a.alias_type='vendor' and a.source='tushare')
+    union
+    select 'Listing',listing_id,'HKEX_CODE',code from primary_hk
+    union
+    select 'Listing',listing_id,'FIGI',figi from projected where figi is not null
+    union
+    select 'Instrument',instrument_id,'ISIN',isin from projected where isin is not null
+  ), targets(target_type,target_id,ref) as (
+    select 'LegalEntity',issuer_id,issuer_id::text from public.issuers
+    union all select 'Listing',listing_id,ticker from projected
+    union all select 'Instrument',instrument_id,min(ticker) from projected group by instrument_id
+  ), actual_codes as (
+    select d.target_type,d.target_id,d.scheme,d.value as val
+    from public.identifiers d
+    where d.valid_to is null and (
+      (d.target_type='LegalEntity' and d.scheme in ('CIK','LEI','USCI','CNINFO_ORG'))
+      or (d.target_type='Instrument' and d.scheme='ISIN')
+      or (d.target_type='Listing' and d.scheme in ('OSA_TICKER','EXCH_LOCAL','TUSHARE','HKEX_CODE','FIGI')))
+  ), scopes(universe,index_id) as (
+    values ('csi300','a109ba61-01f9-4e1a-b209-000000000300'::uuid),
+           ('star50','a109ba61-01f9-4e1a-b209-000000000050'::uuid),
+           ('sp500','a109ba61-01f9-4e1a-b209-000000000500'::uuid)
+  ), expected_members as (
+    select distinct s.instrument_id,u.index_id from projected s
+    join public.security_universe_memberships m on m.ticker=s.ticker and m.is_active
+    join scopes u on u.universe=m.universe
+  ), actual_members as (
+    select instrument_id,index_id from public.index_memberships where valid_to is null
+  )
+  select case when s.valid_ticker and s.venue is null then 'unknown_exchange' else 'unprojected' end,
+    s.ticker,jsonb_build_object('exchange',s.exchange,'valid_ticker',s.valid_ticker)
+  from eligible s where s.listing_id is null or s.venue is null or not s.valid_ticker
+  union all
+  select 'listing_mismatch',s.ticker,jsonb_build_object('listing_id',l.id)
+  from projected s join public.listings l on l.id=s.listing_id
+  where (l.exchange_id,l.trading_currency,l.status,l.valid_from,l.valid_to)
+    is distinct from (s.venue,s.currency,s.expected_status,s.list_date,s.delist_date)
+  union all
+  select 'instrument_mismatch',s.ticker,jsonb_build_object('instrument_id',i.id)
+  from projected s join public.instruments i on i.id=s.instrument_id
+  where (i.instrument_type,i.issuer_id,i.share_class,i.fund_kind,i.name_zh,i.name_en,i.currency)
+    is distinct from (s.kind,s.issuer_id,s.share_class,s.fund_kind,s.name,s.name_en,s.currency)
+  union all
+  -- Unlinked history has no current legacy target. Only an open ticker on
+  -- a live listing with no legacy stock on either key is unexpected.
+  select 'identifier_mismatch',d.value,jsonb_build_object('scheme',d.scheme,'listing_id',l.id,'missing',false)
+  from public.identifiers d join public.listings l on l.id=d.target_id
+  where d.scheme='OSA_TICKER' and d.valid_to is null and l.status<>'delisted'
+    and not exists (select 1 from public.stocks_universe s where s.ticker=d.value)
+    and not exists (select 1 from public.stocks_universe s where s.listing_id=l.id)
+  union all
+  -- Compare sets in both directions, once per target even for shared instruments.
+  select 'identifier_mismatch',t.ref,jsonb_build_object('scheme',scheme,'value',val,'missing',a.val is null)
+  from expected_codes e full join actual_codes a using(target_type,target_id,scheme,val)
+  join targets t using(target_type,target_id)
+  where e.val is null or a.val is null
+  union all
+  select 'identifier_mismatch',s.ticker,jsonb_build_object('scheme','OSA_TICKER','reason','window')
+  from projected s join public.identifiers d on d.target_type='Listing' and d.target_id=s.listing_id
+    and d.scheme='OSA_TICKER' and d.value=s.ticker and d.valid_to is null
+  where s.code_end is null and d.valid_from is distinct from s.code_start
+  union all
+  select 'membership_mismatch',t.ref,jsonb_build_object('universe',u.universe,'missing',a.index_id is null)
+  from expected_members e full join actual_members a using(instrument_id,index_id)
+  join scopes u using(index_id)
+  join targets t on t.target_type='Instrument' and t.target_id=coalesce(e.instrument_id,a.instrument_id)
+  where e.index_id is null or a.index_id is null;
+$$;
+
+-- One compact RPC response even if the detail rows exceed the API page limit.
+create or replace function public.entity_master_drift_summary() returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(g order by g.category),'[]'::jsonb)
+  from (
+    select category,count(*) as count,(array_agg(key order by key))[1:20] as keys
+    from public.entity_master_drift() group by category
+  ) g;
+$$;
+revoke execute on function public.entity_master_drift(), public.entity_master_drift_summary()
+  from public, anon, authenticated;
+grant execute on function public.entity_master_drift(), public.entity_master_drift_summary() to service_role;
+-- End Task 4: B1/B2 follows Task 5 so the data pass runs last.
+
+-- ============================================================================
+-- Task 5: point-in-time identifier resolution
+-- ============================================================================
+create or replace function public.resolve_identifier(p_scheme text,p_value text,p_as_of date default current_date)
+returns table(target_type text,target_id uuid)
+language sql stable set search_path = '' as $$
+  select d.target_type,d.target_id from public.identifiers d
+  where d.scheme=p_scheme and d.value=p_value and daterange(d.valid_from,d.valid_to,'[)') @> p_as_of;
+$$;
+
+create or replace function public.ticker_for_listing(p_listing_id uuid,p_as_of date default current_date)
+returns text language sql stable set search_path = '' as $$
+  select d.value from public.identifiers d
+  where d.target_type='Listing' and d.target_id=p_listing_id and d.scheme='OSA_TICKER'
+    and daterange(d.valid_from,d.valid_to,'[)') @> p_as_of
+  order by d.is_primary desc,d.valid_from desc nulls last,d.value limit 1;
+$$;
+revoke execute on function public.resolve_identifier(text,text,date), public.ticker_for_listing(uuid,date) from public;
+grant execute on function public.resolve_identifier(text,text,date), public.ticker_for_listing(uuid,date)
+  to anon, authenticated, service_role;
+-- End Task 5
+
+-- Task 4: ordered backfill. PL/pgSQL query loops fetch rows in batches.
+-- Begin B1/B2
+do $$
+declare
+  r record;
+begin
+  -- project_security already projects aliases and memberships on first assignment.
+  -- Only revisit those children explicitly for pre-existing mappings on replay.
+  for r in select ticker,listing_id from public.stocks_universe order by ticker loop
+    perform public.project_security(r.ticker);
+    if r.listing_id is not null then
+      perform public.project_security_alias(r.ticker);
+      perform public.project_index_membership(r.ticker,m.universe)
+        from public.security_universe_memberships m
+        where m.ticker=r.ticker and m.universe in ('csi300','star50','sp500')
+        order by m.universe;
+    end if;
+  end loop;
+  -- Make the newly populated lookup indexes visible to the planner before
+  -- reconciling all issuer codes and their instrument/listing targets.
+  analyze public.instruments;
+  analyze public.listings;
+  analyze public.identifiers;
+  for r in select i.issuer_id from public.issuers i
+    left join public.issuer_securities x on x.issuer_id=i.issuer_id
+    group by i.issuer_id order by min(x.ticker),i.issuer_id
+  loop
+    perform public.project_issuer_identifiers(r.issuer_id);
+  end loop;
+end $$;
+-- End B1/B2
