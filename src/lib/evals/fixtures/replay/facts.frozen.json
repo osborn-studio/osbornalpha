@@ -52,15 +52,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.859Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.179Z"
    },
    "expected": {
     "projection_hash": "8824d9bc90f2fead93def7effc19834c34421b162fef86ccd0e541588f25faa9",
@@ -237,7 +237,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-revenue-12m-2024-06-30",
+     "before_hash": "8824d9bc90f2fead93def7effc19834c34421b162fef86ccd0e541588f25faa9",
+     "after_hash": "8824d9bc90f2fead93def7effc19834c34421b162fef86ccd0e541588f25faa9",
+     "at": "2026-12-14T12:25:08.179Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-revenue-all-2026-11-05",
@@ -285,15 +293,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.868Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.180Z"
    },
    "expected": {
     "projection_hash": "a963dd3723b86460ba41ce344fb4a7b7e4f0d3810e4e467a6744977843d4fe2d",
@@ -1758,7 +1766,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-revenue-all-2026-11-05",
+     "before_hash": "a963dd3723b86460ba41ce344fb4a7b7e4f0d3810e4e467a6744977843d4fe2d",
+     "after_hash": "a963dd3723b86460ba41ce344fb4a7b7e4f0d3810e4e467a6744977843d4fe2d",
+     "at": "2026-12-14T12:25:08.180Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-net-income-3m-2025-03-31",
@@ -1809,15 +1825,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.876Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.182Z"
    },
    "expected": {
     "projection_hash": "e93d93dfb90b9805d67fce493788bbe0f9488c54972ce356077e9d6fc181860c",
@@ -2428,7 +2444,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-net-income-3m-2025-03-31",
+     "before_hash": "e93d93dfb90b9805d67fce493788bbe0f9488c54972ce356077e9d6fc181860c",
+     "after_hash": "e93d93dfb90b9805d67fce493788bbe0f9488c54972ce356077e9d6fc181860c",
+     "at": "2026-12-14T12:25:08.182Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-balance-sheet-2026-11-05",
@@ -2481,15 +2505,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.886Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.184Z"
    },
    "expected": {
     "projection_hash": "97794006194f24f3cc85a141f41df3f1811cead6201d044815ecd2d06ea17a9c",
@@ -6054,7 +6078,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-balance-sheet-2026-11-05",
+     "before_hash": "97794006194f24f3cc85a141f41df3f1811cead6201d044815ecd2d06ea17a9c",
+     "after_hash": "97794006194f24f3cc85a141f41df3f1811cead6201d044815ecd2d06ea17a9c",
+     "at": "2026-12-14T12:25:08.184Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-cash-2021-06-30",
@@ -6102,15 +6134,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.894Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.187Z"
    },
    "expected": {
     "projection_hash": "7ea84a05c9c89f3065f71fc88d978f60bce6b7260287513d8ffd20f612ec0d92",
@@ -6329,7 +6361,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-cash-2021-06-30",
+     "before_hash": "7ea84a05c9c89f3065f71fc88d978f60bce6b7260287513d8ffd20f612ec0d92",
+     "after_hash": "7ea84a05c9c89f3065f71fc88d978f60bce6b7260287513d8ffd20f612ec0d92",
+     "at": "2026-12-14T12:25:08.187Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-eps-2026-11-05",
@@ -6378,15 +6418,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.904Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.188Z"
    },
    "expected": {
     "projection_hash": "a300e6a751e5caf42681e428e3115301969bbe7c95345835b64c37dbbfe1bbe7",
@@ -9307,7 +9347,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-eps-2026-11-05",
+     "before_hash": "a300e6a751e5caf42681e428e3115301969bbe7c95345835b64c37dbbfe1bbe7",
+     "after_hash": "a300e6a751e5caf42681e428e3115301969bbe7c95345835b64c37dbbfe1bbe7",
+     "at": "2026-12-14T12:25:08.188Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-cash-flow-12m-2025-12-31",
@@ -9359,15 +9407,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.913Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.191Z"
    },
    "expected": {
     "projection_hash": "1430c46b0153c8b6b768fefcd9b9f68c1eb756775daf648f57180b5857bd7b63",
@@ -9880,7 +9928,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-cash-flow-12m-2025-12-31",
+     "before_hash": "1430c46b0153c8b6b768fefcd9b9f68c1eb756775daf648f57180b5857bd7b63",
+     "after_hash": "1430c46b0153c8b6b768fefcd9b9f68c1eb756775daf648f57180b5857bd7b63",
+     "at": "2026-12-14T12:25:08.191Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-before-first-filing-2010-01-01",
@@ -9928,15 +9984,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.918Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.193Z"
    },
    "expected": {
     "projection_hash": "3585f7f25330c2099a47888d7867e99ed9e5968905e38eb031a75c805286cb1f",
@@ -9944,7 +10000,15 @@
      "module": "facts",
      "rows": []
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-before-first-filing-2010-01-01",
+     "before_hash": "3585f7f25330c2099a47888d7867e99ed9e5968905e38eb031a75c805286cb1f",
+     "after_hash": "3585f7f25330c2099a47888d7867e99ed9e5968905e38eb031a75c805286cb1f",
+     "at": "2026-12-14T12:25:08.193Z"
+    }
+   ]
   },
   {
    "case_id": "zzeva-metrics-2026-11-05",
@@ -9995,15 +10059,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.947Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.194Z"
    },
    "expected": {
     "projection_hash": "9d9006c05af8f91b7bae1d4d908910435bc543376849e602120257cd31f0e306",
@@ -13092,7 +13156,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzeva-metrics-2026-11-05",
+     "before_hash": "9d9006c05af8f91b7bae1d4d908910435bc543376849e602120257cd31f0e306",
+     "after_hash": "9d9006c05af8f91b7bae1d4d908910435bc543376849e602120257cd31f0e306",
+     "at": "2026-12-14T12:25:08.194Z"
+    }
+   ]
   },
   {
    "case_id": "zzevb-revenue-12m-2026-11-05",
@@ -13143,15 +13215,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.957Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.197Z"
    },
    "expected": {
     "projection_hash": "57fc88f16448dfc682361f513ccbef6c9588278cd9de84afe0b22b639b970561",
@@ -13496,7 +13568,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzevb-revenue-12m-2026-11-05",
+     "before_hash": "57fc88f16448dfc682361f513ccbef6c9588278cd9de84afe0b22b639b970561",
+     "after_hash": "57fc88f16448dfc682361f513ccbef6c9588278cd9de84afe0b22b639b970561",
+     "at": "2026-12-14T12:25:08.197Z"
+    }
+   ]
   },
   {
    "case_id": "zzevb-total-assets-2025-06-30",
@@ -13547,15 +13627,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.963Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.199Z"
    },
    "expected": {
     "projection_hash": "b9170b169b38ed4fb3c0fe87e242d264f8a06bd434330262033b813425a3677f",
@@ -14264,7 +14344,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzevb-total-assets-2025-06-30",
+     "before_hash": "b9170b169b38ed4fb3c0fe87e242d264f8a06bd434330262033b813425a3677f",
+     "after_hash": "b9170b169b38ed4fb3c0fe87e242d264f8a06bd434330262033b813425a3677f",
+     "at": "2026-12-14T12:25:08.199Z"
+    }
+   ]
   },
   {
    "case_id": "zzevb-metrics-ttm-2026-06-30",
@@ -14314,15 +14402,15 @@
      "CIK0009990603.json"
     ],
     "today": "2026-11-20",
-    "mapping_gen": 1,
+    "mapping_gen": 2,
     "formula_version": "facts-derive/1.0",
     "quarantine_resolutions": [],
-    "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
-    "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+    "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+    "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
    },
    "recorded": {
-    "code_version": "da8a299de49aef810a3406a89d4c359deda2a91e",
-    "at": "2026-11-06T15:09:00.990Z"
+    "code_version": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+    "at": "2026-12-14T12:25:08.200Z"
    },
    "expected": {
     "projection_hash": "b94e85894b4cf030890d62cd6b704f37da07060f0f58ef821832ceae7c41a3a7",
@@ -16737,7 +16825,15 @@
       }
      ]
     }
-   }
+   },
+   "supersessions": [
+    {
+     "ledger_id": "pr391-mapping-gen-2-zzevb-metrics-ttm-2026-06-30",
+     "before_hash": "b94e85894b4cf030890d62cd6b704f37da07060f0f58ef821832ceae7c41a3a7",
+     "after_hash": "b94e85894b4cf030890d62cd6b704f37da07060f0f58ef821832ceae7c41a3a7",
+     "at": "2026-12-14T12:25:08.200Z"
+    }
+   ]
   }
  ]
 }

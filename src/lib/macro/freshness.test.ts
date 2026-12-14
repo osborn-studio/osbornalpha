@@ -44,7 +44,7 @@ describe('releaseTimeliness (spec §0.2 M11: next period end + lag + 3 days)',()
 });
 
 describe('collectionStatus (shared dq_freshness, recomputed at read time)',()=>{
- it('reports both macro datasets, missing when never recorded, error after 2 consecutive failures',async()=>{
+ it('reports both macro datasets, missing when never recorded, never_ok after failures without a success',async()=>{
   const tables=memoryTableClient({dq_freshness:['dataset']});
   const t0=new Date('2026-11-06T05:30:00Z');
   await recordAttempt(tables,'macro.fred',{ok:true,cadence:'daily',now:t0});
@@ -56,7 +56,7 @@ describe('collectionStatus (shared dq_freshness, recomputed at read time)',()=>{
   await recordAttempt(tables,'macro.akshare',{ok:false,cadence:'daily',now:t0});
   await recordAttempt(tables,'macro.akshare',{ok:false,cadence:'daily',now:new Date('2026-11-07T05:00:00Z')});
   s=await collectionStatus(tables,new Date('2026-11-07T06:00:00Z'));
-  expect(s.find(x=>x.dataset==='macro.akshare')!.status).toBe('error');
+  expect(s.find(x=>x.dataset==='macro.akshare')!.status).toBe('never_ok');
   s=await collectionStatus(tables,new Date('2026-11-10T06:00:00Z'));
   expect(s.find(x=>x.dataset==='macro.fred')!.status).toBe('stale');   // reader recomputes; writer never ran again
  });

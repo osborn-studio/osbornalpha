@@ -24,7 +24,7 @@ import type {BatchError,TriggeredBy} from '../dq/batches';
 import {emptyCounts,finishBatch,startBatch} from '../dq/batches';
 import {recordAttempt} from '../dq/freshness';
 import {quarantine} from '../dq/quarantine';
-import {errorMessage,loaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
+import {errorMessage,partialLoaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
 import {createHash} from 'node:crypto';
 import type {IndustryDeps,SourceMembershipInput,SourceMembershipRow} from './types-us';
 import type {IndexMemberRow,RowLocator,SnapshotCapture,TusharePage} from './providers/tushare-industry';
@@ -251,7 +251,7 @@ export async function runMembershipsSw(deps:IndustryDeps,opts:RunMembershipsSwOp
  const allErrors=withSkippedSummary(errors,{},rejectedSummary);
  if(!batchId)return {status:'dry_run',batchId:null,counts,errors:allErrors,exitCode:allErrors.some(e=>e.code==='db_error')?1:0,classificationCounts,plannedSourceFetches:l1s.length*2,plans};
  const status=await finishBatch(deps.tables,batchId,{counts,errors:allErrors},deps.now());
- const outcome=loaderOutcome(status,counts,rejectedSummary);
+ const outcome=partialLoaderOutcome(status,counts,rejectedSummary);
  await recordAttempt(deps.tables,SW_SOURCE_DATASET,{ok:outcome.ok&&!crashed,cadence:'weekly',now:deps.now()});
  return {status,batchId,counts,errors:allErrors,exitCode:crashed?1:outcome.exitCode,plans};
 }

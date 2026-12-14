@@ -138,7 +138,7 @@ describe.skipIf(!enabled)('F2-4 A-share offline replay on real PostgreSQL',()=>{
    await tables.insert('security_universe_memberships',{ticker,universe:'csi300',as_of_date:today(),source:'test',is_active:true});
    const r=await runFactsSync({...deps,db,tables},{market:'CN',limit:1,dryRun:false,triggeredBy:'cron'});
    expect(r).toMatchObject({status:'failed',idle:true,errors:[{code:'empty_scope',message:JSON.stringify({market:'CN',skipped:{csi300_unknown_ticker:1}})}]});
-   expect((await tables.select('dq_freshness',{dataset:'facts.cn'}))[0]).toMatchObject({consecutive_errors:1,detail:{empty_scope:true}});
+   expect((await tables.select('dq_freshness',{dataset:'facts.cn'}))[0]).toMatchObject({consecutive_errors:0,last_ok_at:null,last_checked_at:expect.any(String),detail:{empty_scope:true}});
    await tables.insert('issuers',{issuer_id,canonical_name_zh:'虚构发行人',country_code:'CN'});
    await tables.insert('issuer_securities',{issuer_id,ticker,share_class:'A',is_primary:true,valid_from:'2020-01-01',source:'test'});
    expect(await reconcileScope({db,tables},'CN')).toMatchObject({desired:1,skipped:{}});
@@ -164,12 +164,11 @@ describe.skipIf(!enabled)('F2-4 A-share offline replay on real PostgreSQL',()=>{
     expect(expected.filter(p=>!have.has(p)),`${code}/${concept}: fixture-backed annual periods missing from the published facts`).toEqual([]);
     for(const x of rows.filter(x=>x.duration==='12M'))expect(x).toMatchObject({period_start:`${x.period_end.slice(0,4)}-01-01`});
    }
-   // update_flag 0/1 rows of one filing with different values (17-tushare-verification.md): parked per key, never guessed.
+   // Mixed flags resolve to the updated row. Only conflicts among retained rows are parked.
+   if(code==='000333.SZ'||code==='600036.SH')expect(parsed.candidates.some(c=>c.superseded_rows?.length)).toBe(true);
    const parks=(await admin.query(`select count(*)::int as n from public.dq_quarantine where table_name='financial_facts' and reason_code='ambiguous_value' and status='open' and natural_key like $1`,[`${issuers[code]}:%`])).rows[0].n as number;
    expect(parks,`${code}: ambiguous_value parks`).toBe(parsed.ambiguous.length);
   }
-  expect((await admin.query(`select 1 from public.dq_quarantine where reason_code='ambiguous_value' and natural_key like $1`,[`${issuers['000333.SZ']}:%`])).rows.length).toBeGreaterThan(0);
-  expect((await admin.query(`select 1 from public.dq_quarantine where reason_code='ambiguous_value' and natural_key like $1`,[`${issuers['600036.SH']}:%`])).rows.length).toBeGreaterThan(0);
   expect(r.counts.quarantined).toBeGreaterThanOrEqual(ambiguousRows);
  });
 

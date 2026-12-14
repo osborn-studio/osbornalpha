@@ -10,6 +10,7 @@
 // re-resolved against the bytes; any doubt (missing object/sidecar, hash mismatch, parser error,
 // zero or several matches, value or pointer mismatch) writes NO row (the fact stays
 // evidence_incomplete). Output feeds CompanyDb.replaceEvidence (whole-stream replacement).
+import {standardPeriod} from '@/lib/facts/period-class';
 import {createHash} from 'node:crypto';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {SNAPSHOT_BUCKET,metaPath} from '@/lib/facts/snapshot-store';
@@ -166,7 +167,7 @@ export async function buildEvidenceIndex(deps:{reader:SnapshotObjectStore},input
  const filingOf=new Map(input.filings.map(f=>[f.filingId,f]));
  const out:EvidenceIndexRow[]=[];
  for(const f of input.rows){
-  if(f.status!=='ok')continue;
+  if(!standardPeriod(f)||f.status!=='ok')continue;
   stats.facts++;
   const filing=filingOf.get(f.filing_id);
   const ref=filing&&filing.source===source?filing.sourceRef:undefined;

@@ -14,6 +14,7 @@
 // holding; anything else is ambiguous → null (never guess). memoryJudgmentInputsDb runs the same
 // code over memoryFactsDb + memoryTableClient and hides non-ok facts like the anon policy.
 // kline: anon default = readKlineRange (Task 7); the memory variant defaults to unsupportedKline (no network in tests).
+import {standardPeriod} from '@/lib/facts/period-class';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {memoryTableClient} from '@/lib/db/memory-table-client';
 import {supabaseTableClient} from '@/lib/db/table-client';
@@ -129,7 +130,7 @@ export function publicFacts(db:FactsDb):JudgmentInputsDb['facts']{
  return {
   readFacts:(issuer,market,o)=>db.readFacts(issuer,market,{concepts:o.concepts,asOf:o.asOf,history:o.history}),
   // Returns ok facts of ANY mapping generation; used only by --reconcile (replay of frozen fact ids), never to discover inputs.
-  factsByIds:async ids=>(await db.factsByIds(ids)).filter(r=>r.status==='ok'),
+  factsByIds:async ids=>(await db.factsByIds(ids)).filter(r=>standardPeriod(r)&&r.status==='ok'),
   // The anon policy on filings is using(true): unpublished filings (mapping_gen<=0) are visible, so drop them BEFORE limit
   // (complete-set read, then slice: gen-0 rows never consume limit slots).
   filingsOfIssuer:async(issuer,market,o)=>{const rows=(await db.filingsOfIssuer(issuer,market,{to:o.to})).filter(f=>f.mapping_gen>0);return o.limit===undefined?rows:rows.slice(0,o.limit);},

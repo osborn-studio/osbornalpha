@@ -7,10 +7,13 @@ vi.mock('./scope',()=>({reconcileScope:mocks.reconcileScope,scopeRowFor:mocks.sc
 vi.mock('./derive',()=>({materialize:mocks.materialize,FORMULA_VERSION:'facts-derive/1.0'}));
 
 import {memoryTableClient} from '../db/memory-table-client';
+import {memorySnapshotReader} from '../company/snapshot-read';
+import {parseCompanyFacts} from './providers/edgar-companyfacts';
 import {memoryFactsDb} from './memory-facts-db';
 import {memorySnapshotStore} from './snapshot-store';
 import {runFactsSync,makeBudget,resolveCodeVersion,LEASE_TTL_S,MAX_LINK_ATTEMPTS} from './sync';
 import type {CoverageEntry,SyncDeps} from './sync';
+import {fetchTushareStatements} from './providers/tushare-statements';
 import {SyncError} from './errors';
 import {FactsDbError} from './types';
 import type {Duration,FactCandidate,FactsDb,FilingCandidate,Market,ParseResult,RawSnapshot} from './types';
@@ -52,6 +55,17 @@ const balanced=(c:{fetched:number;inserted:number;versioned:number;duplicates:nu
 beforeEach(()=>{vi.clearAllMocks();mocks.materialize.mockResolvedValue(0);});
 
 describe('runFactsSync — lifecycle',()=>{
+ it('uses the stored submissions SIC in dry runs and published facts',async()=>{
+  const e={start:'2024-01-01',end:'2024-12-31',filed:'2025-02-01',form:'10-K',accn:'zz-1'};
+  const tag=(val:number)=>({units:{USD:[{...e,val}]}});
+  const doc=snap(JSON.stringify({cik:9990881,facts:{'us-gaap':{InterestIncomeExpenseNet:tag(700),NoninterestIncome:tag(300),Revenues:tag(310)}}}));
+  const {deps,tables,db}=harness(FY23,{fetchUs:async()=>doc,parseUs:vi.fn(parseCompanyFacts)},[{issuer_id:ISSUER,fetch_key:'0009990881'}]);
+  await tables.update('issuers',{issuer_id:ISSUER},{provenance:{sec_submissions:{sic:'6021'}}});
+  await run(deps,{issuerIds:[ISSUER],dryRun:true});
+  expect(deps.parseUs).toHaveBeenCalledWith(doc,expect.objectContaining({sic:'6021'}));
+  await run(deps);
+  expect((await current(db)).rows).toMatchObject([{value:'1000',source_concept:expect.stringMatching(/^derived:.*InterestIncomeExpenseNet.*NoninterestIncome/)}]);
+ });
  it('publishes a run: facts visible, filing generation activated, snapshot stored, batch and freshness ok, lease released',async()=>{
   const {tables,db,storage,deps}=harness();
   const r=await run(deps);
@@ -60,11 +74,11 @@ describe('runFactsSync — lifecycle',()=>{
   expect(r.detail).toEqual({attempted:1,published:1,failed:0,skipped:0,idle:false});
   expect(r.issuers[0]).toMatchObject({issuerId:ISSUER,fetchKey:'0000320193',outcome:'published',snapshotSha256:[snap('{"facts":{}}').sha256]});
   const facts=await current(db);
-  expect(facts.rows.map(f=>[f.concept,f.value,f.status,f.mapping_gen,f.disclosure_seq])).toEqual([['net_income_parent','96995000000','ok',1,1],['revenue','383285000000','ok',1,1]]);
-  expect((await db.filingsOfIssuer(ISSUER,'US',{}))[0]).toMatchObject({source_ref:'acc-1',mapping_gen:1,available_date:'2023-11-03'});
+  expect(facts.rows.map(f=>[f.concept,f.value,f.status,f.mapping_gen,f.disclosure_seq])).toEqual([['net_income_parent','96995000000','ok',2,1],['revenue','383285000000','ok',2,1]]);
+  expect((await db.filingsOfIssuer(ISSUER,'US',{}))[0]).toMatchObject({source_ref:'acc-1',mapping_gen:2,available_date:'2023-11-03'});
   expect([...storage.objects.keys()]).toEqual([`edgar/${ISSUER}/${snap('{"facts":{}}').sha256}.json`,`edgar/${ISSUER}/${snap('{"facts":{}}').sha256}.meta.json`]);
   const batch=tables.rows('ingest_batches')[0];
-  expect(batch).toMatchObject({producer:'facts-sync',dataset:'facts.us',status:'success',code_version:'a'.repeat(40),triggered_by:'script',tool_versions:{mapping_gen:'1',rules:'dq-rules/1.0',formula:'facts-derive/1.0',source:'edgar'}});
+  expect(batch).toMatchObject({producer:'facts-sync',dataset:'facts.us',status:'success',code_version:'a'.repeat(40),triggered_by:'script',tool_versions:{mapping_gen:'2',rules:'dq-rules/1.0',formula:'facts-derive/1.0',source:'edgar'}});
   expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.us',status:'fresh',consecutive_errors:0,detail:{attempted:1,published:1,failed:0,skipped:0,idle:false}});
   const scope=(await db.scopeDue('US','9999-12-31T00:00:00.000Z',10))[0];
   expect(scope).toMatchObject({last_status:'success',lease_batch_id:null,next_due_at:'2027-03-08T08:00:00.000Z'});
@@ -92,7 +106,7 @@ describe('runFactsSync — lifecycle',()=>{
    expect(r.detail).toEqual({idle:true,attempted:0,published:0,failed:0,skipped:0});
   }
   expect(tables.rows('ingest_batches').map(b=>b.status)).toEqual(['failed','failed']);
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.cn',status:'error',consecutive_errors:2,detail:{idle:true,empty_scope:true}});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.cn',status:'missing',consecutive_errors:0,last_checked_at:NOW.toISOString(),detail:{idle:true,empty_scope:true}});
  });
  it('reports an empty scope in a scheduled dry run without writing a batch or freshness',async()=>{
   const {tables,deps}=harness(FY23,{},[]);
@@ -100,26 +114,41 @@ describe('runFactsSync — lifecycle',()=>{
   expect(await run(deps,{market:'CN',dryRun:true,issuerIds:[]})).toMatchObject({errors:[]});
   expect(tables.rows('ingest_batches')).toEqual([]);expect(tables.rows('dq_freshness')).toEqual([]);
  });
- describe('idle runs and freshness (healthy quiet weeks stay fresh, a failing active issuer is never masked)',()=>{
+ it.each([2,3])('records freshness for %i failures among 20 attempts',async failed=>{
+  const ids=Array.from({length:20},(_,i)=>ISSUER.slice(0,-2)+String(i+10));
+  let seq=0;
+  const {deps,tables}=harness(()=>{const ref='acc-'+(++seq);return parsed([filing(ref,'2023-11-03')],[cand(ref,'revenue','100')]);},{},ids.slice(failed).map(issuer_id=>({issuer_id,fetch_key:issuer_id.slice(-10)})));
+  expect((await run(deps,{issuerIds:ids})).detail).toMatchObject({attempted:20,failed});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({last_ok_at:failed===2?NOW.toISOString():null,consecutive_errors:failed===2?0:1});
+ });
+ it('counts issuers after three consecutive failures and clears them on publication',async()=>{
+  const {deps,tables}=harness();
+  const failing={...deps,fetchUs:async()=>{throw new SyncError('sec_unavailable');}};
+  for(const [source,n] of [[failing,0],[failing,0],[failing,1],[deps,0]] as const){
+   await run(source,{issuerIds:[ISSUER]});
+   expect(tables.rows('dq_freshness')[0].detail).toMatchObject({failing_issuers:n});
+  }
+ });
+ describe('idle runs and freshness',()=>{
   let clock=NOW;
   const at=(deps:SyncDeps,ms:number):SyncDeps=>{clock=new Date(NOW.getTime()+ms);return {...deps,now:()=>clock};};
-  it('idle + every active row healthy: an ok attempt is recorded',async()=>{
+  it('idle + every active row healthy: only check time advances',async()=>{
    const {tables,deps}=harness();
    await run(deps);
    const first=tables.rows('dq_freshness')[0].last_ok_at;
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
-   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'fresh',consecutive_errors:0,detail:{idle:true}});
-   expect(tables.rows('dq_freshness')[0].last_ok_at).not.toBe(first);
+   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'fresh',consecutive_errors:0,last_checked_at:clock.toISOString()});
+   expect(tables.rows('dq_freshness')[0].last_ok_at).toBe(first);
   });
-  it('idle + one active row whose last status is failed: dq_freshness is left untouched',async()=>{
+  it('idle + one active row whose last status is failed: check time advances without clearing failures',async()=>{
    const {tables,deps}=harness(FY23,{fetchUs:async()=>{throw new SyncError('sec_unavailable');}});
    await run(deps);
    const before=JSON.parse(JSON.stringify(tables.rows('dq_freshness')[0]));
    expect(before).toMatchObject({consecutive_errors:1});
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
-   expect(tables.rows('dq_freshness')).toEqual([before]);
+   expect(tables.rows('dq_freshness')).toMatchObject([{...before,last_attempt_at:clock.toISOString(),last_checked_at:clock.toISOString()}]);
   });
   it('a retired (priority 0) row alone still leaves the market empty',async()=>{
    const scopes=[{issuer_id:ISSUER,fetch_key:'0000320193'}];
@@ -130,7 +159,7 @@ describe('runFactsSync — lifecycle',()=>{
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
    expect(r.status).toBe('failed');
-   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'error',consecutive_errors:2,detail:{empty_scope:true}});
+   expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1,last_checked_at:clock.toISOString()});
   });
  });
  it('publishes an empty run and reports no_rows when the source has nothing',async()=>{
@@ -167,19 +196,19 @@ describe('runFactsSync — conflicts and rules',()=>{
   const r=await run(deps);
   expect(r.counts).toMatchObject({inserted:1,quarantined:2});
   const item=tables.rows('dq_quarantine')[0];
-  expect(item).toMatchObject({reason_code:'identity_bs',natural_key:`${ISSUER}:US:BS:2023-09-30:USD:acc-1:1`});
+  expect(item).toMatchObject({reason_code:'identity_bs',natural_key:`${ISSUER}:US:BS:2023-09-30:USD:acc-1:2`});
   expect((item.payload as {fact_ids:string[];rule:string}).rule).toBe('identity_bs');
   expect((await current(db)).rows.map(f=>f.concept)).toEqual(['revenue']);
   const all=await db.readFacts(ISSUER,'US',{concepts:['total_assets','liabilities_and_equity'],asOf:'2030-01-01',history:true,includeNonOk:true});
   expect(all.rows.map(f=>f.status)).toEqual(['quarantined','quarantined']);
  });
  it('records parser leftovers as quarantine items without fact rows and warnings as one rule_warning_summary per rule',async()=>{
-  const odd=cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M'});
-  const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100'),cand('acc-1','cost_of_revenue','250')],{oddDuration:[odd],ambiguous:[{key:`${ISSUER}:US:cash::2023-09-30:consolidated:USD:acc-1:1`,candidates:[bs('acc-1','cash','1'),bs('acc-1','cash','2')]}]}));
+  const odd=cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M'});
+  const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100'),cand('acc-1','cost_of_revenue','250')],{oddDuration:[odd],ambiguous:[{key:`${ISSUER}:US:cash::2023-09-30:consolidated:USD:acc-1:2`,candidates:[bs('acc-1','cash','1'),bs('acc-1','cash','2')]}]}));
   const r=await run(deps);
   expect(r.counts).toMatchObject({fetched:5,inserted:2,quarantined:3});balanced(r.counts);
   expect(tables.rows('dq_quarantine').map(i=>i.reason_code).sort()).toEqual(['ambiguous_value','odd_duration']);
-  expect(r.errors).toEqual([{code:'rule_warning_summary',key:'gross_margin_range',message:JSON.stringify({count:1,keys:[`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:1`]})}]);
+  expect(r.errors).toEqual([{code:'rule_warning_summary',key:'gross_margin_range',message:JSON.stringify({count:1,keys:[`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:2`]})}]);
   expect(r.status).toBe('success');
  });
 });
@@ -193,7 +222,7 @@ describe('runFactsSync — failures',()=>{
   expect(r.issuers[0]).toMatchObject({outcome:'skipped',code:'leased',runId:null});
   expect(r.errors).toEqual([{code:'skipped_summary',key:ISSUER,message:'{"leased":1}'}]);
   expect(r.status).toBe('success');
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1,detail:{attempted:1,published:0,skipped:1}});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0,last_ok_at:NOW.toISOString(),detail:{attempted:1,published:0,skipped:1}});
   await db.releaseLease(ISSUER,'US','99999999-0000-4000-8000-000000000000','failed',NOW.toISOString());
   await tables.update('issuers',{issuer_id:ISSUER},{status:'merged'});
   expect((await run(deps)).issuers[0]).toMatchObject({outcome:'skipped',code:'issuer_merged'});
@@ -231,7 +260,7 @@ describe('runFactsSync — failures',()=>{
   expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:0})]);
   db.readFacts=real;
   expect((await run(deps,{issuerIds:[ISSUER]})).issuers[0].outcome).toBe('published');
-  expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:1})]);
+  expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:2})]);
  });
  it('stops the issuer on lease_lost without calling abandon or release',async()=>{
   const {db,deps}=harness();
@@ -276,14 +305,21 @@ describe('runFactsSync — failures',()=>{
   expect(r.errors).toEqual([{code:'quota_exhausted',key:ISSUER},{code:'skipped_summary',key:ISSUER2,message:'{"quota_exhausted":1}'}]);
   expect(r.status).toBe('failed');
  });
- it('keeps the allowlisted multi_page_unverified reason (api and report_type) in the persisted error; other provider messages stay code-only',async()=>{
+ it('persists adapter diagnostics and records how far the abandoned run got',async()=>{
+  const call=async()=>({bytes:new Uint8Array(),sha256:'',httpStatus:200,requestId:null,code:2002,msg:'invalid period',fields:[],items:[],hasMore:false});
+  const {deps,tables,db}=harness(parsed([],[]),{fetchCn:(key,y,b)=>fetchTushareStatements(key,y,b,{call})},CN_SCOPE);
+  await run(deps,{market:'CN'});
+  expect(tables.rows('ingest_batches')[0].errors).toContainEqual({key:ISSUER,code:'tushare_unavailable',message:expect.stringMatching(/income.*2002.*invalid period/)});
+  expect(db.runs()[0].manifest).toEqual([{reason:'tushare_unavailable',completed_steps:['begin_run']}]);
+ });
+ it('keeps the allowlisted multi_page_unverified reason (api and report_type) in the persisted error; untrusted text gets a fixed fallback',async()=>{
   const {deps}=harness(parsed([],[]),{fetchCn:async()=>{throw new SyncError('tushare_unavailable','multi_page_unverified:income:rt1');}},CN_SCOPE);
   const r=await run(deps,{market:'CN'});
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'tushare_unavailable'});
   expect(r.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER,message:'multi_page_unverified:income:rt1'});
   const {deps:d2}=harness(parsed([],[]),{fetchCn:async()=>{throw new SyncError('tushare_unavailable','api_code_2002 SECRET');}},CN_SCOPE);
   const r2=await run(d2,{market:'CN'});
-  expect(r2.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER});
+  expect(r2.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER,message:'request_failed'});
  });
  it('does not start an issuer with less than 90 s left and reports deadline_hit as information',async()=>{
   const {tables,deps}=harness(FY23,{deadline:new Date(NOW.getTime()+60_000)});
@@ -291,7 +327,7 @@ describe('runFactsSync — failures',()=>{
   expect(r.issuers).toEqual([]);
   expect(r.errors).toEqual([{code:'deadline_hit',message:'{"not_started":1}'}]);
   expect(r.status).toBe('success');
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1});   // nothing published, not idle
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0,last_checked_at:NOW.toISOString(),last_ok_at:null});
  });
  it('abandons an in-flight run when the budget aborts mid-fetch',async()=>{
   const {db,deps}=harness(FY23,{deadline:new Date(NOW.getTime()+120_000)});
@@ -454,6 +490,7 @@ describe('runFactsSync — round-3 review cases',()=>{
   const r=await run(deps,{issuerIds:[ISSUER]});
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'stale_plan'});
   expect(r.errors).toEqual([{code:'stale_plan',key:ISSUER}]);
+  expect(db.runs()[1].manifest).toEqual([{reason:'stale_plan',completed_steps:['begin_run','fetch','store','parse','parser_quarantine','stage_filings','plan','stage_facts','conflicts','rules']}]);
   expect(r.counts).toMatchObject({inserted:0,versioned:0,failed:1});balanced(r.counts);
   expect(db.runs().map(x=>x.status)).toEqual(['published','abandoned']);
   expect((await db.scopeDue('US','9999-12-31T00:00:00.000Z',10))[0]).toMatchObject({last_status:'failed',lease_batch_id:null,next_due_at:'2027-03-01T08:10:00.000Z'});   // stale plan retries in 10 minutes, not a day (round-4 #7)
@@ -472,7 +509,7 @@ describe('runFactsSync — round-3 review cases',()=>{
  it('stops between phases when the budget is spent: with time left the run is abandoned, without it the staged run is left for the next beginRun; deadline_hit is information (#3)',async()=>{
   let t=NOW.getTime();
   // The budget is driven through remainingMs (the injected clock), not the AbortSignal, so the spent case below is time-based.
-  const odd=cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M'});
+  const odd=cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M'});
   const spent=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100')],{oddDuration:[odd]}),{now:()=>new Date(t),deadline:new Date(NOW.getTime()+120_000),fetchUs:async()=>{t+=121_000;return snap('{"facts":{}}');}});
   const r=await run(spent.deps);
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'deadline_hit'});
@@ -485,6 +522,7 @@ describe('runFactsSync — round-3 review cases',()=>{
   const r2=await run(cut.deps);
   expect(r2.issuers[0]).toMatchObject({outcome:'failed',code:'deadline_hit'});
   expect(cut.db.runs().map(x=>x.status)).toEqual(['abandoned']);
+  expect(cut.db.runs()[0].manifest).toEqual([{reason:'deadline_hit',completed_steps:['begin_run','fetch']}]);
   expect(cut.db.facts()).toEqual([]);
  });
  it('a genuine error after the abort signal fired is a failure, not deadline_hit (#3)',async()=>{
@@ -611,7 +649,7 @@ describe('runFactsSync — round-4 review cases',()=>{
 
 describe('runFactsSync — grouped parser evidence',()=>{
  it('parks rows sharing a natural key as ONE odd_duration item holding every row, counts per row (round-5)',async()=>{
-  const odd=(loc:string)=>({...cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M',rawHash:loc.repeat(64)}),locator:`loc-${loc}`});
+  const odd=(loc:string)=>({...cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M',rawHash:loc.repeat(64)}),locator:`loc-${loc}`});
   const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100')],{oddDuration:[odd('b'),odd('c')]}));
   const r=await run(deps);
   const items=tables.rows('dq_quarantine').filter(i=>i.reason_code==='odd_duration');
@@ -686,4 +724,57 @@ describe('runFactsSync — step 9b acceptance (plan 3 §4.5)',()=>{
   await run(deps,{market:'CN'});
   expect(enrichAcceptance).not.toHaveBeenCalled();
  });
+});
+
+it('publishes a short US disclosure once, keeps invalid spans parked and excludes it from series',async()=>{
+ const oddDuration=['2023-08-21','2023-09-30','2022-01-01','2023-02-30'].map(periodStart=>cand('stub','revenue','73',{periodStart,duration:'3M'}));
+ const {db,deps,tables}=harness(parsed([filing('stub','2023-11-03')],[],{oddDuration}));
+ await run(deps);
+ expect(db.facts()).toMatchObject([{duration:'NONSTANDARD',status:'ok',value:'73'}]);
+ expect(tables.rows('dq_quarantine').map(q=>q.reason_code)).toEqual(Array(3).fill('odd_duration'));
+ expect((await current(db)).rows).toEqual([]);
+ const [stored]=db.facts();
+ expect(await db.factsByIds([stored.fact_id])).toEqual([]);
+ expect(await db.readFilingFacts(stored.filing_id,true)).toEqual([]);
+ expect((await db.readFactsLineage([ISSUER],'US',{concepts:['revenue'],asOf:'2026-01-01',history:true,includeNonOk:true})).rows).toEqual([]);
+ expect((await run(deps,{issuerIds:[ISSUER]})).counts.duplicates).toBe(1);
+});
+
+it('shows a dated EDGAR stub only in filing detail and never borrows a filed date',async()=>{
+ const entry={start:'2025-09-01',end:'2025-12-21',val:57,accn:'0009988776-26-000001',filed:'2026-01-15',form:'10-K',fy:2025,fp:'FY'};
+ const doc={cik:9988776,entityName:'Imaginary Pollen Works',facts:{'us-gaap':{Revenues:{units:{USD:[
+  entry,{...entry,start:'2025-01-01',filed:undefined},{...entry,start:'2025-02-30'},
+ ]}}}}};
+ const {db,deps,tables}=harness(undefined,{fetchUs:async()=>snap(JSON.stringify(doc)),parseUs:parseCompanyFacts},[{issuer_id:ISSUER,fetch_key:'0009988776'}]);
+ expect((await run(deps)).counts).toMatchObject({inserted:1,quarantined:2});
+ expect(tables.rows('dq_quarantine').map(q=>q.reason_code).sort()).toEqual(['missing_available_date','odd_duration']);
+ const snapshot=memorySnapshotReader(db),opts={concepts:null,asOf:'2026-02-01',history:true};
+ expect(await snapshot(ISSUER,'US',opts)).toMatchObject({rows:[],filings:[{factCount:0}]});
+ expect(await snapshot(ISSUER,'US',{...opts,includeNonstandard:true})).toMatchObject({rows:[],filings:[{factCount:1,nonstandard:[
+  {duration:'NONSTANDARD',concept:'revenue',start:entry.start,end:entry.end,value:'57',unit:'USD'},
+ ]}]});
+});
+
+it('keeps the disclosed period when a reviewer selects one of two ambiguous values',async()=>{
+ const candidates=['62','71'].map(value=>cand('stub','revenue',value,{periodStart:'2023-08-21',duration:'3M'}));
+ const {db,deps,tables}=harness(parsed([filing('stub','2023-11-03')],[bs('stub','cash','24')],{ambiguous:[{key:'stub',candidates}]}));
+ await run(deps);
+ const [item]=tables.rows('dq_quarantine');
+ const {resolveFactsItem}=await import('../dq/facts-resolver');
+ const result=await resolveFactsItem(db,tables,item,{status:'resolved_accept',chosenCandidateIndex:1,resolvedBy:ISSUER2,now:()=>NOW});
+ expect(result.outcome).toBe('resolved');
+ expect(db.facts().find(f=>f.concept==='revenue')).toMatchObject({duration:'NONSTANDARD',status:'ok',value:'71'});
+ expect((await current(db)).rows).toEqual([]);
+});
+
+it.each([true,false])('closes only a published key with approved auto-close policy (%s)',async approved=>{
+ const {deps,tables}=harness(parsed([filing('moon-1','2023-11-03')],[cand('moon-1','revenue','71')]));
+ const scope={dataset:'facts.us',reason_code:'odd_duration'};
+ for(const ref of ['moon-1','other'])await tables.insert('dq_quarantine',{...scope,id:ref,status:'open',
+  natural_key:ISSUER+':US:revenue:2022-10-01:2023-09-30:consolidated:USD:'+ref+':2'});
+ if(approved)await tables.insert('dq_disposition_rules',{...scope,rule_id:'policy',approved_by:'admin',status:'approved',selector_id:'all_open_for_reason',action:'auto_close_on_pass'});
+ expect((await run(deps)).status).toBe('success');
+ const [first,other]=tables.rows('dq_quarantine');
+ expect(first).toMatchObject(approved?{status:'resolved_accept',resolution_kind:'auto',disposition_rule_id:'policy'}:{status:'open'});
+ expect(other.status).toBe('open');
 });

@@ -39,7 +39,7 @@ import {quarantine} from '../dq/quarantine';
 import {resolveIssuer} from '../entities/resolve';
 import type {SnapshotCapture} from './providers/tushare-industry';
 import {defaultTushareCall,fetchStockBasic,ymdToIso} from './providers/tushare-industry';
-import {errorMessage,loaderOutcome,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
+import {errorMessage,partialLoaderOutcome,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
 import type {DelistingRow,IndustryDeps,MembershipTarget,SourceMembershipRow} from './types-us';
 import {persistDelistings,scanDelistings} from './delistings';
 import {IndustryDbError} from './types-us';
@@ -282,7 +282,7 @@ export async function runResolveMemberships(deps:IndustryDeps,opts:RunResolveOpt
  }
  result.errors.push(...pre);
  const status=await finishBatch(deps.tables,batchId,{counts:result.counts,errors:result.errors},deps.now());
- const outcome=loaderOutcome(status,result.counts);
+ const outcome=partialLoaderOutcome(status,result.counts);
  await recordAttempt(deps.tables,SW_MEMBERSHIPS_DATASET,{ok:outcome.ok,cadence:'weekly',now:deps.now(),detail:{records:result.records}});
  return {status,batchId,counts:result.counts,errors:result.errors,records:result.records,exitCode:result.counts.failed>0&&outcome.exitCode===0?1:outcome.exitCode};
 }

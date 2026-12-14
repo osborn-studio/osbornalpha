@@ -1,3 +1,4 @@
+import {memoryTableClient} from '../db/memory-table-client';
 import {describe,it,expect} from 'vitest';
 import {RESTORABLE_CHECK_MAX,RESTORABLE_CONCURRENCY,dashboardDatasets,loadDqDashboard,parseDqQuery,summarizeDq,restorableOf,withRestorable,within} from './dashboard';
 import {DQ_DATASET_NAMES} from './datasets';
@@ -108,6 +109,7 @@ describe('loadDqDashboard',()=>{
   expect(out.summary.openQuarantineTotal).toBe(17);
   expect(out.quarantine).toEqual({rows:[{id:'q1',dataset:'facts.us',status:'open'}],page:2,pageSize:50,total:4});
   expect(out.summary.failedReconciliationsTotal).toBe(2);
+  expect(calls.filter(c=>c.table==='dq_reconciliations').map(c=>c.match)).toEqual([{passed:false,outcome:'compared'},{passed:false,outcome:'compared'}]);
   const qCounts=calls.filter(c=>c.op==='count'&&c.table==='dq_quarantine').map(c=>c.match);
   expect(qCounts).toEqual(expect.arrayContaining([{status:'open'},{status:'open',dataset:'facts.us'}]));
   const page=calls.find(c=>c.op==='select'&&c.table==='dq_quarantine');
@@ -187,4 +189,28 @@ describe('withRestorable (bounded restore checks)',()=>{
   expect(await restorableOf(failed,async()=>'h')).toBe(false);
   expect((await withRestorable([failed],async()=>'h'))[0].restorable).toBe(false);
  });
+});
+
+it('includes missing registry entries and excludes disabled and one-off entries from problems',async()=>{
+ const client=memoryTableClient();
+ await client.insert('broker_research_settings',{id:1,public_enabled:true});
+ const {summary,freshness}=await loadDqDashboard(client,{page:1,pageSize:50},new Date('2026-12-09'));
+ expect(freshness).toHaveLength(DQ_DATASET_NAMES.length);
+ expect(summary.notFresh).toContainEqual(expect.objectContaining({dataset:'broker_research',status:'never_ok'}));
+ expect(summary.notFresh.some(r=>r.status==='disabled'||r.status==='one_off'||r.status==='not_started')).toBe(false);
+ expect(summary.notFreshByStatus.missing).toBe(summary.notFresh.length);
+});
+
+it('loads latest unlinked reasons and strips payloads from the global individual decision log',async()=>{
+ const client=memoryTableClient();
+ const pair='us.companyfacts_vs_ixbrl';
+ await client.insert('dq_quarantine',{dataset:'fixture',resolution_kind:'manual',status:'resolved_reject',payload:{private:true}});
+ await client.insert('dq_ruler_snapshots',{ruler:'freshness',snapshot_date:'2026-12-10',detail:{unresolved_since:{fixture:'2026-12-03'}}});
+ client.rpc=async fn=>fn==='dq_unlinked_reasons'?[{pair,reason:'filing_absent',n:'2',oldest_at:'2026-12-01'}]
+  :[{pair,matched:1,failed:0,unlinked:2,not_compared:0}];
+ const data=await loadDqDashboard(client,{page:1,pageSize:50},new Date('2026-12-11'));
+ expect(data.unlinkedGroups).toEqual([{pair,reason:'filing_absent',n:2,oldestAt:'2026-12-01'}]);
+ expect(data.unresolvedSince).toEqual({fixture:'2026-12-03'});
+ expect(data.manual[0]).toMatchObject({dataset:'fixture',status:'resolved_reject'});
+ expect(data.manual[0]).not.toHaveProperty('payload');
 });

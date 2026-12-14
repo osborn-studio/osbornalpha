@@ -69,8 +69,10 @@ export function parseRecorders(raw:unknown,path:string=RECORDERS_PATH):Recorders
  for(const [i,r] of (Array.isArray(raw.recorders)?raw.recorders:[]).entries()){
   const at=`recorders[${i}]`;
   if(!isObj(r)){errors.push(`${at}: not_an_object`);continue;}
-  for(const k of Object.keys(r))if(!['id','role','modules','added_at','approved_by'].includes(k))errors.push(`${at}.${k}: unknown_key`);
-  if(typeof r.id!=='string'||!/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(r.id))errors.push(`${at}.id: invalid`);
+  for(const k of Object.keys(r))if(!['id','role','modules','added_at','approved_by',...(r.role==='method'?['description']:[])].includes(k))errors.push(`${at}.${k}: unknown_key`);
+  const pattern=r.role==='method'?/^method:[a-z0-9][a-z0-9_.-]{0,63}[/][1-9]\d*$/:/^[a-z0-9][a-z0-9_.-]{0,63}$/;
+  if(r.role==='method'&&(typeof r.description!=='string'||!r.description.trim()))errors.push(`${at}.description: required`);
+  if(typeof r.id!=='string'||!pattern.test(r.id))errors.push(`${at}.id: invalid`);
   else if(r.id==='synthetic')errors.push(`${at}.id: reserved`);
   else if(ids.has(r.id))errors.push(`${at}.id: duplicate`);
   else ids.add(r.id);

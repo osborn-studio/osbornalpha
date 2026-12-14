@@ -372,15 +372,23 @@ describe('runDocumentsSync — leases, batches, dry run',()=>{
   await s.run();
   expect(s.tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:2,status:'error'});
  });
- it('scheduled path: reconciles the scope, then nothing due is an idle success heartbeat',async()=>{
+ it('one success in five attempts is a partial batch and a freshness error',async()=>{
+  const s=await setup();backfillLists(s);
+  const r=await s.run({issuerIds:[H,'missing1','missing2','missing3','missing4']});
+  expect(r.status).toBe('partial');
+  expect(s.tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1,last_ok_at:null,detail:{attempted:5,succeeded:1}});
+ });
+ it('scheduled path: nothing due advances only check time',async()=>{
   const s=await setup();
   await s.tables.insert('research_entity_keys',{user_id:'u',entity_id:'e',in_scope:true,issuer_id:H});
   backfillLists(s);
   const r=await s.run({issuerIds:undefined});
   expect(r.issuers.map(i=>i.issuerId)).toEqual([H]);
+  const checked=new Date(NOW.getTime()+1000);
+  s.deps.now=()=>checked;
   const idle=await s.run({issuerIds:undefined});
   expect(idle).toMatchObject({status:'success',idle:true,issuers:[]});
-  expect(s.tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0});
+  expect(s.tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0,last_checked_at:checked.toISOString(),last_ok_at:NOW.toISOString()});
  });
  it('explicit issuer without a scope row is seeded (reasons explicit); an unresolvable one is scope_unresolved',async()=>{
   const s=await setup();backfillLists(s);

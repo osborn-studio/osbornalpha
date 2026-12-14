@@ -58,3 +58,22 @@ export function Detail({ value, className }: { value: unknown; className?: strin
     </details>
   );
 }
+
+/** Keep one set of controls in the DOM. On phones the key and status lead, then labelled details. */
+export function Rows({id,head,rows,empty}:{id?:string;head:string[];rows:{key:string;cells:ReactNode[];lead?:number}[];empty:string}){
+ return <div id={id} className="rounded-md border border-border">
+  <table className="block w-full text-left text-xs tabular-nums [overflow-wrap:anywhere] sm:table">
+   <thead className="hidden bg-bg-card text-text-dim sm:table-header-group"><tr>
+    {head.map((h,i)=><th key={i} scope="col" className="px-2 py-2 font-medium">{h}</th>)}
+   </tr></thead>
+   <tbody className="block divide-y divide-border sm:table-row-group">
+    {rows.map(({key,cells,lead=1})=><tr key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2 before:order-3 before:w-full before:content-[''] sm:table-row sm:before:hidden">
+     {cells.map((cell,i)=><td key={i} className={`min-w-0 sm:table-cell sm:px-2 sm:py-2 ${i===0?'order-1 flex-1 font-mono':i===lead?'order-2 max-w-36 sm:max-w-none':cell==null||cell==='—'?'hidden':'order-4 text-text-dim sm:text-inherit'}`}>
+      {i!==0&&i!==lead?<span className="sm:hidden">{head[i]} </span>:null}{cell}
+     </td>)}
+    </tr>)}
+    {!rows.length?<tr className="block sm:table-row"><td colSpan={head.length} className="block p-3 text-text-muted sm:table-cell">{empty}</td></tr>:null}
+   </tbody>
+  </table>
+ </div>;
+}

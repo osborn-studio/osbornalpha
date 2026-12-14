@@ -241,6 +241,8 @@
     "colPeriodEnd": "period_end",
     "colSource": "Source",
     "colCitation": "Citation",
+    "nonstandardSummary": "Non-standard periods ({n})",
+    "nonstandardNote": "These periods are not a standard quarter, half-year, nine months or year. They are shown as filed and are left out of series and year-over-year figures.",
     "colFacts": "Facts",
     "colActions": "Actions",
     "sourceEdgar": "EDGAR",

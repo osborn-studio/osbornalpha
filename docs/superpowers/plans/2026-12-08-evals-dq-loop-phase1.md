@@ -42,6 +42,10 @@ LC_ALL=C npx vitest run <本任务的测试文件>
 
 **不许做的事：** 不改实体主数据表（`issuers`、`securities`、标识类表）的结构；不改 `src/lib/facts/fixtures/gold/plan2.json`；不在夹具里放聚源等受许可限制的数据；不写任何关于公司其他私有产品的内容；不连生产库写入；不部署。
 
+**公式哈希闭包（规格 §10a，高于各任务里的文件清单）：** `src/lib/judgments/methodologies/macro-regime.v2.test.ts` 第 250–337 行列出的文件必须与 `origin/main` 字节一致，其中包括 `src/lib/facts/types.ts`、`src/lib/facts/classify.ts`、`src/lib/facts/derive.ts`、`src/lib/facts/json-numbers.ts`、`src/lib/dq/raw-store.ts`、`src/lib/dq/reconcile/types.ts`。任务 6、7b、7c、10 里写着要改这些文件的地方，一律改为：新逻辑和新类型放进新文件（非标准期间用 `src/lib/facts/period-class.ts`），调用方改用新函数；新文件不得被闭包内任何文件引入；对账未关联原因放进 `detail` 的 JSON，取值固定为 `filing_absent`、`accession_mismatch`、`period_mismatch`。这些任务提交前后各跑一次 `npx vitest run src/lib/judgments/methodologies/macro-regime.v2.test.ts src/lib/macro/display-registry.hash.test.ts src/lib/judgments/formula-hash.test.ts`，哈希变了就停下报告。
+
+实施中迁移增加到十个，任务 13 的上线清单以此为准（按编号顺序应用）：`20261227090000_dq_freshness_checked`、`090500_fact_abandon_manifest`、`091000_dq_ruler_snapshots`、`091500_dq_reconcile_unlinked`、`092000_dq_disposition_rules`、`093000_facts_nonstandard_duration`、`094000_industry_activation_batches`、`095000_dq_unlinked_reasons`、`096000_dq_reconcile_coverage`、`100000_company_fact_evidence_audience`。在同一事务内应用这批迁移，避免中途暴露未合并来源权限过滤的证据函数。
+
 **需要 owner 亲口同意的步骤**标为 **【owner】**，执行者到这里停下并报告。
 
 ---
@@ -53,16 +57,16 @@ LC_ALL=C npx vitest run <本任务的测试文件>
 | `src/lib/dq/datasets.ts`（改） | 登记表：每个数据集加期限、类别、开关、是否排期、是否单机 | 1 |
 | `src/lib/dq/freshness.ts`（改） | 按登记表重算状态 | 1、2 |
 | `src/lib/dq/freshness-schedule.test.ts`（新） | 登记表与 `vercel.json` 一致 | 1 |
-| `supabase/migrations/20261215090000_dq_freshness_checked.sql`（新） | `dq_freshness.last_checked_at` | 2 |
+| `supabase/migrations/20261227090000_dq_freshness_checked.sql`（新） | `dq_freshness.last_checked_at` | 2 |
 | `src/lib/facts/sync.ts`、`src/lib/documents/sync.ts`、`src/lib/entities/load-sec.ts`、`src/lib/dq/calendar-sync.ts`（改） | “成功”与“检查过”分开记 | 2 |
 | `src/lib/facts/tushare-statements.ts`、`src/lib/facts/sync.ts`、`src/lib/industry/index-memberships.ts`（改） | 失败原因带说明；月更重试 | 3 |
-| `supabase/migrations/20261215091000_dq_ruler_snapshots.sql`（新） | 快照表 | 4 |
+| `supabase/migrations/20261227091000_dq_ruler_snapshots.sql`（新） | 快照表 | 4 |
 | `src/lib/dq/rulers/types.ts`、`freshness-ruler.ts`、`dual-source-ruler.ts`、`gold-ruler.ts`、`quarantine-ruler.ts`、`placeholders.ts`、`index.ts`、`snapshot.ts`（新） | 读数计算与快照 | 4 |
 | `src/app/api/admin/dq/rulers/route.ts`（新） | 管理端读数接口 | 4 |
 | `src/lib/dq/digest.ts`、`src/app/api/cron/dq-digest/route.ts`（新）、`vercel.json`（改） | 每日汇总与告警 | 5 |
 | `src/lib/dq/reconcile/*`、`src/lib/evals/kinds/pairs.ts`、`registry.ts`、`src/lib/evals/adapters/pair-source-db.ts`（新）、`src/lib/evals/cli/run-cli.ts`（改） | 未关联单列；启用 `dual_source` | 6 |
 | `src/lib/facts/tushare-statements.ts`、`classify.ts`、`types.ts`、`sync.ts`、`rules.ts`、`concepts.ts`、`edgar-companyfacts.ts`、`read.ts`（改） | 三条规则改动 | 7 |
-| `supabase/migrations/20261215092000_dq_disposition_rules.sql`（新） | 处置规则表与批量执行函数 | 8 |
+| `supabase/migrations/20261227092000_dq_disposition_rules.sql`（新） | 处置规则表与批量执行函数 | 8 |
 | `src/lib/dq/disposition/selectors.ts`、`rules.ts`、`apply.ts`（新）、`src/app/api/admin/dq/dispositions/route.ts`、`[rule_id]/route.ts`（新） | 处置规则 | 8 |
 | `src/lib/industry/run-aggregation-us.ts` 及其 SQL（改） | SIC 聚合超时 | 9 |
 | `src/lib/facts/concepts.ts`、`src/lib/facts/bank-revenue.ts`（新） | 银行营收 | 10 |
@@ -146,7 +150,7 @@ export function evaluateAll(rows: StoredRow[], now: Date, flags: Record<string, 
 
 ## 任务 2：“成功”与“检查过”分开
 
-**文件：** 新建 `supabase/migrations/20261215090000_dq_freshness_checked.sql`；改 `src/lib/dq/freshness.ts`（写入函数）、`src/lib/facts/sync.ts:451-454`、`src/lib/documents/sync.ts:417`、`src/lib/entities/load-sec.ts:94`、`src/lib/dq/calendar-sync.ts:287`；测试各自的 `*.test.ts` 与 `src/lib/dq/dq-foundation.integration.test.ts`。
+**文件：** 新建 `supabase/migrations/20261227090000_dq_freshness_checked.sql`；改 `src/lib/dq/freshness.ts`（写入函数）、`src/lib/facts/sync.ts:451-454`、`src/lib/documents/sync.ts:417`、`src/lib/entities/load-sec.ts:94`、`src/lib/dq/calendar-sync.ts:287`；测试各自的 `*.test.ts` 与 `src/lib/dq/dq-foundation.integration.test.ts`。
 
 **迁移：**
 
@@ -209,7 +213,7 @@ export type RunOutcome =
 
 ## 任务 4：读数计算库与快照
 
-**文件：** 新建 `supabase/migrations/20261215091000_dq_ruler_snapshots.sql`、`src/lib/dq/rulers/{types,freshness-ruler,dual-source-ruler,gold-ruler,quarantine-ruler,placeholders,index,snapshot}.ts`、`src/app/api/admin/dq/rulers/route.ts`；测试同目录 `*.test.ts` 与 `src/lib/dq/rulers/rulers.integration.test.ts`。
+**文件：** 新建 `supabase/migrations/20261227091000_dq_ruler_snapshots.sql`、`src/lib/dq/rulers/{types,freshness-ruler,dual-source-ruler,gold-ruler,quarantine-ruler,placeholders,index,snapshot}.ts`、`src/app/api/admin/dq/rulers/route.ts`；测试同目录 `*.test.ts` 与 `src/lib/dq/rulers/rulers.integration.test.ts`。
 
 **迁移：**
 
@@ -323,7 +327,7 @@ export function buildDigest(input: DigestInput): Digest;
 
 ## 任务 6：对账未关联单列，启用 dual_source
 
-**文件：** 改 `src/lib/dq/reconcile/pair-us-ixbrl.ts`、`src/lib/dq/dashboard.ts:151-186`、新迁移 `supabase/migrations/20261215091500_dq_reconcile_unlinked.sql`（重建 `dq_reconcile_failed_counts`，把 `left_unlinked` 分出去）、新建 `src/lib/evals/adapters/pair-source-db.ts`、改 `src/lib/evals/kinds/pairs.ts`、`src/lib/evals/kinds/registry.ts:12-16`、`src/lib/evals/cli/run-cli.ts:103`；测试对应文件与 `src/lib/evals/evals-store.integration.test.ts`。
+**文件：** 改 `src/lib/dq/reconcile/pair-us-ixbrl.ts`、`src/lib/dq/dashboard.ts:151-186`、新迁移 `supabase/migrations/20261227091500_dq_reconcile_unlinked.sql`（重建 `dq_reconcile_failed_counts`，把 `left_unlinked` 分出去）、新建 `src/lib/evals/adapters/pair-source-db.ts`、改 `src/lib/evals/kinds/pairs.ts`、`src/lib/evals/kinds/registry.ts:12-16`、`src/lib/evals/cli/run-cli.ts:103`；测试对应文件与 `src/lib/evals/evals-store.integration.test.ts`。
 
 **要求：**
 
@@ -363,7 +367,7 @@ export function buildDigest(input: DigestInput): Digest;
 
 ### 7b：美股非标准期间
 
-**文件：** 改 `src/lib/facts/types.ts`（`Duration` 增加 `'NONSTANDARD'`）、`src/lib/facts/classify.ts`、`src/lib/facts/sync.ts:236`、`src/lib/facts/read.ts`、读取事实做序列和衍生指标的模块（先 `grep -rn "duration" src/lib` 列出全部使用点，逐个决定）；数据库里 `financial_facts.duration` 若有 `check` 约束，新迁移 `supabase/migrations/20261215093000_facts_nonstandard_duration.sql` 放宽它；测试 `classify.test.ts`、`read.test.ts`、同步的测试。
+**文件：** 改 `src/lib/facts/types.ts`（`Duration` 增加 `'NONSTANDARD'`）、`src/lib/facts/classify.ts`、`src/lib/facts/sync.ts:236`、`src/lib/facts/read.ts`、读取事实做序列和衍生指标的模块（先 `grep -rn "duration" src/lib` 列出全部使用点，逐个决定）；数据库里 `financial_facts.duration` 若有 `check` 约束，新迁移 `supabase/migrations/20261227093000_facts_nonstandard_duration.sql` 放宽它；测试 `classify.test.ts`、`read.test.ts`、同步的测试。
 
 规则：`classifyDuration` 对 1 到 400 天、且不在四段内的期间返回 `'NONSTANDARD'`；小于等于 0、超过 400 天或日期无效仍返回 `'odd'`（照旧隔离）。`NONSTANDARD` 的事实正常入库，状态 `ok`。所有按期间取序列的读取（季度、半年、九个月、年度、TTM、同比、环比、行业聚合、判断输入）默认排除 `NONSTANDARD`；只有申报明细视图显式包含它，并带标记。
 
@@ -401,7 +405,7 @@ LC_ALL=C npx vitest run src/lib/judgments/formula-hash.test.ts src/lib/judgments
 
 ## 任务 8：处置规则、批量执行、自动关闭
 
-**文件：** 新建 `supabase/migrations/20261215092000_dq_disposition_rules.sql`、`src/lib/dq/disposition/{selectors,rules,apply}.ts`、`src/app/api/admin/dq/dispositions/route.ts`、`src/app/api/admin/dq/dispositions/[rule_id]/route.ts`；改 `src/lib/dq/quarantine.ts`、`src/lib/dq/facts-resolver.ts`、各同步的写入路径（自动关闭）；测试同目录 `*.test.ts` 与 `src/lib/dq/disposition/disposition.integration.test.ts`。
+**文件：** 新建 `supabase/migrations/20261227092000_dq_disposition_rules.sql`、`src/lib/dq/disposition/{selectors,rules,apply}.ts`、`src/app/api/admin/dq/dispositions/route.ts`、`src/app/api/admin/dq/dispositions/[rule_id]/route.ts`；改 `src/lib/dq/quarantine.ts`、`src/lib/dq/facts-resolver.ts`、各同步的写入路径（自动关闭）；测试同目录 `*.test.ts` 与 `src/lib/dq/disposition/disposition.integration.test.ts`。
 
 **迁移：**
 
@@ -592,7 +596,7 @@ interface Reading { method: string; text: string; unit_label: string; scale: num
 - [ ] **步骤 3：写报告。** 内容：每把尺子的读数、分子分母、是否通过、不通过的具体项；隔离区三条规则改动预计自动关闭的条数（用选择器在只读数据上数出来）和预计剩余人工条数；A 股同步失败、未关联 67 对、SIC 超时三份诊断的结论；③、④ 写“未量”及原因。
 - [ ] **步骤 4：推送分支，PR 转为可审。** CI 绿。验证账号的标签流程见项目记忆“Alpha PR verifier loop”。
 - [ ] **步骤 5：【owner】上线清单**，逐项等 owner 同意，本会话不部署：
-  1. 在生产库应用五个迁移（`20261215090000`、`091000`、`091500`、`092000`、`093000`），并写入迁移历史行。
+  1. 按本文开头的迁移清单，在生产库依次应用十个迁移，并写入迁移历史行。
   2. 合并进 `main`，部署。
   3. 规则改动后的首次事实重跑（预计影响条数见报告）。
   4. 批准四条处置规则（A 股更新前后两行、美股非标准期间、毛利恒等式、厂商类自动关闭）。

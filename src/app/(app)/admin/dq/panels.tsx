@@ -6,10 +6,10 @@
 
 import { useRef, useState } from 'react';
 import { Panel } from '@/components/ui';
-import type { CalendarBlock, ClaimsBlock, ReconciliationsByPair } from '@/lib/dq/dashboard-blocks';
+import type { CalendarBlock, ClaimsBlock, ReconciliationsByPair, UnlinkedGroup } from '@/lib/dq/dashboard-blocks';
 import { AMEND_METHODS, amendBody, claimMode, disclosureTone, overdueDays, suggestedOp, sumByMarket } from '@/lib/dq/dashboard-view';
 import type { AmendForm } from '@/lib/dq/dashboard-view';
-import { Detail, Pill, STATUS_TONE, Table, btn, num, s, td } from './primitives';
+import { Detail, Pill, Rows, Table, btn, num, s, td } from './primitives';
 import type { Row, T } from './primitives';
 
 export type MarketFilter = '' | 'US' | 'CN';
@@ -36,7 +36,7 @@ export function CalendarPanel({ t, calendar, market, onMarket, today, busy }: { 
         <label className="flex items-center gap-2 text-text-dim">
           <span>{t('calendar.market')}</span>
           <select value={market} disabled={busy} onChange={(e) => onMarket(e.target.value as MarketFilter)} className="min-h-9 rounded-md border border-border bg-bg-card px-2 font-mono text-text">
-            <option value="">{t('calendar.allMarkets')}</option><option value="US">US</option><option value="CN">CN</option>
+            <option value="">{t('calendar.allMarkets')}</option><option value="US">{t('pairs.us')}</option><option value="CN">{t('pairs.cn')}</option>
           </select>
         </label>
       </div>
@@ -83,15 +83,9 @@ export function CalendarPanel({ t, calendar, market, onMarket, today, busy }: { 
       <details className="mt-3 text-xs">
         <summary className="cursor-pointer text-text-dim">{t('calendar.noRuleTitle', { n: noRule.length })}</summary>
         <div className="mt-2">
-          <Table empty={t('calendar.noRuleEmpty')} head={['issuer', 'market', 'reportKind', 'periodEnd', 'dueRule', 'disclosureState'].map((c) => ({ label: t(`calendar.columns.${c}`) }))}>
-            {noRule.map((r) => (
-              <tr key={rowKey(r)}>
-                <td className={`${td} font-mono`}>{s(display(r).ticker)}</td><td className={td}>{s(r.market)}</td><td className={`${td} font-mono`}>{s(r.report_kind)}</td>
-                <td className={`${td} font-mono`}>{s(r.period_end)}</td><td className={`${td} font-mono text-text-dim`}>{s(r.due_rule)}</td>
-                <td className={td}><Pill value={s(r.disclosure_state)} tone={disclosureTone(String(r.disclosure_state))} /></td>
-              </tr>
-            ))}
-          </Table>
+          <Rows empty={t('calendar.noRuleEmpty')} head={['issuer','market','reportKind','periodEnd','dueRule','disclosureState'].map(k=>t('calendar.columns.'+k))}
+            rows={noRule.map(r=>({key:rowKey(r),lead:5,cells:[s(display(r).ticker),s(r.market),s(r.report_kind),s(r.period_end),s(r.due_rule),
+              <Pill key="status" value={s(r.disclosure_state)} tone={disclosureTone(String(r.disclosure_state))}/>]}))}/>
         </div>
       </details>
       <p className="mt-2 text-[11px] text-text-muted">{t('notes.calendar')}</p>
@@ -190,24 +184,24 @@ export function ClaimsPanel({ t, claims, busy, pending, time, onResolve }: { t: 
 }
 
 function AmendFormView({ t, draft, onChange, securities, busy, error, onSubmit, onCancel }: { t: T; draft: Draft; onChange: (d: Draft) => void; securities: Row[]; busy: boolean; error: string | null; onSubmit: () => void; onCancel: () => void }) {
-  const field = 'min-h-9 rounded-md border border-border bg-bg-elevated px-2 font-mono text-text';
+  const field = 'min-w-0 max-w-full min-h-9 rounded-md border border-border bg-bg-elevated px-2 font-mono text-text';
   const { op } = draft;
   return (
     <form className="flex flex-wrap items-end gap-2 rounded-md border border-border bg-bg-card p-2 text-xs" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <label className="flex flex-col gap-1 text-text-dim">{t('claims.amend.op')}
+      <label className="flex max-w-full flex-col gap-1 text-text-dim">{t('claims.amend.op')}
         <select value={op} onChange={(e) => { const next = e.target.value as AmendForm['op']; onChange({ ...draft, op: next, method: AMEND_METHODS[next][0] }); }} className={field}>
           <option value="backdate_window">backdate_window</option><option value="close_security">close_security</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-text-dim">{t('claims.amend.security')}
+      <label className="flex max-w-full flex-col gap-1 text-text-dim">{t('claims.amend.security')}
         <select value={draft.security} onChange={(e) => onChange({ ...draft, security: e.target.value })} className={field}>
           {securities.map((x) => <option key={securityKey(x)} value={securityKey(x)}>{s(x.ticker)} · {s(x.valid_from)} → {s(x.valid_to)}</option>)}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-text-dim">{op === 'backdate_window' ? t('claims.amend.newValidFrom') : t('claims.amend.validTo')}
+      <label className="flex max-w-full flex-col gap-1 text-text-dim">{op === 'backdate_window' ? t('claims.amend.newValidFrom') : t('claims.amend.validTo')}
         <input type="date" value={draft.date} onChange={(e) => onChange({ ...draft, date: e.target.value })} className={field} />
       </label>
-      <label className="flex flex-col gap-1 text-text-dim">{t('claims.amend.method')}
+      <label className="flex max-w-full flex-col gap-1 text-text-dim">{t('claims.amend.method')}
         <select value={draft.method} onChange={(e) => onChange({ ...draft, method: e.target.value })} className={field}>
           {AMEND_METHODS[op].map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
@@ -220,22 +214,20 @@ function AmendFormView({ t, draft, onChange, securities, busy, error, onSubmit, 
   );
 }
 
-/** Per-pair failure counts as neutral bars (length = failed / max; never up/down colours) plus the pair's latest cycle. */
-export function ReconciliationPairs({ t, byPair, time }: { t: T; byPair: ReconciliationsByPair | undefined; time: (v: unknown) => string }) {
-  const entries = Object.entries(byPair ?? {});
-  const max = Math.max(1, ...entries.map(([, v]) => v.failed));
-  return (
-    <div className="mb-3 space-y-1.5 text-xs">
-      {entries.map(([pair, v]) => (
-        <div key={pair} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="w-full min-w-0 break-all font-mono sm:w-72 sm:shrink-0">{pair}</span>
-          <div className="h-2 min-w-20 flex-1 overflow-hidden rounded-sm bg-bg-card" aria-hidden="true"><div className="h-2 bg-text-muted" style={{ width: `${(v.failed / max) * 100}%` }} /></div>
-          <span className={`w-14 text-right font-mono tabular-nums ${v.failed > 0 ? 'text-danger' : 'text-text-dim'}`}>{t('reconciliation.failed', { n: v.failed })}</span>
-          {v.lastCycle
-            ? <span className="flex items-center gap-2"><span className={`rounded border border-border bg-bg-card px-1.5 py-0.5 font-mono text-[11px] ${STATUS_TONE[v.lastCycle.status] ?? 'text-text-dim'}`} title={v.lastCycle.cycle_id}>{t('reconciliation.lastCycle', { status: v.lastCycle.status })}</span><span className="font-mono text-[11px] text-text-muted">{time(v.lastCycle.finished_at)}</span></span>
-            : <span className="text-text-muted">{t('reconciliation.noCycle')}</span>}
-        </div>
-      ))}
-    </div>
-  );
+export function ReconciliationPairs({t,byPair,groups,time}:{t:T;byPair:ReconciliationsByPair;groups:UnlinkedGroup[]|null;time:(v:unknown)=>string}){
+ return <Panel id="pairs" title={t('pairs.title')}>
+  <Rows head={['pair','market','matched','failed','unlinked','notCompared','latest'].map(k=>t('pairs.'+k))} empty={t('empty')}
+   rows={Object.entries(byPair).map(([pair,p])=>{
+    const cn=pair.startsWith('cn.');
+    const market=cn?'cn':pair.startsWith('facts.')?'both':pair.startsWith('entities.')?'hk':'us';
+    const linked=groups?.filter(g=>g.pair===pair);
+    const absent=cn&&!p.lastCycle&&!p.matched&&!p.failed&&!p.unlinked&&!p.notCompared;
+    return {key:pair,lead:4,cells:[pair,t('pairs.'+market),absent?t('pairs.absent'):p.matched,
+     absent?'—':<span key="failed" className={p.failed?'text-danger':''}>{p.failed}</span>,
+     absent?'—':p.unlinked?<details key="reasons" className="text-warn"><summary className="cursor-pointer">{t('pairs.why',{n:p.unlinked})}</summary>
+      {linked?.length?linked.map(g=><div key={g.reason}>{t(t.has('pairs.'+g.reason)?'pairs.'+g.reason:'pairs.unknown')} · {g.n}</div>):t('rulers.readError')}
+     </details>:0,absent?'—':p.notCompared,p.lastCycle?t('reconciliation.lastCycle',{status:p.lastCycle.status})+' · '+time(p.lastCycle.finished_at):t('reconciliation.noCycle')]};
+   })}/>
+  <p className="mt-2 text-xs text-text-muted">{t('pairs.note')}</p>
+ </Panel>;
 }

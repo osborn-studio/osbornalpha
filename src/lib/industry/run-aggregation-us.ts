@@ -1,6 +1,6 @@
 // US SIC snapshot aggregation (§19), deliberately no cross-run reuse in v1. One snapshot membership
 // set and one US envelope per issuer serve all buckets. Batch transport fetches only current
-// 12M rows in the grid/prior-year window, using 40 issuers × two chunks;
+// 12M rows in the grid/prior-year window, using 16 issuers × two concurrent chunks;
 // fallback reads/uploads are bounded (default sixteen);
 // staging follows code/bucket/metric order regardless of completion order. dryRun computes and
 // self-checks every manifest with zero mutations, including no batch, quarantine or freshness writes.
@@ -26,14 +26,28 @@ import {IndustryDbError} from './types-us';
 import type {IndustryDeps,RunDependency,StagedMetricCell} from './types-us';
 export interface AggregationOptionsUs{factsAsOf:string;dryRun?:boolean;triggeredBy?:TriggeredBy;concurrency?:number;envelopeBatch?:number;envelopeBatchConcurrency?:number;deadlineMs?:number}
 export const AGGREGATION_CONCURRENCY_US=16;
-export const ENVELOPE_BATCH_US=40;
+export const ENVELOPE_BATCH_US=16;
 export const ENVELOPE_BATCH_CONCURRENCY_US=2;
 class RunError extends Error{constructor(public code:string,message=code){super(message);}}
+function failureCode(e:unknown){
+ return e instanceof RunError||e instanceof IndustryDbError?e.code:e instanceof FactsDbError&&e.message.startsWith('batch_incomplete:')?'batch_incomplete':'compute_failed';
+}
+function isStatementTimeout(error:unknown){
+ if(typeof error!=='object'||error===null)return typeof error==='string'&&/statement timeout/i.test(error);
+ const {code,sqlState,message}=error as {code?:string;sqlState?:string;message?:string};
+ return code==='57014'||sqlState==='57014'||/statement timeout/i.test(message??'');
+}
+async function inSlice<T>(label:string,fn:()=>Promise<T>):Promise<T>{
+ try{return await fn();}catch(e){throw new RunError(failureCode(e),`${label}: ${e instanceof Error?e.message:String(e)}`);}
+}
+async function stageSlices<T>(name:string,rows:T[],size:number,write:(slice:T[])=>Promise<unknown>){
+ for(let i=0;i<rows.length;i+=size)await inSlice(`${name} slice ${i/size+1}/${Math.ceil(rows.length/size)}`,()=>write(rows.slice(i,i+size)));
+}
 export async function runIndustryAggregationUs(deps:IndustryDeps,opts:AggregationOptionsUs,hooks:AggregationHooks={}):Promise<AggregationReceipt>{
  const timings:AggregationTimings={members:0,envelopes:0,filings:0,compute:0,manifests:0,stage:0,activate:0,total:0};
  const started=deps.now().getTime();let phase:Exclude<keyof AggregationTimings,'total'>='members',phaseStarted=started;
  const mark=(next:typeof phase)=>{const now=deps.now().getTime();timings[phase]+=Math.max(0,now-phaseStarted);phase=next;phaseStarted=now;};
- const checkBudget=()=>{if(opts.deadlineMs!==undefined&&deps.now().getTime()-started>opts.deadlineMs)throw new RunError('time_budget_exceeded');};
+ const checkBudget=(reserveMs=0)=>{if(opts.deadlineMs!==undefined&&deps.now().getTime()-started+reserveMs>opts.deadlineMs)throw new RunError('time_budget_exceeded');};
  const concurrency=opts.concurrency??AGGREGATION_CONCURRENCY_US;
  const receipt:AggregationReceipt={timings,status:'rejected',batchId:null,batchStatus:null,runId:null,generation:null,activatedAt:null,historyClass:'reconstruction',groups:0,reusedGroups:0,cells:{ok:0,missing:0},manifestMismatches:0,truncatedIssuers:[]};
  assertDay('factsAsOf',opts.factsAsOf);
@@ -66,16 +80,22 @@ export async function runIndustryAggregationUs(deps:IndustryDeps,opts:Aggregatio
    const reader=deps.factsBatch,size=opts.envelopeBatch??ENVELOPE_BATCH_US,window=usEnvelopeWindow(grid.period_ends);
    if(!Number.isInteger(size)||size<1||size>FACTS_BATCH_MAX)throw new RunError('invalid_envelope_batch');
    const chunks:string[][]=[];for(let i=0;i<universe.length;i+=size)chunks.push(universe.slice(i,i+size));
-   const entries=await mapBounded(chunks,async ids=>{
-    checkBudget();
-    const envelopes=await reader.readFactsBatch(ids,'US',{concepts:[...AGG_CONCEPTS_US],asOf:opts.factsAsOf,history:false,...window,durations:['12M']});
+   const entries=await mapBounded([...chunks.entries()],([i,ids])=>inSlice(`slice ${i+1}/${chunks.length}`,async()=>{
+    const read=async()=>{
+     checkBudget();
+     return reader.readFactsBatch(ids,'US',{concepts:[...AGG_CONCEPTS_US],asOf:opts.factsAsOf,history:false,...window,durations:['12M']});
+    };
+    const envelopes=await read().catch(e=>{
+     if(e instanceof RunError||failureCode(e)==='batch_incomplete')throw e;
+     return read();
+    });
     for(const id of envelopes.keys())if(!ids.includes(id))throw new RunError('batch_incomplete',id);
     return ids.map((id):readonly [string,IssuerFacts]=>{
      const env=envelopes.get(id);if(!env)throw new RunError('batch_incomplete',id);
      if(env.rows.some(r=>r.issuer_id!==id||r.market!=='US'))throw new RunError('envelope_scope_mismatch',id);
      return [id,{issuer_id:id,stateRev:env.stateRev,truncated:env.truncated,rows:env.truncated?[]:env.rows,derived:[]}] as const;
     });
-   },opts.envelopeBatchConcurrency??ENVELOPE_BATCH_CONCURRENCY_US);
+   }),opts.envelopeBatchConcurrency??ENVELOPE_BATCH_CONCURRENCY_US);
    issuers=new Map(entries.flat());
   }else{
    issuers=new Map<string,IssuerFacts>(await mapBounded(universe,async id=>{
@@ -135,14 +155,24 @@ export async function runIndustryAggregationUs(deps:IndustryDeps,opts:Aggregatio
   }
   mark('stage');
   await db.setMetricRunCoverage(receipt.runId!,{...coverage,groups:receipt.groups,cells_ok:receipt.cells.ok,cells_missing:receipt.cells.missing,manifest_mismatch:receipt.manifestMismatches,read_truncated:receipt.truncatedIssuers.slice(0,100),read_truncated_count:receipt.truncatedIssuers.length});
-  for(let i=0;i<staged.length;i+=500)await db.stageMetricRows(receipt.runId!,staged.slice(i,i+500));
-  for(let i=0;i<dependencies.length;i+=2000)await db.stageRunDependencies(receipt.runId!,'aggregate',dependencies.slice(i,i+2000));
+  await stageSlices('metrics',staged,500,rows=>db.stageMetricRows(receipt.runId!,rows));
+  await stageSlices('dependencies',dependencies,2000,rows=>db.stageRunDependencies(receipt.runId!,'aggregate',rows));
   mark('activate');
-  receipt.activatedAt=(await db.activateMetricRun(receipt.runId!)).activatedAt;
+  const activate=()=>db.activateMetricRun(receipt.runId!);
+  const activation=await activate().catch(async error=>{
+   if(!isStatementTimeout(error))throw error;
+   // A cancelled activation rolls back both run transitions and all cell stamps.
+   const delayMs=200,statementBudgetMs=8000;
+   checkBudget(delayMs+statementBudgetMs);
+   await new Promise(resolve=>setTimeout(resolve,delayMs));
+   checkBudget(statementBudgetMs);
+   return inSlice('retried once after statement timeout',activate);
+  });
+  receipt.activatedAt=activation.activatedAt;
   receipt.status='active';counts.fetched=staged.length;counts.inserted=staged.length;ok=true;
  }catch(e){
-  receipt.status='failed';receipt.code=e instanceof RunError||e instanceof IndustryDbError?e.code:e instanceof FactsDbError&&e.message.startsWith('batch_incomplete:')?'batch_incomplete':'compute_failed';counts.failed=1;
-  errors.push({code:receipt.code,message:(e instanceof Error?e.message:String(e)).slice(0,300)});
+  receipt.status='failed';receipt.code=failureCode(e);counts.failed=1;
+  errors.push({code:receipt.code,message:`${phase}: ${e instanceof Error?e.message:String(e)}`.slice(0,300)});
   if(!dry&&receipt.runId)try{await db.failRun('aggregate',receipt.runId,receipt.code);}catch(e){errors.push({code:'fail_run_failed',message:String(e).slice(0,300)});}
  }finally{
   mark(phase);

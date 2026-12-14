@@ -23,6 +23,7 @@
 // document fetched NOW and hashed; unobtainable (sample gone, not inline, 404, too large, SEC down) → null.
 // sec.filer_category is NOT recorded here: its single producer is scripts/dq/filer-categories.ts (Task 17b,
 // spec §6.1; plan 3 接口对齐记录). filerClass stays exported for select-us-sample.ts.
+import type {UnlinkedReason} from './unlinked-reason';
 import {secGet} from '../../sources/sec-transport';
 import {conceptById} from '../../facts/concepts';
 import {tagsOf} from '../../facts/providers/edgar-companyfacts';
@@ -164,7 +165,14 @@ export function usCompanyfactsVsIxbrlPair():RegisteredPair{
     const every=(outcome:Exclude<ReconcileOutcome,'compared'>,detail:Record<string,unknown>)=>{for(const i of idxs)results[i]=notCompared(member.expectedKeys[i].naturalKey,'numeric',outcome,SIDES,{accn,...detail});};
     if(!entry){every('unsupported',{reason:'sample_changed'});continue;}
     const filing=await ctx.db.findFilingBySourceRef('edgar',accn);
-    if(!filing){every('left_unlinked',{});continue;}
+    const unlinked=(unlinked_reason:UnlinkedReason)=>every('left_unlinked',{unlinked_reason});
+    if(!filing){
+     const samePeriod=entry.period_end&&(await ctx.db.filingsOfIssuer(member.issuerId,'US',{}))
+      .some(f=>f.source==='edgar'&&f.form_type===entry.form&&f.period_end===entry.period_end&&f.source_ref!==accn);
+     unlinked(samePeriod?'accession_mismatch':'filing_absent');continue;
+    }
+    if(filing.issuer_id!==member.issuerId||filing.source_ref!==accn){unlinked('accession_mismatch');continue;}
+    if(entry.period_end&&filing.period_end&&filing.period_end!==entry.period_end){unlinked('period_mismatch');continue;}
     const right=await rightSide(ctx,entry,cik);
     const byKey=new Map<string,FactRow[]>();
     if(right.kind==='ok'||open.size>0)for(const r of activeRows(await ctx.db.readFilingFacts(filing.filing_id,true),filing)){const kf=factKeyOf(r);byKey.set(kf,[...(byKey.get(kf)??[]),r]);}
@@ -175,7 +183,7 @@ export function usCompanyfactsVsIxbrlPair():RegisteredPair{
      const left=rows.length===1?rows[0]:null;
      const rightSha=right.sha256;
      const inputs_hash=computeInputsHash({left_raw_hash:left?.raw_hash??'',right_sha256:rightSha,gold_or_sample_sha256:sampleSha,parser_version:IXBRL_PARSER_VERSION});
-     const base={accn,origin:loc.origin,unit:loc.unit,tolerance_rule:'exact/1',inputs_hash,
+     const base={accn,available_date:filing.available_date,origin:loc.origin,unit:loc.unit,tolerance_rule:'exact/1',inputs_hash,
       left:left?{fact_id:left.fact_id,raw_hash:left.raw_hash,status:left.status,precision:null,precision_note:'not_retained'}:null};
      const backToItem=bound!==undefined&&left!==null;
      const nc=(outcome:Exclude<ReconcileOutcome,'compared'>,detail:Record<string,unknown>)=>notCompared(nk,'numeric',outcome,SIDES,{...base,...detail},{inputs_hash,...(left?{left_fact_id:left.fact_id}:{}),...(backToItem?{action:'quarantine_left' as const,item:mismatchItem(PAIR,nk,left!,null,{document:entry.doc_url,accn},inputs_hash)}:{})});
@@ -202,7 +210,7 @@ export function usCompanyfactsVsIxbrlPair():RegisteredPair{
      const viaFallback=tag!==l.source_concept;
      const action=actionFor({bound:bound!==undefined,leftStatus:l.status,compared:true,passed,onFail:viaFallback?'review_item':'quarantine_left'});
      results[i]=comparedNumeric(nk,l.value,rv,{passed,tolerance:'0',sides:SIDES,inputs_hash,left_fact_id:l.fact_id,action,
-      detail:{...base,right:{...rightBase,locator,precision:{decimals:first.decimals,scale:first.scale}},scale:first.scale,...(tag!==l.source_concept?{tag_mismatch:true}:{})},
+      detail:{...base,left_value_text:l.value,right_value_text:rv,right:{...rightBase,locator,precision:{decimals:first.decimals,scale:first.scale}},scale:first.scale,...(tag!==l.source_concept?{tag_mismatch:true}:{})},
       ...(action==='record'?{}:{item:withTagNote(mismatchItem(PAIR,nk,l,rv,{...locator,document:entry.doc_url},inputs_hash),viaFallback)})});
     }
    }

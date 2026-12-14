@@ -62,7 +62,7 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
  });
  it('pins the complete set of persisted dataset values',()=>{
   const expected=[
-   'topics.replay','company.events','entities.sec','entities.research-link','entities.identifiers','entities.cninfo',
+   'dq.digest','topics.replay','company.events','entities.sec','entities.research-link','entities.identifiers','entities.cninfo',
    'entities.ah-link','entities.windows','entities.sec-submissions','facts.us','facts.cn','facts.acceptance','dq.filer-categories',
    'reconcile.us.companyfacts_vs_ixbrl','reconcile.cn.tushare_vs_cninfo_pdf_gold','reconcile.us.companyfacts_vs_gold',
    'reconcile.facts.lineage_same_day','reconcile.sec.filing_date_vs_submissions','reconcile.sec.filer_category',
@@ -77,7 +77,7 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
    'documents.upload','documents.extract','documents.candidates','broker_research',
   ];
   expect([...DQ_DATASET_NAMES].sort()).toEqual(expected.sort());
-  expect(DQ_DATASET_NAMES).toHaveLength(55);
+  expect(DQ_DATASET_NAMES).toHaveLength(56);
  });
  it('matches the Gildata owner datasets and their weekly batch producer',()=>{
   const entries=DQ_DATASET_INVENTORY.filter(e=>e.source==='gildata');
@@ -130,4 +130,26 @@ describe('ReconcilePairId ↔ pairs.ts (spec §6.3)',()=>{
   for(const id of CYCLE_PAIR_IDS)expect(RECONCILE_PAIR_IDS as readonly string[]).toContain(id);
   for(const id of RECONCILE_PAIR_IDS)expect(DQ_DATASET_INVENTORY.map(e=>e.dataset)).toContain(DATASETS.reconcile(id));
  });
+});
+
+it('assigns a read policy to every dataset while retaining writer cadence',()=>{
+ for(const {dataset,cadence,policy} of DQ_DATASET_INVENTORY){
+  expect(policy).toMatchObject({dataset,singleHost:dataset==='macro.akshare'});
+  if(cadence!=='event')expect(policy).toMatchObject({kind:'periodic',cadence,reviewBy:null,
+   maxAgeDays:dataset==='dq.calendar.us'?5:{daily:3,weekly:9,monthly:34,quarterly:95}[cadence]});
+  else if(policy.kind==='one_off')expect(policy).toMatchObject({cadence:null,reviewBy:'2027-03-31',maxAgeDays:null});
+  else expect(policy).toMatchObject({kind:'event',cadence:null,reviewBy:null,maxAgeDays:35});
+ }
+});
+
+it('requires a reason for each unlaunched dataset and excludes scheduled producers',()=>{
+ const marked=DQ_DATASET_INVENTORY.filter(e=>e.policy.notStarted!==undefined);
+ expect(marked.map(e=>e.dataset).sort()).toEqual([
+  'documents.upload','industry.agg.sw2021','industry.marks','industry.official','industry.sw2021.classifications',
+  'industry.sw2021.memberships','industry.sw2021.source','reconcile.cn.tushare_vs_cninfo_pdf_gold','reconcile.us.companyfacts_vs_gold',
+ ]);
+ for(const {policy,dataset} of marked){
+  expect(policy.notStarted,dataset).toMatch(/\S/);
+  expect(policy.scheduled,dataset).toBe(false);
+ }
 });

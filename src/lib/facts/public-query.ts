@@ -1,6 +1,7 @@
 // The viewer read and the count-only replay must apply identical limits and freshness checks.
 import {lineageRevsEqual} from './db';
 import {DERIVE_CONCEPTS,FORMULA_VERSION,deriveLineageMetrics} from './derive';
+import {standardPeriod} from './period-class';
 import {lineageFilings} from './public-route';
 import {FactsDbError} from './types';
 import type {Duration,FactRow,FactsDb,LineageConflict,Market,MetricRow} from './types';
@@ -16,7 +17,7 @@ export async function factsPage(db:FactsDb,q:FactsQuery){
   const filings=await lineageFilings(db,lineage,market);   // published only, before any use
   const publishedIds=new Set(filings.map(f=>f.filing_id));
   if(q.factIds){
-   rows=(await db.factsByIds(q.factIds)).filter(r=>r.status==='ok'&&members.has(r.issuer_id)&&r.market===market&&publishedIds.has(r.filing_id));
+   rows=(await db.factsByIds(q.factIds)).filter(r=>r.status==='ok'&&standardPeriod(r)&&members.has(r.issuer_id)&&r.market===market&&publishedIds.has(r.filing_id));
   }else{
    // durations are applied BEFORE the natural-key limit: read without the limit (the 10,000-row cap still
    // applies → truncated), filter, then keep the first `limit` natural keys (rows arrive grouped by key in rank order).

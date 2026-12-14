@@ -39,6 +39,8 @@ const MESSAGE_CODES:readonly IndustryDbErrorCode[]=['invalid_cell_rule','invalid
 export function toIndustryDbError(e:PgErrorLike|IndustryDbError):IndustryDbError{
  if(e instanceof IndustryDbError)return e;
  const message=e.message??'';
+ // Preserve cancellation SQLSTATE for callers even when PostgreSQL localizes the message.
+ if(e.code==='57014')return Object.assign(new IndustryDbError('unknown',message||e.code),{sqlState:e.code});
  const head=message.split(/[\s:]/,1)[0];
  if((MESSAGE_CODES as readonly string[]).includes(head))return new IndustryDbError(head as IndustryDbErrorCode,message);
  if(e.code==='23P01')return new IndustryDbError('membership_overlap',message||'membership_overlap');

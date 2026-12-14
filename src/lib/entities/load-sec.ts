@@ -86,13 +86,16 @@ export function withSkippedSummary(errors:BatchError[],summary:Record<string,num
 
 /**
  * Shared status/exit/freshness policy for the entity loaders: exit 1 when the batch failed, any
- * row failed or any input row was rejected as invalid; the freshness attempt is ok only on
- * success, or on a partial run with no failures that actually landed rows (a run that only
- * quarantined is not ok).
+ * row failed or any input row was rejected as invalid. Only success refreshes the dataset.
  */
 export function loaderOutcome(status:BatchStatus,counts:BatchCounts,rejected:Record<string,number>={}):{ok:boolean;exitCode:0|1}{
- const ok=status==='success'||(status==='partial'&&counts.failed===0&&counts.inserted+counts.duplicates>0);
- return {ok,exitCode:status==='failed'||counts.failed>0||Object.keys(rejected).length>0?1:0};
+ return {ok:status==='success',exitCode:status==='failed'||counts.failed>0||Object.keys(rejected).length>0?1:0};
+}
+
+/** Industry and window backfills retain their partial-load policy. */
+export function partialLoaderOutcome(status:BatchStatus,counts:BatchCounts,rejected:Record<string,number>={}){
+ const result=loaderOutcome(status,counts,rejected);
+ return {...result,ok:result.ok||(status==='partial'&&counts.failed===0&&counts.inserted+counts.duplicates>0)};
 }
 
 /**
@@ -407,6 +410,6 @@ export async function lastSeenInReceipts(receipts:readonly SnapshotMeta[],load:(
 export async function recordRefusal(client:TableClient,input:{dataset:string;cadence:Cadence;toolVersions:Record<string,string>;code:string;message?:string}):Promise<string>{
  const {batchId}=await startBatch(client,{producer:'sec-company-tickers',dataset:input.dataset,toolVersions:input.toolVersions});
  await finishBatch(client,batchId,{counts:emptyCounts(),errors:[{code:input.code,...(input.message?{message:input.message.slice(0,500)}:{})}],rejected:true});
- await recordAttempt(client,input.dataset,{ok:false,cadence:input.cadence,detail:{refused:input.code}});
+ await recordAttempt(client,input.dataset,{kind:'error',note:input.code,cadence:input.cadence,detail:{refused:input.code}});
  return batchId;
 }

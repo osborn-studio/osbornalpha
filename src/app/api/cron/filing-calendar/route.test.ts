@@ -65,12 +65,12 @@ describe('filing calendar cron',()=>{
   expect(await res.json()).toMatchObject({ok:false,market:'CN',limit:5});
   expect(mocks.run.mock.calls[0][1]).toEqual({market:'CN',limit:5,triggeredBy:'cron'});
  });
- it('a thrown error becomes a 500 with a code only',async()=>{
-  mocks.run.mockRejectedValue(new Error('boom with details'));
+ it('a 500 includes a bounded, redacted explanation',async()=>{
+  mocks.run.mockRejectedValue(new Error('boom cron-secret '+'x'.repeat(350)));
   const res=await GET(req('market=US',AUTH));
   expect(res.status).toBe(500);
   const body=await res.json();
   expect(body.error.code).toBe('calendar_failed');
-  expect(JSON.stringify(body)).not.toContain('boom');
+  expect(body.error.message).toHaveLength(300);expect(body.error.message).toContain('boom');expect(body.error.message).not.toContain('cron-secret');
  });
 });

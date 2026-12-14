@@ -224,6 +224,7 @@ describe('validateManifest (spec §10)',()=>{
  it('requires dq_freshness fresh for every market dataset',async()=>{
   const f=fx();f.fresh['facts.us']='stale';expect(await codes(f)).toEqual(['manifest_stale']);
   // P1-4: freshness is recomputed at prepared_at from cadence / last_ok_at / errors — a stored 'fresh' status is ignored
+  const drift=fx();drift.freshRows={'facts.us':{expected_cadence:'monthly',last_ok_at:'2026-11-10T00:00:00Z',consecutive_errors:0}};expect(await codes(drift)).toEqual(['manifest_stale']);
   const old=fx();old.freshRows={'facts.us':{expected_cadence:'daily',last_ok_at:'2026-11-01T00:00:00Z',consecutive_errors:0,status:'fresh'} as FreshnessRow};expect(await codes(old)).toEqual(['manifest_stale']);
   const err=fx();err.freshRows={'facts.us':{expected_cadence:'daily',last_ok_at:'2026-11-20T12:00:00Z',consecutive_errors:2}};expect(await codes(err)).toEqual(['manifest_stale']);
   const g=fx();delete g.fresh['facts.us'];expect(await codes(g)).toEqual(['manifest_stale']);

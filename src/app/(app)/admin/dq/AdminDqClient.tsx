@@ -3,30 +3,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Panel } from '@/components/ui';
-import type { DqSummary } from '@/lib/dq/dashboard';
-import type { CalendarBlock, ClaimsBlock, ReconciliationsByPair } from '@/lib/dq/dashboard-blocks';
+import type { DqDashboard as DqResponse } from '@/lib/dq/dashboard';
+import { DATASETS } from '@/lib/dq/datasets';
+import type { EvalRunList } from '@/lib/evals/admin';
+import type { GoldOverview } from './gold';
+import { RulerTiles, type RulerData } from './RulerTiles';
+import { NeedsAttention } from './NeedsAttention';
+import { FreshnessTable } from './FreshnessTable';
+import { EvalRunsTable } from './EvalRunsTable';
+import { DispositionPanel, type Dispositions } from './DispositionPanel';
 import { conflictCode, quarantineActions, quarantineControl, successNoticeCode, sumByMarket } from '@/lib/dq/dashboard-view';
 import { CalendarPanel, ClaimsPanel, ReconciliationPairs } from './panels';
 import type { MarketFilter } from './panels';
-import { DANGER_BG, Detail, Pill, Table, Tile, btn, count, num, pct, s, td } from './primitives';
+import { DANGER_BG, Detail, Pill, Rows, Table, Tile, btn, count, pct, s, td } from './primitives';
 import type { Row } from './primitives';
 
-interface DqResponse {
-  summary: DqSummary;
-  batches24hTruncated: boolean;
-  batches: Row[];
-  freshness: (Row & { status: string; stored_status: string })[];
-  quarantine: { rows: Row[]; page: number; pageSize: number; total: number };
-  reconciliations: Row[];
-  datasets?: string[];
-  calendar: CalendarBlock;
-  claims: ClaimsBlock;
-  reconciliationsByPair: ReconciliationsByPair;
-  refreshedAt: string;
+function useAdminData<D>(url:string,tick:number){
+  const [data,setData]=useState<D|null>(null);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch(url,{signal:controller.signal,cache:'no-store'}).then(r=>{
+      if(!r.ok)throw new Error(String(r.status));
+      return r.json() as Promise<D>;
+    }).then(d=>{if(!controller.signal.aborted){setData(d);setFailed(false);}})
+      .catch(()=>{if(!controller.signal.aborted){setData(null);setFailed(true);}});
+    return ()=>controller.abort();
+  },[url,tick]);
+  return {data,failed};
 }
 type Resolution = 'resolved_accept' | 'resolved_reject';
 
-export function AdminDqClient() {
+export function AdminDqClient({gold}:{gold:GoldOverview}) {
   const t = useTranslations('admin.dq');
   const locale = useLocale();
   const [dataset, setDataset] = useState('');
@@ -39,6 +47,9 @@ export function AdminDqClient() {
   const [pending, setPending] = useState<string | null>(null);
   const [choice, setChoice] = useState<Record<string, number | string>>({});
   const [tick, setTick] = useState(0);
+  const rulers=useAdminData<RulerData>('/api/admin/dq/rulers',tick);
+  const evals=useAdminData<EvalRunList>('/api/admin/evals',tick);
+  const dispositions=useAdminData<Dispositions>('/api/admin/dq/dispositions',tick);
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
@@ -50,6 +61,7 @@ export function AdminDqClient() {
     fetch(`/api/admin/dq?${qs}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<DqResponse>; })
       .then((d) => {
+        if(controller.signal.aborted)return;
         setData(d); setError(null); setLoading(false);
         // A resolve can empty the last page; step back to the new last page and refetch.
         const lastPage = Math.max(1, Math.ceil(d.quarantine.total / d.quarantine.pageSize));
@@ -111,10 +123,10 @@ export function AdminDqClient() {
   const overdue = sumByMarket(cal?.overdueByMarket);
 
   return (
-    <div data-density="data" className="mx-auto max-w-7xl space-y-4">
+    <div data-density="data" className="mx-auto min-w-0 max-w-7xl space-y-4 [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h1 className="text-xl font-bold">{t('title')}</h1>
+          <h1 className="text-xl font-bold">{t('title')} <Pill value={t('rulers.admin')} /></h1>
           <p className="mt-1 text-xs text-text-dim">{t('subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -125,6 +137,23 @@ export function AdminDqClient() {
 
       {notice ? <div role="status" className="rounded-md border border-border bg-bg-card px-3 py-2 text-xs text-warn">{notice}</div> : null}
       {error ? <div role="alert" className={`rounded-md ${DANGER_BG} px-3 py-2 text-xs text-danger`}>{error}</div> : null}
+
+      {data?.freshness.some(r=>r.dataset===DATASETS.digest&&r.status==='stale')?<div role="alert" className="rounded-md border border-warn p-3 text-xs text-warn">{t('rulers.digest')}</div>:null}
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <h2 className="font-semibold">{t('rulers.title')}</h2>
+          <span className="text-xs text-text-dim">{t('rulers.snapshot',{time:time(rulers.data?.snapshotAt)})}</span>
+        </div>
+        {rulers.data?<RulerTiles {...rulers.data} t={t} time={time} now={data?Date.parse(data.refreshedAt):Date.now()} retry={reload}/>:null}
+        <p className="hidden text-xs text-text-muted sm:block">{t('rulers.legend')}</p>
+      </section>
+      {([[rulers.failed,'rulers.title'],[evals.failed,'evals.title'],[dispositions.failed,'dispositions.title']] as const).map(([failed,key])=>failed?
+        <div key={key} role="alert" className="text-xs text-danger">{t(key)} · {t('rulers.readError')} <button className={btn} onClick={reload}>{t('rulers.retry')}</button></div>:null)}
+      {data&&rulers.data?<NeedsAttention t={t} data={data} readings={rulers.data.readings} pending={gold.pending}/>:null}
+      {data?<FreshnessTable t={t} rows={data.freshness} time={time}/>:null}
+      {data?<ReconciliationPairs t={t} byPair={data.reconciliationsByPair} groups={data.unlinkedGroups} time={time}/>:null}
+      <EvalRunsTable t={t} gold={gold} runs={evals.data} time={time}/>
+      {dispositions.data?<DispositionPanel t={t} data={dispositions.data} manual={data?.manual??[]} time={time} reload={reload}/>:null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Tile label={t('tiles.notFresh')} value={sm ? `${sm.notFresh.length} / ${sm.freshnessTotal}` : '—'}
@@ -139,43 +168,24 @@ export function AdminDqClient() {
           note={sm ? t('tiles.batchesNote', { success: by.success ?? 0, partial: by.partial ?? 0, failed: by.failed ?? 0 }) : null} />
       </div>
 
-      <Panel title={t('sections.freshness')}>
-        <Table empty={t('empty')} head={[{ label: t('columns.dataset') }, { label: t('columns.cadence') }, { label: t('columns.lastOk') }, { label: t('columns.status') }, { label: t('columns.stored') }]}>
-          {(data?.freshness ?? []).map((f) => (
-            <tr key={String(f.dataset)}>
-              <td className={`${td} font-mono`}>{s(f.dataset)}</td><td className={td}>{s(f.expected_cadence)}</td>
-              <td className={td}>{time(f.last_ok_at)}</td><td className={td}><Pill value={f.status} /></td>
-              <td className={`${td} font-mono ${f.status !== f.stored_status ? 'text-warn' : 'text-text-dim'}`}>{f.status !== f.stored_status ? `≠ ${f.stored_status}` : f.stored_status}</td>
-            </tr>
-          ))}
-        </Table>
-        <p className="mt-2 text-[11px] text-text-muted">{t('notes.freshness')}</p>
-      </Panel>
-
       <CalendarPanel t={t} calendar={cal} market={market} onMarket={(m) => setMarket(m)} today={today} busy={busy} />
 
       <Panel title={t('sections.batches')}>
-        <Table empty={t('empty')} head={[{ label: t('columns.started') }, { label: t('columns.dataset') }, { label: t('columns.producer') }, { label: t('columns.batchStatus') }, { label: t('columns.inserted'), num: true }, { label: t('columns.quarantined'), num: true }, { label: t('columns.failed'), num: true }]}>
-          {(data?.batches ?? []).map((b) => (
-            <tr key={String(b.batch_id)}>
-              <td className={td}>{time(b.started_at)}</td><td className={`${td} font-mono`}>{s(b.dataset)}</td><td className={td}>{s(b.producer)}</td>
-              <td className={td}><Pill value={String(b.status)} /></td>
-              <td className={num}>{count(b, 'inserted')}</td><td className={num}>{count(b, 'quarantined')}</td><td className={num}>{count(b, 'failed')}</td>
-            </tr>
-          ))}
-        </Table>
+        <Rows empty={t('empty')} head={['started','dataset','producer','batchStatus','inserted','quarantined','failed'].map(k=>t('columns.'+k))}
+          rows={(data?.batches??[]).map(b=>({key:String(b.batch_id),lead:3,cells:[time(b.started_at),s(b.dataset),s(b.producer),
+            <Pill key="status" value={s(b.status)}/>,count(b,'inserted'),count(b,'quarantined'),count(b,'failed')]}))}/>
       </Panel>
 
       <Panel title={t('sections.quarantine')}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <label className="flex items-center gap-2 text-text-dim">
+          <label className="flex min-w-0 max-w-full items-center gap-2 text-text-dim">
             <span>{t('columns.dataset')}</span>
-            <select value={dataset} disabled={pending !== null} onChange={(e) => { setDataset(e.target.value); setPage(1); }} className="min-h-9 rounded-md border border-border bg-bg-card px-2 font-mono text-text">
+            <select value={dataset} disabled={pending !== null} onChange={(e) => { setDataset(e.target.value); setPage(1); }} className="min-h-9 min-w-0 rounded-md border border-border bg-bg-card px-2 font-mono text-text">
               <option value="">{t('all')}</option>
               {datasets.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </label>
-          <div className="flex items-center gap-2 text-text-dim">
+          <div className="flex flex-wrap items-center gap-2 text-text-dim">
             <span className="tabular-nums">{t('page', { page: q?.page ?? page, pages, total: q?.total ?? 0 })}</span>
             <button type="button" disabled={busy || page <= 1} onClick={() => setPage((p) => p - 1)} className="min-h-9 rounded-md border border-border px-2 disabled:opacity-40">{t('prev')}</button>
             <button type="button" disabled={busy || page >= pages} onClick={() => setPage((p) => p + 1)} className="min-h-9 rounded-md border border-border px-2 disabled:opacity-40">{t('next')}</button>
@@ -210,18 +220,10 @@ export function AdminDqClient() {
       <ClaimsPanel t={t} claims={data?.claims} busy={busy} pending={pending} time={time} onResolve={resolveClaim} />
 
       <Panel title={recTitle}>
-        <ReconciliationPairs t={t} byPair={data?.reconciliationsByPair} time={time} />
-        <Table empty={t('empty')} head={[{ label: t('columns.pair') }, { label: t('columns.kind') }, { label: t('columns.outcome') }, { label: t('columns.naturalKey') }, { label: t('columns.leftSource') }, { label: t('columns.leftValue'), num: true }, { label: t('columns.rightSource') }, { label: t('columns.rightValue'), num: true }, { label: t('columns.relDiff'), num: true }, { label: t('columns.tolerance'), num: true }, { label: t('columns.detail') }]}>
-          {(data?.reconciliations ?? []).map((r) => (
-            <tr key={String(r.id)}>
-              <td className={`${td} font-mono`}>{s(r.pair ?? r.dataset)}</td><td className={td}>{s(r.kind)}</td><td className={td}>{s(r.outcome)}</td>
-              <td className={`${td} font-mono`}>{s(r.natural_key)}</td>
-              <td className={td}>{s(r.left_source)}</td><td className={num}>{s(r.left_value)}</td><td className={td}>{s(r.right_source)}</td><td className={num}>{s(r.right_value)}</td>
-              <td className={`${num} ${r.passed === false ? 'text-danger' : ''}`}>{pct(r.rel_diff)}</td><td className={num}>{pct(r.tolerance)}</td>
-              <td className="max-w-[16rem] px-2 py-1.5 align-top"><Detail value={r.detail} /></td>
-            </tr>
-          ))}
-        </Table>
+        <Rows empty={t('empty')} head={['pair','kind','outcome','naturalKey','leftSource','leftValue','rightSource','rightValue','relDiff','tolerance','detail'].map(k=>t('columns.'+k))}
+          rows={(data?.reconciliations??[]).map(r=>({key:String(r.id),lead:2,cells:[s(r.pair??r.dataset),s(r.kind),s(r.outcome),s(r.natural_key),
+            s(r.left_source),s(r.left_value),s(r.right_source),s(r.right_value),<span key="diff" className="text-danger">{pct(r.rel_diff)}</span>,
+            pct(r.tolerance),<Detail key="detail" className="max-w-48" value={r.detail}/>]}))}/>
       </Panel>
     </div>
   );

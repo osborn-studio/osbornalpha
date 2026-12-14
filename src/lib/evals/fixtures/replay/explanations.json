@@ -1,1 +1,374 @@
-[]
+[
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-revenue-12m-2024-06-30",
+  "case_id": "zzeva-revenue-12m-2024-06-30",
+  "before_hash": "8824d9bc90f2fead93def7effc19834c34421b162fef86ccd0e541588f25faa9",
+  "after_hash": "8824d9bc90f2fead93def7effc19834c34421b162fef86ccd0e541588f25faa9",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.863Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.863Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-revenue-all-2026-11-05",
+  "case_id": "zzeva-revenue-all-2026-11-05",
+  "before_hash": "a963dd3723b86460ba41ce344fb4a7b7e4f0d3810e4e467a6744977843d4fe2d",
+  "after_hash": "a963dd3723b86460ba41ce344fb4a7b7e4f0d3810e4e467a6744977843d4fe2d",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.884Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.884Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-net-income-3m-2025-03-31",
+  "case_id": "zzeva-net-income-3m-2025-03-31",
+  "before_hash": "e93d93dfb90b9805d67fce493788bbe0f9488c54972ce356077e9d6fc181860c",
+  "after_hash": "e93d93dfb90b9805d67fce493788bbe0f9488c54972ce356077e9d6fc181860c",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.900Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.900Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-balance-sheet-2026-11-05",
+  "case_id": "zzeva-balance-sheet-2026-11-05",
+  "before_hash": "97794006194f24f3cc85a141f41df3f1811cead6201d044815ecd2d06ea17a9c",
+  "after_hash": "97794006194f24f3cc85a141f41df3f1811cead6201d044815ecd2d06ea17a9c",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.930Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.930Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-cash-2021-06-30",
+  "case_id": "zzeva-cash-2021-06-30",
+  "before_hash": "7ea84a05c9c89f3065f71fc88d978f60bce6b7260287513d8ffd20f612ec0d92",
+  "after_hash": "7ea84a05c9c89f3065f71fc88d978f60bce6b7260287513d8ffd20f612ec0d92",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.939Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.939Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-eps-2026-11-05",
+  "case_id": "zzeva-eps-2026-11-05",
+  "before_hash": "a300e6a751e5caf42681e428e3115301969bbe7c95345835b64c37dbbfe1bbe7",
+  "after_hash": "a300e6a751e5caf42681e428e3115301969bbe7c95345835b64c37dbbfe1bbe7",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.967Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.967Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-cash-flow-12m-2025-12-31",
+  "case_id": "zzeva-cash-flow-12m-2025-12-31",
+  "before_hash": "1430c46b0153c8b6b768fefcd9b9f68c1eb756775daf648f57180b5857bd7b63",
+  "after_hash": "1430c46b0153c8b6b768fefcd9b9f68c1eb756775daf648f57180b5857bd7b63",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.985Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.985Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-before-first-filing-2010-01-01",
+  "case_id": "zzeva-before-first-filing-2010-01-01",
+  "before_hash": "3585f7f25330c2099a47888d7867e99ed9e5968905e38eb031a75c805286cb1f",
+  "after_hash": "3585f7f25330c2099a47888d7867e99ed9e5968905e38eb031a75c805286cb1f",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:07.992Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:07.992Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzeva-metrics-2026-11-05",
+  "case_id": "zzeva-metrics-2026-11-05",
+  "before_hash": "9d9006c05af8f91b7bae1d4d908910435bc543376849e602120257cd31f0e306",
+  "after_hash": "9d9006c05af8f91b7bae1d4d908910435bc543376849e602120257cd31f0e306",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:08.070Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:08.070Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzevb-revenue-12m-2026-11-05",
+  "case_id": "zzevb-revenue-12m-2026-11-05",
+  "before_hash": "57fc88f16448dfc682361f513ccbef6c9588278cd9de84afe0b22b639b970561",
+  "after_hash": "57fc88f16448dfc682361f513ccbef6c9588278cd9de84afe0b22b639b970561",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:08.091Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:08.091Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzevb-total-assets-2025-06-30",
+  "case_id": "zzevb-total-assets-2025-06-30",
+  "before_hash": "b9170b169b38ed4fb3c0fe87e242d264f8a06bd434330262033b813425a3677f",
+  "after_hash": "b9170b169b38ed4fb3c0fe87e242d264f8a06bd434330262033b813425a3677f",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:08.106Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:08.106Z"
+ },
+ {
+  "ledger_id": "pr391-mapping-gen-2-zzevb-metrics-ttm-2026-06-30",
+  "case_id": "zzevb-metrics-ttm-2026-06-30",
+  "before_hash": "b94e85894b4cf030890d62cd6b704f37da07060f0f58ef821832ceae7c41a3a7",
+  "after_hash": "b94e85894b4cf030890d62cd6b704f37da07060f0f58ef821832ceae7c41a3a7",
+  "from_code": "da8a299de49aef810a3406a89d4c359deda2a91e",
+  "to_code": "a1b9a1e382c49998b6c93874cc4476d9ca1dc089",
+  "changed_fields": [
+   "projection"
+  ],
+  "mode": "frozen",
+  "from_setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56",
+  "to_setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31",
+  "reason_code": "mapping_gen_upgrade",
+  "evidence": {
+   "pr": 391,
+   "commits": [
+    "1ac74fa4",
+    "9a3b6500",
+    "5a261256"
+   ],
+   "projection_bytes_unchanged": true,
+   "from_mapping_gen": 1,
+   "to_mapping_gen": 2
+  },
+  "added_by": "codex",
+  "added_at": "2026-12-14T12:25:08.178Z",
+  "approved_by": "owner",
+  "approval_ref": "https://github.com/osborn-studio/osbornalpha/pull/391",
+  "approved_at": "2026-12-14T12:25:08.178Z"
+ }
+]

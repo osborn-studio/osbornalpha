@@ -1,4 +1,5 @@
 // Topic spec §4.1 production readers: service role throughout; public gates live in resolvers.
+import {standardPeriod} from '@/lib/facts/period-class';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {selectAll,supabaseTableClient} from '@/lib/db/table-client';
 import {observationFromRow,supabaseMacroDb} from '@/lib/macro/db';
@@ -68,7 +69,7 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
   },
   facts:{
    async facts(ids){
-    const rows=(await Promise.all([...new Set(ids)].map(id=>tables.select('financial_facts',{fact_id:id})))).flat().map(factRowFromTable);
+    const rows=(await Promise.all([...new Set(ids)].map(id=>tables.select('financial_facts',{fact_id:id})))).flat().map(factRowFromTable).filter(standardPeriod);
     const filings=new Map((await filingRows(rows.map(r=>r.filing_id))).map(f=>[f.filing_id,f]));
     const issuers=new Map(await Promise.all([...new Set(rows.map(r=>r.issuer_id))].map(async id=>{
      const [issuer]=await tables.select('issuers',{issuer_id:id});

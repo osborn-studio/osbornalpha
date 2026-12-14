@@ -129,7 +129,7 @@ async function apply(client:TableClient,file:string,asOf:string,fetchedAt:string
   catch(e){console.error(`finishBatch failed: ${errorMessage(e)}`);status='failed';}
  }
  const outcome=loaderOutcome(status,counts,rejected);
- await recordAttempt(client,DATASET,{ok:outcome.ok,cadence:inventoryEntry(DATASET).cadence});
+ await recordAttempt(client,DATASET,{...outcome.ok?{kind:'ok'}:{kind:'error',note:status},cadence:inventoryEntry(DATASET).cadence});
  console.log(JSON.stringify({batchId,status,counts,skipped,rejected,errors:errors.slice(0,20)},null,1));
  return outcome.exitCode;
 }

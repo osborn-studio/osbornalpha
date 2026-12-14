@@ -7,9 +7,8 @@
 // only and reach the views as counts through deps.unresolved; the manifest bucket is private and is
 // read only after the anon authorization chain passed (dataset public → run visible → cell exists).
 // Values stay decimal strings; a missing cell keeps its reason and is never turned into 0.
-import {DATASETS} from '../dq/datasets';
-import {computeFreshness} from '../dq/freshness';
-import type {FreshnessStatus} from '../dq/freshness';
+import {DATASETS,inventoryEntry} from '../dq/datasets';
+import {evaluateFreshness} from '../dq/freshness';
 import {canonicalDecimal} from '../facts/json-numbers';
 import type {FactRow,FactsDb,Market} from '../facts/types';
 import {cellDisplay,cellDisplaySic} from './display';
@@ -67,6 +66,7 @@ export type ValuationBlock=
  |{state:'not_enabled'}
  |{state:'unpublished';runId:string;reconciliation:Record<string,unknown>}
  |{state:'published';runId:string;methodVersion:string;reconciliation:Record<string,unknown>;cells:PublicValuation[]};
+type FreshnessStatus=FreshnessRow['status'];
 interface Base{datasetKey:DatasetKey;preview:boolean;freshness:FreshnessStatus}
 
 export interface ListQuery{scheme:Scheme;version:SchemeVersion;level:number;metric:AggMetric;duration:AggDuration;periods:number}
@@ -111,12 +111,13 @@ const publicValuation=(r:ValuationCellRow):PublicValuation=>({code:r.code,tradeD
 const factView=(r:FactRow):FactCellView=>({factId:r.fact_id,concept:r.concept,value:r.value_text,unit:r.unit,periodStart:r.period_start,periodEnd:r.period_end,duration:r.duration,availableDate:r.available_date,filingId:r.filing_id,rawHash:r.raw_hash});
 const membershipView=(m:MembershipRow):MembershipView=>({membershipId:m.membership_id,code:m.code,level:m.level,validFrom:m.valid_from,validTo:m.valid_to,availableDate:m.available_date,validToAvailableDate:m.valid_to_available_date,source:m.source,sourceMembershipId:m.source_membership_id,batchId:m.batch_id,availability:m.provenance.availability,rawHash:m.provenance.raw_hash??null,locator:m.provenance.locator??null});
 
-/** Stored status, recomputed against the weekly window when not error (a stopped job never writes again; spec §4.6). */
+/** The next success clears a stored error. Other rows can age past the registry deadline between writes. */
 export function effectiveFreshness(rows:FreshnessRow[],dataset:string,now:Date):FreshnessStatus{
  const r=rows.find(x=>x.dataset===dataset);
  if(!r)return 'missing';
  if(r.status==='error')return 'error';
- return computeFreshness({cadence:'weekly',lastOkAt:r.last_ok_at?new Date(r.last_ok_at):null,consecutiveErrors:0,now});
+ const {status}=evaluateFreshness(inventoryEntry(dataset).policy,{last_ok_at:r.last_ok_at,consecutive_errors:0},now,{});
+ return status==='fresh'||status==='stale'||status==='error'?status:'missing';
 }
 async function licensed(deps:ReadDeps,key:DatasetKey):Promise<boolean>{return deps.preview||await deps.db.isDatasetPublic(key);}
 export function windowStart(w:Window,today:string):string|null{
