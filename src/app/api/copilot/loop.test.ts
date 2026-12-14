@@ -113,7 +113,7 @@ describe('runCopilotLoop (OpenAI tool-calling)', () => {
   });
 });
 
-it('traces full tool results in call order while keeping the model slice', async () => {
+it('traces full tool results in call order while keeping model JSON valid', async () => {
   const onStep = vi.fn();
   const onEvent = vi.fn();
   const long = 'x'.repeat(7000);
@@ -143,7 +143,7 @@ it('traces full tool results in call order while keeping the model slice', async
     ['tool_result', 'fast', { id: 'fast', ok: false, result: { error: 'Error: offline' } }],
     ['model_turn', null, { hop: 1, content: 'ok', tool_calls: [], finish_reason: 'stop' }],
   ]);
-  expect(model.mock.calls[1][0][2].content).toHaveLength(6000);
+  expect(JSON.parse(model.mock.calls[1][0][2].content)).toBeNull();
 });
 
 it('continues when the trace hook throws', async () => {
@@ -154,4 +154,20 @@ it('continues when the trace hook throws', async () => {
     runTool: vi.fn(),
   });
   expect(onEvent).toHaveBeenCalledWith({ type: 'token', text: 'ok' });
+});
+
+it('keeps full references in trace and sends only whole rows to the model',async()=>{
+ const model=vi.fn().mockResolvedValueOnce({content:'',toolCalls:[{id:'t',name:'financials',arguments:{}}],finishReason:'tool_calls'})
+   .mockResolvedValueOnce({content:'done',toolCalls:[],finishReason:'stop'});
+ const onStep=vi.fn();
+ const pack={tool:'financials',omitted:0,rows:Array.from({length:400},(_,i)=>({
+   handle:'F'+(i+1),label:'Synthetic Company Revenue',value_text:'12.340',unit:'USD',period:'2026',grade:'value',ref:{id:'secret'},
+ }))};
+ await runCopilotLoop({ticker:'TEST',model,onStep,runTool:async()=>pack,maxHops:5,onEvent:vi.fn()});
+ expect(onStep).toHaveBeenCalledWith('tool_result','financials',expect.objectContaining({result:pack}));
+ const content=model.mock.calls[1][0][2].content;
+ expect(content).not.toContain('secret');
+ expect(content.length).toBeGreaterThan(6000);
+ expect(content.length).toBeLessThanOrEqual(16000);
+ expect(content).toMatch(/值级\n（另有 \d+ 行未列出）$/);
 });

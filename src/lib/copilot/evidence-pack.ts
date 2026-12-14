@@ -69,3 +69,9 @@ export function truncateJson(value:unknown,budget:number):string{
   }
   return array?'['+fields.join(',')+']':'{'+fields.join(',')+'}';
 }
+
+export function isEvidencePack(value:unknown):value is EvidencePack{
+  if(!value||typeof value!=='object')return false;
+  const pack=value as Partial<EvidencePack>;
+  return typeof pack.tool==='string'&&typeof pack.omitted==='number'&&Array.isArray(pack.rows);
+}

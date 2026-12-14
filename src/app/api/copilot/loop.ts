@@ -1,3 +1,4 @@
+import {isEvidencePack,renderPackForModel,truncateJson} from '@/lib/copilot/evidence-pack';
 import type { StepKind } from '@/lib/copilot/trace';
 import { extractJson } from '@/lib/data/sources/llm';
 import { sanitizeAiText } from '@/lib/llm/sanitize';
@@ -108,7 +109,7 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
       // history even though execution completes concurrently.
       for (const { tc, ok, result } of toolResults) {
         step('tool_result', tc.name, { id: tc.id, ok, result });
-        messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result).slice(0, 6000) });
+        messages.push({ role: 'tool', tool_call_id: tc.id, content: isEvidencePack(result) ? renderPackForModel(result, 16000) : truncateJson(result, 6000) });
       }
       // Budget guard: the richer methods (15-dimension chain, 7-section
       // diligence) gather greedily and could burn every hop on tool calls,
