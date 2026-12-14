@@ -2,7 +2,7 @@
 
 Usage: run.py --out-dir DIR [--date YYYY-MM-DD] [--scheduled] [--data data.json]
 
-Result: {"status": "ok", "name", "file", "tradeDate", "groups": [...]} with the summary figures for the
+Result: {"status": "ok", "name", "file", "tradeDate", "notionalCapitalRmb", "groups": [...]} with the summary figures for the
 group card, or {"status": "nothing"} / {"status": "verify_failed", "problems": [...]}.
 Exit codes: 0 ok, 2 formula errors or mismatches (nothing to send), 3 nothing to report, 1 error.
 """
@@ -88,6 +88,7 @@ def main(argv=None):
     rows = out_dir / (name[:-5] + '.bitable.json')
     rows.write_text(json.dumps(bitable.export(X, str(final)), ensure_ascii=False), encoding='utf-8')
     print(json.dumps({'status': 'ok', 'name': name, 'file': str(final.resolve()), 'tradeDate': X.TRADE_DATE.isoformat(),
+                      'notionalCapitalRmb': model.NOTIONAL_CAPITAL_RMB,
                       'groups': figures(str(final), X.ANALYSTS), 'bitable': str(rows.resolve())}, ensure_ascii=False))
     return 0
 

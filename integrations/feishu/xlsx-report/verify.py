@@ -55,6 +55,9 @@ def verify(X, path):
     fx = dict(X.FX)
     problems = []
 
+    if s['K4'].value != model.NOTIONAL_CAPITAL_RMB:
+        problems.append('summary!K4: 固定名义本金不符')
+
     def cmp(label, want, got):
         if isinstance(want, str) or isinstance(got, str):
             ok = want == got
@@ -76,15 +79,15 @@ def verify(X, path):
             cmp(f'{label} {tk} Quantity', sh, s[f'{q_}{r}'].value)
             cmp(f'{label} {tk} Avg Cost', avg, s[f'{a_}{r}'].value)
             cmp(f'{label} {tk} Notional', sh * px * rate, s[f'{n_}{r}'].value)
-            cmp(f'{label} {tk} Exp', sh * px * rate / X.NAV, s[f'{e_}{r}'].value)
-            long += sh * px * rate / X.NAV
+            cmp(f'{label} {tk} Exp', sh * px * rate / model.NOTIONAL_CAPITAL_RMB, s[f'{e_}{r}'].value)
+            long += sh * px * rate / model.NOTIONAL_CAPITAL_RMB
             notional += sh * px * rate
             unrealized += (px - avg) * sh * rate
             held += sh != 0
         recs = [x for x in X.RECS if key is None or x[2] == key]
         hits = [x[20] for x in recs if x[20] in ('是', '否')]
         scores = [x[21] for x in recs if x[21] is not None]
-        want = {5: long, 8: long, 9: held, 10: notional, 11: unrealized, 12: sum(p[2] for p in pos.values()),
+        want = {5: long, 6: 0, 7: long, 8: long, 9: held, 10: notional, 11: unrealized, 12: sum(p[2] for p in pos.values()),
                 13: sum(x[12] == '有效' for x in recs), 14: sum(x[13] == '是' for x in recs),
                 15: sum(x[12] == '已撤回' for x in recs), 16: sum(1 for t in X.TRADES if key is None or t[8] == key),
                 17: hits.count('是') / len(hits) if hits else '-', 18: sum(scores) / len(scores) if scores else '-'}

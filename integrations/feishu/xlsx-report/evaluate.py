@@ -12,7 +12,6 @@ import sys
 import zipfile
 from xml.sax.saxutils import escape
 
-import formulas
 import numpy as np
 
 _ref = re.compile(r"'\[(.+?)\](.+?)'!([A-Z]+)(\d+)$")
@@ -20,6 +19,8 @@ _cell = re.compile(r'<c( [^>]*)>(<f>.*?</f>)(?:<v>.*?</v>|<v ?/>)?</c>')
 
 
 def _values(src):
+    import formulas
+
     solution = formulas.ExcelModel().loads(src).finish().calculate()
     values = {}
     for key, value in solution.items():

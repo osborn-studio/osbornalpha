@@ -16,8 +16,7 @@ const examples = new Map([
   ['integrations/feishu/optimization/extraction-cases/business-fixtures.example.json', '1e7d940acdf4f063c576f9f6b541cf5db930d9c1c7bdd412c032344da57ffb14'],
   ['integrations/feishu/optimization/extraction-cases/development.example.json', 'f8218a48ef65df12af3ffe59c45c07a80c8cd763cdffa83f13789c6a7dae92e5'],
   ['integrations/feishu/optimization/seed.example.json', 'e6bf76db5dc37ea64a2da5ba6ec7b1817d3ab88ffb0022cb690da8c9be07aedb'],
-  ['integrations/feishu/xlsx-report/fixtures/example.json', '770810e8a60c1fd25f62e114a57692060c9819a7ad25efee2cca3dd36d1bc897'],
-  ['integrations/feishu/xlsx-report/nav.env.example', '9d2ae6f61d757ccd2e14fe31c72520262ac29403faad038914f7caba91e3321a'],
+  ['integrations/feishu/xlsx-report/fixtures/example.json', 'b59bc0ef0454a67ddbcbbce912026150abdbc0a1c9a00f8968d4dfc4ac8d6b93'],
 ]);
 
 test('the Git index contains no Feishu runtime data or unreviewed datasets', () => {
