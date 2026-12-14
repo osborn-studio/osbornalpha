@@ -68,7 +68,9 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 升级前请在仓库外保存净值服务配置，按 `xlsx-report/nav.env.example` 更新连接器和定时任务环境。远程读取需要显式指定基金、带 `{fund}` 和 `{date}` 的完整 URL 模板及令牌。请求使用 GET，读取响应中 `data` 对象的金额和日期，字段名可配置。若未配置或读取失败，仅使用操作员明确提供的 `FEISHU_REPORT_NAV`，两者均不可用时停止生成报表。示例数字只供离线测试。
 
-`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_FUND`、`FEISHU_REPORT_NAV_URL`、`FEISHU_REPORT_NAV_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）才开放共享登录；外泄时更换它，并调用 `POST /api/integrations/feishu/shared-login/revoke` 让已登录的浏览器全部下线。
+`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_FUND`、`FEISHU_REPORT_NAV_URL`、`FEISHU_REPORT_NAV_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。
+
+正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）和 `FEISHU_SHARED_LOGIN_EXPIRES_AT`（带时区偏移或 Z 的 ISO 8601 时间，须在未来 30 天内），且绑定的模拟账户必须是专用普通账户（非管理员），否则共享登录链接不开放。更换链接时同时更新令牌和到期时间。如需让已登录的浏览器全部下线，调用 `POST /api/integrations/feishu/shared-login/revoke`。
 
 ## 本机 OStag 群务
 
