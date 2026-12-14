@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {openFeishuWorkflow} from './feishu-workflow.mjs';
 import {directGroupReport, formalReportIntent} from './feishu-report-intent.mjs';
 
-const account='13d1835d-a871-4ee4-8236-a5beea6ba4c0';
+const account='81000006-0000-4000-8000-000000000001';
 function configuration() {
   return {chatId:'group',approverIds:['pm'],analystBySender:{a:'analyst_a',b:'analystB',c:'analystC',d:'demo'},
     analystAliasesByRole:{analyst_a:['示例分析师'],analystB:['示例分析师乙'],analystC:['示例分析师丙']},

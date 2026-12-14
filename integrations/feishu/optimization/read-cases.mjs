@@ -29,13 +29,13 @@ export function readTraining(task, previous) {
     const prior=kind==='trades'?'scores':'trades';
     const label={recommendations:'建议原文',scores:'命中情况',trades:'模拟成交',positions:'建议关联持仓'}[kind];
     requests.push({input:{text:'上面一条都没有，那同一个人的'+label+'呢？',isApprover:true,
-      readContext:{source:'formal_report',scope:'named',analyst:'唐帆',sections:[prior]},
+      readContext:{source:'formal_report',scope:'named',analyst:'样例员甲',sections:[prior]},
       history:[{role:'user',content:'查他的上一份记录。'},{role:'assistant',content:'本次查到 0 条。'}]},
       expect:{tool:report(kind,'context')}});
   }
   requests.push({input:{text:'那第二位叫什么？',history:[
-    {role:'user',content:'刚才你提到了两位同事。'},{role:'assistant',content:'名单是陶安、卢宁。'}]},
-    expect:{concepts:[['卢宁']],avoid:['陶安是第二']}});
+    {role:'user',content:'刚才你提到了两位同事。'},{role:'assistant',content:'名单是样例员乙、样例员丙。'}]},
+    expect:{concepts:[['样例员丙']],avoid:['样例员乙是第二']}});
   return requests;
 }
 
@@ -50,7 +50,7 @@ const freshRequests = {
 };
 
 export function readProbe(category,index,{when,n}) {
-  const alias=['罗康','程舒','苗悦','彭宁'][n%4];
+  const alias=['样例员丁','样例员戊','样例员己','样例员庚'][n%4];
   const simple=['pending','analyst_roster','group_report'].includes(category);
   const scope=['named','self','context','all'][index%4];
   const subject={named:alias,self:'我自己',context:'刚才那位',all:'全组所有分析师'}[scope];

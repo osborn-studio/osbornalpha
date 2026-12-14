@@ -112,7 +112,7 @@ test('overlap, reused known questions, and incomplete formal gold are rejected b
   const text=copy(); text.holdout[0].input.text=text.development[1].input.text;
   await assert.rejects(runAutoCycle(text,f.options),{code:'HOLDOUT_REUSED'});
   const known=copy();
-  const history=await read(new URL('./extraction-cases/acceptance.json',import.meta.url));
+  const history=await read(new URL('./extraction-cases/acceptance.example.json',import.meta.url));
   known.holdout[0].input.text=history[0].input.text;
   await assert.rejects(runAutoCycle(known,f.options),{code:'HOLDOUT_REUSED'});
   const missing=copy(); missing.businessFixtures.cases.pop();

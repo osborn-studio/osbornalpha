@@ -65,3 +65,18 @@ test-results/
 .env*
 # MACRO
 scripts/macro/.venv/
+
+# Private connector state, prompt publications and evaluation runs.
+/integrations/feishu/active-prompt.json*
+feishu-app.env
+feishu-bindings.json
+/integrations/feishu/**/*.json
+/integrations/feishu/**/*.jsonl
+/integrations/feishu/**/*.csv
+/integrations/feishu/**/*.env
+/integrations/feishu/optimization/runs/
+/optimization/
+!/integrations/feishu/xlsx-report/fixtures/example.json
+/integrations/feishu/**/*.xlsx
+/integrations/feishu/**/*.xlsm
+!/integrations/feishu/**/*.example.json

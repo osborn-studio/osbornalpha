@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createClient} from '@supabase/supabase-js';
 import {createFormalReader,readFormalOverview} from './feishu-formal-read.mjs';
 
-const owner='d81a3536-90e1-40a5-b0b2-461ceb994f69',analyst='d6f7d06f-cd1a-42e6-8e53-f01f821467a1';
-const otherOwner='f7c0bc8c-8ae9-462c-9b38-9a4625374c10';
-const id=n=>'d81a3536-90e1-40a5-b0b2-'+String(n).padStart(12,'0');
+const owner='81000003-0000-4000-8000-000000000001',analyst='81000004-0000-4000-8000-000000000001';
+const otherOwner='81000005-0000-4000-8000-000000000001';
+const id=n=>'82000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const secondAnalyst=id(21),boundAnalystIds=[analyst,secondAnalyst];
 const profile={id:analyst,user_id:owner,display_name:'测试分析师',is_self:false};
 function rec(n,hit=null,score=null,withdrawn=false){
@@ -123,7 +123,7 @@ test('positions replay every attributable fill in ledger order, including fees, 
   // IDs 1 and 4 share their execution instant. The smaller sale UUID is later in the ingestion journal.
   const fills=[
     fill(1,'AAA','sell',4,30,2,'USD',profile,2),fill(2,'BBB','buy',4,25,0,'USD',profile,5),
-    fill(3,'00300.HK','buy',100,10,0,'HKD'),fill(4,'AAA','buy',10,20,10,'USD',profile,2),
+    fill(3,'00991.HK','buy',100,10,0,'HKD'),fill(4,'AAA','buy',10,20,10,'USD',profile,2),
     fill(5,'AAA','buy',8,30,0,'USD',otherProfile),fill(6,'AAA','sell',1,60,0,'USD',otherProfile),
     fill(7,'CLOSED','buy',2,11,0,'USD'),fill(8,'CLOSED','sell',2,13,1,'USD'),
   ];
@@ -149,7 +149,7 @@ test('positions replay every attributable fill in ledger order, including fees, 
   const named=await readFormalOverview(db,scope);
   assert.match(named,/AAA｜净股数 6｜均价 21｜持仓成本 126 USD｜已实现盈亏 34 USD｜占比 55.75%/);
   assert.match(named,/BBB｜净股数 4｜均价 25｜持仓成本 100 USD｜已实现盈亏 0 USD｜占比 44.25%/);
-  assert.match(named,/00300.HK｜净股数 100｜均价 10｜持仓成本 1000 HKD｜已实现盈亏 0 HKD｜占比 100%/);
+  assert.match(named,/00991.HK｜净股数 100｜均价 10｜持仓成本 1000 HKD｜已实现盈亏 0 HKD｜占比 100%/);
   assert.match(named,/CLOSED｜净股数 0｜均价 0｜持仓成本 0 USD｜已实现盈亏 3 USD｜占比 0%/);
   assert.doesNotMatch(named,/待核|测试分析师乙/);
   assert.ok(queries.filter(url=>url.pathname.endsWith('/trades')).length>1);

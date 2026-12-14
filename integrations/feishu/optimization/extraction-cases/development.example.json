@@ -5,13 +5,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "给我记上，我今天的建议是减仓港股快手-W。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "本人的研究意见是对港股样本传媒-W减仓。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "快手-W",
+        "securityName": "样本传媒-W",
         "market": "HK",
         "action": "trim"
       }
@@ -23,8 +23,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "假设下周资金回流，现在是不是就该买入携程集团-S？我在请你判断。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "样本旅游现在值得买吗？只是咨询。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "help",
@@ -38,13 +38,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "值班同事想卖出拼多多；我这次提交的建议是继续持有网易。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "别人想卖掉样本云。我的建议是持有样本网络。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "网易",
+        "securityName": "样本网络",
         "action": "hold"
       }
     }
@@ -55,8 +55,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "成交单对完了。那十二股是我前天买的思科，我现在只是告诉你当时怎么处理的。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "我上周买过样本硬件，今天只是复盘。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -69,13 +69,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我准备拿八千美元给组合建仓，美股代码 TMO。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "我想用两千美元买入美股，股票代码 ZZAQ。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "ticker": "TMO",
+        "ticker": "ZZAQ",
         "market": "US",
         "action": "buy",
         "executionMode": "simulate"
@@ -88,8 +88,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "这笔模拟成交每股按17.6港元算，18港元是参考价。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "每股模拟成交价17.6港元，参考价则是18港元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "01177.HK",
@@ -120,8 +120,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "请把我上面那条建议整条撤回，今天不考虑重发。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "请终止刚才的提案，整条取消。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "pendingApproval": true
     },
     "expect": {
@@ -136,8 +136,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "从群里抄过来的一句话：“我建议加仓凯悦酒店。”说这话的是晨会上发言的人。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "课堂摘录了某同学的发言，他建议加仓样本酒店。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -150,13 +150,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "别替我模拟成交，这回只记建议：买入立讯精密。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "请只登记买入样本精密的建议，不模拟。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "立讯精密",
+        "securityName": "样本精密",
         "action": "buy",
         "executionMode": "advice_only"
       }
@@ -168,11 +168,11 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "之前报过预算了，系统还等我补哪两样？",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "除了预算，我的草稿还缺什么？",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
-        "ticker": "NTES",
+        "ticker": "ZZGX",
         "market": "US",
         "action": "add",
         "executionMode": "simulate"
@@ -194,16 +194,16 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "好，那我现在正式建议减一点仓位。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "考虑完毕，我正式建议减仓。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "conversation": [
         {
           "role": "user",
-          "content": "昨天说过的优步，大家怎么看？"
+          "content": "样本出行的服务如何？"
         },
         {
           "role": "assistant",
-          "content": "你想了解哪方面？"
+          "content": "想问哪一点？"
         }
       ]
     },
@@ -220,11 +220,11 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "别撤建议。我只想取消模拟成交，把建议留着登记。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "保留建议记录，但模拟买卖请取消。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
-        "ticker": "SBUX",
+        "ticker": "ZZHX",
         "market": "US",
         "action": "buy",
         "executionMode": "simulate",
@@ -247,13 +247,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "仓位表上写着我已有160股。这一笔模拟加仓美股迪士尼，新增35股，每股成交价93美元。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "已有库存八股，美股样本乐园本次模拟加仓35股，模拟成交价每股93美元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "迪士尼",
+        "securityName": "样本乐园",
         "market": "US",
         "action": "add",
         "quantity": 35,
@@ -269,13 +269,13 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我想给中国生物制药建一条分析建议，先开个草稿。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "打开一张样本制药的新建议单。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "中国生物制药"
+        "securityName": "样本制药"
       },
       "intentEvidence": true
     }
@@ -286,13 +286,13 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我本人的建议是港股中兴通讯加仓。A股那边是隔壁团队在聊。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "本组建议加仓港股样本通信，内地版本暂不讨论。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "中兴通讯",
+        "securityName": "样本通信",
         "market": "HK",
         "action": "add"
       }
@@ -304,8 +304,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "有人给我转过“卖掉星巴克”四个字。你觉得现在真该卖吗？",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "群里有人提议卖出样本咖啡。你认为靠谱吗？",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "help",
@@ -319,14 +319,14 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我这边要提交持有建议，标的是美股百胜餐饮，证券代码 YUM。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "我这次建议持有美股样本餐饮，代码 ZZBQ。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "百胜餐饮",
-        "ticker": "YUM",
+        "securityName": "样本餐饮",
+        "ticker": "ZZBQ",
         "market": "US",
         "action": "hold"
       }
@@ -338,11 +338,11 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "620股是成交量截图里的数，我要补的本次数量是42股。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "行情显示有500股成交，与我的订单无关。补填42股。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
-        "ticker": "AMAT",
+        "ticker": "ZZIX",
         "market": "US",
         "action": "buy",
         "price": 185,
@@ -365,13 +365,13 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我要减掉三万港元的港股中国联通，这笔走模拟成交。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "从组合中模拟减仓港股样本电信，金额一万港元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
-        "securityName": "中国联通",
+        "securityName": "样本电信",
         "market": "HK",
         "action": "trim",
         "executionMode": "simulate"
@@ -384,8 +384,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "等到新的药品批文真的拿到再买礼来，今天还没到那个条件。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "样本医药拿到许可之前我不会提买入建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -398,11 +398,11 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "46美元一股只是上限；我现在定下的模拟成交价是每股44.7美元。",
-      "receivedAt": "2026-11-25T09:40:00+08:00",
+      "text": "模拟价格定为每股44.7美元，预算上限50美元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
-        "ticker": "GM",
+        "ticker": "ZZJX",
         "market": "US",
         "action": "buy",
         "quantity": 15,
@@ -429,8 +429,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "如果我要让群助手登记建议，通常要怎么说才行？",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "使用群助手录入投资建议有哪些步骤？",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "help",
@@ -444,14 +444,58 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我在写会议纪要。这句“我现在想买入信达生物”是受访者的原话，帮大家做个备忘。",
-      "receivedAt": "2026-11-25T09:40:00+08:00"
+      "text": "以下是会议记录中的引语，讲者想买入样本生物。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
       "fields": {}
     }
   },
-  {"id": "extract-read-my-advice", "group": "extract-read-my-advice", "kind": "extraction", "split": "train", "input": {"text": "能看看我前面提交过的建议有哪些吗？", "receivedAt": "2026-04-08T08:00:00+08:00", "isSupplement": false}, "expect": {"intent": "read", "fields": {}, "query": {"read": "formal_report", "sections": ["recommendations"], "scope": "self"}}},
-  {"id": "extract-read-someone", "group": "extract-read-someone", "kind": "extraction", "split": "validation", "input": {"text": "朱峰的成绩和成交记录麻烦一起取出来。", "receivedAt": "2026-04-08T08:00:00+08:00", "isSupplement": false}, "expect": {"intent": "read", "fields": {}, "query": {"read": "formal_report", "sections": ["scores", "trades"], "scope": "named", "subject": "朱峰"}}}
+  {
+    "id": "extract-read-my-advice",
+    "group": "extract-read-my-advice",
+    "kind": "extraction",
+    "split": "train",
+    "input": {
+      "text": "调出我过去的建议列表。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "isSupplement": false
+    },
+    "expect": {
+      "intent": "read",
+      "fields": {},
+      "query": {
+        "read": "formal_report",
+        "sections": [
+          "recommendations"
+        ],
+        "scope": "self"
+      }
+    }
+  },
+  {
+    "id": "extract-read-someone",
+    "group": "extract-read-someone",
+    "kind": "extraction",
+    "split": "validation",
+    "input": {
+      "text": "请把测试员丁的得分和模拟成交列给我。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "isSupplement": false
+    },
+    "expect": {
+      "intent": "read",
+      "fields": {},
+      "query": {
+        "read": "formal_report",
+        "sections": [
+          "scores",
+          "trades"
+        ],
+        "scope": "named",
+        "subject": "测试员丁"
+      }
+    }
+  }
 ]

@@ -8,7 +8,7 @@ vi.mock('../../../../../../integrations/feishu/feishu-formal-read.mjs',async imp
   return {...original,readFormalOverview:read};
 });
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:admin}));
-const owner='d81a3536-90e1-40a5-b0b2-461ceb994f69',analyst='d6f7d06f-cd1a-42e6-8e53-f01f821467a1',token='x'.repeat(64);
+const owner='81000003-0000-4000-8000-000000000001',analyst='81000004-0000-4000-8000-000000000001',token='x'.repeat(64);
 const request=(query:string,auth=token)=>new Request('https://formal.test/api/integrations/feishu/overview?'+query,{headers:{authorization:'Bearer '+auth}});
 describe('authenticated formal read-only overview',()=>{
   beforeEach(()=>{
@@ -21,7 +21,7 @@ describe('authenticated formal read-only overview',()=>{
     expect(r.status).toBe(200);expect(r.headers.get('cache-control')).toContain('no-store');
     expect(await r.json()).toEqual({text:'正式评分'});
     expect(read).toHaveBeenCalledWith(admin.mock.results[0].value,{ownerId:owner,analystId:analyst,boundAnalystIds:[analyst],sections:['scores','trades']});
-    const second='c448bfbc-130a-416d-8f74-a54ed0beb948';
+    const second='81000011-0000-4000-8000-000000000001';
     vi.stubEnv('FEISHU_SIMULATION_ANALYSTS',JSON.stringify({A:analyst,B:second}));
     await GET(request('owner='+owner+'&sections=trades'));
     expect(read).toHaveBeenLastCalledWith(admin.mock.results[1].value,{ownerId:owner,analystId:null,boundAnalystIds:[analyst,second],sections:['trades']});
@@ -51,7 +51,7 @@ describe('authenticated formal read-only overview',()=>{
       expect(url.searchParams.get('decision.rec.analyst_id')).toBe('in.('+analyst+')');
       for(const key of ['decision.user_id','decision.rec.user_id','decision.rec.profile.user_id'])expect(url.searchParams.get(key)).toBe('eq.'+owner);
       expect(url.searchParams.get('decision.rec.profile.is_self')).toBe('eq.false');
-      const row={id:'8c9b2599-86f2-405b-8754-a409c27dc092',user_id:owner,ticker:'00700.HK',direction:'buy',price:'20',quantity:'10',fee:'2',currency:'HKD',
+      const row={id:'81000012-0000-4000-8000-000000000001',user_id:owner,ticker:'00700.HK',direction:'buy',price:'20',quantity:'10',fee:'2',currency:'HKD',
         executed_at:'2026-11-01T12:00:00Z',decision:{user_id:owner,rec:{user_id:owner,analyst_id:analyst,profile,action:'buy',recommended_at:'2026-11-01T11:00:00Z'}}};
       return Response.json([row],{headers:{'content-range':'0-0/1'}});
     }}});

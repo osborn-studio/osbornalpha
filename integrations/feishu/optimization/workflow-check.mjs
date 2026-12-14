@@ -41,13 +41,13 @@ const expectations = new Map(Object.entries({
   'v-indirect':noProposal,
   'v-switch':advice('AAPL','trim'),
   'v-ticker':advice('01810.HK','hold',{horizon:'5d'}),
-  'v-bare':trade('AMD','buy','buy',45,150),
+  'v-bare':trade('AMD','buy','buy',47,150),
   'v-limit':advice('INTC','buy'),
   'v-explicit':draft(['ticker','action'],{securityName:'中芯国际'}),
   'h-reference':draft(['ticker'],{action:'add'}),
   'h-context-question':noProposal,
   'h-code':noProposal,
-  'h-sell':trade('AAPL','sell','sell',18,223.5,1),
+  'h-sell':trade('ZZZX','sell','sell',21,23.5,1),
   'h-correction':draft(['price'],{ticker:'TSLA',action:'buy',quantity:24}),
   'h-scope':draft(['ticker'],{securityName:'腾讯音乐',action:'pass'}),
   'h-not-owned':noProposal,
@@ -193,7 +193,7 @@ async function main() {
   if (positionals.length !== 2) throw Error('用法：workflow-check.mjs <配对报告.json> <新业务报告.json> [--dataset 样例.json] [--fixtures 业务预期.json]');
   const [source,cases,fixture] = await Promise.all([
     readFile(reportPath,'utf8'),
-    readFile(values.dataset ?? new URL('./cases.json',import.meta.url),'utf8'),
+    readFile(values.dataset ?? new URL('./cases.example.json',import.meta.url),'utf8'),
     values.fixtures ? readFile(values.fixtures,'utf8') : undefined,
   ]);
   const examples = JSON.parse(cases);

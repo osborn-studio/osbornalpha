@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs';
-import active from './active-prompt.json' with {type:'json'};
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import example from './active-prompt.example.json' with {type:'json'};
 
 export function validatePromptCandidate(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -11,12 +13,27 @@ export function validatePromptCandidate(value) {
   return value;
 }
 
-export const activePrompt = Object.freeze(validatePromptCandidate(active));
+const fallback = Object.freeze(validatePromptCandidate(example));
+
+export function publishedPromptPath(env = process.env) {
+  const path = env.FEISHU_ACTIVE_PROMPT_PATH?.trim();
+  return path ? resolve(path) : fileURLToPath(new URL('./active-prompt.json',import.meta.url));
+}
+
+// Optimizers can bootstrap a missing file, but must never publish over an invalid version.
+export function readPromptBaseline(path) {
+  try {
+    return validatePromptCandidate(JSON.parse(readFileSync(path,'utf8')));
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    throw error;
+  }
+}
 
 // Publishers atomically replace this small file. A partial manual edit cannot interrupt a live conversation.
-export function createPublishedPromptReader(path = new URL('./active-prompt.json',import.meta.url)) {
+export function createPublishedPromptReader(path = publishedPromptPath()) {
   let lastText;
-  let lastValid=activePrompt;
+  let lastValid=fallback;
   return () => {
     try {
       const text=readFileSync(path,'utf8');
@@ -28,6 +45,8 @@ export function createPublishedPromptReader(path = new URL('./active-prompt.json
     return lastValid;
   };
 }
+
+export const activePrompt = createPublishedPromptReader()();
 
 export function withPromptGuidance(instructions, guidance) {
   return guidance?.trim() ? instructions + '\n\n' + guidance.trim() : instructions;

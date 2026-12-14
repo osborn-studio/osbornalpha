@@ -7,7 +7,7 @@ import {makeReportSender, readReportDelivery} from './feishu-report-delivery.mjs
 import { createFormalSync } from './feishu-formal-api.mjs';
 import { openFeishuRuntime, readFeishuBindings } from './feishu-runtime.mjs';
 import { validateAnalystAliases } from './feishu-pairing.mjs';
-import {createPublishedPromptReader} from './feishu-prompt.mjs';
+import {createPublishedPromptReader,publishedPromptPath} from './feishu-prompt.mjs';
 import {startFeishuModelWarmth} from './feishu-model-warmth.mjs';
 import {createFeishuNavigation} from './feishu-navigation.mjs';
 import {createSiteLinks, withSiteLinks} from './feishu-shared-link.mjs';
@@ -19,7 +19,7 @@ export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,e
   const directory = resolve(env.FEISHU_DATA_DIR || defaultDirectory);
   const config = readFeishuBindings(directory);
   const syncFormal = createFormalSync(env);
-  const modelOptions = {readPrompt:createPublishedPromptReader(),allowCloudFallback:true,
+  const modelOptions = {readPrompt:createPublishedPromptReader(publishedPromptPath(env)),allowCloudFallback:true,
     onFallback:({component,success,reason}) => console.info('飞书模型备用调用',component,reason,success ? '成功' : '失败')};
   const extractor = extractWithModel ?? createFeishuLlmExtractor(env,{...modelOptions,formalTrades:true});
   const chat = respondToChat ?? createFeishuChatResponder(env,modelOptions);
