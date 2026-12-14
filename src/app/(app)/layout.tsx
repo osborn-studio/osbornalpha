@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { trackRecordEnabled } from '@/lib/judgments/track-record/flag';
+import { TrackRecordProvider } from '@/components/track-record/TrackRecordProvider';
 import { TopBar } from '@/components/TopBar';
 import { ResearchChain } from '@/components/research-ui/ResearchChain';
 // FOREIGN ↓ Chain availability from the cached public settings flag.
@@ -34,7 +36,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TopBar />
       <ResearchChain availability={availability} />
       {/* // FOREIGN ↑ */}
-      <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
+      <TrackRecordProvider enabled={trackRecordEnabled()}>
+        <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
+      </TrackRecordProvider>
       <TabBar />
       <CopilotFab />
     </TimezoneProvider>

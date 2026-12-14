@@ -1,4 +1,5 @@
 {
+ "recordLink": "See the full judgment record",
  "liquidity": {"title": "Federal Reserve liquidity", "display": "Display", "missing": "No observations available; awaiting collection.", "excluded": "Display only; excluded from calculations and totals."},
  "page": {"title": "Macro workbench", "subtitle": "Facts and sources with snapshot-based classification in the investment clock when enabled.", "back": "← Macro workbench"},
  "region": {"label": "Region", "US": "United States", "CN": "China"},
