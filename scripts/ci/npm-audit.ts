@@ -1,5 +1,4 @@
-// Next.js's vendored next/dist/compiled/picomatch is outside npm audit's view
-// and is not covered by this exception.
+// npm audit cannot see vendored copies such as next/dist/compiled/picomatch.
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
