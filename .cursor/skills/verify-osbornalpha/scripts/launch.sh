@@ -55,8 +55,11 @@ fi
 # INDUSTRY_CN_VENDOR_ENABLED / GILDATA_API_KEY are pinned empty so the admin-only Gildata industry ingestion (#324)
 # stays off and never calls the vendor, and CRON_SECRET is pinned empty so no cron route can be triggered from this
 # instance: GET /api/cron/industry-vendor-sync answers 503 cron_unavailable whatever a dotenv says.
+# NEXT_PUBLIC_PRO_PRICE_DISPLAY_ZH/_EN and NEXT_PUBLIC_CONTACT_EMAIL are pinned empty so /pricing (#372) deterministically shows
+# Pro as invitation-only with no price, contact address or upgrade link.
 ENV_ARGS=("NEXT_PUBLIC_SUPABASE_URL=$SB_URL" "NEXT_PUBLIC_SUPABASE_ANON_KEY=$SB_ANON_KEY"
-  SUPABASE_SERVICE_ROLE_KEY= MACRO_JUDGMENTS_ENABLED= MACRO_STRATEGY_ENABLED= TOPICS_ENABLED= TOPICS_E2E_FIXTURES= FEISHU_SIMULATION_INGEST_ENABLED= FEISHU_SHARED_LOGIN_TOKEN= INDUSTRY_CN_VENDOR_ENABLED= GILDATA_API_KEY= CRON_SECRET= NEXT_TELEMETRY_DISABLED=1)
+  SUPABASE_SERVICE_ROLE_KEY= MACRO_JUDGMENTS_ENABLED= MACRO_STRATEGY_ENABLED= TOPICS_ENABLED= TOPICS_E2E_FIXTURES= FEISHU_SIMULATION_INGEST_ENABLED= FEISHU_SHARED_LOGIN_TOKEN= INDUSTRY_CN_VENDOR_ENABLED= GILDATA_API_KEY= CRON_SECRET=
+  NEXT_PUBLIC_PRO_PRICE_DISPLAY_ZH= NEXT_PUBLIC_PRO_PRICE_DISPLAY_EN= NEXT_PUBLIC_CONTACT_EMAIL= NEXT_TELEMETRY_DISABLED=1)
 
 cd "$REPO_ROOT"
 setsid env "${ENV_ARGS[@]}" npx next dev -p "$OSB_PORT" > "$OSB_RUN_DIR/next.log" 2>&1 < /dev/null &
@@ -73,7 +76,8 @@ echo $! > "$OSB_RUN_DIR/chrome.pid"
 for i in $(seq 1 120); do
   # (capture first: `curl | grep -q` under pipefail fails on SIGPIPE even when the page is fine)
   page="$(curl -fsS -m 30 "$OSB_BASE_URL/" 2>/dev/null || true)"
-  if [[ "$page" == *osbornalpha* ]] && curl -fsS -m 2 "$OSB_CDP_URL/json/version" >/dev/null 2>&1; then
+  # case-insensitive: the public pages say "OsbornAlpha" since #372
+  if [[ "${page,,}" == *osbornalpha* ]] && curl -fsS -m 2 "$OSB_CDP_URL/json/version" >/dev/null 2>&1; then
     echo "launch: READY mode=$OSB_MODE app=$OSB_BASE_URL cdp=$OSB_CDP_URL"
     echo "launch: evidence dir $EVIDENCE_DIR"
     exit 0

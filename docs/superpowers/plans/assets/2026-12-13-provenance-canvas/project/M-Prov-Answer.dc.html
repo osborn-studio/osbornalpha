@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>手机 助理回答</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:390px;min-height:1760px;display:flex;flex-direction:column">
+<header class="mtop"><a href="#top" class="logo">Osborn<b>Alpha</b></a><span class="sp"></span><span class="chip">今日 <span class="m">[n] / 20</span></span></header>
+<main class="mbody" style="flex:1">
+<section class="card in" style="gap:4px"><span class="cap">你的问题</span><span>[公司 01] 最近一个季度的经营情况怎么样？</span></section>
+<div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><span style="color:var(--tx);font-size:12px">本次回答 <span class="m">12</span> 个数字</span>
+<div class="pbar" aria-hidden="true"><i class="s" style="flex:5"></i><i class="c" style="flex:3"></i><i class="l" style="flex:2"></i><i class="n" style="flex:1"></i></div>
+<div class="row" style="gap:6px 12px"><span class="lg"><i class="s"></i>有出处 <span class="m">5</span></span><span class="lg"><i class="c"></i>推算 <span class="m">3</span></span><span class="lg"><i class="l"></i>实时 <span class="m">2</span></span><span class="lg"><i class="n"></i>无出处 <span class="m">1</span></span></div></div>
+<section class="card" style="gap:12px"><h2 class="h2">回答</h2>
+<p class="ans">[公司 01] 2026 财年第三季度营收 <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button><span class="hd">F1</span>，上年同期 <button type="button" class="pv v" aria-label="119.3 亿美元，打开出处">119.3 亿美元</button><span class="hd">F2</span>，同比增长 <button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button>。毛利率 <button type="button" class="pv c" aria-label="41.2%，推算，打开算式">41.2%</button>，由毛利 <button type="button" class="pv v" aria-label="52.9 亿美元，打开出处">52.9 亿美元</button><span class="hd">F3</span> 除以营收得出。</p><p class="ans">今日股价 <span class="pv l">52.31 美元</span><span class="pm l">实时</span><span class="hd">L1</span>，对应市值 <span class="pv l">1,204 亿美元</span><span class="pm l">实时</span><span class="hd">L2</span>。按我的估计，明年营收增速大约在 <span class="pv n">8% 到 10%</span><span class="pm n">无出处</span> 之间。</p>
+<div class="note"><b>1 个数字没有出处。</b>请不要当作事实引用。</div></section>
+<section class="card judg" style="gap:8px"><div class="row"><span class="tag judg">判断</span><h2 class="h2">结论</h2></div><span>经营稳健，盈利能力高于行业中位。</span><button type="button" class="btn" style="min-height:44px">记入我的决策</button></section>
+<section class="card" style="gap:0"><h2 class="h2" style="padding-bottom:6px">本次引用的出处</h2>
+<a href="M-Prov-Drawer.dc.html" class="mcard" style="display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--bd);min-height:44px;color:var(--tx)"><span><span class="m" style="color:var(--ac)">F1</span> 营收 · FY2026 Q3</span><span class="tiny">SEC EDGAR · 10-Q · 值级</span></a>
+<a href="M-Prov-Drawer.dc.html" class="mcard" style="display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--bd);min-height:44px;color:var(--tx)"><span><span class="m" style="color:var(--ac)">F2</span> 营收 · FY2025 Q3</span><span class="tiny">SEC EDGAR · 10-Q · 值级</span></a>
+<div style="display:flex;flex-direction:column;gap:2px;padding:10px 0;min-height:44px"><span><span class="m dim">L1</span> 最新价</span><span class="tiny">[数据商名] · 实时 · 未存档 · 不能打开</span></div></section>
+<section class="card" style="gap:0"><details class="fold"><summary><span class="car"></span>过程：4 个工具</summary><span class="tiny">financials · macro_series · industry_metrics · quote</span></details></section>
+<span class="tiny">正文里的数字是行内按钮，点按区域向上下各扩 12px；出处清单每行不低于 44px，作为手机上的主要入口。</span>
+</main><nav class="tabbar" aria-label="主导航"><a href="#research">研究</a><a href="M-Prov-Answer.dc.html" class="on">助理</a><a href="#watch">自选</a><a href="#pf">我的投资</a><a href="#more">更多</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
