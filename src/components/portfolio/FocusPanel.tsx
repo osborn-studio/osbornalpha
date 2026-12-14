@@ -1,5 +1,6 @@
 'use client';
 
+import { AudienceMarker, QuoteHint, useRights } from '@/components/DataRights';
 import { useLocale, useTranslations } from 'next-intl';
 import { Card, Metric, Tag } from '@/components/ui';
 import { KlineChart } from '@/components/KlineChart';
@@ -18,6 +19,7 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
   decisions: Decision[];
   onChanged: () => void;
 }) {
+  const access = useRights()?.quotes;
   const t = useTranslations('portfolio');
   const locale = useLocale() as AppLocale;
   const open = latestOpenDecision(decisions, ticker);
@@ -42,6 +44,7 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
             </span>
           </div>
         )}
+        <AudienceMarker access={access} />
       </div>
 
       {quote && <KlineChart ticker={ticker} />}
@@ -50,31 +53,31 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
         <PositionMetricCard
           label={t('focusPanel.holding')}
           primaryLabel={t('focusPanel.totalMarketValue')}
-          primaryValue={marketValue != null ? formatPrice(marketValue, currencySymbol) : '--'}
+          primaryValue={marketValue != null ? formatPrice(marketValue, currencySymbol) : '—'}
           secondaryLabel={t('focusPanel.holdingQuantity')}
-          secondaryValue={position ? position.shares.toLocaleString(locale) : '--'}
+          secondaryValue={position ? position.shares.toLocaleString(locale) : '—'}
         />
         <PositionMetricCard
           label={t('focusPanel.price')}
-          primaryLabel={t('focusPanel.currentPrice')}
-          primaryValue={quote ? formatPriceFor(market, quote.price, currencySymbol) : '--'}
+          primaryLabel={<>{t('focusPanel.currentPrice')}<QuoteHint /></>}
+          primaryValue={quote ? formatPriceFor(market, quote.price, currencySymbol) : '—'}
           secondaryLabel={t('focusPanel.averagePrice')}
-          secondaryValue={position ? formatPriceFor(market, position.avg_cost, currencySymbol) : '--'}
+          secondaryValue={position ? formatPriceFor(market, position.avg_cost, currencySymbol) : '—'}
         />
         <PositionMetricCard
           label={t('focusPanel.positionPnl')}
           primaryLabel={t('focusPanel.pnlAmount')}
-          primaryValue={u ? formatSignedPrice(u.value, currencySymbol) : '--'}
+          primaryValue={u ? formatSignedPrice(u.value, currencySymbol) : '—'}
           secondaryLabel={t('focusPanel.pnlPercent')}
-          secondaryValue={u ? formatPct(u.pct) : '--'}
+          secondaryValue={u ? formatPct(u.pct) : '—'}
           change={u?.value}
         />
       </div>
 
       <div data-density="data" className="grid grid-cols-2 gap-[var(--row-gap)] sm:grid-cols-3">
-        <Metric label={t('focusPanel.targetPrice')} value={open?.target_price ? formatPriceFor(market, open.target_price) : '--'} />
-        <Metric label={t('focusPanel.stopLoss')} value={open?.stop_loss ? formatPriceFor(market, open.stop_loss) : '--'} />
-        <Metric label={t('focusPanel.confidence')} value={open?.confidence != null ? `${open.confidence}%` : '--'} />
+        <Metric label={t('focusPanel.targetPrice')} value={open?.target_price ? formatPriceFor(market, open.target_price) : '—'} />
+        <Metric label={t('focusPanel.stopLoss')} value={open?.stop_loss ? formatPriceFor(market, open.stop_loss) : '—'} />
+        <Metric label={t('focusPanel.confidence')} value={open?.confidence != null ? `${open.confidence}%` : '—'} />
       </div>
 
       <DecisionForm ticker={ticker} onDone={onChanged} />
@@ -99,7 +102,7 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
 
 function PositionMetricCard({ label, primaryLabel, primaryValue, secondaryLabel, secondaryValue, change }: {
   label: string;
-  primaryLabel: string;
+  primaryLabel: React.ReactNode;
   primaryValue: string;
   secondaryLabel: string;
   secondaryValue: string;

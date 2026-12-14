@@ -1,4 +1,6 @@
 'use client';
+import type { DisplayAccess } from '@/lib/sources/display';
+import { RestrictedCards } from './RestrictedCards';
 import { MacroStateLabel } from './MacroState';
 // MacroWorkbench — /macro (spec §3.1, §3.2, canvas OverviewOff): region switch, tabs 概览 · 指标 · 关联 · 方法与来源.
 // The judgment slot is rendered only when the server page passes judgmentsEnabled. With the layer off, nothing on
@@ -76,7 +78,8 @@ function Methodology({ env, rows, t, judgmentsEnabled, locale }: { env: Overview
   );
 }
 
-export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, options }: {
+export function MacroWorkbench({ access = {}, initialRegion, initialTab, judgmentsEnabled, options }: {
+  access?: Record<string, DisplayAccess>;
   initialRegion: 'US' | 'CN'; initialTab: WorkbenchTab; judgmentsEnabled: boolean; options: { indicators: SeriesOption[]; assets: SeriesOption[] };
   /** Retained caller compatibility; server route gates still own strategy availability. */
   strategyEnabled?: boolean;
@@ -88,7 +91,9 @@ export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, op
   const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const state = useMacroOverview(`region=${region}`);
-  const env = state.status === 'ok' ? state.data.regions[region] ?? null : null;
+  const response = state.status === 'ok' ? state.data.regions[region] ?? null : null;
+  const restricted = response && 'restricted' in response ? response : null;
+  const env = response && !('restricted' in response) ? response : null;
   const snapshotTime = useSnapshotTime(env?.snapshotId);
   const rows = useMemo(() => (env ? env.indicators.map((r) => toIndicatorView(r, locale, t)) : []), [env, locale, t]);
   const go = (r: 'US' | 'CN', tb: WorkbenchTab) => {
@@ -114,6 +119,7 @@ export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, op
           ))}
         </div>} />
 
+      {restricted ? <RestrictedCards region={region} ids={restricted.indicators.map(row => row.id)} access={access} /> : <>
       <MacroTabs active={tab} region={region} onView={tb => go(region, tb)} />
 
       {state.status === 'loading' && tab !== 'correlation' && <div className="text-xs text-text-dim">{t('states.loading')}</div>}
@@ -136,7 +142,7 @@ export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, op
             <ChangesCard counts={changeCounts(env)} lines={changeLines(env, locale, t)} t={t} />
             <CatalogCoverage coverage={coverageOf(env, locale)} collection={coll?.items ?? []} t={t} onMethodology={() => go(region, 'methodology')} />
           </div>
-          <KeyIndicatorCards key={region} region={region} env={env} snapshotTime={snapshotTime} />
+          <KeyIndicatorCards access={access} key={region} region={region} env={env} snapshotTime={snapshotTime} />
           <section id="macro-indicators" className="card-base space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold">{t('table.title')}</h2>
@@ -158,6 +164,7 @@ export function MacroWorkbench({ initialRegion, initialTab, judgmentsEnabled, op
       {tab === 'methodology' && <Methodology env={env} rows={rows} t={t} judgmentsEnabled={judgmentsEnabled} locale={locale} />}
       {tab !== 'correlation' && <MacroResearchFooter seriesIds={[...rows.map(r => r.seriesId), ...(region === 'US' && tab === 'overview' ? FED_DISPLAY_IDS : [])]} region={region} />}
       <SourceDrawer target={drawer} onClose={closeDrawer} t={t} locale={locale} />
+      </>}
     </div>
   );
 }

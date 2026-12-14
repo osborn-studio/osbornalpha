@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { QuoteHint, useRights } from '@/components/DataRights';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { formatChange, formatPct, formatPrice, formatVolume, changeClass } from '@/lib/utils';
@@ -33,7 +34,7 @@ function QuoteStatus({ row }: { row: WatchlistMarketRow }) {
 function PriceCell({ quote, currency }: { quote: LiveQuote | null; currency: string }) {
   return quote && quote.price > 0
     ? <span className="tabular-nums">{formatPrice(quote.price, currency)}</span>
-    : <span className="text-text-muted">--</span>;
+    : <span className="text-text-muted">—</span>;
 }
 
 export function WatchlistTable({
@@ -50,11 +51,12 @@ export function WatchlistTable({
   loading?: boolean;
 }) {
   const t = useTranslations('market.table');
+  const blocked = useRights()?.quotes.allowed === false;
   const [sortKey, setSortKey] = useState<SortKey>('change');
   const [asc, setAsc] = useState(false);
   const rows = useMemo(
-    () => buildWatchlistMarketRows(groups, quotes, identities, loadedAt),
-    [groups, quotes, identities, loadedAt],
+    () => buildWatchlistMarketRows(groups, blocked ? {} : quotes, identities, loadedAt),
+    [blocked, groups, quotes, identities, loadedAt],
   );
 
   const summary = useMemo(() => ({
@@ -98,6 +100,7 @@ export function WatchlistTable({
       <button type="button" onClick={() => sort(keyName)} className="hover:text-text" aria-label={t('sortAriaLabel', { label })}>
         {label}<span aria-hidden="true">{arrow(keyName)}</span>
       </button>
+      {keyName === 'price' && <QuoteHint />}
     </th>
   );
 
@@ -105,7 +108,7 @@ export function WatchlistTable({
 
   return (
     <div className="card-base overflow-x-auto p-0">
-      <div className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-4">
+      {!blocked && <div className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-4">
         {[
           [t('summary.tracked'), summary.tracked, 'text-text'],
           [t('summary.live'), summary.live, 'text-up'],
@@ -117,9 +120,11 @@ export function WatchlistTable({
             <div className={`text-lg font-bold tabular-nums ${tone}`}>{value}</div>
           </div>
         ))}
-      </div>
+      </div>}
       {loading && <div className="border-b border-border px-3 py-1.5 text-[11px] text-text-dim" role="status">{t('loadingQuotes')}</div>}
-      <table aria-label={t('ariaLabel')} className="w-full min-w-[1180px] text-sm">
+      <table aria-label={t('ariaLabel')} className={blocked
+        ? 'w-full text-sm sm:min-w-[1180px] max-sm:[&_th]:whitespace-nowrap max-sm:[&_tr>*:first-child]:sticky max-sm:[&_tr>*:first-child]:left-0 max-sm:[&_tr>*:first-child]:z-10 max-sm:[&_tr>*:first-child]:bg-bg-card max-sm:[&_tr>*:nth-child(2)]:hidden'
+        : 'w-full min-w-[1180px] text-sm'}>
         <caption className="sr-only">{t('caption')}</caption>
         <thead>
           <tr className="border-b border-border text-[11px] text-text-dim">
@@ -140,17 +145,19 @@ export function WatchlistTable({
             const quote = row.quote;
             const hasQuote = quote && quote.price > 0;
             return <tr key={row.ticker} className="border-b border-border/60 last:border-0 hover:bg-bg-card">
-              <td className="px-3 py-2.5"><Link href={`/stock/${encodeURIComponent(row.ticker)}` as any} className="font-mono text-xs font-semibold text-accent">{row.ticker}</Link></td>
+              <td className="px-3 py-2.5"><Link href={`/stock/${encodeURIComponent(row.ticker)}` as any} className="font-mono text-xs font-semibold text-accent">{row.ticker}</Link>
+                {blocked && row.name !== row.ticker && <div className="max-w-24 truncate text-xs text-text-dim sm:hidden">{row.name}</div>}
+              </td>
               <td className="max-w-[180px] truncate px-3 py-2.5 text-text-dim">{row.name}</td>
               <td className="px-3 py-2.5 text-right"><PriceCell quote={quote} currency={row.currency} /></td>
               <td className={`px-3 py-2.5 text-right tabular-nums ${hasQuote ? changeClass(quote.change_pct) : 'text-text-muted'}`}>
-                {hasQuote ? <><div>{formatPct(quote.change_pct)}</div><div className="text-[10px] opacity-75">{formatChange(quote.change)}</div></> : '--'}
+                {hasQuote ? <><div>{formatPct(quote.change_pct)}</div><div className="text-[10px] opacity-75">{formatChange(quote.change)}</div></> : '—'}
               </td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote ? formatPrice(quote.open, row.currency) : <span className="text-text-muted">--</span>}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote ? <><div>{formatPrice(quote.high, row.currency)}</div><div className="text-[10px] text-text-dim">{formatPrice(quote.low, row.currency)}</div></> : <span className="text-text-muted">--</span>}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote && quote.volume > 0 ? formatVolume(quote.volume) : <span className="text-text-muted">--</span>}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote && quote.amount > 0 ? formatVolume(quote.amount) : <span className="text-text-muted">--</span>}</td>
-              <td className="px-3 py-2.5"><QuoteStatus row={row} /></td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote ? formatPrice(quote.open, row.currency) : <span className="text-text-muted">—</span>}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote ? <><div>{formatPrice(quote.high, row.currency)}</div><div className="text-[10px] text-text-dim">{formatPrice(quote.low, row.currency)}</div></> : <span className="text-text-muted">—</span>}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote && quote.volume > 0 ? formatVolume(quote.volume) : <span className="text-text-muted">—</span>}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{hasQuote && quote.amount > 0 ? formatVolume(quote.amount) : <span className="text-text-muted">—</span>}</td>
+              <td className="px-3 py-2.5">{blocked ? '—' : <QuoteStatus row={row} />}</td>
               <td className="px-3 py-2.5 text-[11px] text-text-dim">{row.group}</td>
             </tr>;
           })}

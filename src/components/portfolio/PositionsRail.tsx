@@ -51,13 +51,13 @@ export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus 
                       <span className="ml-1 text-[var(--text-dim)]">({group.currency === 'CNY' ? 'RMB' : group.currency})</span>
                     </div>
                     <div className="num mt-0.5 text-sm font-semibold text-[var(--text)]">
-                      {bucket.complete ? formatPrice(bucket.value, group.symbol) : '--'}
+                      {bucket.complete ? formatPrice(bucket.value, group.symbol) : '—'}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] text-[var(--text-muted)]">{t('positionsRail.unrealizedPnl')}</div>
                     <div className={cn('num text-xs font-medium', pnlComplete ? pnlClass(groupPnl) : 'text-[var(--text-dim)]')}>
-                      {pnlComplete ? formatSignedPrice(groupPnl, group.symbol) : '--'}
+                      {pnlComplete ? formatSignedPrice(groupPnl, group.symbol) : '—'}
                     </div>
                   </div>
                 </div>
@@ -83,8 +83,8 @@ export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus 
                             <div className="num mt-0.5 text-[10px] text-[var(--text-muted)]">{position.ticker}</div>
                           </div>
                           <div className={cn('text-right', pnl ? pnlClass(pnl.value) : 'text-[var(--text-dim)]')}>
-                            <div className="num text-xs font-medium">{pnl ? formatSignedPrice(pnl.value, group.symbol) : '--'}</div>
-                            <div className="num text-[10px]">{pnl ? formatPct(pnl.pct) : '--'}</div>
+                            <div className="num text-xs font-medium">{pnl ? formatSignedPrice(pnl.value, group.symbol) : '—'}</div>
+                            <div className="num text-[10px]">{pnl ? formatPct(pnl.pct) : '—'}</div>
                           </div>
                         </div>
                       </button>
@@ -107,7 +107,7 @@ export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus 
                 className={cn('num flex w-full items-center justify-between px-2 py-1 text-left text-xs rounded',
                   focus === tk ? 'bg-[var(--bg-card)] text-[var(--text)]' : 'text-[var(--text-dim)] hover:text-[var(--text)]')}>
                 <span>{q?.name ?? tk}</span>
-                {q && <span className={q.change_pct >= 0 ? 'text-up' : 'text-down'}>{formatPct(q.change_pct)}</span>}
+                {q ? <span className={q.change_pct >= 0 ? 'text-up' : 'text-down'}>{formatPct(q.change_pct)}</span> : '—'}
               </button>
             );
           })}

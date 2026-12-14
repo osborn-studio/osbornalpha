@@ -27,7 +27,8 @@ export type CollectionStatus='fresh'|'stale'|'error'|'missing';
 export interface OverviewEnvelopeJson{snapshotId:string|null;asOf:string|null;catalogVersion:string;methodologyVersion:string|null;
  collection:{dataset:string;status:FreshnessStatus;lastOkAt:string|null}[];indicators:IndicatorRowJson[];
  changes:{counts:Record<ChangeKindJson,number>;items:ChangeItemJson[]};catalogCounts:CatalogCounts|null}
-export interface OverviewJson{regions:{US?:OverviewEnvelopeJson;CN?:OverviewEnvelopeJson}}
+export interface RestrictedOverview { restricted: true; indicators: { id: string }[] }
+export interface OverviewJson{regions:Partial<Record<'US'|'CN', OverviewEnvelopeJson | RestrictedOverview>>}
 type Assert<T extends true>=T;
 /** Compile-time contract with src/lib/macro/views.ts (Task 13). */
 export type IndicatorRowContract=Assert<IndicatorRow extends IndicatorRowJson?true:false>;
@@ -98,7 +99,7 @@ export function collectionOf(env:Pick<OverviewEnvelopeJson,'collection'>):{items
 export const GLANCE_IDS={US:['US_DFF','US_DGS10','US_CPI_YOY'],CN:['CN_CPI_YOY','CN_PMI_MFG','CN_CGB_10Y']} as const;
 export function glanceRows(o:OverviewJson,locale:Locale,t:MacroT):{region:'US'|'CN';asOf:string|null;overall:CollectionStatus;rows:IndicatorView[]}[]{
  return (['US','CN'] as const).flatMap(region=>{
-  const env=o.regions[region];if(!env)return [];
+  const env=o.regions[region];if(!env || 'restricted' in env)return [];
   const by=new Map(env.indicators.map(r=>[r.series_id,r]));
   return [{region,asOf:env.asOf,overall:collectionOf(env).overall,rows:GLANCE_IDS[region].flatMap(id=>{const r=by.get(id);return r?[toIndicatorView(r,locale,t)]:[];})}];
  });

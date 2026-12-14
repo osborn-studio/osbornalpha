@@ -13,6 +13,7 @@ interface Artifact {
 }
 
 export function RecentOutputs({ revision = 0 }: { revision?: number }) {
+  const rights = useTranslations('common.rights');
   const t = useTranslations('market.copilot.recentOutputs');
   const locale = useLocale();
   const [state, setState] = useState<{ artifacts: Artifact[] } | { error: true } | null>(null);
@@ -57,6 +58,7 @@ export function RecentOutputs({ revision = 0 }: { revision?: number }) {
                       <pre className="whitespace-pre-wrap break-words border-t border-border px-3 py-2 font-sans text-sm text-text-dim">
                         {displayMethodReport(artifact.skill_id, artifact.content_md)}
                       </pre>
+                      <p className="px-3 pb-2 text-xs text-text-dim">{rights('assistant')}</p>
                     </details>
                   </li>
                 );

@@ -1,3 +1,5 @@
+import { SchemeMarker } from '@/components/DataRights';
+import type {DisplayAccess} from '@/lib/sources/display';
 import {StateBadge} from '@/components/research-ui';
 // src/components/industries/SchemeLevelSwitch.tsx
 // Selectors as links (canvas "Entry" scheme & level switch): every choice is a search-param URL, so
@@ -41,12 +43,14 @@ export function LinkSegment({label,current,options}:{label:string;current:string
   );
 }
 
-export function SchemeSwitch({path,search,scheme,swPublic,swStatus}:{path:string;search:Search;scheme:'sw2021'|'sic';swPublic?:boolean;swStatus?:string}){
+export function SchemeSwitch({path,search,scheme,swPublic,swStatus,access}:{access?:DisplayAccess;path:string;search:Search;scheme:'sw2021'|'sic';swPublic?:boolean;swStatus?:string}){
  const t=useTranslations('industries');
+ if(access && !access.allowed)return <span className="text-sm">{t('schemes.sicMarket')}</span>;
  return <nav aria-label={t('controls.scheme')} className="flex flex-wrap gap-1 rounded-md border border-border p-1">
   {(['sic','sw2021'] as const).map(s=><Link key={s} href={hrefWith(path,search,{scheme:s,level:undefined,metric:undefined,duration:undefined,view:undefined})} aria-current={scheme===s?'page':undefined} className={`inline-flex min-h-[44px] items-center gap-2 rounded px-3 text-sm ${scheme===s?'bg-[var(--accent-wash)] text-accent':'text-text-dim'}`}>
    {t(`schemes.${s}Market`)}{s==='sw2021'&&swStatus&&' · '+swStatus}{s==='sw2021'&&swPublic===false&&<StateBadge state="withheld"/>}
   </Link>)}
+ <SchemeMarker />
  </nav>;
 }
 export function SchemeLevelSwitch({path,search,scheme,level}:{path:string;search:Search;scheme:'sw2021'|'sic';level:number}){
