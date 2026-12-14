@@ -1,6 +1,7 @@
 # 判断层（F4）运行手册
 
 依据：[规格](../superpowers/specs/2026-11-04-judgment-framework-design.md)、[实施记录](../audits/2026-11-06-judgment-framework/implementation-log.md)。迁移为 `supabase/migrations/20261116090000_judgments.sql`。迁移已随 #121 在主分支锁定；`supabase/migrations.lock.json` 为哈希依据。锁定 SQL 不再修改，后续修复另建迁移。下文部署步骤是复跑说明，不代表本次已执行。
+判断记录的上线、每日存证与人工处置见[判断记录存证运行手册](judgment-ledger.md)。
 
 ## 1. 表、函数与权限
 

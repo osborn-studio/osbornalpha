@@ -1,9 +1,8 @@
 import {NextResponse} from 'next/server';
 import {errorResponse,paramErrorResponse} from '../route-utils';
-import {trackRecordEnabled} from './flag';
 
-export async function publicRecord(read:()=>Promise<unknown>){
- if(!trackRecordEnabled())return errorResponse('not_found','未找到 / Not found',404);
+export async function publicRecord(enabled:boolean,read:()=>Promise<unknown>){
+ if(!enabled)return errorResponse('not_found','未找到 / Not found',404);
  try{
   const body=await read();
   if(body===null)return errorResponse('not_found','未找到 / Not found',404);

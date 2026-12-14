@@ -8,7 +8,8 @@ const req=(q='')=>new Request('https://alpha.example/api/track-record'+q);
 describe('track record GET',()=>{
  beforeEach(()=>{vi.stubEnv('TRACK_RECORD_ENABLED','1');reads.mockReset();});
  afterEach(()=>{vi.unstubAllEnvs();});
- it('returns 404 before reading when disabled',async()=>{
+ it.each(['0','1'])('returns 404 before reading when page is off and ledger=%s',async ledger=>{
+  vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED',ledger);
   vi.stubEnv('TRACK_RECORD_ENABLED',undefined);
   expect((await GET(req())).status).toBe(404);expect(reads).not.toHaveBeenCalled();
  });

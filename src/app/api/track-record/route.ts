@@ -1,3 +1,4 @@
+import {trackRecordEnabled} from '@/lib/judgments/track-record/flag';
 import {enumParam,ParamError,readParams} from '@/lib/judgments/route-utils';
 import {buildPayload} from '@/lib/judgments/track-record/payload';
 import {trackRecordReads,type TrackRecordReads} from '@/lib/judgments/track-record/reads';
@@ -20,7 +21,7 @@ async function ledgerRange(reads:TrackRecordReads){
 }
 
 export async function GET(req:Request){
- return publicRecord(async()=>{
+ return publicRecord(trackRecordEnabled(),async()=>{
   const params=readParams(new URL(req.url),['subject','year']);
   const subject=enumParam(params,'subject',['CN','US'])??null;
   const year=params.get('year')??null;

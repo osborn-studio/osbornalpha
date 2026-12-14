@@ -1,4 +1,5 @@
 {
+  "recordLink": "查看全部判断记录",
   "lifecycle": { "abstained": "未判断", "open": "未结算", "settled": "已结算", "void": "作废", "withdrawn": "已撤回", "pending_fill": "待定价" },
   "calibration": { "insufficient": "未校准", "failed": "校准未通过", "calibrated": "已校准", "evaluated": "已评估", "self_assessed": "自评" },
   "calibrationDetail": {

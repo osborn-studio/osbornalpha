@@ -1,4 +1,5 @@
 {
+  "recordLink": "See the full judgment record",
   "lifecycle": { "abstained": "No judgment", "open": "Open", "settled": "Settled", "void": "Void", "withdrawn": "Withdrawn", "pending_fill": "Awaiting fill" },
   "calibration": { "insufficient": "Uncalibrated", "failed": "Calibration failed", "calibrated": "Calibrated", "evaluated": "Evaluated", "self_assessed": "Self-assessed" },
   "calibrationDetail": {

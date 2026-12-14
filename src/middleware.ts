@@ -13,7 +13,7 @@ import { isScannerPath } from '@/lib/security/scanner-paths';
  * still runs. The (app)/layout.tsx server guard is the belt-and-suspenders backup.
  */
 const PUBLIC_PATHS = new Set([
-  '/', '/about', '/pricing', '/login', '/register', '/forgot-password', '/reset-password',
+  '/', '/about', '/pricing', '/track-record', '/login', '/register', '/forgot-password', '/reset-password',
 ]);
 
 function isPublic(pathname: string): boolean {
@@ -82,7 +82,9 @@ export async function middleware(request: NextRequest) {
     ? NextResponse.redirect(new URL(destination, request.url))
     : isEnPrefixed
       ? rewriteWithLocale(request, pathname, 'en')
-      : NextResponse.next({ request });
+      : pathname === '/track-record'
+        ? rewriteWithLocale(request, pathname, 'zh')
+        : NextResponse.next({ request });
   function withEnglishPreference() {
     // Match language-preference.ts. Append after any session cookies are set.
     response.headers.append('Set-Cookie', 'NEXT_LOCALE=en; Path=/; Max-Age=31536000');
