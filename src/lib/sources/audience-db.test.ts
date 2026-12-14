@@ -17,7 +17,7 @@ it('seeds every source and alias exactly once with the catalog audience', () => 
 });
 
 it('keeps service tables private and computes audience sets outside row predicates',()=>{
-  const sql=readFileSync('supabase/migrations/20261221090000_source_audience.sql','utf8');
+  const sql=readFileSync('supabase/migrations/20261222090000_source_audience.sql','utf8');
   expect(sql).not.toMatch(/(?:grant select .*|create policy .*)on public\.(company_fact_evidence|issuer_events) /i);
   expect(sql).toContain('(select public.allowed_sources())');
   expect(sql).not.toContain('public.may_serve_inputs(');

@@ -2,6 +2,7 @@
 name: hiphon-pm-pick
 description: John Cameron 的主动选股+择时引擎。先判宏观/流动性总闸定总仓位，再用产业链卡脖子+护城河+信号面四层漏斗，直接产出当前应买入的排序标的清单，每只带评级/仓位%/进场区间/止损位/风险。复用 Stock Monitor 实时数据 API。Triggers on "今天买什么", "选股", "买入建议", "current picks", "hiphon pick", "该买什么", "组合建议", "give me buys".
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../hiphon-pm/FROZEN.md)
 
 # Hiphon PM — Active Stock Picker (主动选股 + 择时)
 

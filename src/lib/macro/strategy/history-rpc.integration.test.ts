@@ -207,7 +207,7 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
   const definition=async()=>(await c.query("select pg_get_functiondef(oid) definition,proacl from pg_proc where oid='public.macro_strategy_histories(text[],timestamptz,date,date)'::regprocedure")).rows;
   const before=await definition(),ids=[...fixtureSeries,capSeries,emptySeries];
   const expected=await read(ids,{...fixtureBounds,asOf});
-  const migration=readFileSync('supabase/migrations/20261221090000_source_audience.sql','utf8');
+  const migration=readFileSync('supabase/migrations/20261222090000_source_audience.sql','utf8');
   for(let replay=0;replay<2;replay++){
    try{
     await c.query('reset role');
