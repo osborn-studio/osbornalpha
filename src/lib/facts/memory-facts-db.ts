@@ -22,11 +22,11 @@ import type {Row,TableClient} from '../db/table-client';
 import {READ_FACTS_CAP,assertAllStaged,conflictFromItem,conflictPrefix,lineageRevsFrom,linkPatch} from './db';
 import {factKey} from './keys';
 import {FactsDbError} from './types';
-import type {FactCandidate,FactRow,FactsDb,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,RunStatus,ScopeRow} from './types';
+import type {AbandonDetail,FactCandidate,FactRow,FactsDb,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,RunStatus,ScopeRow} from './types';
 import type {ApplyReconcileOutcome,Fence,PendingMember,ReconcileResultInput} from '../dq/reconcile/types';
 import {DATASETS} from '../dq/datasets';   // dataset strings only from the registry (datasets.test.ts literal scan)
 
-export interface MemoryRun{run_id:string;issuer_id:string;market:Market;batch_id:string;mapping_gen:number;status:RunStatus;manifest:string[];started_at:string;published_at:string|null}
+export interface MemoryRun{run_id:string;issuer_id:string;market:Market;batch_id:string;mapping_gen:number;status:RunStatus;manifest:string[]|[AbandonDetail];started_at:string;published_at:string|null}
 export interface MemoryTopology{status:'active'|'merged'|'dissolved';merged_into:string|null}
 export interface MemoryFactsDb extends FactsDb{
  tables:TableClient;
@@ -89,7 +89,11 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
   if(r.status==='abandoned')throw new FactsDbError('run_abandoned');
   return r;
  };
- const abandon=(r:MemoryRun,prune:boolean)=>{
+ const abandon=(r:MemoryRun,prune:boolean,detail?:AbandonDetail)=>{
+  const completed_steps=['begin_run'];
+  if([...filings.values()].some(g=>g.run_id===r.run_id))completed_steps.push('stage_filings');
+  if([...facts.values()].some(f=>f.run_id===r.run_id))completed_steps.push('stage_facts');
+  r.manifest=[detail?clone(detail):{reason:prune?'superseded':'explicit_abandon',completed_steps}];
   r.status='abandoned';
   for(const [id,f] of facts)if(f.run_id===r.run_id)facts.delete(id);
   if(prune)for(const [id,g] of filings)if(g.run_id===r.run_id&&g.mapping_gen===0&&![...facts.values()].some(f=>f.filing_id===id))filings.delete(id);
@@ -343,12 +347,12 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    bump(r.issuer_id,r.market);
    return n;
   },
-  async abandonRun(run){
+  async abandonRun(run,detail){
    const r=runs.get(run);if(!r)throw unknown('run_not_found');
    leaseCheck(r.issuer_id,r.market,r.batch_id);
    if(r.status==='published')throw new FactsDbError('run_published');
    if(r.status==='abandoned')return;
-   abandon(r,false);
+   abandon(r,false,detail);
   },
   async releaseLease(issuer,market,batch,outcome,nextDue){
    if(outcome!=='success'&&outcome!=='failed')throw unknown('invalid_outcome');

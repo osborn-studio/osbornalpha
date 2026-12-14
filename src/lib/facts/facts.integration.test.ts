@@ -121,7 +121,7 @@ describe.skipIf(!enabled)('F2-0 financial facts migration on real PostgreSQL',()
    expect(await fn(role,'public.read_facts(uuid,text,text[],date,date,date,boolean,int,boolean)')).toBe(true);
    expect(await fn(role,'public.fact_state_rev(uuid,text)')).toBe(true);
   }
-  for(const sig of ['public.read_facts_batch_slice(uuid[],text,text[],date,date,date,boolean,text[])','public.read_facts_batch(uuid[],text,text[],date,boolean)','public.begin_sync_run(uuid,text,uuid,int)','public.reconcile_fact_sync_scope(text,jsonb,timestamptz)','public.resolve_facts_quarantine(uuid,uuid[],uuid)','public.replace_financial_metrics(uuid,text,bigint,jsonb)']){
+  for(const sig of ['public.abandon_sync_run(uuid,text,text[])','public.read_facts_batch_slice(uuid[],text,text[],date,date,date,boolean,text[])','public.read_facts_batch(uuid[],text,text[],date,boolean)','public.begin_sync_run(uuid,text,uuid,int)','public.reconcile_fact_sync_scope(text,jsonb,timestamptz)','public.resolve_facts_quarantine(uuid,uuid[],uuid)','public.replace_financial_metrics(uuid,text,bigint,jsonb)']){
    for(const role of ['anon','authenticated'])expect({sig,role,ok:await fn(role,sig)}).toEqual({sig,role,ok:false});
    expect({sig,ok:await fn('service_role',sig)}).toEqual({sig,ok:true});
   }
@@ -129,7 +129,7 @@ describe.skipIf(!enabled)('F2-0 financial facts migration on real PostgreSQL',()
   // Replays take DDL locks, so fresh-db.ts keeps them in a private database away from shared tables.
   const fresh=await freshMigratedDatabase(adminUrl);
   try{
-   await expect(replayFiles(fresh.pool,[MIGRATION,EXTENSIONS])).resolves.toBeUndefined();
+   await expect(replayFiles(fresh.pool,[MIGRATION,EXTENSIONS,'supabase/migrations/20261227090500_fact_abandon_manifest.sql'])).resolves.toBeUndefined();
    const replayed=(await fresh.pool.query(`select c.relname,c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname=any($1)`,[TABLES])).rows;
    expect(replayed.map(r=>r.relname).sort()).toEqual([...TABLES].sort());for(const r of replayed)expect(r.relrowsecurity).toBe(true);
    const grants=(await fresh.pool.query(`select has_function_privilege('service_role','public.begin_sync_run(uuid,text,uuid,int)','EXECUTE') service,
@@ -228,12 +228,16 @@ describe.skipIf(!enabled)('F2-0 financial facts migration on real PostgreSQL',()
   const {ids:[s3]}=await stage(run3,[{filing_id:f3,value:'7'}]);
   const run4=await begin(iss,b);                                             // abandons run3
   expect(await runStatus(run3)).toBe('abandoned');
+  const manifest=(id:string)=>one('select manifest v from public.fact_sync_runs where run_id=$1',[id]);
+  expect(await manifest(run3)).toEqual([{reason:'superseded',completed_steps:['begin_run','stage_filings','stage_facts']}]);
   expect(await status(s3)).toBeNull();
   expect(await q(`select 1 from public.filings where filing_id=$1`,[f3])).toHaveLength(0);   // gen 0, no facts → pruned
   expect(await q(`select 1 from public.filings where filing_id=$1`,[f])).toHaveLength(1);    // activated → kept
   expect(await status(r)).toBe('ok');expect(await status(c)).toBe('quarantined');
   expect(await fails(abandon(run1))).toMatchObject({message:'run_published',code:'P0001'});
+  await pgFactsDb(admin).abandonRun(run4,{reason:'deadline_hit',completed_steps:['begin_run','fetch']});
   await abandon(run4);await abandon(run4);
+  expect(await manifest(run4)).toEqual([{reason:'deadline_hit',completed_steps:['begin_run','fetch']}]);
   expect(await runStatus(run4)).toBe('abandoned');
   expect((await fails(stage(run4,[{filing_id:f}]))).message).toBe('run_abandoned');
   expect((await fails(stage(run1,[{filing_id:f}]))).message).toBe('run_published');

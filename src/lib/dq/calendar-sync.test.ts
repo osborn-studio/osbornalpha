@@ -196,7 +196,7 @@ describe('runCalendarSync (US)',()=>{
   h.passes.replaceExpectations=async(...a)=>{h.passes.expire();return real(...a);};
   const r=await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'});
   expect(r.passStatus).toBe('running');
-  expect(r.errors).toContainEqual({code:'fence_failed',key:A});
+  expect(r.errors).toContainEqual({code:'fence_failed',key:A,message:'fence_failed'});
   expect(r.counts.fetched).toBe(1);
  });
 });
@@ -205,10 +205,10 @@ describe('review fixes (Task 18a)',()=>{
  const batchStatuses=(h:Awaited<ReturnType<typeof harness>>)=>h.tables.rows('ingest_batches').map(b=>b.status);
  it('a claim failure finishes the batch (not left running) and rethrows',async()=>{
   const h=await harness();
-  h.deps.passes={...h.passes,claimPass:async()=>{throw new Error('rpc down');}};
+  h.deps.passes={...h.passes,claimPass:async()=>{throw new Error('rpc down'+'x'.repeat(350));}};
   await expect(runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'})).rejects.toThrow('rpc down');
   expect(batchStatuses(h)).toEqual(['failed']);
-  expect(h.tables.rows('ingest_batches')[0].errors).toContainEqual(expect.objectContaining({code:'run_aborted'}));
+  expect(h.tables.rows('ingest_batches')[0].errors).toContainEqual({code:'run_aborted',message:'rpc down'+'x'.repeat(292)});
  });
  it('a failure after the pass settled (freshness write) still finishes the batch; the pass stays settled',async()=>{
   const h=await harness();

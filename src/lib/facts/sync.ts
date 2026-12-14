@@ -18,7 +18,7 @@ import {FactsDbError} from './types';
 import type {Budget,FactCandidate,FactsDb,FilingInsert,FilingRow,Market,ParseResult,RawSnapshot,ScopeRow,Source} from './types';
 import {FACT_CONCEPTS,MAPPING_GEN,MAPPING_VERSION} from './concepts';
 import {EDGAR_NUMBER_SCHEMA,TUSHARE_CONTROL_FIELDS} from './json-numbers';
-import {SyncError} from './errors';
+import {SyncError,TushareSyncError} from './errors';
 import {ambiguousKey,keyComponents} from './keys';
 import {planFactWrites} from './plan';
 import {evaluateFactRules,mergeWarnings,summarizeWarnings} from './rules';
@@ -101,7 +101,8 @@ const PARSE_KINDS=new Set(['invalid_json_number','invalid_decimal','reserved_key
 const PARSE_FIELDS=new Set<string>([...TUSHARE_CONTROL_FIELDS,...EDGAR_NUMBER_SCHEMA.control,...EDGAR_NUMBER_SCHEMA.decimal,...FACT_CONCEPTS.map(c=>c.id)]);
 /** Fixed-token provider reasons that may be persisted with their code (no upstream text can match). */
 const ALLOWED_REASON=/^tushare_unavailable: (multi_page_unverified:(?:income|balancesheet|cashflow):rt[145])$/;
-const allowlistedReason=(e:Error):string|undefined=>ALLOWED_REASON.exec(e.message)?.[1];
+const allowlistedReason=(e:SyncError):string|undefined=>e instanceof TushareSyncError?e.diagnostic:
+ ALLOWED_REASON.exec(e.message)?.[1]??(e.code==='tushare_unavailable'?'request_failed':undefined);
 const safeParseMessage=(raw:string):string=>{
  const parts=raw.replace(/^parse_error: /,'').split(':').map(x=>x.trim());
  if(parts[0]==='json')return PARSE_KINDS.has(parts[1]??'')?`json: ${parts[1]}`:'json';
@@ -154,11 +155,13 @@ const missingDateKey=(issuer:string,fetchKey:string,r:Record<string,unknown>)=>{
  return [issuer,fetchKey,s(r.end_date),s(r.report_type),s(r.api),s(r.page),s(r.row)].join(':');
 };
 
-async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:string,sinceYear:number,budget:Budget,store:boolean):Promise<Fetched>{
+async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:string,sinceYear:number,budget:Budget,store:boolean,steps?:string[]):Promise<Fetched>{
  const snapshots:RawSnapshot[]=market==='US'?[await deps.fetchUs(fetchKey,budget)]:await deps.fetchCn(fetchKey,sinceYear,budget);
+ steps?.push('fetch');
  // Evidence integrity: what is stored and parsed must be the bytes the declared hash names; checked BEFORE anything is stored (round-3 #8, round-4 #8).
  for(const s of snapshots)if(createHash('sha256').update(s.bytes).digest('hex')!==s.sha256)throw new SyncError('snapshot_hash_mismatch');
  if(store)for(const s of snapshots)await deps.storage.put(s,snapshotPath(sourceOf(market),issuer,s.sha256),budget);
+ if(store)steps?.push('store');
  const sha256s=snapshots.map(s=>s.sha256);
  let parsed:ParseResult;
  try{parsed=market==='US'?deps.parseUs(snapshots[0],{sinceYear}):deps.parseCn(snapshots,{sinceYear});}
@@ -166,6 +169,7 @@ async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:
  // raw_hash is sha256(snapshot.sha256 + locator), so membership in the snapshot hashes cannot be checked
  // here; the shape (64 hex) is, and it catches adapters that forgot to derive it.
  if(parsed.candidates.some(c=>!/^[0-9a-f]{64}$/.test(c.rawHash)))throw new SyncError('parse_error','raw_hash_invalid');
+ steps?.push('parse');
  return {parsed,sha256s};
 }
 
@@ -198,23 +202,24 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
  // Cleanup never throws: a secondary failure is recorded as cleanup_failed next to the original code; a lost lease just stops further writes.
  // Only a run that is still staged can be abandoned: once publishRun committed the run is immutable
  // (abandon would raise run_published and mask the real failure) and its facts stay (round-1 #11).
- const abandonOnce=async()=>{
+ const steps:string[]=[];
+ const abandonOnce=async(reason:string)=>{
   if(runId===null||!leaseHeld||publishedRun||abandoned)return;abandoned=true;
-  try{await db.abandonRun(runId);}catch(e){if(isLeaseLoss(e))leaseHeld=false;else cleanupFailed('abandon',e);}
+  try{await db.abandonRun(runId,{reason,completed_steps:steps});}catch(e){if(isLeaseLoss(e))leaseHeld=false;else cleanupFailed('abandon',e);}
  };
  const releaseOnce=async(outcome:'success'|'failed',delayMs?:number)=>{
   if(!leaseHeld||released)return;released=true;
   const next=new Date(deps.now().getTime()+(delayMs??(outcome==='success'?NEXT_DUE_OK_MS:NEXT_DUE_FAIL_MS))).toISOString();
   try{await db.releaseLease(issuer,market,batchId,outcome,next);}catch(e){if(isLeaseLoss(e))leaseHeld=false;else cleanupFailed('release',e);}
  };
- const cleanup=async(outcome:'success'|'failed',o:{delayMs?:number}={})=>{await abandonOnce();await releaseOnce(outcome,o.delayMs);};
+ const cleanup=async(reason:string,delayMs?:number)=>{await abandonOnce(reason);await releaseOnce('failed',delayMs);};
  // Failure AFTER publication (link, materialize, release): the run stays published and the issuer
  // outcome stays 'published'; the original failure is recorded under its own code and the lease is
  // released as failed so the issuer returns in a day for the post-publish work (round-1 #11).
  const afterPublish=async(code:string,e:unknown)=>{out.errors.push({code,key:issuer,message:errMsg(e)});await releaseOnce('failed');return out;};
  try{
-  runId=await db.beginRun(issuer,market,batchId,gen);out.runId=runId;
-  const {parsed,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true);
+  runId=await db.beginRun(issuer,market,batchId,gen);out.runId=runId;steps.push('begin_run');
+  const {parsed,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,steps);
   out.snapshotSha256=sha256s;
   out.counts.fetched=parsed.candidates.length+parsed.ambiguous.reduce((n,a)=>n+a.candidates.length,0)+parsed.oddDuration.length+parsed.missingAvailableDate.length;
   const park=(reasonCode:string,naturalKey:string,payload:Record<string,unknown>)=>quarantine(tables,{dataset,table:'financial_facts',naturalKey,reasonCode,batchId,payload:{...payload,run_id:runId}});
@@ -238,6 +243,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   for(const [naturalKey,rows] of grouped(parsed.missingAvailableDate,r=>missingDateKey(issuer,scope.fetch_key,r))){
    await park('missing_available_date',naturalKey,{row:rows[0],rows});out.counts.quarantined+=rows.length;
   }
+  steps.push('parser_quarantine');
   // Adapter summaries → the batch info channel (round-1 #12): skip counters always, CN coverage when wired.
   if(parsed.skipped.length>0)out.errors.push(skippedSummary(issuer,parsed.skipped));
   if(market==='CN'&&deps.coverageCn)out.errors.push({code:'coverage_summary',key:issuer,message:compactCoverage(deps.coverageCn(parsed))});
@@ -247,14 +253,16 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   }
   await phase();
   const staged=await stageFilings(db,runId,issuer,market,parsed);
+  steps.push('stage_filings');
   const filingCandidates=parsed.filings.map(f=>({...f,availableDate:staged.filingRows.get(staged.filingIds.get(f.sourceRef)??'')!.available_date}));
   await phase();
   const read=await db.readFacts(issuer,market,{concepts:ALL_CONCEPTS,asOf:isoDate(deps.now()),history:true,includeNonOk:true});
-  if(read.truncated){await cleanup('failed');return fail('read_truncated');}
+  if(read.truncated){await cleanup('read_truncated');return fail('read_truncated');}
   const open=await db.openConflicts(issuer,market);
   const plan=planFactWrites({existing:read.rows,openConflicts:open,candidates:parsed.candidates,filingCandidates,filings:staged.filingIds,issuerId:issuer,market,mappingGen:gen,mappingVersion:MAPPING_VERSION});
+  steps.push('plan');
   await phase();
-  if(plan.inserts.length>0)await db.stageFacts(runId,plan.inserts);
+  if(plan.inserts.length>0){await db.stageFacts(runId,plan.inserts);steps.push('stage_facts');}
   await phase();
   for(const a of plan.ambiguous)await park('ambiguous_value',a.naturalKey,{key:a.key,candidates:a.candidates});
   for(const c of plan.conflicts){
@@ -262,6 +270,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
    await db.quarantineFacts(runId,c.newFactIds,itemId);
   }
   for(const j of plan.contestedJoins)await db.quarantineFacts(runId,j.factIds,j.itemId);
+  steps.push('conflicts');
   const parked=new Set(plan.quarantinedFactIds);
   const sourceRefOf=new Map([...staged.filingRows.values()].map(f=>[f.filing_id,f.source_ref]));
   const rules=evaluateFactRules({newRows:plan.inserts.filter(r=>!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),sourceRefOf,issuerId:issuer,market,mappingGen:gen});
@@ -271,6 +280,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
    await db.quarantineFacts(runId,rq.factIds,itemId);
    for(const id of rq.factIds)plan.outcomes.set(id,'quarantined');
   }
+  steps.push('rules');
   out.warnings=rules.warnings;
   // Ambiguous items are evidence without fact rows: they survive an abandoned run and count now.
   // Everything backed by staged fact rows (inserted / versioned / duplicates / parked rows) is only
@@ -282,7 +292,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   const manifest=parsed.filings.map(f=>staged.filingIds.get(f.sourceRef)!);
   await phase(PUBLISH_MIN_MS);
   try{await db.publishRun(runId,manifest,read.stateRev);}
-  catch(e){const c=dbCode(e);if(c!=='mapping_gen_regression'&&c!=='stale_plan')throw e;await cleanup('failed',{delayMs:c==='stale_plan'?NEXT_DUE_STALE_MS:undefined});return fail(c);}
+  catch(e){const c=dbCode(e);if(c!=='mapping_gen_regression'&&c!=='stale_plan')throw e;await cleanup(c,c==='stale_plan'?NEXT_DUE_STALE_MS:undefined);return fail(c);}
   publishedRun=true;
   out.outcome='published';
   for(const k of ['inserted','versioned','duplicates','quarantined'] as const)out.counts[k]+=committed[k];
@@ -306,12 +316,12 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   if(isDeadline(e,budget)){
    if(publishedRun)return afterPublish('deadline_hit',e);
    // With time left, clean up; without it the staged run (and the lease, which expires by itself) is left for the next beginRun.
-   if(budget.remainingMs()>=CLEANUP_MIN_MS)await cleanup('failed');
+   if(budget.remainingMs()>=CLEANUP_MIN_MS)await cleanup('deadline_hit');
    out.counts.fetched=out.counts.quarantined;   // only rows whose quarantine item survives were handled
    out.outcome='failed';out.code='deadline_hit';out.errors.push({code:'deadline_hit',key:issuer});return out;
   }
   if(publishedRun)return afterPublish(e instanceof SyncError?e.code:dbCode(e)??'unknown',e);
-  await cleanup('failed');
+  await cleanup(e instanceof SyncError?e.code:dbCode(e)??'unknown');
   if(e instanceof SyncError)return fail(e.code,e.code==='parse_error'?safeParseMessage(e.message):allowlistedReason(e));
   return fail('unknown',errMsg(e));
  }

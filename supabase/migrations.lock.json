@@ -380,6 +380,10 @@
     {
       "file": "20261227090000_dq_freshness_checked.sql",
       "sha256": "00894356a9f6473f91f3f776d23a79e488871d7ba2cd3c843aaa8a3199e1e7ba"
+    },
+    {
+      "file": "20261227090500_fact_abandon_manifest.sql",
+      "sha256": "dcaad9bf1f56b292af7b0db7dcc4c7903216aad69f422b18624574ff1e9a0b5c"
     }
   ]
 }

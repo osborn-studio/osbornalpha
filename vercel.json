@@ -40,7 +40,7 @@
     },
     {
       "path": "/api/cron/industry-sync?job=memberships-index",
-      "schedule": "0 3 3 * *"
+      "schedule": "0 3 * * *"
     },
     {
       "path": "/api/cron/industry-sync?job=memberships-sic&limit=200",

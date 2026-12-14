@@ -11,6 +11,7 @@ import {memoryFactsDb} from './memory-facts-db';
 import {memorySnapshotStore} from './snapshot-store';
 import {runFactsSync,makeBudget,resolveCodeVersion,LEASE_TTL_S,MAX_LINK_ATTEMPTS} from './sync';
 import type {CoverageEntry,SyncDeps} from './sync';
+import {fetchTushareStatements} from './providers/tushare-statements';
 import {SyncError} from './errors';
 import {FactsDbError} from './types';
 import type {Duration,FactCandidate,FactsDb,FilingCandidate,Market,ParseResult,RawSnapshot} from './types';
@@ -291,14 +292,21 @@ describe('runFactsSync — failures',()=>{
   expect(r.errors).toEqual([{code:'quota_exhausted',key:ISSUER},{code:'skipped_summary',key:ISSUER2,message:'{"quota_exhausted":1}'}]);
   expect(r.status).toBe('failed');
  });
- it('keeps the allowlisted multi_page_unverified reason (api and report_type) in the persisted error; other provider messages stay code-only',async()=>{
+ it('persists adapter diagnostics and records how far the abandoned run got',async()=>{
+  const call=async()=>({bytes:new Uint8Array(),sha256:'',httpStatus:200,requestId:null,code:2002,msg:'invalid period',fields:[],items:[],hasMore:false});
+  const {deps,tables,db}=harness(parsed([],[]),{fetchCn:(key,y,b)=>fetchTushareStatements(key,y,b,{call})},CN_SCOPE);
+  await run(deps,{market:'CN'});
+  expect(tables.rows('ingest_batches')[0].errors).toContainEqual({key:ISSUER,code:'tushare_unavailable',message:expect.stringMatching(/income.*2002.*invalid period/)});
+  expect(db.runs()[0].manifest).toEqual([{reason:'tushare_unavailable',completed_steps:['begin_run']}]);
+ });
+ it('keeps the allowlisted multi_page_unverified reason (api and report_type) in the persisted error; untrusted text gets a fixed fallback',async()=>{
   const {deps}=harness(parsed([],[]),{fetchCn:async()=>{throw new SyncError('tushare_unavailable','multi_page_unverified:income:rt1');}},CN_SCOPE);
   const r=await run(deps,{market:'CN'});
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'tushare_unavailable'});
   expect(r.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER,message:'multi_page_unverified:income:rt1'});
   const {deps:d2}=harness(parsed([],[]),{fetchCn:async()=>{throw new SyncError('tushare_unavailable','api_code_2002 SECRET');}},CN_SCOPE);
   const r2=await run(d2,{market:'CN'});
-  expect(r2.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER});
+  expect(r2.errors).toContainEqual({code:'tushare_unavailable',key:ISSUER,message:'request_failed'});
  });
  it('does not start an issuer with less than 90 s left and reports deadline_hit as information',async()=>{
   const {tables,deps}=harness(FY23,{deadline:new Date(NOW.getTime()+60_000)});
@@ -469,6 +477,7 @@ describe('runFactsSync — round-3 review cases',()=>{
   const r=await run(deps,{issuerIds:[ISSUER]});
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'stale_plan'});
   expect(r.errors).toEqual([{code:'stale_plan',key:ISSUER}]);
+  expect(db.runs()[1].manifest).toEqual([{reason:'stale_plan',completed_steps:['begin_run','fetch','store','parse','parser_quarantine','stage_filings','plan','stage_facts','conflicts','rules']}]);
   expect(r.counts).toMatchObject({inserted:0,versioned:0,failed:1});balanced(r.counts);
   expect(db.runs().map(x=>x.status)).toEqual(['published','abandoned']);
   expect((await db.scopeDue('US','9999-12-31T00:00:00.000Z',10))[0]).toMatchObject({last_status:'failed',lease_batch_id:null,next_due_at:'2027-03-01T08:10:00.000Z'});   // stale plan retries in 10 minutes, not a day (round-4 #7)
@@ -500,6 +509,7 @@ describe('runFactsSync — round-3 review cases',()=>{
   const r2=await run(cut.deps);
   expect(r2.issuers[0]).toMatchObject({outcome:'failed',code:'deadline_hit'});
   expect(cut.db.runs().map(x=>x.status)).toEqual(['abandoned']);
+  expect(cut.db.runs()[0].manifest).toEqual([{reason:'deadline_hit',completed_steps:['begin_run','fetch']}]);
   expect(cut.db.facts()).toEqual([]);
  });
  it('a genuine error after the abort signal fired is a failure, not deadline_hit (#3)',async()=>{

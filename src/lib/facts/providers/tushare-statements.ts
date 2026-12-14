@@ -8,9 +8,8 @@
 // '<ts_code>:<end_date>:<report_type>:<f_ann_date ?? ann_date>', form_type 1/5 by month and 4 → restatement,
 // same filing + same key + different values → ambiguous_value, is_calc = 1 skipped. coverageSummary feeds
 // the coverage_summary info code.
-// Deviations from the first plan text: (1) fetch errors carry fixed tokens only (api_code_<n>, http_429,
-// request_failed_<n>): sync stores non-parse_error SyncError messages verbatim, so a Tushare msg/body must
-// never reach them. (2) Parked rows (oddDuration, ambiguous candidates, missingAvailableDate) carry a
+// Fetch failures keep redacted API diagnostics, never transport exception text or response bodies.
+// (2) Parked rows (oddDuration, ambiguous candidates, missingAvailableDate) carry a
 // row-level `locator` (EDGAR convention); missingAvailableDate entries also carry the lossless value columns
 // of the row (`values`, decimal strings) and `snapshot_sha256`. (3) A page that repeats the previous page's
 // bytes (offset ignored upstream) stops the fetch with tushare_unavailable instead of looping.
@@ -32,6 +31,8 @@ import type {NumberSchema} from '../json-numbers';
 import {TUSHARE_CONTROL_FIELDS,canonicalDecimal,decodeColumns,scanJsonNumbers} from '../json-numbers';
 import {classifyDuration,isDate} from '../classify';
 import {tushareCallRaw,type TushareRaw} from '../../data/sources/tushare';
+import {diagnosticMessage} from '../../dq/error-message';
+import {TushareSyncError} from '../errors';
 import {tusharePacer} from '../../sources/tushare-transport';
 import {nearestDuration,PacerError,ProviderError,rawHashOf,sleep,snapshotOf,ymd} from './shared';
 
@@ -72,21 +73,24 @@ export async function fetchTushareStatements(tsCode:string,sinceYear:number,budg
   const params={ts_code:tsCode,start_date:`${sinceYear}0101`,report_type:String(rt)};
   {
    const page=1,offset=0;   // single page per stream (see deviation 6)
-   try{await tusharePacer.admit({budget,reserveMs:RESERVE_MS,now,sleep:wait});}catch(e){throw new ProviderError('tushare_unavailable',e instanceof PacerError?e.code:'budget_aborted');}
+   const failure=(reason:string,http:number|null=null,quota=false)=>new TushareSyncError(quota?'quota_exhausted':'tushare_unavailable',
+    `${api} HTTP ${http??'n/a'} timeout=${reason==='request_timeout'} ${reason}`);
+   try{await tusharePacer.admit({budget,reserveMs:RESERVE_MS,now,sleep:wait});}catch(e){throw failure(e instanceof PacerError?e.code:'budget_aborted');}
    let raw:TushareRaw;
    try{raw=await call(api,params,fields,{limit:pageSize,offset,budget,reserveMs:0,timeoutMs:Math.min(CALL_TIMEOUT_MS,budget.remainingMs()-RESERVE_MS)});}
    catch(e){
     const code=(e as {code?:unknown}).code;
-    if(code===429)throw new ProviderError('quota_exhausted','http_429');
-    if(code===-2)throw new ProviderError('tushare_unavailable','budget_exhausted');
+    if(code===429)throw failure('http_429',429,true);
+    if(code===-2)throw failure('budget_exhausted');
     if(code===-4)throw new ProviderError('snapshot_too_large','response_too_large');
-    if(budget.signal.aborted)throw new ProviderError('tushare_unavailable','budget_aborted');
+    if(budget.signal.aborted)throw failure('budget_aborted');
     const name=(e as {name?:unknown}).name;
-    if(name==='AbortError'||name==='TimeoutError')throw new ProviderError('tushare_unavailable','request_timeout');
-    throw new ProviderError('tushare_unavailable',`request_failed_${typeof code==='number'&&Number.isInteger(code)?code:'x'}`);
+    if(name==='AbortError'||name==='TimeoutError')throw failure('request_timeout');
+    const status=typeof code==='number'&&Number.isInteger(code)&&code>=100&&code<=599?code:null;
+    throw failure('request_failed',status);
    }
-   if(raw.code!==0)throw new ProviderError(isTushareQuotaMessage(raw.msg)?'quota_exhausted':'tushare_unavailable',`api_code_${Number.isInteger(raw.code)?raw.code:'x'}`);
-   if(raw.hasMore)throw new ProviderError('tushare_unavailable',`multi_page_unverified:${api}:rt${rt}`);
+   if(raw.code!==0)throw failure(`code=${Number.isInteger(raw.code)?raw.code:'x'} msg=${diagnosticMessage(raw.msg)}`,raw.httpStatus,isTushareQuotaMessage(raw.msg));
+   if(raw.hasMore)throw failure(`multi_page_unverified:${api}:rt${rt}`,raw.httpStatus);
    out.push(snapshotOf(raw.bytes,{source:'tushare',api,params:{...params,limit:pageSize,offset},fields,http_status:raw.httpStatus,has_more:raw.hasMore,page}));
   }
  }

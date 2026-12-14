@@ -24,6 +24,7 @@ import {emptyCounts,finishBatch,startBatch} from './batches';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from './batches';
 import {recordAttempt,type RunOutcome} from './freshness';
 import {DATASETS,inventoryEntry} from './datasets';
+import {diagnosticMessage as errText} from './error-message';
 import {RawStoreError} from './raw-store';
 import type {RawStore} from './raw-store';
 import {CALENDAR_RULES_VERSION,computeExpectations,filingsWindowStart} from './calendar';
@@ -86,7 +87,6 @@ export interface CalendarReceipt{batchId:string;status:BatchStatus;passId:string
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const ymd=(s:unknown)=>typeof s==='string'&&/^\d{8}$/.test(s)?`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`:null;
 const bump=(m:Record<string,number>,k:string)=>{m[k]=(m[k]??0)+1;};
-const errText=(e:unknown)=>(e instanceof Error?e.message:String(e)).slice(0,200);
 
 /** MMDD against a leap-year calendar (0229 allowed; 0231 / 0431 are not days). */
 const validMmdd=(s:string|null):s is string=>{
@@ -255,15 +255,15 @@ async function runCalendarSyncInner(deps:CalendarSyncDeps,opts:CalendarSyncOptio
   catch(e){
    counts.failed++;detail.issuers_failed++;errors.push({code:e instanceof RawStoreError?'raw_upload_failed':'member_failed',key:issuer,message:errText(e)});
    try{await deps.passes.failMember(token,issuer,errText(e));}
-   catch(f){if(f instanceof CalendarPassError&&f.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer});break;}throw f;}
+   catch(f){if(f instanceof CalendarPassError&&f.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer,message:errText(f)});break;}throw f;}
    continue;
   }
   try{await deps.passes.replaceExpectations(issuer,market,result.rows,token,result.profile);}
   catch(e){
-   if(e instanceof CalendarPassError&&e.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer});break;}
+   if(e instanceof CalendarPassError&&e.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer,message:errText(e)});break;}
    counts.failed++;detail.issuers_failed++;errors.push({code:'member_failed',key:issuer,message:errText(e)});
    try{await deps.passes.failMember(token,issuer,errText(e));}
-   catch(f){if(f instanceof CalendarPassError&&f.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer});break;}throw f;}
+   catch(f){if(f instanceof CalendarPassError&&f.code==='fence_failed'){fenced=true;errors.push({code:'fence_failed',key:issuer,message:errText(f)});break;}throw f;}
    continue;
   }
   counts.inserted++;detail.issuers_done++;detail.rows+=result.rows.length;
@@ -280,7 +280,7 @@ async function runCalendarSyncInner(deps:CalendarSyncDeps,opts:CalendarSyncOptio
  if(after.some(m=>m.state==='pending'||(m.state==='failed'&&Number(m.attempts)<MAX_MEMBER_ATTEMPTS)))return finish(token.pass_id,'running');
  let passStatus:'complete'|'complete_with_failures';
  try{passStatus=await deps.passes.finishPass(token);}
- catch(e){if(e instanceof CalendarPassError&&(e.code==='fence_failed'||e.code==='pass_incomplete')){errors.push({code:e.code,key:token.pass_id});return finish(token.pass_id,'running');}throw e;}
+ catch(e){if(e instanceof CalendarPassError&&(e.code==='fence_failed'||e.code==='pass_incomplete')){errors.push({code:e.code,key:token.pass_id,message:errText(e)});return finish(token.pass_id,'running');}throw e;}
  const [pass]=await deps.tables.select('dq_calendar_passes',{market,pass_id:token.pass_id},{limit:1});
  const startedAt=String(pass?.started_at??now.toISOString()),finishedAt=String(pass?.finished_at??deps.now().toISOString());
  const dataset=DATASETS.calendar(market);

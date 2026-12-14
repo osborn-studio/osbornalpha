@@ -212,6 +212,11 @@ describe('supabaseFactsDb',()=>{
   await expect(db.publishRun('r',[])).rejects.toMatchObject({code:'mapping_gen_regression'});
   await expect(db.abandonRun('r')).rejects.toMatchObject({code:'unknown',message:'boom'});
  });
+ it('sends abandonment diagnostics only when supplied',async()=>{
+  const {db,calls}=stub(()=>({data:null}));
+  await db.abandonRun('a');await db.abandonRun('b',{reason:'deadline_hit',completed_steps:['begin_run']});
+  expect(calls).toEqual([{fn:'abandon_sync_run',args:{p_run:'a'}},{fn:'abandon_sync_run',args:{p_run:'b',p_reason:'deadline_hit',p_steps:['begin_run']}}]);
+ });
  it('publishRun passes the expected state_rev (null when absent)',async()=>{
   const {db,calls}=stub(()=>({data:1}));
   await db.publishRun('r',['f']);await db.publishRun('r',['f'],4);

@@ -68,7 +68,7 @@ describe('fetchTushareStatements',()=>{
  it('a pacing wait that would end inside the 20 s reserve is rejected without sleeping',async()=>{
   const sleep=vi.fn(async()=>{});const t=7_000_000;
   const call=vi.fn(async()=>raw([],false));
-  await expect(fetchTushareStatements('600519.SH',2014,budget(20_100),{call,sleep,now:()=>t})).rejects.toMatchObject({code:'tushare_unavailable',message:'tushare_unavailable: budget_exhausted'});
+  await expect(fetchTushareStatements('600519.SH',2014,budget(20_100),{call,sleep,now:()=>t})).rejects.toMatchObject({code:'tushare_unavailable',message:'tushare_unavailable: income HTTP n/a timeout=false budget_exhausted'});
   expect(sleep).not.toHaveBeenCalled();expect(call).toHaveBeenCalledTimes(1);
  });
  it('paces at 400 ms (150 calls/min, under the 200/min tier limit)',()=>{expect(TUSHARE_MIN_INTERVAL_MS).toBe(400);});
@@ -96,25 +96,42 @@ describe('fetchTushareStatements',()=>{
   expect(noCall).not.toHaveBeenCalled();
   await expect(fetchTushareStatements('AAPL',2014,budget(),{call:noCall})).rejects.toMatchObject({code:'parse_error'});
  });
- it('thrown messages are fixed tokens: neither the Tushare msg nor an error text of the transport reaches them',async()=>{
-  const e1=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>({...raw([],false),code:2002,msg:'SECRET-MSG 参数错误'}),sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect(e1.message).toBe('tushare_unavailable: api_code_2002');
-  const e2=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>({...raw([],false),code:40203,msg:'SECRET-MSG 每分钟最多访问'}),sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect(e2.message).toBe('quota_exhausted: api_code_40203');
+ it('reports the endpoint, HTTP status and redacted upstream quota explanation',async()=>{
+  const msg='抱歉，您每分钟最多访问该接口200次';
+  vi.stubEnv('TUSHARE_TOKEN','mock/key');
+  try{
+   const call=async()=>({...raw([],false),code:40203,msg:msg+' mock/key mock%2Fkey'});
+   const e=await fetchTushareStatements('719998.SZ',2025,budget(),{call}).catch((e:Error)=>e);
+   expect(e).toMatchObject({code:'quota_exhausted',message:expect.stringContaining(msg)});
+   expect(String(e)).toMatch(/income.*200.*40203/);
+   expect(String(e)).not.toContain('mock');
+  }finally{vi.unstubAllEnvs();}
+ });
+ it('identifies the timed out endpoint without transport text',async()=>{
+  const call=async()=>{throw new DOMException('mock-secret','TimeoutError');};
+  await expect(fetchTushareStatements('719998.SZ',2025,budget(),{call})).rejects.toMatchObject({
+   code:'tushare_unavailable',message:expect.stringMatching(/income.*timeout/),
+  });
+ });
+ it('keeps API messages but excludes transport exception text',async()=>{
+  const e1=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>({...raw([],false),code:2002,msg:'参数错误'}),sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
+  expect(e1.message).toBe('tushare_unavailable: income HTTP 200 timeout=false code=2002 msg=参数错误');
+  const e2=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>({...raw([],false),code:40203,msg:'每分钟最多访问'}),sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
+  expect(e2.message).toBe('quota_exhausted: income HTTP 200 timeout=false code=40203 msg=每分钟最多访问');
   const e3=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>{throw new TushareError(500,'HTTP 500 SECRET-BODY');},sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect(e3.message).toBe('tushare_unavailable: request_failed_500');
+  expect(e3.message).toBe('tushare_unavailable: income HTTP 500 timeout=false request_failed');
   const e4=await fetchTushareStatements('600519.SH',2014,budget(),{call:async()=>{throw new Error('SECRET-BODY');},sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect(e4.message).toBe('tushare_unavailable: request_failed_x');
+  expect(e4.message).toBe('tushare_unavailable: income HTTP n/a timeout=false request_failed');
  });
  it('fails closed with multi_page_unverified when a page says has_more=true (offset paging is not order-stable on tied rows); no second page is requested',async()=>{
   const call=vi.fn(async()=>raw([['600519.SH','20231231'],['600519.SH','20230930']],true));
-  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call,pageSize:2,sleep:async()=>{}})).rejects.toMatchObject({code:'tushare_unavailable',message:'tushare_unavailable: multi_page_unverified:income:rt1'});
+  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call,pageSize:2,sleep:async()=>{}})).rejects.toMatchObject({code:'tushare_unavailable',message:'tushare_unavailable: income HTTP 200 timeout=false multi_page_unverified:income:rt1'});
   expect(call).toHaveBeenCalledTimes(1);
   const short=vi.fn(async()=>raw([['600519.SH','20231231']],true));
-  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call:short,pageSize:5,sleep:async()=>{}})).rejects.toMatchObject({message:'tushare_unavailable: multi_page_unverified:income:rt1'});
+  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call:short,pageSize:5,sleep:async()=>{}})).rejects.toMatchObject({message:'tushare_unavailable: income HTTP 200 timeout=false multi_page_unverified:income:rt1'});
   expect(short).toHaveBeenCalledTimes(1);
   const empty=vi.fn(async()=>raw([],true));
-  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call:empty,pageSize:5,sleep:async()=>{}})).rejects.toMatchObject({message:'tushare_unavailable: multi_page_unverified:income:rt1'});
+  await expect(fetchTushareStatements('600519.SH',2014,budget(),{call:empty,pageSize:5,sleep:async()=>{}})).rejects.toMatchObject({message:'tushare_unavailable: income HTTP 200 timeout=false multi_page_unverified:income:rt1'});
  });
  it('has_more=false stops even on a full page, and the parser reports the suspicious full page',async()=>{
   const full=vi.fn(async()=>raw([['600519.SH','20231231'],['600519.SH','20230930']],false));
@@ -125,14 +142,14 @@ describe('fetchTushareStatements',()=>{
  });
  it('maps budget and timeout failures: -2 → budget_exhausted, -4 → snapshot_too_large, aborted budget → budget_aborted, other abort → request_timeout; the reserve is applied once',async()=>{
   const run=(e:unknown,b=budget())=>fetchTushareStatements('600519.SH',2014,b,{call:async()=>{throw e;},sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect((await run(new TushareError(-2,'budget exhausted'))).message).toBe('tushare_unavailable: budget_exhausted');
+  expect((await run(new TushareError(-2,'budget exhausted'))).message).toBe('tushare_unavailable: income HTTP n/a timeout=false budget_exhausted');
   expect(await run(new TushareError(-4,'response too large'))).toMatchObject({code:'snapshot_too_large'});
   const timeout=Object.assign(new Error('The operation timed out SECRET'),{name:'TimeoutError'});
-  expect((await run(timeout)).message).toBe('tushare_unavailable: request_timeout');
+  expect((await run(timeout)).message).toBe('tushare_unavailable: income HTTP n/a timeout=true request_timeout');
   const ctl=new AbortController();
   const aborting:Budget={remainingMs:()=>300_000,signal:ctl.signal};
   const e=await fetchTushareStatements('600519.SH',2014,aborting,{call:async()=>{ctl.abort(new Error('deadline'));throw Object.assign(new Error('x'),{name:'AbortError'});},sleep:async()=>{}}).then(()=>{throw new Error('expected a rejection');},(x:unknown)=>x as Error);
-  expect(e.message).toBe('tushare_unavailable: budget_aborted');
+  expect(e.message).toBe('tushare_unavailable: income HTTP n/a timeout=false budget_aborted');
   const seen:{timeoutMs?:number;reserveMs?:number}[]=[];
   await fetchTushareStatements('600519.SH',2014,budget(100_000),{call:async(_a,_p,_f,o)=>{seen.push({timeoutMs:o?.timeoutMs,reserveMs:o?.reserveMs});return raw([],false);},sleep:async()=>{}});
   expect(seen[0]).toEqual({timeoutMs:30_000,reserveMs:0});
