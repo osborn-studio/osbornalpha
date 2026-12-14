@@ -2,6 +2,7 @@
 name: hiphon-pm-track
 description: John Cameron 的战绩记录与自我打分。把每个买卖调用落入 append-only 日志，用确定性脚本对照前复权 K 线打分（命中率/平均收益/按信号组合校准），报出"我近 N 天战绩"。这是 Hiphon PM 的护城河，也是对 AI 选股过拟合/过度自信通病的正面解。Triggers on "战绩", "track record", "我的命中率", "复盘", "score my calls", "记一笔", "log this call", "我的持仓表现", "scorecard".
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../hiphon-pm/FROZEN.md)
 
 # Hiphon PM — Track Record & Self-Scoring (战绩记录)
 
