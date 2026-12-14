@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {seriesAllowed,restrictedSeries} from '@/lib/macro/audience';
 // src/app/api/macro/series/[id]/versions/route.ts
 // GET every ok version of one period of one series with its provenance (spec §3.2 evidence drawer, §3.3 revision
 // history). Each version carries its retrieval receipt, evidence object, locator, transform and code_version; derived
@@ -32,7 +34,9 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   periodEnd=v;
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const {db}=macroRouteDeps();
+  if(!seriesAllowed(def.id,'signed_in')&&await viewerLevel({session:auth.session,userId:auth.user.id})!=='admin')
+   return okJson(restrictedSeries(def));
+  const {db}=macroRouteDeps(auth.session);
   const readId=def.aliasOf??def.id;
   const rows=(await db.versionsOf(readId,periodEnd)).sort((a,b)=>b.version-a.version);
   const inputIds=[...new Set(rows.flatMap(r=>r.derived_from??[]))];

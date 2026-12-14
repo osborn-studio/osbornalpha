@@ -1,3 +1,4 @@
+import type {DataDomain,SourceId} from '@/lib/sources/catalog';
 import { callApi } from './data-client';
 import { createDecision, getPortfolio, listDecisions } from '@/lib/portfolio/store';
 import { parseDecisionInput } from '@/lib/portfolio/validate';
@@ -10,9 +11,10 @@ import { topicsEnabled } from '@/lib/topics/flags';
 import { topicDossierTool } from '@/lib/topics/copilot';
 // TOPICS ↑
 
-export interface ToolCtx { origin: string; }
+export interface ToolCtx { origin: string; cookie?: string | null; }
 export interface AgentTool {
   name: string;
+  sources: readonly {source:SourceId;domain?:DataDomain}[];
   description: string;
   category: '行情' | '研究' | '估值' | '资金';
   inputSchema: Record<string, unknown>;
@@ -26,51 +28,52 @@ const tickerSchema = {
   required: ['ticker'],
 } as const;
 
+const using = (domain: DataDomain | undefined, ...sources: SourceId[]) => sources.map(source => ({source,domain}));
 const enc = encodeURIComponent;
 
 export const TOOLS: AgentTool[] = [
-  { name: 'review_earnings_quality', category: '研究',
+  { name: 'review_earnings_quality', sources: [], category: '研究',
     description: '财报质量候选：读取有来源的两期全年事实JSON，确定性计算现金转化、净利率、变动和前置数值Thesis条件。与OsbornModel同一固定内核。不是ticker取数、PDF抽取、完整研报或投资建议；缺事实不得编造；返回来源与不可比原因。不联网、不保存、不交易。',
     inputSchema: {type:'object',additionalProperties:false,properties:{input_json:{type:'string',maxLength:131072,description:'完整QualityInput JSON：schemaVersion="1",entity,asOf,periods{current/prior:{start,end}},sources[{id,title,url,filedAt}],facts[{id,metric(revenue|net_income|operating_cash_flow|capex),role(actual|estimate),value,entity,period,currency,unit(ones|thousands|millions),basis,sourceId,locator}],thesis[{id,text,createdAt,rule?:{metric(cash_conversion|net_margin),operator(gte|lte),threshold}}]。不自动补缺值。'}},required:['input_json']},
     handler: async (a)=>reviewEarningsQuality(a.input_json) },
-  { name: 'search', category: '行情',
+  { name: 'search', sources: using('security_master','tushare','nasdaq','sp-global','eastmoney','twse','tpex'), category: '行情',
     description: '按名称或代码解析股票 → ticker。当 ticker 不确定时先调用。',
     inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
-    handler: (a, c) => callApi(c.origin, `/api/search?q=${enc(a.q)}`) },
-  { name: 'quote', category: '行情',
+    handler: (a, c) => callApi(c, `/api/search?q=${enc(a.q)}`) },
+  { name: 'quote', sources: using('quote','eastmoney','sina','tencent','twse','datagateway','eodhd'), category: '行情',
     description: '实时行情：价格、涨跌幅、PE/PB。A/HK/US。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/quote/${enc(a.ticker)}`) },
-  { name: 'financials', category: '研究',
+    handler: (a, c) => callApi(c, `/api/quote/${enc(a.ticker)}`) },
+  { name: 'financials', sources: using('financial_facts','sec','tushare'), category: '研究',
     description: '最近 5 个财年三张报表 + 最近 4 个披露期 + 六个派生指标，每值带 fact id 与可得日期；A/US；港股暂无；被裁期数见 clipped。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/companies/${enc(a.ticker)}/packet`) },
-  { name: 'flows', category: '资金', aShareOnly: true,
+    handler: (a, c) => callApi(c, `/api/companies/${enc(a.ticker)}/packet`) },
+  { name: 'flows', sources: using(undefined,'tushare'), category: '资金', aShareOnly: true,
     description: '资金流：北向持股、涨跌停。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/flows/${enc(a.ticker)}`) },
-  { name: 'holders', category: '研究', aShareOnly: true,
+    handler: (a, c) => callApi(c, `/api/flows/${enc(a.ticker)}`) },
+  { name: 'holders', sources: using(undefined,'tushare'), category: '研究', aShareOnly: true,
     description: '股东 / 机构持仓变动。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/holders/${enc(a.ticker)}`) },
-  { name: 'calendar', category: '研究', aShareOnly: true,
+    handler: (a, c) => callApi(c, `/api/holders/${enc(a.ticker)}`) },
+  { name: 'calendar', sources: using('filing_calendar','tushare'), category: '研究', aShareOnly: true,
     description: '事件日历：财报日、分红、解禁等。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/calendar/${enc(a.ticker)}`) },
-  { name: 'kline', category: '行情',
+    handler: (a, c) => callApi(c, `/api/calendar/${enc(a.ticker)}`) },
+  { name: 'kline', sources: using('kline_daily','eastmoney','sina','tencent','twse','tpex','datagateway'), category: '行情',
     description: 'K 线历史（价格序列），用于技术面/趋势判断。A/HK/US。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c.origin, `/api/kline/${enc(a.ticker)}`) },
-  { name: 'dcf', category: '估值',
+    handler: (a, c) => callApi(c, `/api/kline/${enc(a.ticker)}`) },
+  { name: 'dcf', sources: using('financial_facts','sec','tushare'), category: '估值',
     description: '组合式 DCF 估值：4 个现金流变体 + 每股区间 + 敏感性。可传 overrides 调假设。status 为 unavailable 时无估值结果，如实说明缺口（见 code/missing），并引用 warnings。',
     inputSchema: {
       type: 'object',
       properties: { ticker: { type: 'string' }, overrides: { type: 'object', description: '可选假设覆盖：wacc/terminalG/forecastYears…' } },
       required: ['ticker'],
     },
-    handler: (a, c) => callApi(c.origin, `/api/dcf/${enc(a.ticker)}`, {
+    handler: (a, c) => callApi(c, `/api/dcf/${enc(a.ticker)}`, {
       method: 'POST', body: JSON.stringify({ overrides: a.overrides ?? {} }) }) },
-  { name: 'record_decision', category: '研究',
+  { name: 'record_decision', sources: [], category: '研究',
     description: '把一次买卖判断写入决策记录，用于归因复盘。须先向用户口头确认再调用——不要在用户未明确同意前记录。',
     inputSchema: {
       type: 'object',
@@ -99,7 +102,7 @@ export const TOOLS: AgentTool[] = [
       const decision = await createDecision(parsed.value);
       return { ok: true, decision_id: decision.id, summary: `${decision.ticker} ${decision.action} 已记录` };
     } },
-  { name: 'get_portfolio', category: '研究',
+  { name: 'get_portfolio', sources: [], category: '研究',
     description: '查看当前持仓与未平仓决策，用于判断集中度/是否已持仓。',
     inputSchema: { type: 'object', properties: {} },
     handler: async () => {
@@ -113,7 +116,7 @@ export const TOOLS: AgentTool[] = [
         totals,
       };
     } },
-  { name: 'save_artifact', category: '研究',
+  { name: 'save_artifact', sources: [], category: '研究',
     description: '把一份完成的长报告（如深度研究）存档，供后续在「我的研究档案」查阅。长报告完成后调用存档。',
     inputSchema: {
       type: 'object',

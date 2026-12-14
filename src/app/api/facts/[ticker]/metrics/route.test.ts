@@ -1,3 +1,6 @@
+const restrictedCount = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock('@/lib/facts/restricted-count', () => ({restrictedCount}));
+vi.mock('@/lib/supabase/server', () => ({getServerSupabase: async () => ({})}));
 const viewer = vi.hoisted(() => vi.fn(async () => 'anon'));
 vi.mock('@/lib/sources/audience', async original => ({
   ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
@@ -48,6 +51,13 @@ describe('GET /api/facts/[ticker]/metrics',()=>{
     expect(res.headers.get('cache-control')).toBe('private, no-store');
    }else expect(body).toMatchObject({metrics:[],withheld:{sourceRestricted:1,reason:'source_restricted'}});
   }
+ });
+ it.each(['anon','signed_in','admin'])('preserves inputless metrics only for admins (viewer %s)',async level=>{
+  mocks.metricsOfIssuer.mockResolvedValue([metric({inputs:[]})]);
+  viewer.mockResolvedValueOnce(level);
+  const body=await (await get('AAPL','')).json();
+  expect(body.metrics).toHaveLength(level==='admin'?1:0);
+  if(level!=='admin')expect(body.withheld).toMatchObject({sourceRestricted:1,reason:'source_restricted'});
  });
  it('without asOf serves the materialized rows of the target when lineage and revs agree before and after and every row carries that vector',async()=>{
   const res=await get('AAPL','metrics=gross_margin&from=2024-01-01&to=2024-03-31');
@@ -171,5 +181,12 @@ describe('GET /api/facts/[ticker]/metrics',()=>{
   mocks.resolve.mockResolvedValue(null);
   expect((await get('ZZZZ','metrics=not_a_metric')).status).toBe(400);
   expect((await get('ZZZZ','metrics=gross_margin')).status).toBe(404);
+ });
+ it('reports the server count when RLS removes the entire result',async()=>{
+  mocks.metricsOfIssuer.mockResolvedValue([]);
+  restrictedCount.mockResolvedValueOnce(3);
+  const res=await get('AAPL','');
+  expect(await res.json()).toMatchObject({metrics:[],withheld:{sourceRestricted:3,reason:'source_restricted'}});
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
 });

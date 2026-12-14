@@ -11,6 +11,22 @@ describe('strategyPort (WP-S6: wired to P1 MacroDb)',()=>{
   for(const k of ['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','NEXT_PUBLIC_SUPABASE_ANON_KEY'])vi.stubEnv(k,'');
   expect(strategyPort()).toBeNull();
  });
+ it('reads snapshots through the supplied session without an anonymous client',async()=>{
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL','http://127.0.0.1:54321');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','service-test');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY','');
+  const session={from:vi.fn().mockReturnThis(),select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
+   maybeSingle:vi.fn(async()=>({data:null,error:null}))};
+  const port=strategyPort(session as unknown as import('@supabase/supabase-js').SupabaseClient);
+  expect(await port!.activeSnapshot('US')).toBeNull();
+  expect(session.from).toHaveBeenCalledWith('macro_snapshots');
+ });
+ it('wires server jobs without anonymous credentials',()=>{
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL','http://127.0.0.1:54321');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','service-test');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY','');
+  expect(strategyPort('server')).not.toBeNull();
+ });
  it('is the wired port once configured: P1 catalog, rules and P2 events',()=>{
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL','http://127.0.0.1:54321');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','service-test');vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY','anon-test');
   const p=strategyPort();

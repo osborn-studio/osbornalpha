@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/industries/[scheme]/[code]/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
@@ -15,6 +17,10 @@ describe('GET /api/industries/[scheme]/[code]',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
   mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({tree:[classRow()],runs:[runRow()],cells:[cellRow()],memberships:[membershipRow()]}),{now,unresolved:{unresolvedCount:async()=>1}}));
+ });
+ it.each(['anon','signed_in'])('denies SW even with a public dataset for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  expect((await get('sw2021','801120.SI')).status).toBe(403);
  });
  it('node, members (unresolved as a count), series, method, sources, top-level header',async()=>{
   const res=await get('sw2021','801120.SI','metrics=gross_margin&window=all');

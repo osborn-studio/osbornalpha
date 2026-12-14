@@ -48,6 +48,8 @@ criticalSuites.push('src/lib/broker-research/broker-research.integration.test.ts
 criticalSuites.push('src/lib/topics/topics.integration.test.ts');
 // TOPICS ↑
 
+criticalSuites.push('src/lib/sources/audience-db.integration.test.ts');
+
 export function migrationInventory(root = process.cwd()) {
   const directory = join(root, 'supabase/migrations');
   const files = readdirSync(directory).filter(f => f.endsWith('.sql')).sort();

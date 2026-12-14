@@ -1,3 +1,5 @@
+import {mayServe,viewerLevel} from '@/lib/sources/audience';
+import {sourceRestricted} from '@/lib/sources/route';
 import {errorResponse,QueryError} from '@/lib/facts/public-route';
 import {readVendorAdmin,VendorNotFound} from '@/lib/industry/vendor/admin-read';
 import {vendorPageDeps} from '@/lib/industry/vendor/page-deps';
@@ -9,6 +11,7 @@ export async function GET(request:Request){
   const deps=await vendorPageDeps();
   if(await vendorPageLicence(deps)==='withheld')
    return errorResponse('unlicensed','dataset vendor:gildata:industry-financials is not public',403);
+  if(!mayServe('gildata','industry_aggregates',await viewerLevel()))return sourceRestricted();
   const url=new URL(request.url);
   if(url.searchParams.has('view'))throw new QueryError('view');
   url.searchParams.set('view','replay');

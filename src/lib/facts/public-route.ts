@@ -1,5 +1,5 @@
 // src/lib/facts/public-route.ts
-// Conventions shared by the public read routes (spec §9): anon clients (read_facts is security
+// Conventions shared by the public read routes (spec §9): viewer clients (read_facts is security
 // invoker, RLS shows anon only status='ok'), the ticker syntax of /api/entities/resolve, issuer
 // resolution by TODAY's ownership (asOf applies to facts only), market from the ticker suffix,
 // strict parameter parsing (repeated parameter → 400 invalid_parameter:<name>), error bodies
@@ -13,6 +13,8 @@
 import {countWithheld} from '../company/withheld';
 import {mayServe, type ViewerLevel} from '../sources/audience';
 import {NextResponse} from 'next/server';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {getServerSupabase} from '../supabase/server';
 import {getAnonSupabase} from '../supabase/anon';
 import {supabaseTableClient} from '../db/table-client';
 import type {TableClient} from '../db/table-client';
@@ -116,9 +118,9 @@ export function failureResponse(e:unknown,tag:string,internalMessage:string){
 /** Only published filings (active generation) are public; staged ones (mapping_gen 0) never are. */
 export const isPublished=(f:FilingRow)=>f.mapping_gen>0;
 
-/** anon clients; stateRev = fact_state_rev(issuer, market) (anon may execute it; only the version number leaves fact_sync_scope). */
-export function publicClients():{tables:TableClient;db:FactsDb;stateRev:(issuer:string,market:Market)=>Promise<number>}{
- const sb=getAnonSupabase();
+/** Viewer clients; stateRev = fact_state_rev(issuer, market) (anon may execute it; only the version number leaves fact_sync_scope). */
+export function publicClients(client:SupabaseClient|Awaited<ReturnType<typeof getServerSupabase>>=getAnonSupabase()):{tables:TableClient;db:FactsDb;stateRev:(issuer:string,market:Market)=>Promise<number>}{
+ const sb=client as unknown as SupabaseClient;
  const rpc=(fn:string,args:Record<string,unknown>)=>(sb as unknown as {rpc:(fn:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:{message?:string}|null}>}).rpc(fn,args);
  return {tables:supabaseTableClient(sb),db:supabaseFactsDb(sb),stateRev:async(issuer,market)=>{
   const {data,error}=await rpc('fact_state_rev',{p_issuer:issuer,p_market:market});
@@ -152,13 +154,14 @@ export async function lineageFilings(db:FactsDb,lineage:readonly string[],market
 
 // Both raw facts and metric inputs refer to a published filing. Missing provenance fails closed.
 export function filterByFiling<T>(rows: T[], filings: FilingRow[], viewer: ViewerLevel,
-  inputsOf: (row: T) => readonly {filing_id: string}[]) {
+  inputsOf: (row: T) => readonly {filing_id: string}[], restricted = 0) {
   const allowed = new Set(filings.filter(f => mayServe(f.source, 'financial_facts', viewer)).map(f => f.filing_id));
-  const visible = rows.filter(row => {
+  const visible = viewer === 'admin' ? rows : rows.filter(row => {
     const inputs = inputsOf(row);
     return inputs.length > 0 && inputs.every(input => allowed.has(input.filing_id));
   });
-  const sourceRestricted = rows.length - visible.length;
+  // Before RLS the same withheld rows can be present in both reads.
+  const sourceRestricted = Math.max(restricted, rows.length - visible.length);
   return {
     visible, withheld: countWithheld([], sourceRestricted),
     responseHeaders: (publicHeaders: Record<string, string>) => viewer === 'anon' && !sourceRestricted

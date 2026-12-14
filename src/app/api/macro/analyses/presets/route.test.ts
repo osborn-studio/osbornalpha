@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({auth:vi.fn(),deps:vi.fn(),cv:vi.fn(),rpc:vi.fn()}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:m.cv}));
@@ -19,6 +21,10 @@ beforeEach(()=>{
  m.auth.mockResolvedValue({ok:true,user:{id:'me'}});m.cv.mockReturnValue('c'.repeat(40));m.deps.mockReturnValue({db,rpc:m.rpc});
 });
 describe('GET analysis presets',()=>{
+ it('withholds restricted inputs before computation for a member',async()=>{
+  audienceViewer.mockResolvedValueOnce('signed_in');
+  expect(await (await get()).json()).toMatchObject({restricted:true,cards:expect.arrayContaining([{preset_id:expect.any(String),restricted:true}])});expect(db.activeSnapshot).not.toHaveBeenCalled();
+ });
  it('matches direct shared-service output, includes failures, never creates runs or calls a quota RPC',async()=>{
   const before=Object.keys(db); // memory db exposes no analysis persistence operations
   const r=await get();const body=await r.json();

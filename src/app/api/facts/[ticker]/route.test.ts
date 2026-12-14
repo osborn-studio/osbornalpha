@@ -1,3 +1,6 @@
+const restrictedCount = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock('@/lib/facts/restricted-count', () => ({restrictedCount}));
+vi.mock('@/lib/supabase/server', () => ({getServerSupabase: async () => ({})}));
 const viewer = vi.hoisted(() => vi.fn(async () => 'anon'));
 vi.mock('@/lib/sources/audience', async original => ({
   ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
@@ -170,5 +173,12 @@ describe('GET /api/facts/[ticker]',()=>{
   mocks.factsByIds.mockResolvedValue([fact(),fact({fact_id:OTHER,issuer_id:'other'}),fact({fact_id:'99999999-9999-4999-8999-999999999998',issuer_id:'stranger'})]);
   const ev=await (await get('AAPL',`factIds=${F1},${OTHER}`)).json();
   expect(ev.facts.map((f:{factId:string})=>f.factId)).toEqual([F1,OTHER]);
+ });
+ it('reports the server count when RLS removes the entire result',async()=>{
+  mocks.factsByIds.mockResolvedValue([]);
+  restrictedCount.mockResolvedValueOnce(3);
+  const res=await get('AAPL','factIds='+F1);
+  expect(await res.json()).toMatchObject({facts:[],withheld:{sourceRestricted:3,reason:'source_restricted'}});
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
 });

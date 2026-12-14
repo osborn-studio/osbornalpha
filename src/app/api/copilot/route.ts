@@ -1,3 +1,5 @@
+import { viewerLevel } from '@/lib/sources/audience';
+import { availabilityLine, toolsForViewer } from '@/lib/agent/selection';
 import {
   runCopilotLoop,
   type CopilotEvent,
@@ -154,9 +156,12 @@ export async function POST(req: Request) {
     + (resolvedMethod.id === HIPHON_PM_DEEPDIVE.id
       ? ''
       : ' Write the final verdict summary in English. Keep the verdict JSON schema keys unchanged.');
-  const systemPrompt = locale === 'en'
+  const {allowed,dropped} = toolsForViewer(Object.values(TOOLS_BY_NAME), await viewerLevel());
+  const definitions = OPENAI_TOOL_DEFS.filter(t => allowed.has(t.name));
+  const cookie = req.headers.get('cookie');
+  const systemPrompt = (locale === 'en'
     ? resolvedMethod.systemPrompt + EN_OUTPUT_DIRECTIVE
-    : resolvedMethod.systemPrompt;
+    : resolvedMethod.systemPrompt) + availabilityLine(dropped, locale);
 
   // Resolve the user's (or env) LLM provider config.
   const llm = await resolveLlm();
@@ -422,7 +427,7 @@ export async function POST(req: Request) {
         const common = {
           system: systemPrompt,
           messages,
-          tools: OPENAI_TOOL_DEFS,
+          tools: definitions,
           max_tokens: MAX_OUTPUT_TOKENS,
         };
         let reservation: Awaited<ReturnType<typeof reserveCostBudget>> | null = null;
@@ -539,9 +544,9 @@ export async function POST(req: Request) {
           ticker: ticker || undefined, question, maxHops: resolvedMethod.maxHops ?? 12, onEvent,
           model: invokeModel,
           runTool: (name, args) => {
-            const tool = TOOLS_BY_NAME[name];
+            const tool = allowed.get(name);
             if (!tool) return Promise.resolve({ error: `unknown tool ${name}` });
-            return tool.handler(args, { origin });
+            return tool.handler(args, { origin, cookie });
           },
         });
 

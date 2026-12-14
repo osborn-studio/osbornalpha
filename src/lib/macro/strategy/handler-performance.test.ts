@@ -6,7 +6,9 @@ import {writeFileSync} from 'node:fs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 vi.hoisted(()=>{Object.assign(globalThis,{AsyncLocalStorage:require('node:async_hooks').AsyncLocalStorage});});
 const deps=vi.hoisted(()=>({user:vi.fn(),port:null as unknown,db:null as unknown}));
-vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:deps.user}})}));
+vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({
+ from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{bump('profile');return {data:{role:'admin'},error:null};}})})}),
+ auth:{getUser:deps.user}})}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({})}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({})}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:()=> 'fixture-benchmark-v1'}));
@@ -74,7 +76,7 @@ it('measures authenticated real handlers, cache work budgets and cold concurrenc
    counts={};
    const batch=concurrent?await Promise.all(Array.from({length:n},()=>call(scenario))):[];
    if(!concurrent)for(let i=0;i<n;i++)batch.push(await call(scenario));
-   expect(counts.auth).toBe(n);expect(counts.activeSnapshot).toBe(n*2);expect(counts.publishState).toBe(n*2);
+   expect(counts.auth).toBe(n);expect(counts.profile).toBe(n);expect(counts.activeSnapshot).toBe(n*2);expect(counts.publishState).toBe(n*2);
    phases.push({route:route.name,scenario,requests:n,counts:{...counts}});return batch;
   }
   strategyMemo.clear();entries.clear();

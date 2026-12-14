@@ -54,7 +54,7 @@ export function companyRoute(spec:{tag:string;mode:Mode;params:readonly string[]
   catch(e){const r=paramErrorResponse(e);if(r)return finish(r);throw e;}
   if(inferCoreMarket(ticker.trim())==='HK')return finish(errorResponse('market_not_served','HK disclosure facts await the document pipeline (F3)',404));
   try{
-   const deps=productionReadDeps();
+   const deps=spec.mode==='admin'?await productionReadDeps('admin'):productionReadDeps();
    const issuer=await resolvePublicIssuer(deps.tables,ticker,today,tickerAsOf);
    if(!issuer)return finish(errorResponse('unknown_ticker','no issuer for ticker',404));
    const out=await spec.handler({mode:spec.mode,admin:spec.mode==='admin',now,today,asOf,asOfGiven,issuer,params:p,deps,userId},req);

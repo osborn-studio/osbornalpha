@@ -7,11 +7,10 @@
 import {supabaseMacroDb} from '../../src/lib/macro/db';
 import {parseQuarantineArgs,runQuarantineCommand,type OpenItem} from '../../src/lib/macro/quarantine-cli';
 import {getAdminSupabase} from '../../src/lib/supabase/admin';
-import {getAnonSupabase} from '../../src/lib/supabase/anon';
 async function main(){
  const cmd=parseQuarantineArgs(process.argv.slice(2));
  const admin=getAdminSupabase();
- const db=supabaseMacroDb({admin,anon:getAnonSupabase()});
+ const db=supabaseMacroDb({admin,anon:admin});
  const code=await runQuarantineCommand(cmd,{
   listOpen:async()=>{
    const out:OpenItem[]=[];

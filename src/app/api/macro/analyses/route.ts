@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {analysisAllowed} from '@/lib/macro/audience';
 // src/app/api/macro/analyses/route.ts
 // POST: create one append-only correlation run (spec §7, §8, §0.2 M18/M22/N1). A session is required. The server
 // reads complete histories at the cutoff (truncated → 422, nothing computed), freezes inputs, computes, and writes
@@ -19,8 +21,6 @@ import {CORRELATION_VERSION} from '@/lib/macro/correlation';
 import {MacroDbError,supabaseMacroDb} from '@/lib/macro/db';
 import {requireSessionUser} from '@/lib/macro/route-helpers';
 import {getAdminSupabase} from '@/lib/supabase/admin';
-import {getAnonSupabase} from '@/lib/supabase/anon';
-import {getServerSupabase} from '@/lib/supabase/server';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export const dynamic='force-dynamic';
 const HEADERS={'Cache-Control':'private, no-store'};
@@ -29,10 +29,9 @@ const err=(code:string,message:string,status:number,extra:Record<string,unknown>
 type RunRpc=(fn:'create_macro_analysis_run',args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:{message:string}|null}>;
 interface RunRow{run_id:string;spec:unknown;status:string;error:string|null}
 /** Own run by request_id or run_id through the user's client (RLS). null: none; undefined: the read failed. */
-async function findRun(userId:string,col:'request_id'|'run_id',val:string):Promise<RunRow|null|undefined>{
+async function findRun(supabase:SupabaseClient,userId:string,col:'request_id'|'run_id',val:string):Promise<RunRow|null|undefined>{
  try{
-  const supabase=await getServerSupabase();
-  const {data,error}=await (supabase as unknown as SupabaseClient).from('macro_analysis_runs').select('run_id,spec,status,error').eq('user_id',userId).eq(col,val).maybeSingle();
+  const {data,error}=await supabase.from('macro_analysis_runs').select('run_id,spec,status,error').eq('user_id',userId).eq(col,val).maybeSingle();
   if(error)return undefined;
   return (data as RunRow|null)??null;
  }catch{return undefined;}
@@ -56,15 +55,16 @@ export async function POST(req:Request){
  const v=validateAnalysisRequest(body);
  if(!v.ok)return err('invalid_parameter','invalid analysis request',400,{fields:v.errors});
  const {spec}=v;
+ if(!analysisAllowed(spec,'signed_in')&&await viewerLevel({session:auth.session,userId:user.id})!=='admin')return NextResponse.json({restricted:true},{headers:HEADERS});
  const cv=codeVersion();
  if(!cv)return err('code_version_unavailable','no verifiable code version; analysis not run',503);
- const existing=await findRun(user.id,'request_id',spec.request_id);
+ const existing=await findRun(auth.session,user.id,'request_id',spec.request_id);
  if(existing)return sameSpec(existing.spec,spec)?respondStored(existing):conflict();
  const cutoff=new Date().toISOString();
  let admin:ReturnType<typeof getAdminSupabase>;let prepared:Awaited<ReturnType<typeof prepareAnalysis>>;
  try{
   admin=getAdminSupabase();
-  const db=supabaseMacroDb({admin,anon:getAnonSupabase()});
+  const db=supabaseMacroDb({admin,anon:auth.session});
   prepared=await prepareAnalysis({db},spec,{cutoff,codeVersion:cv,history:'as_of'});
  }catch(e){
   if(e instanceof MacroDbError&&e.code==='truncated')return err('input_truncated','input history exceeds the read limit; nothing computed',422);
@@ -79,7 +79,7 @@ export async function POST(req:Request){
  const runId=typeof data==='string'?data:(data as {run_id?:string}|null)?.run_id;
  if(!runId)return err('write_failed','analysis run id missing',503);
  // The RPC returns the original run on a retry: respond from what is persisted, not from this attempt.
- const stored=await findRun(user.id,'run_id',runId);
+ const stored=await findRun(auth.session,user.id,'run_id',runId);
  if(stored){return sameSpec(stored.spec,spec)?respondStored(stored):conflict();}
  if(failure)return err(failure.code,failure.message,failure.code==='analysis_input_invalid'?422:400,{runId});
  return NextResponse.json({runId},{status:201,headers:HEADERS});

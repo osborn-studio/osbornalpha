@@ -4,6 +4,8 @@ import {cnDetailView} from './page-read';
 import {vendorCellPayload,vendorReplayUrl,readReplayResult} from '../../../components/industries/drawer-model';
 import {GET} from '../../../app/api/industries/vendor/replay/route';
 const mocks=vi.hoisted(()=>({select:vi.fn(),raw:vi.fn(),db:vi.fn(),cookies:vi.fn(),signedIn:vi.fn(),admin:vi.fn()}));
+const viewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('../../sources/audience',async original=>({...await original<typeof import('../../sources/audience')>(),viewerLevel:viewer}));
 vi.mock('next/headers',()=>({cookies:mocks.cookies}));
 vi.mock('../admin-viewer',()=>({isAdminViewer:mocks.admin,isSignedInViewer:mocks.signedIn}));
 vi.mock('../../supabase/admin',()=>({getAdminSupabase:()=>({})}));
@@ -29,7 +31,7 @@ it.each([['internal','internal',true],['internal','public',true],['public','inte
  expect(await get('view=runs',403)).toEqual({error:{code:'unlicensed',message:'dataset vendor:gildata:industry-financials is not public'}});
  expect(mocks.db).not.toHaveBeenCalled();expect(mocks.raw).not.toHaveBeenCalled();
 });
-it('serves replay for both fixture viewers and enforces replay parameters',async()=>{
+it('serves authorized replay for both dataset configurations and enforces replay parameters',async()=>{
  vi.stubEnv('INDUSTRY_E2E_FIXTURES','1');vi.stubEnv('NODE_ENV','test');
  for(const key of ['VERCEL','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'])vi.stubEnv(key,'');
  for(const value of ['public','']){
@@ -39,6 +41,13 @@ it('serves replay for both fixture viewers and enforces replay parameters',async
   for(const dataset_key of ['scheme:sw2021:2021','vendor:gildata:industry-financials']){
    const [row]=await deps.tables.select('industry_dataset_licenses',{dataset_key});
    expect(row.status).toBe(value==='public'?'public':'internal');
+  }
+  if(value==='public'){
+   viewer.mockResolvedValueOnce('signed_in');
+   const denied=await GET(new Request('https://example.test/?'+query));
+   expect(denied.status).toBe(403);
+   expect(denied.headers.get('cache-control')).toBe('private, no-store');
+   expect(await denied.json()).toEqual({error:'source_restricted'});
   }
   const result=await get(query,200);
   expect(Object.keys(result).sort()).toEqual(['match','observation','replayed_text','run','source']);

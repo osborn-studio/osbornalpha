@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { sourceByName, type DataDomain } from './catalog';
 
@@ -12,18 +13,22 @@ export function mayServe(sourceId: string, domain: DataDomain | undefined, viewe
   return audience === 'public' || viewer === 'admin' || (audience === 'signed_in' && viewer === 'signed_in');
 }
 
-export async function viewerLevel(): Promise<ViewerLevel> {
+export async function viewerLevel(verified?: { session: SupabaseClient; userId: string }): Promise<ViewerLevel> {
   let fallback: ViewerLevel = 'anon';
   try {
-    const sb = await getServerSupabase();
-    const { data: { user }, error } = await sb.auth.getUser();
-    if (error || !user) return 'anon';
-
+    const sb = verified?.session ?? await getServerSupabase() as unknown as SupabaseClient;
+    let userId = verified?.userId;
+    if (!verified) {
+      const { data: { user }, error } = await sb.auth.getUser();
+      if (error || !user) return 'anon';
+      userId = user.id;
+    }
+    if (!userId) return 'anon';
     fallback = 'signed_in';
     const { data: profile, error: profileError } = await sb
       .from('profiles')
       .select('role')
-      .eq('id', user.id)
+      .eq('id', userId)
       .maybeSingle<{ role: string | null }>();
     return !profileError && profile?.role === 'admin' ? 'admin' : 'signed_in';
   } catch {

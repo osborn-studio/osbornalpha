@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/analyst/recommendations/route.test.ts
 // Task 20 (spec §11.2, §10): GET /api/analyst/recommendations adds judgment_card (PrivateJudgmentCard) to every row and keeps
 // every existing field; an issuer-lookup failure degrades to security subjects instead of failing the request.
@@ -21,6 +23,15 @@ describe('GET /api/analyst/recommendations',()=>{
   mocks.from.mockImplementation((table:string)=>({select:()=>({in:async()=>({data:tables[table]??[],error:null})})}));
  });
 
+ it.each(['anon','signed_in','admin'])('projects stored prices for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  mocks.list.mockResolvedValueOnce([view,{...view,price_source:'eastmoney',score:{...view.score,price_source:'sina'}}]);
+  for(const row of (await (await GET(url())).json()).recommendations){
+   expect('fill_price' in row).toBe(viewer==='admin');
+   expect('last_close' in row.score).toBe(viewer==='admin');
+   expect('base_close' in row.score).toBe(viewer==='admin');
+  }
+ });
  it('adds judgment_card to each row without changing the existing fields',async()=>{
   const res=await GET(url());
   expect(res.status).toBe(200);

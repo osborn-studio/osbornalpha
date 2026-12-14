@@ -882,7 +882,9 @@ describe.skipIf(!enabled)('company research functions on real PostgreSQL',()=>{
   const cn=await fx.stream([{facts:[{}]},{available:'2024-08-30',form:'semiannual',fiscalPeriod:'H1',periodEnd:'2024-06-30',facts:[{period_start:'2024-01-01',period_end:'2024-06-30',duration:'6M'}]}],'CN');
   await fx.q(`update public.filings set document_ref='cninfo:1',document_url='https://static.cninfo.com.cn/x.pdf' where filing_id=$1`,[cn.filingIds[0]]);
   await fx.q(`update public.filings set document_ref='' where filing_id=$1`,[cn.filingIds[1]]);
-  const c=await inTx(admin,{role:'anon'},async tx=>(await tx.c.query(`select public.company_read_snapshot($1,'CN',array['revenue'],'2030-01-01',null,null,false,null) v`,[cn.iss])).rows[0].v as Snap);
+  const cnRead=async(role:Role)=>inTx(admin,{role},async tx=>(await tx.c.query(`select public.company_read_snapshot($1,'CN',array['revenue'],'2030-01-01',null,null,false,null) v`,[cn.iss])).rows[0].v as Snap);
+  expect((await cnRead('anon')).filings).toEqual([]);
+  const c=await cnRead('service_role');
   expect(c.filings.map(f=>[f.filingId,f.citation,f.documentUrl,f.source])).toEqual([[cn.filingIds[1],'pending',null,'tushare'],[cn.filingIds[0],'linked','https://static.cninfo.com.cn/x.pdf','tushare']]);
  });
 

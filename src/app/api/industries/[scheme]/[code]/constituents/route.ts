@@ -1,3 +1,4 @@
+import {industryGate} from '@/lib/industry/audience';
 // src/app/api/industries/[scheme]/[code]/constituents/route.ts
 // GET …/constituents (spec §9): members on `on` known by today (spec §4.6), paged (pageSize ≤ 200),
 // each with its membership evidence, L1>L2>L3 path, and the latest annual revenue / net income visible
@@ -21,11 +22,12 @@ export async function GET(req:Request,{params}:{params:Promise<{scheme:string;co
   const p=readParams(new URL(req.url),PARAMS);
   q={scheme,version:versionOf(p,scheme),code:codeOf(raw.code),on:onOf(p,today),page:intParam(p,'page',1,10_000),pageSize:intParam(p,'pageSize',50,MAX_PAGE_SIZE)};
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
+ const denied=await industryGate(q.scheme);if(denied)return denied;
  try{
   const v=await constituentsView(publicReadDeps(now),q);
   if(v.state==='unlicensed')return errorResponse('unlicensed',`dataset ${v.datasetKey} is not public`,403);
   if(v.state==='unknown_industry')return errorResponse('unknown_industry','no such industry code',404);
-  return NextResponse.json({scheme:q.scheme,version:q.version,...v},{headers:successHeaders(now,q.on,v.rows.length===0)});
+  return NextResponse.json({scheme:q.scheme,version:q.version,...v},{headers:q.scheme==='sw2021'&&v.rows.length>0?{'Cache-Control':'private, no-store'}:successHeaders(now,q.on,v.rows.length===0)});
  }catch(e){
   console.error('[industries/constituents]',e instanceof Error?e.message:e);
   return errorResponse('internal','constituents read failed',500);

@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {projectFill,projectScore} from '@/lib/analyst/price-audience';
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
@@ -41,8 +43,9 @@ export async function GET(req: Request) {
       sourceType: (source as RecommendationSource | null) ?? undefined,
     });
     // F4: additive card; null percent is omitted from the JSON boundary
+    const viewer = await viewerLevel();
     const issuers = await issuerIndexFor(recommendations);
-    return NextResponse.json({ recommendations: recommendations.map((r) => ({ ...r, judgment_card: serializeBody(toJudgmentCard(r, r.score, issuers)) })) });
+    return NextResponse.json({ recommendations: recommendations.map((r) => ({ ...projectFill(r,viewer), score:projectScore(r.score,viewer), judgment_card: serializeBody(toJudgmentCard(r, r.score, issuers)) })) });
     // /F4
   } catch (e) {
     return analystError(e);

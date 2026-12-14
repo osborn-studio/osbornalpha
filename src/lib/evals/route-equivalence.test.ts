@@ -7,6 +7,8 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
 const shared=vi.hoisted(()=>({db:null as unknown,issuer:'11111111-1111-4111-8111-111111111111'}));
+// The withheld-count query uses the same in-memory adapter through the service client.
+vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({})}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({rpc:async()=>({data:null,error:{message:'not used by asOf reads'}})})}));
 vi.mock('@/lib/facts/db',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/facts/db')>(),supabaseFactsDb:()=>shared.db}));
 vi.mock('@/lib/entities/resolve',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/entities/resolve')>(),

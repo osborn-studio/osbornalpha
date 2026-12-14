@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {restrictedInputs} from '@/lib/macro/audience';
 // src/app/api/macro/snapshots/[id]/route.ts
 // GET /api/macro/snapshots/[id] (spec §8): full snapshot (manifest + catalog counts). Regime and
 // contributions only when MACRO_JUDGMENTS_ENABLED === '1' (spec §3.2, plan cross-task convention); db.regimeOf reads the
@@ -11,7 +13,9 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  const {id}=await params;
  if(!UUID_RE.test(id))return errorResponse('invalid_parameter:id','invalid snapshot id',400);
  try{
-  const {db}=macroRouteDeps();
+  const viewer=await viewerLevel({session:auth.session,userId:auth.user.id});
+  if(restrictedInputs(viewer).length)return okJson({snapshot_id:id,restricted:true});
+  const {db}=macroRouteDeps(auth.session);
   const snap=await db.snapshot(id);
   if(!snap)return errorResponse('not_found','snapshot not found',404);
   const observations=(await db.observationsByIds(snap.observation_ids)).map(r=>({...publicObservation(r),code_version:r.code_version}));

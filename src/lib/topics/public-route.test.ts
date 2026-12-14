@@ -5,7 +5,7 @@ import {TopicError} from './errors';
 import {jsonNoStore,topicRoute} from './public-route';
 vi.mock('@/lib/macro/route-helpers',()=>({requireSessionUser:vi.fn()}));
 const request=new Request('http://localhost/api/topics');
-beforeEach(()=>{vi.stubEnv('TOPICS_ENABLED','1');vi.mocked(requireSessionUser).mockResolvedValue({ok:true,user:{id:'user'}});});
+beforeEach(()=>{vi.stubEnv('TOPICS_ENABLED','1');vi.mocked(requireSessionUser,{partial:true}).mockResolvedValue({ok:true,user:{id:'user'}});});
 afterEach(()=>{vi.unstubAllEnvs();vi.clearAllMocks();});
 describe('topicRoute',()=>{
  it('requires a session before calling the handler',async()=>{

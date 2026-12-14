@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // GET /api/macro/analyses/[runId]: session + RLS own rows; private, no-store.
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({auth:vi.fn(),maybeSingle:vi.fn(),eq:vi.fn(),from:vi.fn()}));
@@ -14,6 +16,11 @@ describe('GET /api/macro/analyses/[runId]',()=>{
   m.eq.mockReturnValue({maybeSingle:m.maybeSingle});
   m.from.mockReturnValue({select:()=>({eq:m.eq})});
   m.maybeSingle.mockResolvedValue({data:{run_id:ID,status:'ok'},error:null});
+ });
+ it('withholds restricted inputs before computation for a member',async()=>{
+  audienceViewer.mockResolvedValueOnce('signed_in');
+  m.maybeSingle.mockResolvedValue({data:{run_id:ID,spec:{indicator_id:'US_DFF',asset_id:'US_UST10Y'}}});
+  expect(await (await get(ID)).json()).toEqual({run_id:ID,restricted:true});expect(m.from).toHaveBeenCalledTimes(1);
  });
  it('400 for a non-uuid id, 401 without session',async()=>{
   expect((await get('abc')).status).toBe(400);
