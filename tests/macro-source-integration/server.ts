@@ -21,10 +21,10 @@ const stubs = path.join(harness, 'browser-stubs');
 const stubPaths: Record<string, string> = {
   'next/navigation': 'navigation.ts', 'next/link': 'link.tsx', 'next-intl/server': 'intl-server.ts',
   '@/lib/macro/strategy/flags': 'strategy-flags.ts', '@/lib/macro/strategy/port': 'strategy-port.ts',
-  '@/lib/supabase/client': 'supabase-client.ts',
+  '@/lib/supabase/client': 'supabase-client.ts', '@/lib/supabase/server': 'supabase-server.ts',
 };
 const plugin: Plugin = { name: 'authorized-fixture-boundaries', setup(builder) {
-  builder.onResolve({ filter: /^(next\/navigation|next\/link|next-intl\/server|@\/lib\/macro\/strategy\/(flags|port)|@\/lib\/supabase\/client)$/ }, args => ({ path: path.join(stubs, stubPaths[args.path]) }));
+  builder.onResolve({ filter: /^(next\/navigation|next\/link|next-intl\/server|@\/lib\/macro\/strategy\/(flags|port)|@\/lib\/supabase\/(client|server))$/ }, args => ({ path: path.join(stubs, stubPaths[args.path]) }));
 } };
 interface RegisteredResponse { method?: string; status?: number; headers?: Record<string, string>; body?: string; json?: unknown }
 const responses = new Map<string, RegisteredResponse>();
