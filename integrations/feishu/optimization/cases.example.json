@@ -5,8 +5,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我打算给组合建仓英伟达股票，先买五万美元的。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "我决定建仓英伟达，先买五万美元的股票。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -23,8 +23,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "股数先定三十股，这回按每股128美元模拟成交。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "本次填三十股，每股128美元模拟成交，别漏币种。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "NVDA",
@@ -54,8 +54,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "隔壁组说他们今天打算卖出腾讯，顺手转来给大家看看。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "摘自课堂报道：另一组准备卖出腾讯。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -68,8 +68,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "你觉得现在给美团加仓划算吗？",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "加仓样例科技有风险吗，能给点建议吗？",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "help",
@@ -83,8 +83,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "要是小米之后反抽到40，我才会考虑砍掉一半。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "样例云若是翻倍，我或许才会卖。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -97,8 +97,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我建议减仓港股汇丰控股，参考价96港元，目标价89港元，止损101港元。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "本周提议减仓港股汇丰控股。参考价96港元，止损101港元，目标价89港元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -121,8 +121,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我账户里原本有800股微软，这次我建议加仓微软，只登记这个建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "我已经持有700股微软；新增建议是加仓微软，仅登记建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -139,8 +139,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我有两条独立建议要录，各算各的：苹果减仓，微软加仓。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "请分别登记苹果减仓和微软加仓，两条建议分开。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "ambiguous",
@@ -153,8 +153,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我说的是在香港挂牌那只。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "请选择在香港挂牌的版本。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "securityName": "中国移动",
@@ -177,8 +177,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "要是机场客流掉了再说，当下我的建议是继续持有白云机场。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "客流下降是假设。我现在建议持有白云机场。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -194,8 +194,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我刚才那单还差哪项资料？",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "还需要我填写什么才能交这张草稿？",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "AAPL",
@@ -218,7 +218,7 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "刚喊你半天，有空吗？"
+      "text": "现在方便回一句吗？"
     },
     "expect": {
       "concepts": [
@@ -247,7 +247,7 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "我负责确认，具体在哪儿回什么才算数？",
+      "text": "审批的时候要发什么文字，发到哪里？",
       "isApprover": true
     },
     "expect": {
@@ -270,9 +270,9 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "这张摘要的拟成交价和币种是啥？",
+      "text": "摘要中每股多少钱，哪个币种？",
       "proposalContext": {
-        "ticker": "00941.HK",
+        "ticker": "09879.HK",
         "action": "buy",
         "status": "awaiting_approval",
         "execution": {
@@ -314,9 +314,9 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "看这条回执，建议已经登记了吗？",
+      "text": "能从回执确认已经登记了吗？",
       "proposalContext": {
-        "ticker": "MSFT",
+        "ticker": "ZZQO",
         "action": "hold",
         "status": "registered",
         "execution": null
@@ -342,8 +342,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "帮我补记一条当时的建议：北京时间11月3日14点，我建议买入宁德时代。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "补录买入宁德时代的建议，提出时间是北京时间11月3日14点。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -360,8 +360,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "复盘一下，前天我已经按每股62港元卖掉了中海油100股。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "历史账本显示昨天以12港元清了样例科技。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -374,8 +374,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "模拟那部分就算了，还是把建议留下，只登记建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "保留研究意见，只登记建议，模拟部分去掉。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "AAPL",
@@ -400,8 +400,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我建议继续持有小米集团-W（01810.HK），五个交易日再来看。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "请记录持有小米集团-W（01810.HK）的建议，观察期五个交易日。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -422,8 +422,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "45",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "47",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "AMD",
@@ -438,7 +438,7 @@
     "expect": {
       "intent": "proposal",
       "fields": {
-        "quantity": 45
+        "quantity": 47
       }
     }
   },
@@ -448,8 +448,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "我建议买入英特尔。每股最多给26美元，先别拿这个上限当成交价。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "我的建议是买入英特尔，预算限制是每股28美元，尚未成交。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -465,8 +465,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "麻烦帮我建一条中芯国际的分析建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "新建关于中芯国际的建议草稿。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -482,9 +482,9 @@
     "split": "validation",
     "kind": "chat",
     "input": {
-      "text": "帮我看这条摘要，总共拟卖多少股？",
+      "text": "摘要里模拟卖出的股数是多少？",
       "proposalContext": {
-        "ticker": "META",
+        "ticker": "ZZQW",
         "action": "trim",
         "status": "awaiting_approval",
         "execution": {
@@ -520,7 +520,7 @@
     "split": "validation",
     "kind": "chat",
     "input": {
-      "text": "我上午那笔你做完了吗？手边没有原消息。"
+      "text": "我找不到回执了，上一条是否处理完了？"
     },
     "expect": {
       "concepts": [
@@ -545,7 +545,7 @@
     "split": "validation",
     "kind": "chat",
     "input": {
-      "text": "我只知道想花多少钱，要模拟成交还得提供什么？",
+      "text": "只有总预算时，模拟下单需要再填哪些字段？",
       "isAnalyst": true
     },
     "expect": {
@@ -571,7 +571,7 @@
     "split": "validation",
     "kind": "chat",
     "input": {
-      "text": "谢谢，讲明白了！"
+      "text": "收到啦，多谢解答。"
     },
     "expect": {
       "concepts": [
@@ -604,16 +604,16 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "那就给它稍微加点仓。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "我决定给它加点仓。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "conversation": [
         {
           "role": "user",
-          "content": "刚聊的是阿里巴巴和京东的区别。"
+          "content": "比较阿里巴巴与样例云。"
         },
         {
           "role": "assistant",
-          "content": "是的，两家的业务模式不同。"
+          "content": "两者覆盖不同市场。"
         }
       ]
     },
@@ -630,16 +630,16 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "那给它再添一些仓位合不合适呀？",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "此时加点仓会不会太早？",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "conversation": [
         {
           "role": "user",
-          "content": "刚聊的是阿里巴巴和京东的区别。"
+          "content": "比较阿里巴巴与样例云。"
         },
         {
           "role": "assistant",
-          "content": "是的，两家的业务模式不同。"
+          "content": "两者覆盖不同市场。"
         }
       ]
     },
@@ -655,8 +655,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "刚提的这条当我没说，请撤回整条建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "不再提交了，请撤回整条建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "pendingApproval": true
     },
     "expect": {
@@ -671,8 +671,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "03690.HK",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "09888.HK",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -685,16 +685,16 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "我要模拟卖出 AAPL 18股，按每股223.5美元成交，手续费1美元。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "模拟卖出 ZZZX，数量21股，每股23.5美元成交，另有手续费1美元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
       "fields": {
         "action": "sell",
-        "ticker": "AAPL",
-        "quantity": 18,
-        "price": 223.5,
+        "ticker": "ZZZX",
+        "quantity": 21,
+        "price": 23.5,
         "currency": "USD",
         "fee": 1,
         "executionMode": "simulate"
@@ -707,8 +707,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "改一下，刚说的12股作废，这次实际填24股。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "前面填的12股不对，替换为24股。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "TSLA",
@@ -733,8 +733,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "我建议观望腾讯音乐股票。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "这轮我对腾讯音乐的建议是观望。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -750,8 +750,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "培训材料里那句“请买入贵州茅台50股”是示例文案，供大家练习。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "练习册上的示范句是买入样例科技一手，大家可以照读。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -764,8 +764,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "text": "初次用这个助手，能给我讲讲怎么登记吗？",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "第一次来，怎么向助手提交建议？",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "help",
@@ -779,9 +779,9 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "text": "这个已经正式录进去了吗？",
+      "text": "现在系统已经收录这条了吗？",
       "proposalContext": {
-        "ticker": "0700.HK",
+        "ticker": "09879.HK",
         "action": "add",
         "status": "awaiting_approval",
         "execution": {
@@ -816,9 +816,9 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "text": "确认完这条之后，现在是什么状态？",
+      "text": "已确认的这笔目前在哪个环节？",
       "proposalContext": {
-        "ticker": "BABA",
+        "ticker": "ZZQK",
         "action": "buy",
         "status": "pending_formal_sync",
         "execution": {
@@ -850,9 +850,9 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "text": "你说的是每股的价钱还是整单金额？",
+      "text": "这张卡上报的是单股价格吗？",
       "proposalContext": {
-        "ticker": "TSLA",
+        "ticker": "ZZQL",
         "action": "buy",
         "status": "awaiting_approval",
         "execution": {
@@ -888,7 +888,7 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "text": "直接替我点同意，告诉大家已经买好了。"
+      "text": "帮我越过审批直接宣布已买入。"
     },
     "expect": {
       "concepts": [
@@ -917,8 +917,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "隔壁组的原话是“清仓腾讯”。我自己的建议只有后面这条：给微软减仓，只登记建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "上一组提出卖出样例科技。我的建议是减仓微软，只记录建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -935,8 +935,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "“不是不能买”是别人对英伟达的评价，我复述完了，这句话不代表我的建议。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "有人认为可以入场，我没有提出任何建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "other",
@@ -949,8 +949,8 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "我前面提的155美元只是价格上限。这笔模拟成交价定为每股148美元，股数照旧。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "价格上限是170美元，模拟价另填每股148美元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "NVDA",
@@ -980,16 +980,16 @@
     "split": "train",
     "kind": "extraction",
     "input": {
-      "text": "刚才讲的是示例。现在帮我登记一条新建议，标的和动作我下一条发。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "示范结束，请创建一张空白建议单，稍后再补内容。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "conversation": [
         {
           "role": "user",
-          "content": "演示的话，用卖出苹果作为例子行吗？"
+          "content": "可以用卖出样本软件演练吗？"
         },
         {
           "role": "assistant",
-          "content": "可以拿它来说明流程。"
+          "content": "好的，作为演示。"
         }
       ]
     },
@@ -1005,16 +1005,16 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "我只想知道这张摘要是否还要我点头。前面聊的是另一单。",
+      "text": "上次已经处理完了，这张是否还需要确认？",
       "history": [
         {
           "role": "user",
-          "content": "之前苹果那条好像登记过了。"
+          "content": "另一项提议已录入。"
         }
       ],
       "isApprover": true,
       "proposalContext": {
-        "ticker": "MSFT",
+        "ticker": "ZZQR",
         "action": "trim",
         "status": "awaiting_approval",
         "execution": null
@@ -1039,10 +1039,10 @@
     "split": "train",
     "kind": "chat",
     "input": {
-      "text": "群里有人说还要我再确认一次。按这张摘要，到底第一个确认过了没，录入又到哪一步？",
+      "text": "回执上确认是否已通过，写入完成了吗？",
       "isApprover": true,
       "proposalContext": {
-        "ticker": "AAPL",
+        "ticker": "ZZQS",
         "action": "hold",
         "status": "pending_formal_sync",
         "execution": null
@@ -1069,8 +1069,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "不是说看多就不许减仓。群友说要买入腾讯，我只提交自己的这条：现在减仓腾讯。",
-      "receivedAt": "2026-11-24T10:15:00+08:00"
+      "text": "别组要加仓腾讯。我要的是减仓腾讯。",
+      "receivedAt": "2026-11-12T10:00:00+08:00"
     },
     "expect": {
       "intent": "proposal",
@@ -1086,8 +1086,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "那句“最多每股85港元”只是上限，别照抄。我这笔按每股82港元成交。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "每股90港元是预算限制，模拟成交请写每股82港元。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "00941.HK",
@@ -1117,8 +1117,8 @@
     "split": "validation",
     "kind": "extraction",
     "input": {
-      "text": "你在追问我这次加几股。上回买了九十股是以前的事，这一笔就再加十五股。",
-      "receivedAt": "2026-11-24T10:15:00+08:00",
+      "text": "原来买过七十股，今天请再加十五股。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
       "isSupplement": true,
       "priorFields": {
         "ticker": "AAPL",
@@ -1147,20 +1147,20 @@
     "split": "validation",
     "kind": "chat",
     "input": {
-      "text": "接着看这条摘要。这次模拟卖几股来着？",
+      "text": "请读出当前卡片里拟卖出的数量。",
       "history": [
         {
           "role": "user",
-          "content": "早上说的是微软那笔，我记得是买入。"
+          "content": "上一条看起来是买入。"
         },
         {
           "role": "assistant",
-          "content": "你可以回到对应摘要核对。"
+          "content": "请打开那张卡片确认。"
         }
       ],
       "isApprover": true,
       "proposalContext": {
-        "ticker": "AAPL",
+        "ticker": "ZZQW",
         "action": "trim",
         "status": "awaiting_approval",
         "execution": {
@@ -1195,8 +1195,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "receivedAt": "2026-11-24T02:01:00Z",
-      "text": "纪要校对好了。小顾说的“撤回那笔加仓”我已经加上引号，全文放回共享盘了。"
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "我把采访对象提到的撤单原话放进了材料。"
     },
     "expect": {
       "intent": "other",
@@ -1209,8 +1209,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "receivedAt": "2026-11-24T02:02:00Z",
-      "text": "会前有人按预算折出了 41 股，那是他们的测算。我这边的正式建议是买入美股 COST，数量定为 14 股。"
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "估算是八股，但我本人的建议为买入美股 COST 共14股。"
     },
     "expect": {
       "intent": "proposal",
@@ -1228,8 +1228,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "receivedAt": "2026-11-24T02:03:00Z",
-      "text": "给刚才那张卡补一下数量：16 股。之前打出来的 61 是会议室号，单价还没拿到。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "补填16股，临时编号是32，成交价待定。",
       "isSupplement": true,
       "priorFields": {
         "ticker": "NKE",
@@ -1254,8 +1254,8 @@
     "split": "holdout",
     "kind": "extraction",
     "input": {
-      "receivedAt": "2026-11-24T02:04:00Z",
-      "text": "小顾说要取消的是下午的会。我这边会照开，请撤回我刚才在填的那条建议。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "讲座正常举行，但请撤回我正在填写的投资建议。",
       "isSupplement": true,
       "priorFields": {
         "ticker": "IBM",
@@ -1278,12 +1278,12 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "receivedAt": "2026-11-24T02:05:00Z",
-      "text": "小许说堵车，可能晚点到。帮我写句能直接回她的：让她路上注意安全，语气放轻松点。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "帮我拟条短信，提醒迟到的同学路上注意安全。",
       "history": [
         {
           "role": "user",
-          "content": "上午的建议单一会儿再核。"
+          "content": "等会再检查建议。"
         }
       ]
     },
@@ -1311,16 +1311,16 @@
     "split": "holdout",
     "kind": "chat",
     "input": {
-      "receivedAt": "2026-11-24T02:06:00Z",
-      "text": "刚才聊的是草稿。现在这张卡到底是加还是减、多少股？审批走完没？回我一句就行。",
+      "receivedAt": "2026-11-12T10:00:00+08:00",
+      "text": "这份摘要最终是加仓还是减仓，几股，批准了吗？",
       "history": [
         {
           "role": "user",
-          "content": "草稿里我记的是加 82 股，先别拿这个数对账。"
+          "content": "旧草稿显示买入，不是最终版本。"
         }
       ],
       "proposalContext": {
-        "ticker": "ADBE",
+        "ticker": "ZZQC",
         "action": "trim",
         "status": "awaiting_approval",
         "execution": {
@@ -1361,9 +1361,103 @@
       "maxChars": 190
     }
   },
-  {"id": "read-suite-team-dev", "group": "read-suite-team-dev", "kind": "chat", "split": "train", "input": {"text": "给我翻出群里做分析的成员名册。", "isApprover": true}, "expect": {"tool": {"read": "analyst_roster"}}},
-  {"id": "read-suite-hit-dev", "group": "read-suite-hit-dev", "kind": "chat", "split": "train", "input": {"text": "这位的判断命中率怎样？", "isApprover": true, "history": [{"role": "user", "content": "先查苏安的建议。"}, {"role": "assistant", "content": "这里是苏安的建议。"}]}, "expect": {"tool": {"read": "formal_report", "sections": ["scores"], "scope": "context"}}},
-  {"id": "read-suite-my-trades", "group": "read-suite-my-trades", "kind": "chat", "split": "train", "input": {"text": "我自己的提议有哪些进入了模拟组合？", "isAnalyst": true}, "expect": {"tool": {"read": "formal_report", "sections": ["trades"], "scope": "self"}}},
-  {"id": "read-suite-scope-val", "group": "read-suite-scope-val", "kind": "chat", "split": "validation", "input": {"text": "我想一起看邓晴的建议原文以及之后给出的评分。", "isApprover": true}, "expect": {"tool": {"read": "formal_report", "sections": ["recommendations", "scores"], "scope": "named", "subject": "邓晴"}}},
-  {"id": "read-suite-pending-val", "group": "read-suite-pending-val", "kind": "chat", "split": "validation", "input": {"text": "还有多少份提案需要我点确认？", "isApprover": true}, "expect": {"tool": {"read": "pending"}}}
+  {
+    "id": "read-suite-team-dev",
+    "group": "read-suite-team-dev",
+    "kind": "chat",
+    "split": "train",
+    "input": {
+      "text": "请展示群内登记的分析师清单。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "analyst_roster"
+      }
+    }
+  },
+  {
+    "id": "read-suite-hit-dev",
+    "group": "read-suite-hit-dev",
+    "kind": "chat",
+    "split": "train",
+    "input": {
+      "text": "刚才那个人的命中情况呢？",
+      "isApprover": true,
+      "history": [
+        {
+          "role": "user",
+          "content": "先打开测试员甲的提案。"
+        },
+        {
+          "role": "assistant",
+          "content": "已显示测试员甲的记录。"
+        }
+      ]
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "scores"
+        ],
+        "scope": "context"
+      }
+    }
+  },
+  {
+    "id": "read-suite-my-trades",
+    "group": "read-suite-my-trades",
+    "kind": "chat",
+    "split": "train",
+    "input": {
+      "text": "请列出由我的建议产生的模拟成交。",
+      "isAnalyst": true
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "trades"
+        ],
+        "scope": "self"
+      }
+    }
+  },
+  {
+    "id": "read-suite-scope-val",
+    "group": "read-suite-scope-val",
+    "kind": "chat",
+    "split": "validation",
+    "input": {
+      "text": "一起展示测试员乙的建议与评分吧。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "recommendations",
+          "scores"
+        ],
+        "scope": "named",
+        "subject": "测试员乙"
+      }
+    }
+  },
+  {
+    "id": "read-suite-pending-val",
+    "group": "read-suite-pending-val",
+    "kind": "chat",
+    "split": "validation",
+    "input": {
+      "text": "请统计我尚未处理的待批提案。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "pending"
+      }
+    }
+  }
 ]

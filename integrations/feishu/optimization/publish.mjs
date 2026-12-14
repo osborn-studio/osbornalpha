@@ -1,14 +1,13 @@
 import {createHash, randomUUID} from 'node:crypto';
-import {mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {mkdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {isDeepStrictEqual, parseArgs} from 'node:util';
-import {validatePromptCandidate} from '../feishu-prompt.mjs';
+import {publishedPromptPath, readPromptBaseline, validatePromptCandidate} from '../feishu-prompt.mjs';
 import {pairedSummary} from './evaluate.mjs';
 
-const liveFile = fileURLToPath(new URL('../active-prompt.json',import.meta.url));
 const lockFile = fileURLToPath(new URL('../../../build/feishu-optimization/publish-lock.sqlite',import.meta.url));
 const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
 const positiveInt = value => Number.isSafeInteger(value) && value>0;
@@ -127,10 +126,10 @@ export function checkExtractionRelease(input) {
   return {...decision,eligible:reasons.length===0,reasons,business:{baselinePassed,candidatePassed,regressions,dangers}};
 }
 
-export function publishPrompt(input,{component='extraction',apply=false,activePath=liveFile,lockPath=lockFile}={}) {
+export function publishPrompt(input,{component='extraction',apply=false,activePath=publishedPromptPath(),lockPath=lockFile}={}) {
   insist(['extraction','chat'].includes(component),'未知提示词组件。');
   const decision=component==='extraction' ? checkExtractionRelease(input) : checkChatRelease(input);
-  const checkLive=()=>insist(isDeepStrictEqual(JSON.parse(readFileSync(activePath,'utf8')),input.baseline),
+  const checkLive=()=>insist(isDeepStrictEqual(readPromptBaseline(activePath),input.baseline),
     '现役提示词已偏离起始快照，请重新对照。');
   checkLive();
   if (!apply || !decision.eligible) return {...decision,applied:false};
@@ -145,7 +144,7 @@ export function publishPrompt(input,{component='extraction',apply=false,activePa
       throw error;
     }
     checkLive();
-    writeFileSync(temp,JSON.stringify(input.candidate,null,2)+'\n',{flag:'wx',mode:statSync(activePath).mode & 0o777});
+    writeFileSync(temp,JSON.stringify(input.candidate,null,2)+'\n',{flag:'wx',mode:0o600});
     renameSync(temp,activePath);
   } finally {
     try { rmSync(temp,{force:true}); } finally { lock.close(); }

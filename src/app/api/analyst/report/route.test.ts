@@ -6,8 +6,8 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/analyst/store', () => ({ requireUser: signedIn }));
 vi.mock('@/lib/analyst/report-store', () => ({ loadAnalystReport: load }));
 
-const owner = '714ecc4c-8f8c-4be1-91f6-7086b634a51d';
-const analyst = 'e1bccb26-ee2e-4d62-b1aa-45c6082cdbe3';
+const owner = '81000013-0000-4000-8000-000000000001';
+const analyst = '81000014-0000-4000-8000-000000000001';
 const client = {};
 const token = 'fixture'.repeat(8);
 const request = new Request('https://example.test/api/analyst/report?analyst=other&owner=other', { headers: { Authorization: 'Bearer '+token } });
@@ -16,7 +16,7 @@ describe('signed-in group analyst report', () => {
   beforeEach(() => {
     vi.stubEnv('FEISHU_SIMULATION_OWNER_ID', owner);
     vi.stubEnv('FEISHU_SIMULATION_INGEST_TOKEN', token);
-    vi.stubEnv('FEISHU_SIMULATION_ANALYSTS', JSON.stringify({ lina: analyst }));
+    vi.stubEnv('FEISHU_SIMULATION_ANALYSTS', JSON.stringify({ sampleB: analyst }));
     signedIn.mockResolvedValue({ supabase: client, userId: owner });
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });

@@ -37,3 +37,25 @@ test('both running formal model adapters pick up the next published supplement a
   writeFileSync(path,'{"extraction":');
   await verify('乙');
 });
+
+test('a configured external file can appear after startup and missing or broken files use safe defaults', t=>{
+  const dir=mkdtempSync(join(tmpdir(),'feishu-external-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'active.json');
+  const original=process.env.FEISHU_ACTIVE_PROMPT_PATH;
+  t.after(()=>{
+    if(original===undefined) delete process.env.FEISHU_ACTIVE_PROMPT_PATH;
+    else process.env.FEISHU_ACTIVE_PROMPT_PATH=original;
+  });
+  process.env.FEISHU_ACTIVE_PROMPT_PATH=path;
+  const read=createPublishedPromptReader();
+  const fallback=read();
+  writeFileSync(path,'{');
+  assert.deepEqual(createPublishedPromptReader()(),fallback);
+  const example={extraction:'测试提取',chat:'测试聊天'};
+  writeFileSync(path,JSON.stringify(example));
+  assert.equal(read().chat===example.chat,true,'read the configured file');
+  rmSync(path);
+  assert.deepEqual(read(),example);
+  assert.deepEqual(createPublishedPromptReader()(),fallback);
+});

@@ -89,7 +89,7 @@ jobs:
         env:
           S4_POSTGRES_BIN: /usr/lib/postgresql/17/bin
       - name: Feishu connector tests
-        run: node --import tsx --test integrations/feishu/*.test.mjs
+        run: node --import tsx --test integrations/feishu/*.test.mjs integrations/feishu/optimization/*.test.mjs
       # F6 begin
       - name: F6 frozen replay report digest (spec §10)
         if: always()

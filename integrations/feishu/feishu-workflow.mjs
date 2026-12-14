@@ -754,7 +754,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!threaded && recent.length > 1 && (packet?.intent === 'cancel' || (packet?.intent === 'proposal' && !completeNew))) {
         return {role,packet,chooseDraft:true};
       }
-      // A short reply such as 「ant」 or 「就是这个」 can answer the candidate list even when the model reads it as chat.
+      // A short reply such as 「zed」 or 「就是这个」 can answer the candidate list even when the model reads it as chat.
       const answersCandidates = draft && ['help','other'].includes(packet?.intent) && !priorFields.ticker && priorFields.securityName;
       const query = searchSecurity && (packet?.intent === 'proposal' || answersCandidates) && proposalSecurityQuery(event.text,packet,priorFields);
       if (wake && query && packet?.intent === 'proposal') {
@@ -939,7 +939,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         const options = listingChoices(inference.catalogue,fields.market)
           .map(item => `${item.name ? item.name + ' ' : ''}${item.market === 'A' ? 'A 股' : item.market === 'HK' ? '港股' : '美股'} ${item.ticker}`);
         if (interpretation.fields?.ticker?.requiresListing) lines.push(`我读到了 ${interpretation.fields.ticker.value}，目前无法在证券主表中核实对应代码。请核对代码或稍后重试。`);
-        else if (inference.lookupFailed) lines.push(`证券主表这次没有响应，我没能核对「${fields.securityName ?? '该标的'}」。请稍后再回复一次，或直接回完整代码，例如 ANT、00700.HK。`);
+        else if (inference.lookupFailed) lines.push(`证券主表这次没有响应，我没能核对「${fields.securityName ?? '该标的'}」。请稍后再回复一次，或直接回完整代码，例如 ZED、00700.HK。`);
         else if (options?.length) lines.push(`「${fields.securityName}」查到 ${options.slice(0,8).join('、')}。你指哪一只？可以直接回代码。`);
         else if (fields.securityName) lines.push(`我读到的标的是「${fields.securityName}」。可以补充上市市场，或把公司名和完整代码一起发来。`);
         else lines.push('请回复这家公司的全名、上市市场或完整股票代码。');

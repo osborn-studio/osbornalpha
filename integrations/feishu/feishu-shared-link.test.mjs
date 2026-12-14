@@ -20,7 +20,7 @@ test('rewrites every site page link in a reply and leaves everything else alone'
   const text = [
     'Osborn Alpha 正式站 https://osbornalpha.com/',
     '分析建议 https://osbornalpha.com/analyst，请查看。',
-    '我的投资 · 00300.HK https://www.osbornalpha.com/portfolio?s=00300.HK',
+    '我的投资 · 00991.HK https://www.osbornalpha.com/portfolio?s=00991.HK',
     '看板（https://osbornalpha.com/analyst/report#top）',
     '站点 https://osbornalpha.com',
     '入口 ' + login + '?next=%2Fanalyst',
@@ -31,7 +31,7 @@ test('rewrites every site page link in a reply and leaves everything else alone'
   assert.equal(links.rewrite(text), [
     'Osborn Alpha 正式站 ' + go('/'),
     '分析建议 ' + go('/analyst') + '，请查看。',
-    '我的投资 · 00300.HK ' + go('/portfolio?s=00300.HK'),
+    '我的投资 · 00991.HK ' + go('/portfolio?s=00991.HK'),
     '看板（' + go('/analyst/report') + '）',
     '站点 ' + go('/'),
     '入口 ' + login + '?next=%2Fanalyst',

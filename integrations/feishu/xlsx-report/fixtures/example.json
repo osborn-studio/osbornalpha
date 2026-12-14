@@ -3,12 +3,12 @@
  "notes": [
   [
    "说明",
-   "分析师A/B/C、成交、手续费与评分均为编造的示例；标的与汇率仅为使样例接近真实。"
+   "净值、汇率、证券、成交和评分均为合成数据。"
   ]
  ],
  "tradeDate": "2026-11-26",
- "nav": 207630245.9,
- "navNote": "暂用 Fund 1 NAV 207,630,245.90（report(9).xlsm summary!K4，2026-11-23）。summary!K4 是唯一输入格。",
+ "nav": 10000000,
+ "navNote": "测试净值为虚构整数，输入格为 summary!K4。",
  "fx": [
   [
    "CNY",
@@ -16,14 +16,14 @@
   ],
   [
    "HKD",
-   0.85004
+   0.8
   ],
   [
    "USD",
-   6.6643
+   7.0
   ]
  ],
- "fxNote": "汇率取自 report(9).xlsm「汇率情况」2026-11-23。",
+ "fxNote": "演示汇率使用固定常数。",
  "priceNote": "Price 为虚构的最新收盘价。",
  "analysts": [
   "分析师A",
@@ -31,45 +31,45 @@
   "分析师C"
  ],
  "securities": {
-  "300 HK": {
-   "wind": "0300.HK",
-   "name": "美的集团",
+  "991 HK": {
+   "wind": "0991.HK",
+   "name": "样本制造",
    "currency": "HKD",
-   "close": 103.4
+   "close": 26.0
   },
-  "700 HK": {
-   "wind": "0700.HK",
-   "name": "腾讯控股",
+  "992 HK": {
+   "wind": "0992.HK",
+   "name": "样本网络",
    "currency": "HKD",
    "close": 628.5
   },
-  "600519 CH": {
-   "wind": "600519.SH",
-   "name": "贵州茅台",
+  "600993 CH": {
+   "wind": "600993.SH",
+   "name": "样本饮品",
    "currency": "CNY",
    "close": 1438.0
   },
-  "1810 HK": {
-   "wind": "1810.HK",
-   "name": "小米集团-W",
+  "9894 HK": {
+   "wind": "9894.HK",
+   "name": "样本电子",
    "currency": "HKD",
    "close": 47.1
   },
-  "002594 CH": {
-   "wind": "002594.SZ",
-   "name": "比亚迪",
+  "002995 CH": {
+   "wind": "002995.SZ",
+   "name": "样本汽车",
    "currency": "CNY",
    "close": 101.2
   },
-  "NVDA US": {
-   "wind": "NVDA.O",
-   "name": "英伟达",
+  "ZZEX US": {
+   "wind": "ZZEX.O",
+   "name": "样本芯片",
    "currency": "USD",
    "close": 188.3
   },
-  "3690 HK": {
-   "wind": "3690.HK",
-   "name": "美团-W",
+  "9896 HK": {
+   "wind": "9896.HK",
+   "name": "样本服务",
    "currency": "HKD",
    "close": 131.6
   }
@@ -79,7 +79,7 @@
    "id": "r01",
    "time": "2026-10-20 10:05:00",
    "analyst": "分析师A",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 45.0,
@@ -87,7 +87,7 @@
    "stop": 40,
    "confidence": 75,
    "horizon": "中期",
-   "rationale": "汽车交付超预期",
+   "rationale": "示例理由 1",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -103,7 +103,7 @@
    "id": "r02",
    "time": "2026-10-28 14:10:00",
    "analyst": "分析师B",
-   "ticker": "NVDA US",
+   "ticker": "ZZEX US",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 182.0,
@@ -111,7 +111,7 @@
    "stop": 160,
    "confidence": 70,
    "horizon": "中期",
-   "rationale": "数据中心需求",
+   "rationale": "示例理由 2",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -127,7 +127,7 @@
    "id": "r03",
    "time": "2026-11-03 09:40:00",
    "analyst": "分析师C",
-   "ticker": "600519 CH",
+   "ticker": "600993 CH",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 1450.0,
@@ -135,7 +135,7 @@
    "stop": null,
    "confidence": 65,
    "horizon": "长期",
-   "rationale": "估值回落",
+   "rationale": "示例理由 3",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -151,7 +151,7 @@
    "id": "r04",
    "time": "2026-11-06 11:00:00",
    "analyst": "分析师A",
-   "ticker": "700 HK",
+   "ticker": "992 HK",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 610.0,
@@ -159,7 +159,7 @@
    "stop": 560,
    "confidence": 70,
    "horizon": "中期",
-   "rationale": "游戏版号恢复",
+   "rationale": "示例理由 4",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -175,7 +175,7 @@
    "id": "r05",
    "time": "2026-11-12 15:20:00",
    "analyst": "分析师A",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "action": "减仓",
    "mode": "模拟成交",
    "ref": 49.5,
@@ -183,7 +183,7 @@
    "stop": null,
    "confidence": 70,
    "horizon": "短期",
-   "rationale": "短期涨幅已兑现",
+   "rationale": "示例理由 5",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -199,7 +199,7 @@
    "id": "r06",
    "time": "2026-11-14 10:30:00",
    "analyst": "分析师B",
-   "ticker": "3690 HK",
+   "ticker": "9896 HK",
    "action": "买入",
    "mode": "仅登记建议",
    "ref": 135.0,
@@ -207,7 +207,7 @@
    "stop": null,
    "confidence": 60,
    "horizon": "中期",
-   "rationale": "外卖竞争缓和",
+   "rationale": "示例理由 6",
    "status": "有效",
    "adopted": "否",
    "approver": "PM",
@@ -223,7 +223,7 @@
    "id": "r07",
    "time": "2026-11-18 13:45:00",
    "analyst": "分析师C",
-   "ticker": "002594 CH",
+   "ticker": "002995 CH",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 98.5,
@@ -231,7 +231,7 @@
    "stop": 90,
    "confidence": 70,
    "horizon": "中期",
-   "rationale": "海外销量放量",
+   "rationale": "示例理由 7",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -247,7 +247,7 @@
    "id": "r08",
    "time": "2026-11-20 16:10:00",
    "analyst": "分析师B",
-   "ticker": "NVDA US",
+   "ticker": "ZZEX US",
    "action": "卖出",
    "mode": "模拟成交",
    "ref": 191.0,
@@ -255,7 +255,7 @@
    "stop": null,
    "confidence": 70,
    "horizon": "短期",
-   "rationale": "到达预期价位",
+   "rationale": "示例理由 8",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -271,7 +271,7 @@
    "id": "r09",
    "time": "2026-11-21 10:00:00",
    "analyst": "分析师C",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "action": "买入",
    "mode": "模拟成交",
    "ref": 46.0,
@@ -279,7 +279,7 @@
    "stop": 42,
    "confidence": 65,
    "horizon": "中期",
-   "rationale": "回调后估值合理",
+   "rationale": "示例理由 9",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
@@ -295,7 +295,7 @@
    "id": "r10",
    "time": "2026-11-24 15:56:00",
    "analyst": "分析师C",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "action": "卖出",
    "mode": "仅登记建议",
    "ref": 48.0,
@@ -303,7 +303,7 @@
    "stop": null,
    "confidence": 60,
    "horizon": "短期",
-   "rationale": null,
+   "rationale": "示例理由 10",
    "status": "已撤回",
    "adopted": "否",
    "approver": "PM",
@@ -317,21 +317,21 @@
   },
   {
    "id": "r11",
-   "time": "2026-11-26 15:57:00",
+   "time": "2026-11-26 10:00:00",
    "analyst": "分析师A",
-   "ticker": "300 HK",
+   "ticker": "991 HK",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 102.8,
-   "target": 120,
-   "stop": 95,
+   "ref": 25.2,
+   "target": 30,
+   "stop": 20,
    "confidence": 70,
    "horizon": "中期",
-   "rationale": "家电出口修复",
+   "rationale": "示例理由 11",
    "status": "有效",
    "adopted": "是",
    "approver": "PM",
-   "approvedAt": "2026-11-26 16:00:00",
+   "approvedAt": "2026-11-26 10:10:00",
    "withdrawnAt": null,
    "r5": null,
    "r20": null,
@@ -344,7 +344,7 @@
   {
    "id": "t01",
    "time": "2026-10-20 10:20:00",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "direction": "Buy",
    "quantity": 40000,
    "price": 45.2,
@@ -357,7 +357,7 @@
   {
    "id": "t02",
    "time": "2026-10-28 14:30:00",
-   "ticker": "NVDA US",
+   "ticker": "ZZEX US",
    "direction": "Buy",
    "quantity": 1500,
    "price": 182.5,
@@ -370,7 +370,7 @@
   {
    "id": "t03",
    "time": "2026-11-03 09:55:00",
-   "ticker": "600519 CH",
+   "ticker": "600993 CH",
    "direction": "Buy",
    "quantity": 1000,
    "price": 1452.0,
@@ -383,7 +383,7 @@
   {
    "id": "t04",
    "time": "2026-11-06 11:15:00",
-   "ticker": "700 HK",
+   "ticker": "992 HK",
    "direction": "Buy",
    "quantity": 3000,
    "price": 612.0,
@@ -396,7 +396,7 @@
   {
    "id": "t05",
    "time": "2026-11-12 15:35:00",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "direction": "Sell",
    "quantity": 20000,
    "price": 49.8,
@@ -409,7 +409,7 @@
   {
    "id": "t06",
    "time": "2026-11-18 14:00:00",
-   "ticker": "002594 CH",
+   "ticker": "002995 CH",
    "direction": "Buy",
    "quantity": 5000,
    "price": 98.6,
@@ -422,7 +422,7 @@
   {
    "id": "t07",
    "time": "2026-11-20 16:20:00",
-   "ticker": "NVDA US",
+   "ticker": "ZZEX US",
    "direction": "Sell",
    "quantity": 1500,
    "price": 191.2,
@@ -435,7 +435,7 @@
   {
    "id": "t08",
    "time": "2026-11-21 10:10:00",
-   "ticker": "1810 HK",
+   "ticker": "9894 HK",
    "direction": "Buy",
    "quantity": 10000,
    "price": 46.0,
@@ -447,12 +447,12 @@
   },
   {
    "id": "t09",
-   "time": "2026-11-26 16:00:00",
-   "ticker": "300 HK",
+   "time": "2026-11-26 10:10:00",
+   "ticker": "991 HK",
    "direction": "Buy",
    "quantity": 20000,
-   "price": 102.8,
-   "close": 103.4,
+   "price": 25.2,
+   "close": 26.0,
    "fee": 80,
    "analyst": "分析师A",
    "recommendationId": "r11",

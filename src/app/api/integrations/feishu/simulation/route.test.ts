@@ -4,8 +4,8 @@ import { POST } from './route';
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase/admin', () => ({ getAdminSupabase: () => ({ rpc }) }));
 
-const owner = '20a1921c-c0cc-4e7a-8211-ea92b4915f3b';
-const analyst = 'c30e4bb6-5b9f-4b56-9abe-702afb336671';
+const owner = '81000009-0000-4000-8000-000000000001';
+const analyst = '81000010-0000-4000-8000-000000000001';
 const secret = 'simulation-ingestion-test-bearer-token-01';
 const receipt = { recommendationId:'rec', decisionId:'decision', tradeId:'trade', replayed:false };
 const suggestion = {

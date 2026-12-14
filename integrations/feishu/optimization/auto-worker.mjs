@@ -1,7 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
-import {join,resolve} from 'node:path';
+import {publishedPromptPath} from '../feishu-prompt.mjs';
+import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {labelIncident} from './friction-label.mjs';
@@ -99,8 +100,8 @@ function openSource(path){
   return db;
 }
 function makeDevelopment(batch,component){
-  const base=component==='extraction'?load(join(here,'extraction-cases','development.json')):
-    load(join(here,'cases.json')).filter(r=>r.kind==='chat'&&r.split!=='holdout');
+  const base=component==='extraction'?load(join(here,'extraction-cases','development.example.json')):
+    load(join(here,'cases.example.json')).filter(r=>r.kind==='chat'&&r.split!=='holdout');
   // A repeated question can have opposite answers with and without a prior message.
   // Keep those two inputs distinct and reserve validation wording across all training groups.
   const validation=new Set(base.filter(row=>row.split==='validation').map(row=>holdoutTextHash(row.input.text)));
@@ -139,7 +140,7 @@ export function workerStatus(config){
 // launchd runs at most one job. The database lock also serializes manual runs and recovers after process death.
 export async function workerTick(config,{now=clockNow,label=labelIncident,cycle=runAutoCycle,queueBusy=connectorHasPriority,cycleOptions={},signal}={}){
   validateSettings(config);
-  const dir=config.directory, activePath=cycleOptions.activePath??resolve(here,'../active-prompt.json');
+  const dir=config.directory, activePath=cycleOptions.activePath??publishedPromptPath();
   const db=openLedger(dir),lock=new DatabaseSync(join(dir,'worker-lock.sqlite'));
   let source,priorityWatch;
   try{
@@ -224,7 +225,7 @@ export async function workerTick(config,{now=clockNow,label=labelIncident,cycle=
     try{
       const outcome=await cycle({component:item.component,development,...sealed,runDirectory,model:config.model,
         baseUrl:config.baseUrl,timeoutMs:config.timeoutMs,budget:config.budget??72,apply:config.apply},
-        {...cycleOptions,registryPath,liveQueuePath:config.liveQueuePath,signal:offlineSignal});
+        {...cycleOptions,activePath,registryPath,liveQueuePath:config.liveQueuePath,signal:offlineSignal});
       if(!terminal.has(outcome.status))throw Error('无效实验状态');
       finish(db,runId,outcome.status,now());
       heartbeat(db,'state','watching');heartbeat(db,'lastCycle',now());

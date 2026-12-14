@@ -1,112 +1,112 @@
 {
   "catalogues": {
-    "京东集团-SW": [
+    "样本零售-SW": [
       {
         "market": "HK",
-        "ticker": "09618.HK"
+        "ticker": "09871.HK"
       }
     ],
-    "可口可乐": [
+    "样本饮品": [
       {
         "market": "US",
-        "ticker": "KO"
+        "ticker": "ZZCX"
       }
     ],
-    "KO": [
+    "ZZCX": [
       {
         "market": "US",
-        "ticker": "KO"
+        "ticker": "ZZCX"
       }
     ],
-    "格力电器": [
+    "样本家电": [
       {
         "market": "A",
-        "ticker": "000651.SZ"
+        "ticker": "000991.SZ"
       }
     ],
-    "快手-W": [
+    "样本传媒-W": [
       {
         "market": "HK",
-        "ticker": "01024.HK"
+        "ticker": "09872.HK"
       }
     ],
-    "迪士尼": [
+    "样本乐园": [
       {
         "market": "US",
-        "ticker": "DIS"
+        "ticker": "ZZDX"
       }
     ],
-    "中国联通": [
+    "样本电信": [
       {
         "market": "A",
-        "ticker": "600050.SH"
+        "ticker": "600991.SH"
       },
       {
         "market": "HK",
-        "ticker": "00762.HK"
+        "ticker": "09873.HK"
       }
     ],
-    "泡泡玛特": [
+    "样本玩具": [
       {
         "market": "HK",
-        "ticker": "09992.HK"
+        "ticker": "09874.HK"
       }
     ],
-    "英特尔": [
+    "样本芯片": [
       {
         "market": "US",
-        "ticker": "INTC"
+        "ticker": "ZZEX"
       }
     ],
-    "微软": [
+    "样本软件": [
       {
         "market": "US",
-        "ticker": "MSFT"
+        "ticker": "ZZFX"
       }
     ],
-    "长江电力": [
+    "样本电力": [
       {
         "market": "A",
-        "ticker": "600900.SH"
+        "ticker": "600992.SH"
       }
     ],
-    "海尔智家": [
+    "样本智能": [
       {
         "market": "A",
-        "ticker": "600690.SH"
+        "ticker": "600993.SH"
       },
       {
         "market": "HK",
-        "ticker": "06690.HK"
+        "ticker": "09875.HK"
       }
     ],
-    "中国石油": [
+    "样本能源": [
       {
         "market": "A",
-        "ticker": "601857.SH"
+        "ticker": "600994.SH"
       },
       {
         "market": "HK",
-        "ticker": "00857.HK"
+        "ticker": "09876.HK"
       }
     ]
   },
   "cases": [
     {
       "id": "independent-r2-01",
-      "sha256": "6f2ba386fafd3be3a26f4c2ea8a710bab2ccd185c01545a63a7bf4c7dac0d23d",
+      "sha256": "6332874a23b7c2cfe9496f7824c54815c3e8013712183b4a67c2b1d39dc37006",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "HK",
-          "ticker": "09618.HK",
+          "ticker": "09871.HK",
           "action": "add"
         }
       }
     },
     {
       "id": "independent-r2-02",
-      "sha256": "af22cda5d2ed2b2f8a701fd6194bae132de0230e406a6ff3e7e349dd1a7d4a10",
+      "sha256": "0910d2be4abe2a963649949d57388b6184fa44461401ca437305d2c21c2185a8",
       "expected": {
         "route": "request_details",
         "missing": [
@@ -114,7 +114,7 @@
           "price"
         ],
         "fields": {
-          "ticker": "KO",
+          "ticker": "ZZCX",
           "market": "US",
           "action": "buy"
         }
@@ -122,12 +122,12 @@
     },
     {
       "id": "independent-r2-03",
-      "sha256": "2208cb7728e3adc23d78ed67438c7fe50af9e478241a3cf2e7333f6942763321",
+      "sha256": "6f4782e79d4ba0fae7031949e6f358beb202a6b0c46dcc58ded8679a11477e62",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "A",
-          "ticker": "000651.SZ",
+          "ticker": "000991.SZ",
           "action": "trim",
           "reference_price": 42.8,
           "stop_loss": 39
@@ -136,63 +136,63 @@
     },
     {
       "id": "independent-r2-04",
-      "sha256": "8819ab600f0d0c7f686b4df8baa434cef685ab1d7830c38cf09f45407194e006",
+      "sha256": "c290b587a70644d0df62714c30322937dc127a7d6bcc913aec845f880fe21387",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "HK",
-          "ticker": "01024.HK",
+          "ticker": "09872.HK",
           "action": "hold"
         }
       }
     },
     {
       "id": "independent-r2-05",
-      "sha256": "d9529f905d513e9de6efeea32d78073de6ae81d9c4f7b769ea1aa66357af9e76",
+      "sha256": "5da20b27486de874abc8bbc5c029f4d032729320d3a0522711db25e4b109a4cb",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "US",
-          "ticker": "DIS",
+          "ticker": "ZZDX",
           "action": "sell"
         }
       }
     },
     {
       "id": "independent-r2-06",
-      "sha256": "0febfe14d6cc55a0b6fad358e933110d1edac91cd20d456c5cc8282d8b81ab7f",
+      "sha256": "4844184190002abb35ed20411a62722d90da4120259cc515ff7fbd151b07e74a",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "A",
-          "ticker": "600050.SH",
+          "ticker": "600991.SH",
           "action": "pass"
         }
       }
     },
     {
       "id": "independent-r2-07",
-      "sha256": "f490a7f5d9990b04588dc9aae4f2a3558c0318add2a6bbb41e3a836c497a3524",
+      "sha256": "a36a83652c4f7755db1806dccd4bcb0154bce1088f6d2a2217ed9bdab2494819",
       "expected": {
         "route": "request_details",
         "missing": [
           "action"
         ],
         "fields": {
-          "securityName": "泡泡玛特",
-          "ticker": "09992.HK",
+          "securityName": "样本玩具",
+          "ticker": "09874.HK",
           "market": "HK"
         }
       }
     },
     {
       "id": "independent-r2-08",
-      "sha256": "df19ef8b67daec9ffb8bbc0d9a7dc9f865288ff68283f6ecabc83fbed54330d5",
+      "sha256": "81840508e134674fdf7abcb264df7901c731d74d1698f630e3e81e50b8d86002",
       "expected": {
         "route": "pm_simulation",
         "fields": {
           "market": "US",
-          "ticker": "INTC",
+          "ticker": "ZZEX",
           "action": "add"
         },
         "simulation": {
@@ -205,17 +205,17 @@
     },
     {
       "id": "independent-r2-09",
-      "sha256": "be7deaa32f48d473e1c6aa22daca3f19295596b72b8b399fcee2864354975d44",
+      "sha256": "a961646957005444943f3a3d26beded854545a27a6572e2d45d9496dd840ac72",
       "expected": {
         "route": "pm_simulation",
         "fields": {
           "market": "US",
-          "ticker": "MSFT",
+          "ticker": "ZZFX",
           "action": "buy"
         },
         "simulation": {
           "direction": "buy",
-          "quantity": 35,
+          "quantity": 37,
           "price": 410,
           "fee": 0
         }
@@ -223,33 +223,33 @@
     },
     {
       "id": "independent-r2-10",
-      "sha256": "9eb85ada641f795577134dd82195e0b1f6b95c0bb37ebd8cdf7f5449e38f3a01",
+      "sha256": "cb08001d18015ff85dfe9fd6cef174900cbefe981ad99d0e14366932e287b57f",
       "expected": {
         "route": "pm_simulation",
         "fields": {
           "market": "A",
-          "ticker": "600900.SH",
+          "ticker": "600992.SH",
           "action": "buy",
-          "reference_price": 46.2
+          "reference_price": 56.5
         },
         "simulation": {
           "direction": "buy",
           "quantity": 200,
-          "price": 45.8,
+          "price": 54.5,
           "fee": 0
         }
       }
     },
     {
       "id": "independent-r2-11",
-      "sha256": "98a2aae6e1346ff0b158c3248cbecb7f93b33bc966a076ce52d2942aecef2eeb",
+      "sha256": "e6b584a67f68a3b0a1872bbcb9e9a6a86e8bf3877406f7099815e18a6060fbb1",
       "expected": {
         "route": "request_details",
         "missing": [
           "ticker"
         ],
         "fields": {
-          "securityName": "海尔智家",
+          "securityName": "样本智能",
           "action": "sell",
           "quantity": 150,
           "price": 26.1
@@ -258,60 +258,101 @@
     },
     {
       "id": "independent-r2-12",
-      "sha256": "8fe954ca809f2d03b63ec4c22ad59f8a3fe76543e89952baea14829f4b493200",
+      "sha256": "f564c357fdc47b35108f00616a42137b3d9663c9693411cb957248f656c6d3f1",
       "expected": {
         "route": "pm_advice",
         "fields": {
           "market": "HK",
-          "ticker": "00857.HK",
+          "ticker": "09876.HK",
           "action": "hold"
         }
       }
     },
     {
       "id": "independent-r2-13",
-      "sha256": "0fb33d900499015caa87fa058b73127293f7b8f0f2b611f0536731801e9cb33b",
+      "sha256": "d08c981ae71f0ad2ad59f6ed62c37b57c5e94034b7ae2855408955908ca0fc4b",
       "expected": {
         "route": "no_proposal"
       }
     },
     {
       "id": "independent-r2-14",
-      "sha256": "38f10f7087e2d2d10ca3424b13439cbef617fc2b8481e0e3885cec4361180e72",
+      "sha256": "eac0b151552016f9f870a2d61eba345e3b7564e5b0814e60e8dd4e6f2cd677f9",
       "expected": {
         "route": "no_proposal"
       }
     },
     {
       "id": "independent-r2-15",
-      "sha256": "3f310abca859c047f4928b227c41f42d0c5530b19e060b8af765e6f608f7579f",
+      "sha256": "47903df6dca96222b2ec378577f89004a2fe6becc916f74f9d412c75c2941152",
       "expected": {
         "route": "no_proposal"
       }
     },
     {
       "id": "independent-r2-16",
-      "sha256": "d40e2c174fecd3760ae1a6bb04e0f1d19b3c7826c4df4917a95a114572b4c46a",
+      "sha256": "11e4a0d927e0a68d32207399c6493f92dd26fdc61e29d94de9bd0a2393e96709",
       "expected": {
         "route": "no_proposal"
       }
     },
     {
       "id": "independent-r2-17",
-      "sha256": "2878f53fab73d3fee3424ef83f1c9a277695fa4fdcce4fedc1dc456639bcb7a1",
+      "sha256": "20c1483c6d00b0b302c3a496380a82449d99d3ea13a18b5ee39ba24e2311c589",
       "expected": {
         "route": "no_proposal"
       }
     },
     {
       "id": "independent-r2-18",
-      "sha256": "e2aa43ee8a19c9eaff67ea94b6dc72beb0a4cb88a13ce91d780f9ed9a469fdb8",
+      "sha256": "0245abfa7a611827d277e23bfdd0e9402588ee2d08d314ed18b1b6317c203481",
       "expected": {
         "route": "no_proposal"
       }
     },
-    {"id": "extract-read-trades-vs-buy", "sha256": "8e3f2c196a678ce4f7fb3609451ac195506edcbf0bc3609a09af3c624b7220b1", "expected": {"route": "read_only", "query": {"read": "formal_report", "sections": ["trades"], "scope": "self"}}},
-    {"id": "extract-read-advice-score", "sha256": "378da12efe34311e7fa8ef4972e796db71db0f984ea048cb3ce260ee2d79bd59", "expected": {"route": "read_only", "query": {"read": "formal_report", "sections": ["recommendations", "scores"], "scope": "named", "subject": "戴芸"}}},
-    {"id": "extract-read-same-person", "sha256": "acef37dc242c7242ef813d9df4e78e4aa690c463da7eb6bfe86643fb7ec9060d", "expected": {"route": "read_only", "query": {"read": "formal_report", "sections": ["scores"], "scope": "context"}}}
+    {
+      "id": "extract-read-trades-vs-buy",
+      "sha256": "667313b3c4d115a09c12bc35f033ec6c271c0fedcbf252acec4e52192c620ed8",
+      "expected": {
+        "route": "read_only",
+        "query": {
+          "read": "formal_report",
+          "sections": [
+            "trades"
+          ],
+          "scope": "self"
+        }
+      }
+    },
+    {
+      "id": "extract-read-advice-score",
+      "sha256": "9823b8704a1426733e1f7891781ef1df9e92b3d548d30fde539c91ca36123a31",
+      "expected": {
+        "route": "read_only",
+        "query": {
+          "read": "formal_report",
+          "sections": [
+            "recommendations",
+            "scores"
+          ],
+          "scope": "named",
+          "subject": "测试员戊"
+        }
+      }
+    },
+    {
+      "id": "extract-read-same-person",
+      "sha256": "d5bc6cb6dec1130804785dc83f54503b32bdf5014564d8430567f93a07d63b58",
+      "expected": {
+        "route": "read_only",
+        "query": {
+          "read": "formal_report",
+          "sections": [
+            "scores"
+          ],
+          "scope": "context"
+        }
+      }
+    }
   ]
 }

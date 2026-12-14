@@ -59,14 +59,16 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 报表按基金 summary 表的版式汇总群内已绑定分析师的建议与模拟成交：summary（全组与各分析师的持仓、Exp、盈亏、命中率）、Trade（逐笔成交与正式系统同口径的移动平均成本）、建议台账与说明页。表内数字都是公式；生成后先缓存公式结果，再逐格独立重算，并与正式系统持仓核对，任何不一致都不发送。
 
 - **评分。** 正式站的评分只在有人刷新时计算。生成报表前，连接器先通过 `POST /api/integrations/feishu/scores/refresh` 替群里的模拟账户执行一次「刷新评分」（与页面按钮同一套计算），再读取数据；刷新失败时照常生成，说明页注明沿用上次保存的评分。建议提出后满五个交易日才有首个评分。
-- **数据。** 建议、PM 决策、成交和评分来自正式站 `/api/integrations/feishu/export`；收盘价和汇率来自本机 DataGateway（缺价时用正式站日线，缺汇率时用 `FEISHU_REPORT_FX`）；分母是 DaoPlatform 中 Fund 1 的规模（缺失时用 `FEISHU_REPORT_NAV`）。所用来源写在说明页。
+- **数据。** 建议、PM 决策、成交和评分来自正式站 `/api/integrations/feishu/export`；收盘价和汇率来自本机 DataGateway（缺价时用正式站日线，缺汇率时用 `FEISHU_REPORT_FX`）；分母是运行时指定的基金规模（缺失时用 `FEISHU_REPORT_NAV`）。所用来源写在说明页。
 - **发送。** 报表存到正式站，群自定义机器人发一张卡片，带「下载 Excel」和「打开正式站」两个按钮，不占用应用接口额度。设置 `FEISHU_SHARED_LOGIN_URL` 后按钮经共享登录入口打开，群成员无需登录。
 - **正式站链接一律以模拟账户打开。** 设置 `FEISHU_SHARED_LOGIN_URL` 后，助手发出的每条消息里的 osbornalpha.com 页面链接（正式站、分析建议、我的投资等）都会改写成共享登录链接：打开时浏览器若登着别的账户，会切换为模拟账户再进入原页面。再设 `FEISHU_OPEN_LINKS_IN_FEISHU=true`，链接通过飞书 AppLink 在飞书独立窗口中打开（桌面端 7.5 及以上），不影响成员自己浏览器里的个人登录；手机端行为未经官方文档说明，启用前请实测。
-- **多维表格。** 设置 `FEISHU_REPORT_BITABLE_URL`（云空间中的多维表格链接，`…/base/<app_token>`）后，每份核对通过的报表同时写入该多维表格：每日汇总（按日期与范围累积）、当前持仓（每次覆盖）、模拟成交与建议台账（按编号更新）。数据从已核对的 Excel 中读出；首次运行自动建表建字段，之后只写有变化的记录，卡片增加「查看多维表格」按钮。应用需开通多维表格权限并被加为该多维表格的可编辑协作者；写入失败时卡片照常发送并注明以 Excel 为准。占比类字段以百分点保存四位小数（0.0042 即 0.0042%）。
+- **多维表格。** 设置 `FEISHU_REPORT_BITABLE_URL`（云空间中的多维表格链接，`…/base/<app_token>`）后，每份核对通过的报表同时写入该多维表格：每日汇总（按日期与范围累积）、当前持仓（每次覆盖）、模拟成交与建议台账（按编号更新）。数据从已核对的 Excel 中读出；首次运行自动建表建字段，之后只写有变化的记录，卡片增加「查看多维表格」按钮。应用需开通多维表格权限并被加为该多维表格的可编辑协作者；写入失败时卡片照常发送并注明以 Excel 为准。占比类字段以百分点保存四位小数（0.0125 即 0.0125%）。
 - **触发。** 已绑定的分析师或 PM 在群里 @助手「导出报表」，或每个交易日北京时间 16:30 后自动发送一次。@助手「生成报告」「出一份全组报告」，或模型判断为索取全组报告的其他说法，也都生成 Excel 报表。手动执行 `npm run feishu:xlsx-report`。
 - **安装。** `sh integrations/feishu/xlsx-report/install.sh --schedule` 建立 Python 环境并安装定时任务。连接器环境中设置 `FEISHU_XLSX_REPORT_ENABLED=true` 后群内指令生效。
 
-`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`DAOPLATFORM_FUND_SIZE_TOKEN`、`FEISHU_REPORT_FUND`（默认 `1`）、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）才开放共享登录；外泄时更换它，并调用 `POST /api/integrations/feishu/shared-login/revoke` 让已登录的浏览器全部下线。
+升级前请在仓库外保存净值服务配置，按 `xlsx-report/nav.env.example` 更新连接器和定时任务环境。远程读取需要显式指定基金、带 `{fund}` 和 `{date}` 的完整 URL 模板及令牌。请求使用 GET，读取响应中 `data` 对象的金额和日期，字段名可配置。若未配置或读取失败，仅使用操作员明确提供的 `FEISHU_REPORT_NAV`，两者均不可用时停止生成报表。示例数字只供离线测试。
+
+`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_FUND`、`FEISHU_REPORT_NAV_URL`、`FEISHU_REPORT_NAV_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）才开放共享登录；外泄时更换它，并调用 `POST /api/integrations/feishu/shared-login/revoke` 让已登录的浏览器全部下线。
 
 ## 本机 OStag 群务
 
@@ -100,11 +102,15 @@ node integrations/feishu/optimization/auto-worker.mjs --status
 
 状态中的 `watching` 表示正在等待新的问题，`deferring_to_group` 表示群内模型请求优先。各轮结论记录在 `build/feishu-optimization/auto/runs/<轮次>/decision.json`。其中 `published` 表示已生效，`rejected` 或 `no_challenger` 表示这次保留现行版本。每轮的 `baseline.json` 保存改写前的提示词。
 
-停用监测和自动发布可执行 `python3 integrations/feishu/optimization/install-auto-worker.py --disable`。如需回退某一已发布版本，先停用自动发布，再把对应轮次的 `baseline.json` 拷贝到当前生效文件同目录的临时文件，最后用 `mv` 原子替换 `integrations/feishu/active-prompt.json`。
+停用监测和自动发布可执行 `python3 integrations/feishu/optimization/install-auto-worker.py --disable`。如需回退某一已发布版本，先停用自动发布，再把对应轮次的 `baseline.json` 拷贝到当前生效文件同目录的临时文件，最后用 `mv` 原子替换当前生效文件。
 
 ## 本地提示词优化
 
-群测发现误解时，保存脱敏后的原话、当时回复的是哪条草稿、草稿已有的字段，以及预期的回复或操作。先在配对报告里核对同一条的 `raw`（模型原答）和 `result`（连接器接受的字段），再看业务报告里的 `observed`（实际追问或待确认摘要）。模型误判意图、猜错字段或输出结构不对时，把错例和意思相反的说法交给 GEPA。原答正确时，沿着适配器和业务校验查找字段丢失的位置，保留原始模型输出作为代码回归输入。
+升级前请把需保留的现役补充说明存到仓库外的私有目录，在连接器和手工优化命令中设置同一绝对路径 `FEISHU_ACTIVE_PROMPT_PATH`，并重新生成自动任务配置。父目录需已存在且发布进程可写。未设置时保留原来的 `integrations/feishu/active-prompt.json` 路径，该文件已被 Git 忽略。首次读取缺失或无效时使用 `active-prompt.example.json` 的通用说明，热更新失败时继续使用上一次有效版本。首次发布可以合成样例为基线，现役文件损坏时发布会中止。
+
+仓库内的 `*.example.json` 和 `xlsx-report/fixtures/example.json` 仅使用合成数据，指纹由 `private-data.test.mjs` 校验。真实消息、标识、价格、优化输出和外部服务配置只保存在私有环境。使用 `--dataset` 和 `--fixtures` 指向仓库外的评测文件。
+
+群测发现误解时，在仓库外保存脱敏后的原话、当时回复的是哪条草稿、草稿已有的字段，以及预期的回复或操作。先在配对报告里核对同一条的 `raw`（模型原答）和 `result`（连接器接受的字段），再看业务报告里的 `observed`（实际追问或待确认摘要）。模型误判意图、猜错字段或输出结构不对时，把错例和意思相反的说法交给 GEPA。原答正确时，沿着适配器和业务校验查找字段丢失的位置，另写合成样例作为代码回归输入。
 
 同一段对话及其改写归入同一组。已揭晓的错例用于开发或回归，最终用新的对话比较现役版本与候选。每次同时记录字段质量、正式流程结果和耗时，单独核对闲聊误送 PM、错误成交参数及重复追问。
 
@@ -116,7 +122,7 @@ build/feishu-optimization/venv/bin/python -m pip install -r integrations/feishu/
 run_dir=$(mktemp -d build/feishu-optimization/run.XXXXXX)
 FEISHU_LLM_TIMEOUT_MS=35000 build/feishu-optimization/venv/bin/python integrations/feishu/optimization/optimize.py \
   --model inkling-2-mini:26b-a5b-nvfp4 --budget 120 --minibatch 4 \
-  --seed integrations/feishu/optimization/seed.json --output "$run_dir/candidate.json" --pool "$run_dir/pool.json"
+  --seed integrations/feishu/optimization/seed.example.json --output "$run_dir/candidate.json" --pool "$run_dir/pool.json"
 
 node integrations/feishu/optimization/evaluate.mjs \
   --split validation --repeat 1 --candidate "$run_dir/candidate.json" --report "$run_dir/validation.json" --select "$run_dir/finalist.json"
@@ -127,12 +133,12 @@ node --import tsx integrations/feishu/optimization/workflow-check.mjs "$run_dir/
 
 评测覆盖意图、原文证据、成交股数、每股价和摘要问答，同时记录超时及响应耗时。同一组对话始终处于同一数据分组，盲测保留给最终候选。模型回放使用回环地址，正式业务核验使用离线证券样例。
 
-验证集同分的候选在相同的训练用例上再比较。`pool.json` 保留入围版本和选择依据。验证集分别决定进入盲测的提取、聊天两段文本。盲测对照报告要求两类的通过数和平均分各自至少持平，实际改动的部分须有提升。候选的严重错误为零，原始模型输出也须没有新增严重误判，调用失败次数和高分位延迟在验收范围内。核对正式业务报告没有新退化后，可以将通过的 `finalist.json` 原子替换到 `integrations/feishu/active-prompt.json`。下一次模型请求使用新的补充说明。原子恢复上一版 JSON 即可回退。后续需要依据已揭晓的盲测错例继续调优时，应另建一批独立验收用例。
+验证集同分的候选在相同的训练用例上再比较。`pool.json` 保留入围版本和选择依据。验证集分别决定进入盲测的提取、聊天两段文本。盲测对照报告要求两类的通过数和平均分各自至少持平，实际改动的部分须有提升。候选的严重错误为零，原始模型输出也须没有新增严重误判，调用失败次数和高分位延迟在验收范围内。核对正式业务报告没有新退化后，可以将通过的 `finalist.json` 原子替换到当前生效路径。下一次模型请求使用新的补充说明。原子恢复上一版 JSON 即可回退。后续需要依据已揭晓的盲测错例继续调优时，应另建一批独立验收用例。
 
 提取和聊天可以各自发布。如果完整候选未通过，而其中一个组件独立改善，先冻结只替换该组件的 JSON，再用另一组独立对话确认。首次单独复核聊天的命令如下。此报告里的 `meetsComparisonLimits` 表示通过事先设定的比较条件，`eligible` 还要求在该组上取得严格提升。已参加过择优的案例可作为以后版本的回归集。
 
 ```sh
-node integrations/feishu/optimization/evaluate.mjs --kind chat --dataset integrations/feishu/optimization/chat-acceptance.json \
+node integrations/feishu/optimization/evaluate.mjs --kind chat --dataset integrations/feishu/optimization/chat-acceptance.example.json \
   --candidate "$run_dir/chat-only.json" --split holdout --repeat 2 --report "$run_dir/chat-confirmation.json"
 ```
 
@@ -144,18 +150,19 @@ node integrations/feishu/optimization/evaluate.mjs --kind chat --dataset integra
 opt=integrations/feishu/optimization
 py=build/feishu-optimization/venv/bin/python
 run_dir=$(mktemp -d build/feishu-optimization/extraction.XXXXXX)
-cp integrations/feishu/active-prompt.json "$run_dir/baseline.json"
+node --input-type=module -e 'import {publishedPromptPath,readPromptBaseline} from "./integrations/feishu/feishu-prompt.mjs";
+  console.log(JSON.stringify(readPromptBaseline(publishedPromptPath())))' > "$run_dir/baseline.json"
 FEISHU_LLM_TIMEOUT_MS=35000 "$py" "$opt/optimize.py" \
-  --model inkling-2-mini:26b-a5b-nvfp4 --dataset "$opt/extraction-cases/development.json" \
+  --model inkling-2-mini:26b-a5b-nvfp4 --dataset "$opt/extraction-cases/development.example.json" \
   --seed "$run_dir/baseline.json" --minibatch 3 --budget 120 \
   --output "$run_dir/champion.json" --pool "$run_dir/pool.json"
 "$py" "$opt/challenger.py" --component extraction --pool "$run_dir/pool.json" \
   --baseline "$run_dir/baseline.json" --output "$run_dir/trial.json" --provenance "$run_dir/origin.json"
 node "$opt/evaluate.mjs" --kind extraction --repeat 2 --split holdout \
-  --dataset "$opt/extraction-cases/acceptance.json" --baseline "$run_dir/baseline.json" \
+  --dataset "$opt/extraction-cases/acceptance.example.json" --baseline "$run_dir/baseline.json" \
   --candidate "$run_dir/trial.json" --report "$run_dir/holdout.json"
 node --import tsx "$opt/workflow-check.mjs" "$run_dir/holdout.json" "$run_dir/business.json" \
-  --dataset "$opt/extraction-cases/acceptance.json" --fixtures "$opt/extraction-cases/business-fixtures.json"
+  --dataset "$opt/extraction-cases/acceptance.example.json" --fixtures "$opt/extraction-cases/business-fixtures.example.json"
 node "$opt/publish.mjs" --pool "$run_dir/pool.json" --candidate "$run_dir/trial.json" \
   --baseline "$run_dir/baseline.json" --report "$run_dir/holdout.json" --business "$run_dir/business.json"
 ```

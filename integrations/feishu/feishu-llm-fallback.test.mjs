@@ -435,7 +435,7 @@ test('a late local completion cannot delay either receipt or duplicate a cloud-e
 
 test('backup navigation uses a destination key while the linked receipt stays local',async()=>{
   const query={read:'navigation',target:'context'};
-  const context={ticker:'00300.HK',action:'buy',status:'registered',execution:null};
+  const context={ticker:'00991.HK',action:'buy',status:'registered',execution:null};
   const mock=modelStub(down,()=>completion(query));
   assert.deepEqual(await createFeishuChatResponder(env,mock)({text:'我想从这条回执打开对应页面',proposalContext:context}),query);
   assert.deepEqual(mock.calls[1].input.proposalContext,null);

@@ -158,7 +158,7 @@ async function main() {
   const {values} = parseArgs({options:{
     stdio:{type:'boolean'},'retry-transport':{type:'boolean'},candidate:{type:'string'},baseline:{type:'string'},report:{type:'string'},select:{type:'string'},
     split:{type:'string',default:'holdout'},repeat:{type:'string',default:'2'},kind:{type:'string'},
-    dataset:{type:'string',default:fileURLToPath(new URL('cases.json',import.meta.url))},
+    dataset:{type:'string',default:fileURLToPath(new URL('cases.example.json',import.meta.url))},
   }});
   const settings = await localSettings();
   if (values.stdio) return serve(settings);
