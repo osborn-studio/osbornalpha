@@ -15,7 +15,8 @@
 // page (audit round-1 #7); an explicit `limit` caps the total instead.
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {FactsDbError} from './types';
-import type {CalendarFiling,ConflictItem,FactRow,FactsDb,FactsDbErrorCode,FilingFactRow,FilingInsert,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,ReadFactsResult,RunStatus,ScopeRow} from './types';
+import type {SyncFactsDb} from './abandon';
+import type {CalendarFiling,ConflictItem,FactRow,FactsDbErrorCode,FilingFactRow,FilingInsert,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,ReadFactsResult,RunStatus,ScopeRow} from './types';
 import type {ApplyReconcileOutcome,CyclePairId,Fence,MemberCounts,OpenCycleResult} from '../dq/reconcile/types';
 export {FactsDbError} from './types';
 export type {FactsDb} from './types';
@@ -161,7 +162,7 @@ interface RpcResult{data:unknown;error:PgErrorLike|null;count?:number|null}
 interface NarrowClient{rpc:(fn:string,args:Record<string,unknown>)=>PromiseLike<RpcResult>;from:(table:string)=>any}
 type Query=PromiseLike<RpcResult>&{range:(from:number,to:number)=>Query};
 
-export function supabaseFactsDb(client:SupabaseClient):FactsDb{
+export function supabaseFactsDb(client:SupabaseClient):SyncFactsDb{
  const c=client as unknown as NarrowClient;
  const call=async<T>(fn:string,args:Record<string,unknown>):Promise<T>=>{const {data,error}=await c.rpc(fn,args);if(error)throw toFactsDbError(error);return data as T;};
  const rows=async<T>(q:PromiseLike<RpcResult>):Promise<T[]>=>{const {data,error}=await q;if(error)throw toFactsDbError(error);return (data??[]) as T[];};

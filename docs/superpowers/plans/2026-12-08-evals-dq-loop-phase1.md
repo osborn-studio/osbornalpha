@@ -42,6 +42,10 @@ LC_ALL=C npx vitest run <本任务的测试文件>
 
 **不许做的事：** 不改实体主数据表（`issuers`、`securities`、标识类表）的结构；不改 `src/lib/facts/fixtures/gold/plan2.json`；不在夹具里放聚源等受许可限制的数据；不写任何关于公司其他私有产品的内容；不连生产库写入；不部署。
 
+**公式哈希闭包（规格 §10a，高于各任务里的文件清单）：** `src/lib/judgments/methodologies/macro-regime.v2.test.ts` 第 250–337 行列出的文件必须与 `origin/main` 字节一致，其中包括 `src/lib/facts/types.ts`、`src/lib/facts/classify.ts`、`src/lib/facts/derive.ts`、`src/lib/facts/json-numbers.ts`、`src/lib/dq/raw-store.ts`、`src/lib/dq/reconcile/types.ts`。任务 6、7b、7c、10 里写着要改这些文件的地方，一律改为：新逻辑和新类型放进新文件（非标准期间用 `src/lib/facts/period-class.ts`），调用方改用新函数；新文件不得被闭包内任何文件引入；对账未关联原因放进 `detail` 的 JSON，取值固定为 `filing_absent`、`accession_mismatch`、`period_mismatch`。这些任务提交前后各跑一次 `npx vitest run src/lib/judgments/methodologies/macro-regime.v2.test.ts src/lib/macro/display-registry.hash.test.ts src/lib/judgments/formula-hash.test.ts`，哈希变了就停下报告。
+
+任务 3 另加了一个迁移 `20261227090500_fact_abandon_manifest.sql`，任务 13 的上线清单据此为六个迁移。
+
 **需要 owner 亲口同意的步骤**标为 **【owner】**，执行者到这里停下并报告。
 
 ---

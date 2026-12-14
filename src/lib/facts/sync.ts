@@ -15,6 +15,7 @@ import {quarantine} from '../dq/quarantine';
 import {RULES_VERSION} from '../dq/rules';
 import {DATASETS,inventoryEntry} from '../dq/datasets';
 import {FactsDbError} from './types';
+import type {SyncFactsDb} from './abandon';
 import type {Budget,FactCandidate,FactsDb,FilingInsert,FilingRow,Market,ParseResult,RawSnapshot,ScopeRow,Source} from './types';
 import {FACT_CONCEPTS,MAPPING_GEN,MAPPING_VERSION} from './concepts';
 import {EDGAR_NUMBER_SCHEMA,TUSHARE_CONTROL_FIELDS} from './json-numbers';
@@ -32,7 +33,7 @@ import type {AcceptanceOutcome} from './providers/sec-acceptance';
 /** Shape of providers/tushare-statements.ts::coverageSummary entries (the adapter is injected, never imported here). */
 export interface CoverageEntry{api:string;report_type:number;years:Record<string,number>}
 export interface SyncDeps{
- db:FactsDb;tables:TableClient;storage:SnapshotStore;
+ db:SyncFactsDb;tables:TableClient;storage:SnapshotStore;
  fetchUs:(cik10:string,b:Budget)=>Promise<RawSnapshot>;
  fetchCn:(tsCode:string,sinceYear:number,b:Budget)=>Promise<RawSnapshot[]>;
  /** Adapters (Part C): parseCompanyFacts / parseTushareStatements wired by the route and scripts. */

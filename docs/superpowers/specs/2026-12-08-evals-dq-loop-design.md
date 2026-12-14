@@ -428,6 +428,20 @@ A 股金标 48 条及 A 股对账；`answer_grounding` 题集与每周运行；�
 
 **文档、专题、外资研报的定时任务。** `documents-extract`、`documents-candidates`、`topic-drift`、`topic-verify`、`broker-research-verify`、`broker-research-outbox` 六个路由没有排期。文档管线等审计 D3 的决定（是否打开 `DOCUMENTS_*` 开关）；专题和外资研报两个模块暂停中。本命题把它们显示为“已停用”或“未排期”，不排期。归属：各模块恢复时自己排。
 
+## 10a. 登记的技术债：公式哈希闭包（代答，待 owner 确认）
+
+已发布判断方法 `macro_regime@v2` 的公式哈希按文件字节计算，闭包里包含 `src/lib/facts/types.ts`、`src/lib/facts/classify.ts`、`src/lib/facts/derive.ts`、`src/lib/facts/json-numbers.ts`、`src/lib/dq/raw-store.ts`、`src/lib/dq/reconcile/types.ts`。宏观判断并不使用这些逻辑，它们是被间接引入的。实施中任务 3 只在 `types.ts` 里加了一个类型就让哈希变了，已改回。
+
+本命题的做法（2026-12-13 指挥会话代答）：
+
+- 闭包内的文件保持字节不变，宏观判断路径的行为不变。
+- 非标准期间的类型和判定放在新文件 `src/lib/facts/period-class.ts`，调用方改用新函数；`classify.ts` 和 `types.ts` 不动。库里 `duration` 列的取值可以多出 `NONSTANDARD`，TypeScript 侧由新文件里的包装类型表达。
+- 对账未关联的原因放进 `detail` 的 JSON，取值是固定清单（`filing_absent`、`accession_mismatch`、`period_mismatch`），有测试；不改 `reconcile/types.ts`。
+- 新文件不得被闭包内任何文件引入，否则它自己会进闭包。
+- 涉及的任务（6、7b、7c、10）提交前后各跑一次公式哈希测试，结果写进提交说明；哈希变了就停下报告，不升方法版本，不改期望值。
+
+收拢的前提是“缩小哈希闭包”（审计第 12 项，归判断框架，需单独设计并由 owner 同意）。本命题不做这件事。闭包缩小后，把包装类型并回 `types.ts`、`classify.ts`，把对账原因收成类型。
+
 ## 11. 仍待 owner 决定
 
 | # | 问题 | 建议 |

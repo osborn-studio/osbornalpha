@@ -9,9 +9,10 @@ import type {Pool} from 'pg';
 import {ident,typeParsers} from '../db/pg-table-client';
 import {adoptFromJson,applyOutcomeFromJson,assertAllStaged,calendarFilingFromRow,chunk,conflictFromItem,conflictPrefix,countsFromJson,factRowFromTable,fenceArgs,fenceFromJson,filingArgs,filingFactFromJson,filingFromTable,lineageResultFromEnvelope,lineageRevsFrom,linkPatch,metricArgs,metricFromTable,openCycleFromJson,readArgs,readLineageArgs,restoreFromJson,resultFromEnvelope,scopeFromTable,toFactsDbError} from './db';
 import type {PgErrorLike,ReadFactsEnvelope,ReadFactsLineageEnvelope} from './db';
-import type {FactsDb,Market,ReadFactsOptions} from './types';
+import type {SyncFactsDb} from './abandon';
+import type {Market,ReadFactsOptions} from './types';
 
-export function pgFactsDb(pool:Pool):FactsDb{
+export function pgFactsDb(pool:Pool):SyncFactsDb{
  const run=async(text:string,values:unknown[])=>{
   try{return await pool.query({text,values,types:typeParsers});}
   catch(e){throw toFactsDbError(e as PgErrorLike);}

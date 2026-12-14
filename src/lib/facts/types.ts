@@ -9,7 +9,6 @@ export type Statement='IS'|'BS'|'CF'|'DEI';
 export type Duration='3M'|'6M'|'9M'|'12M'|'INSTANT';
 export type MetricDuration=Duration|'TTM';
 export type FactStatus='staged'|'ok'|'quarantined';
-export interface AbandonDetail{reason:string;completed_steps:string[]}
 export type RunStatus='staged'|'published'|'abandoned';
 export type FormType='10-K'|'10-Q'|'20-F'|'40-F'|'10-K/A'|'10-Q/A'|'20-F/A'|'annual'|'semiannual'|'q1'|'q3'|'restatement'|'other';
 export type Origin='sec'|'sse'|'szse'|'bse';
@@ -85,7 +84,7 @@ export interface FactsDb{
  quarantineFacts(run:string,factIds:string[],itemId:string):Promise<number>;
  /** expectedRev: the state_rev the plan was read at; a different current value fails as stale_plan (a promotion landed after planning). */
  publishRun(run:string,manifest:string[],expectedRev?:number):Promise<number>;
- abandonRun(run:string,detail?:AbandonDetail):Promise<void>;
+ abandonRun(run:string):Promise<void>;
  releaseLease(issuer:string,market:Market,batch:string,outcome:'success'|'failed',nextDue:string):Promise<void>;
  resolveFactsQuarantine(itemId:string,chosen:string[],resolvedBy:string):Promise<{promoted:number;skipped:number;chosenFactIds:string[]}>;
  /** plan-2 wrapper of replaceMetricsLineage with the one-member vector [{issuer, basedOnRev}] */

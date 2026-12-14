@@ -402,6 +402,6 @@ describe('dataset backlog tolerance',()=>{
   const r=await runCompanyDigest({...h.deps,db:{...h.db,digestDue:async()=>[],sweepDue:async()=>[],backlog:async()=>({failedStreams,activeStreams,streams})}},{mode:'incremental'});
   expect(freshness(h).consecutive_errors).toBe(ok?0:1);
   expect(r.detail).toMatchObject({degraded:failedStreams>0,backlogFailed:failedStreams,backlogTolerance:activeStreams===200?2:1,activeStreams,failedStreams:streams});
-  expect(freshness(h).detail).toEqual(ok?r.detail:{...r.detail,last_error:'last_attempt_failed'});
+  expect(freshness(h).detail).toEqual(r.detail);
  });
 });

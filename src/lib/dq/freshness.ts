@@ -45,7 +45,7 @@ export async function recordAttempt(client:TableClient,dataset:string,input:Atte
  const storedOk=existing?.last_ok_at?new Date(existing.last_ok_at as string):null;
  const prevOk=validDate(storedOk)?storedOk:null; // unparseable stored value is dropped, not re-written
  const prevErrors=Number(existing?.consecutive_errors??0);
- const outcome:RunOutcome='kind' in input?input:input.ok?{kind:'ok'}:{kind:'error',note:errorNote(input.detail)};
+ const outcome='kind' in input?input:input.ok?{kind:'ok'}:{kind:'error',note:errorNote(input.detail)};
  const stamp=now.toISOString();
  if(outcome.kind==='checked'&&existing){
   await client.update('dq_freshness',{dataset},{last_checked_at:stamp,last_attempt_at:stamp});
@@ -58,7 +58,7 @@ export async function recordAttempt(client:TableClient,dataset:string,input:Atte
  await client.upsert('dq_freshness',{
   dataset,expected_cadence:input.cadence,last_ok_at:lastOkAt?.toISOString()??null,last_attempt_at:stamp,
   ...(outcome.kind==='error'?{}:{last_checked_at:stamp}),consecutive_errors:consecutiveErrors,status,updated_at:stamp,
-  detail:outcome.kind==='error'?{...detail,last_error:outcome.note}:detail,
+  detail:outcome.kind==='error'&&outcome.note?.trim()?{...detail,last_error:outcome.note}:detail,
  },'dataset');
  return status;
 }
@@ -83,10 +83,10 @@ function enabled({dataset,enabledBy}:DatasetPolicy,flags:Flags){
  if(dataset===DATASETS.facts('CN'))return value!=='0';
  return value==='1'||(enabledBy.startsWith('DOCUMENTS_')&&value==='true');
 }
-function errorNote(detail:unknown):string{
+function errorNote(detail:unknown):string|null{
  const d=detail as Record<string,unknown>|null;
  for(const v of [d?.last_error,d?.error,d?.message,d?.code,d?.status,detail])if(typeof v==='string'&&v.trim())return v;
- return 'last_attempt_failed';
+ return null;
 }
 export function evaluateFreshness(policy:DatasetPolicy,row:Attempt|null,now:Date,flags:Flags):FreshRow{
  if(!validDate(now))throw new Error('invalid_now');
@@ -95,7 +95,7 @@ export function evaluateFreshness(policy:DatasetPolicy,row:Attempt|null,now:Date
  const consecutiveErrors=row?.consecutive_errors??0;
  const result=(status:FreshStatus,staleDays:number|null=null):FreshRow=>({
   dataset,status,staleDays,lastOkAt,lastCheckedAt:row?.last_checked_at??null,lastAttemptAt:row?.last_attempt_at??null,
-  consecutiveErrors,lastErrorNote:consecutiveErrors>0?errorNote(row?.detail):null,unscheduled:!scheduled,singleHost,policy,
+  consecutiveErrors,lastErrorNote:consecutiveErrors>0?errorNote(row?.detail)??'last_attempt_failed':null,unscheduled:!scheduled,singleHost,policy,
  });
  if(!enabled(policy,flags))return result('disabled');
  if(kind==='one_off')return result(reviewBy&&now.toISOString().slice(0,10)>reviewBy?'review_due':'one_off');

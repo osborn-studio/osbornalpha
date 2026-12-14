@@ -22,13 +22,14 @@ import type {Row,TableClient} from '../db/table-client';
 import {READ_FACTS_CAP,assertAllStaged,conflictFromItem,conflictPrefix,lineageRevsFrom,linkPatch} from './db';
 import {factKey} from './keys';
 import {FactsDbError} from './types';
-import type {AbandonDetail,FactCandidate,FactRow,FactsDb,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,RunStatus,ScopeRow} from './types';
+import type {AbandonDetail,SyncFactsDb} from './abandon';
+import type {FactCandidate,FactRow,FactsDb,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,RunStatus,ScopeRow} from './types';
 import type {ApplyReconcileOutcome,Fence,PendingMember,ReconcileResultInput} from '../dq/reconcile/types';
 import {DATASETS} from '../dq/datasets';   // dataset strings only from the registry (datasets.test.ts literal scan)
 
 export interface MemoryRun{run_id:string;issuer_id:string;market:Market;batch_id:string;mapping_gen:number;status:RunStatus;manifest:string[]|[AbandonDetail];started_at:string;published_at:string|null}
 export interface MemoryTopology{status:'active'|'merged'|'dissolved';merged_into:string|null}
-export interface MemoryFactsDb extends FactsDb{
+export interface MemoryFactsDb extends SyncFactsDb{
  tables:TableClient;
  /** Fixes "now" for leases and timestamps; null returns to the wall clock. */
  setNow(iso:string|null):void;
