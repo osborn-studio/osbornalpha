@@ -127,7 +127,7 @@ describe('POST /api/llm/test', () => {
 describe('/api/llm/settings', () => {
   it('GET reports the saved row with registry id, stored id, version and legacy-path flag', async () => {
     mocks.readUserLlm.mockResolvedValue({ provider: 'minimax', model: 'MiniMax-Text-01', apiKeyCipher: 'c', updatedAt: 'v1' });
-    expect((await json(await settingsGet())).body).toEqual({ provider: 'minimax_cn', legacyId: 'minimax', storedProvider: 'minimax', model: 'MiniMax-Text-01', configured: true, version: 'v1', legacyPath: true, known: true });
+    expect((await json(await settingsGet())).body).toEqual({ provider: 'minimax_cn', legacyId: 'minimax', storedProvider: 'minimax', model: 'MiniMax-Text-01', configured: true, version: 'v1', legacyPath: true, known: true, allowPlatformFallback: false });
     mocks.readUserLlm.mockResolvedValue({ provider: 'ark', model: 'doubao-seed-code', apiKeyCipher: 'c', updatedAt: 'v2' });
     expect((await json(await settingsGet())).body).toMatchObject({ provider: 'doubao', legacyId: 'ark', legacyPath: false });
     mocks.readUserLlm.mockResolvedValue(null);
@@ -166,4 +166,15 @@ describe('/api/llm/settings', () => {
     mocks.encrypt.mockImplementation(() => { throw new Error('LLM_ENC_KEY not configured'); });
     expect(await json(await settingsPost(post('settings', { provider: 'deepseek', model: 'm', apiKey: 'k' })))).toEqual({ status: 500, body: { ok: false, error: 'encryption_not_configured' } });
   });
+});
+
+it('only accepts boolean consent and allows revocation without re-entering a key', async () => {
+  const settings = { provider: 'deepseek', model: 'example' };
+  mocks.updateUserLlmModel.mockResolvedValue({ version: 'v2' });
+  expect((await settingsPost(post('settings', { ...settings, allowPlatformFallback: 'true' }))).status).toBe(400);
+  expect(mocks.updateUserLlmModel).not.toHaveBeenCalled();
+  for (const allowPlatformFallback of [true, false]) {
+    expect((await settingsPost(post('settings', { ...settings, allowPlatformFallback }))).status).toBe(200);
+    expect(mocks.updateUserLlmModel).toHaveBeenLastCalledWith(expect.objectContaining({ allowPlatformFallback }));
+  }
 });

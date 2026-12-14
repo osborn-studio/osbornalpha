@@ -20,7 +20,7 @@ export async function GET() {
   } catch (e) {
     return storeFailure(e);
   }
-  if (!row) return NextResponse.json({ provider: null, legacyId: null, storedProvider: null, model: null, configured: false, version: null, legacyPath: false });
+  if (!row) return NextResponse.json({ provider: null, legacyId: null, storedProvider: null, model: null, configured: false, allowPlatformFallback: false, version: null, legacyPath: false });
   const def = getProvider(row.provider);
   return NextResponse.json({
     // A row whose provider the catalog no longer knows is reported as-is so the page can say so.
@@ -29,6 +29,7 @@ export async function GET() {
     storedProvider: row.provider,
     model: row.model,
     configured: true,
+    allowPlatformFallback: row.allowPlatformFallback === true,
     version: row.updatedAt,
     legacyPath: def ? chatPathFor(def, row.provider) !== def.chatPath : false,
     known: Boolean(def),
@@ -48,11 +49,16 @@ export async function POST(req: Request) {
   const apiKey = apiKeyField(body.value.apiKey);
   if (apiKey === null) return reject(400, 'invalid_api_key');
 
+  const { allowPlatformFallback } = body.value;
+  if (allowPlatformFallback !== undefined && typeof allowPlatformFallback !== 'boolean') {
+    return reject(400, 'invalid_fallback_consent');
+  }
+
   let version: string;
   try {
     if (apiKey === undefined) {
       const candidates = [...new Set([def.storageId, def.id, def.legacyId].filter((x): x is string => Boolean(x)))];
-      const updated = await updateUserLlmModel({ storageId: def.storageId, providerCandidates: candidates, model });
+      const updated = await updateUserLlmModel({ storageId: def.storageId, providerCandidates: candidates, model, allowPlatformFallback });
       if (!updated) return reject(400, 'key_required');
       version = updated.version;
     } else {
@@ -62,7 +68,7 @@ export async function POST(req: Request) {
       } catch {
         return reject(500, 'encryption_not_configured');
       }
-      version = (await saveUserLlm({ storageId: def.storageId, model, apiKeyCipher: cipher })).version;
+      version = (await saveUserLlm({ storageId: def.storageId, model, apiKeyCipher: cipher, allowPlatformFallback })).version;
     }
   } catch (e) {
     return storeFailure(e);

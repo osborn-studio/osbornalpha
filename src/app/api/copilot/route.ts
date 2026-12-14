@@ -9,6 +9,7 @@ import {
 import { after } from 'next/server';
 import { toolChat } from '@/lib/llm/openai-compat';
 import { anthropicToolChat } from '@/lib/llm/anthropic-compat';
+import { requestRegion } from '@/lib/llm/region';
 import { resolveLlm, resolvePlatformLlm, type ResolvedLlm } from '@/lib/llm/resolve';
 import { TOOLS_BY_NAME, OPENAI_TOOL_DEFS as ALL_TOOL_DEFS } from '@/lib/agent/tools';
 import { JOHN_CAMERON_5STEP } from '@/lib/agent/methods/john-cameron-5step';
@@ -167,9 +168,15 @@ export async function POST(req: Request) {
     : resolvedMethod.systemPrompt) + availabilityLine(dropped, locale);
 
   // Resolve the user's (or env) LLM provider config.
-  const llm = await resolveLlm();
+  const region = requestRegion(req.headers);
+  let llm: ResolvedLlm | null;
+  try {
+    llm = await resolveLlm(region);
+  } catch {
+    return Response.json({ error: apiMessage(locale, 'personalKeyFailed') }, { status: 503 });
+  }
   const byo = llm?.source === 'user';
-  const platformFallback = byo ? resolvePlatformLlm() : null;
+  const platformFallback = byo && llm?.allowPlatformFallback === true ? resolvePlatformLlm(region) : null;
 
   // Non-BYO calls are subject to the daily platform quota. This route is
   // public in middleware, so 'not authenticated' from checkQuota() fails
@@ -614,7 +621,7 @@ export async function POST(req: Request) {
         terminalError = {
           type: 'error',
           code: runErrorCode,
-          message: apiMessage(locale, messageKey ?? 'providerFailed'),
+          message: apiMessage(locale, messageKey ?? (byo && !platformFallback ? 'personalKeyFailed' : 'providerFailed')),
           ...(runErrorCode === 'quota_exhausted' && fallbackQuota
             ? { message: apiMessage(locale, 'quotaExhausted'), quota: countQuotaNotice(fallbackQuota) }
             : {}),
