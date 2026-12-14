@@ -32,6 +32,11 @@ class RunError extends Error{constructor(public code:string,message=code){super(
 function failureCode(e:unknown){
  return e instanceof RunError||e instanceof IndustryDbError?e.code:e instanceof FactsDbError&&e.message.startsWith('batch_incomplete:')?'batch_incomplete':'compute_failed';
 }
+function isStatementTimeout(error:unknown){
+ if(typeof error!=='object'||error===null)return typeof error==='string'&&/statement timeout/i.test(error);
+ const {code,sqlState,message}=error as {code?:string;sqlState?:string;message?:string};
+ return code==='57014'||sqlState==='57014'||/statement timeout/i.test(message??'');
+}
 async function inSlice<T>(label:string,fn:()=>Promise<T>):Promise<T>{
  try{return await fn();}catch(e){throw new RunError(failureCode(e),`${label}: ${e instanceof Error?e.message:String(e)}`);}
 }
@@ -42,7 +47,7 @@ export async function runIndustryAggregationUs(deps:IndustryDeps,opts:Aggregatio
  const timings:AggregationTimings={members:0,envelopes:0,filings:0,compute:0,manifests:0,stage:0,activate:0,total:0};
  const started=deps.now().getTime();let phase:Exclude<keyof AggregationTimings,'total'>='members',phaseStarted=started;
  const mark=(next:typeof phase)=>{const now=deps.now().getTime();timings[phase]+=Math.max(0,now-phaseStarted);phase=next;phaseStarted=now;};
- const checkBudget=()=>{if(opts.deadlineMs!==undefined&&deps.now().getTime()-started>opts.deadlineMs)throw new RunError('time_budget_exceeded');};
+ const checkBudget=(reserveMs=0)=>{if(opts.deadlineMs!==undefined&&deps.now().getTime()-started+reserveMs>opts.deadlineMs)throw new RunError('time_budget_exceeded');};
  const concurrency=opts.concurrency??AGGREGATION_CONCURRENCY_US;
  const receipt:AggregationReceipt={timings,status:'rejected',batchId:null,batchStatus:null,runId:null,generation:null,activatedAt:null,historyClass:'reconstruction',groups:0,reusedGroups:0,cells:{ok:0,missing:0},manifestMismatches:0,truncatedIssuers:[]};
  assertDay('factsAsOf',opts.factsAsOf);
@@ -153,7 +158,17 @@ export async function runIndustryAggregationUs(deps:IndustryDeps,opts:Aggregatio
   await stageSlices('metrics',staged,500,rows=>db.stageMetricRows(receipt.runId!,rows));
   await stageSlices('dependencies',dependencies,2000,rows=>db.stageRunDependencies(receipt.runId!,'aggregate',rows));
   mark('activate');
-  receipt.activatedAt=(await db.activateMetricRun(receipt.runId!)).activatedAt;
+  const activate=()=>db.activateMetricRun(receipt.runId!);
+  const activation=await activate().catch(async error=>{
+   if(!isStatementTimeout(error))throw error;
+   // A cancelled activation rolls back both run transitions and all cell stamps.
+   const delayMs=200,statementBudgetMs=8000;
+   checkBudget(delayMs+statementBudgetMs);
+   await new Promise(resolve=>setTimeout(resolve,delayMs));
+   checkBudget(statementBudgetMs);
+   return inSlice('retried once after statement timeout',activate);
+  });
+  receipt.activatedAt=activation.activatedAt;
   receipt.status='active';counts.fetched=staged.length;counts.inserted=staged.length;ok=true;
  }catch(e){
   receipt.status='failed';receipt.code=failureCode(e);counts.failed=1;

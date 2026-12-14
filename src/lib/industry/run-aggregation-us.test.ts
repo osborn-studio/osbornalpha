@@ -5,6 +5,7 @@ import {encodeManifest} from './manifest';
 import {memoryFactsDb} from '../facts/memory-facts-db';
 import {FactsDbError} from '../facts/types';
 import type {FactRow,ScopeRow} from '../facts/types';
+import {toIndustryDbError} from './db';
 import {memoryIndustryDb} from './memory-industry-db';
 import {memoryManifestStore} from './manifest';
 import {AGG_CONCEPTS_US,CONFIG_HASH_US_V1_0,METHOD_VERSION_US_V1_0,expectedGridUs} from './method-us';
@@ -212,11 +213,31 @@ describe('SIC statement budget',()=>{
   expect(await runIndustryAggregationUs(deps,{...opts,deadlineMs:100})).toMatchObject({code:'time_budget_exceeded'});
   expect(readFactsBatch).toHaveBeenCalledTimes(1);
  });
- it('labels activation timeouts without retrying the write',async()=>{
-  const {deps,db,tables}=await fixture(),activate=vi.spyOn(db,'activateMetricRun').mockRejectedValue(new Error('statement timeout'));
-  expect(await runIndustryAggregationUs(deps,opts)).toMatchObject({status:'failed'});
+ it('retries the same activation once on SQLSTATE 57014 without restaging',async()=>{
+  const {deps,db}=await fixture(),stage=vi.spyOn(db,'stageMetricRows');
+  const activate=vi.spyOn(db,'activateMetricRun').mockRejectedValueOnce(toIndustryDbError({code:'57014',message:'cancelled'}));
+  const result=await runIndustryAggregationUs(deps,{...opts,deadlineMs:10000});
+  expect(result.status).toBe('active');
+  expect(activate.mock.calls).toEqual([[result.runId],[result.runId]]);
+  expect(stage).toHaveBeenCalledTimes(1);
+ });
+ it('reports activate and the exhausted retry when both calls time out',async()=>{
+  const {deps,db,tables}=await fixture(),activate=vi.spyOn(db,'activateMetricRun').mockRejectedValue(new Error('canceling statement due to statement timeout'));
+  const result=await runIndustryAggregationUs(deps,opts);
+  expect(result).toMatchObject({status:'failed',batchStatus:'failed'});
+  expect(activate).toHaveBeenCalledTimes(2);
+  expect(await db.metricRun(result.runId!)).toMatchObject({status:'failed'});
+  expect(await tables.select('ingest_batches',{})).toMatchObject([{errors:[{message:expect.stringMatching(/activate.*retried once.*canceling statement due to statement timeout/)}]}]);
+ });
+ it('skips the retry when the remaining budget cannot cover the delay and statement',async()=>{
+  const {deps,db}=await fixture(),activate=vi.spyOn(db,'activateMetricRun').mockRejectedValue({code:'57014'});
+  expect(await runIndustryAggregationUs(deps,{...opts,deadlineMs:8000})).toMatchObject({code:'time_budget_exceeded'});
   expect(activate).toHaveBeenCalledTimes(1);
-  expect(await tables.select('ingest_batches',{})).toMatchObject([{errors:[{message:expect.stringMatching(/activate.*statement timeout/)}]}]);
+ });
+ it('does not retry other activation errors',async()=>{
+  const {deps,db}=await fixture(),activate=vi.spyOn(db,'activateMetricRun').mockRejectedValue(toIndustryDbError({message:'obsolete_run'}));
+  expect(await runIndustryAggregationUs(deps,opts)).toMatchObject({code:'obsolete_run'});
+  expect(activate).toHaveBeenCalledTimes(1);
  });
 });
 

@@ -5,7 +5,7 @@
 // through pgTableClient. Every row this file writes uses run ids it created and removes them afterwards.
 // Migration replays take DDL locks, so they run in a private database (see fresh-db.ts).
 import {freshMigratedDatabase,replayFiles} from '../documents/fresh-db';
-import {readFileSync} from 'node:fs';
+import {readdirSync,readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -78,6 +78,16 @@ describe.skipIf(!enabled)('F6 dq_eval_runs / dq_eval_case_results on real Postgr
   const sql=readFileSync(MIGRATION,'utf8');
   const fresh=await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!,'utf8')).adminUrl);
   try{
+   const countFunctions=async()=> (await fresh.pool.query(`
+    select pg_get_functiondef(oid) as definition,proacl::text as acl from pg_proc
+    where pronamespace='public'::regnamespace and proname='dq_reconcile_failed_counts' order by pronargs
+   `)).rows;
+   const original=await countFunctions();
+   expect(original).toHaveLength(2);
+   const branch=readdirSync('supabase/migrations').filter(f=>f.startsWith('20261227')&&f.endsWith('.sql')).sort();
+   await replayFiles(fresh.pool,branch.map(f=>'supabase/migrations/'+f));
+   expect(await countFunctions()).toEqual(original);
+
    const counts='supabase/migrations/20261227091500_dq_reconcile_unlinked.sql';
    await expect(replayFiles(fresh.pool,[MIGRATION,MIGRATION,counts,counts])).resolves.toBeUndefined();
    expect(await reconciliationCounts(pgTableClient(fresh.pool),'empty-cycle')).toEqual(new Map());

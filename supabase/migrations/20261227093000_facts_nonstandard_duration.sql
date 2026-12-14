@@ -1,5 +1,5 @@
 -- US transition and stub periods are disclosures, never sequence or metric inputs.
-alter table public.financial_facts drop constraint financial_facts_duration_check,
+alter table public.financial_facts drop constraint if exists financial_facts_duration_check,
   add constraint financial_facts_duration_check check (duration in ('3M','6M','9M','12M','INSTANT','NONSTANDARD')) not valid;
 
 alter table public.financial_facts validate constraint financial_facts_duration_check;

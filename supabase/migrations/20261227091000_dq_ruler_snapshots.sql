@@ -1,4 +1,4 @@
-create table public.dq_ruler_snapshots (
+create table if not exists public.dq_ruler_snapshots (
   snapshot_date date not null,
   ruler text not null check (ruler in ('gold','dual_source','provenance','calibration','freshness','quarantine')),
   status text not null check (status in ('pass','fail','unmeasured','stale')),

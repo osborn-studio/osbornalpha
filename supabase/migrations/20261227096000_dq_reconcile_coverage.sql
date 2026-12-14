@@ -1,7 +1,7 @@
 -- Preserve latest-per-key dashboard semantics. The ruler scopes the same counts to a finished cycle.
 -- Drop the wrapper first because the cycle overload gains a result column.
-drop function public.dq_reconcile_failed_counts();
-drop function public.dq_reconcile_failed_counts(text);
+drop function if exists public.dq_reconcile_failed_counts();
+drop function if exists public.dq_reconcile_failed_counts(text);
 create function public.dq_reconcile_failed_counts(p_cycle_id text)
 returns table(pair text, matched bigint, failed bigint, unlinked bigint, not_compared bigint, covered_issuers bigint)
 language sql stable security definer set search_path = pg_catalog, public as $$
