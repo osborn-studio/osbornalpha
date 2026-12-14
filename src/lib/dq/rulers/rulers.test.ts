@@ -63,7 +63,7 @@ it('reads the latest completed report and US cycle, and counts individual overdu
  }
  await c.insert('dq_reconcile_cycles',{pair,cycle_id:'recent',finished_at:stamp});
  for(const [id,cycle_id,outcome,passed] of [['1','old','compared',false],['2','recent','compared',true],['3','recent','left_unlinked',false],['4','recent','compared',false]]){
-  await c.insert('dq_reconciliations',{id,pair,cycle_id,outcome,passed});
+  await c.insert('dq_reconciliations',{id,natural_key:id,pair,cycle_id,outcome,passed});
  }
  for(const created_at of ['2026-11-28','2026-11-29'])await c.insert('dq_quarantine',{id:created_at,dataset:'fixture',reason_code:'gap',status:'open',created_at});
  const readings=await readRulers(c,now);

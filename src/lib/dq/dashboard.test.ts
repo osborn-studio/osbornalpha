@@ -109,6 +109,7 @@ describe('loadDqDashboard',()=>{
   expect(out.summary.openQuarantineTotal).toBe(17);
   expect(out.quarantine).toEqual({rows:[{id:'q1',dataset:'facts.us',status:'open'}],page:2,pageSize:50,total:4});
   expect(out.summary.failedReconciliationsTotal).toBe(2);
+  expect(calls.filter(c=>c.table==='dq_reconciliations').map(c=>c.match)).toEqual([{passed:false,outcome:'compared'},{passed:false,outcome:'compared'}]);
   const qCounts=calls.filter(c=>c.op==='count'&&c.table==='dq_quarantine').map(c=>c.match);
   expect(qCounts).toEqual(expect.arrayContaining([{status:'open'},{status:'open',dataset:'facts.us'}]));
   const page=calls.find(c=>c.op==='select'&&c.table==='dq_quarantine');

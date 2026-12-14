@@ -230,7 +230,10 @@ export function ReconciliationPairs({ t, byPair, time }: { t: T; byPair: Reconci
         <div key={pair} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="w-full min-w-0 break-all font-mono sm:w-72 sm:shrink-0">{pair}</span>
           <div className="h-2 min-w-20 flex-1 overflow-hidden rounded-sm bg-bg-card" aria-hidden="true"><div className="h-2 bg-text-muted" style={{ width: `${(v.failed / max) * 100}%` }} /></div>
-          <span className={`w-14 text-right font-mono tabular-nums ${v.failed > 0 ? 'text-danger' : 'text-text-dim'}`}>{t('reconciliation.failed', { n: v.failed })}</span>
+          <span>{t('reconciliation.matched', { n: v.matched })}</span>
+          <span>{t('reconciliation.unlinked', { n: v.unlinked })}</span>
+          <span>{t('reconciliation.notCompared', { n: v.notCompared })}</span>
+          <span className={`text-right font-mono tabular-nums ${v.failed > 0 ? 'text-danger' : 'text-text-dim'}`}>{t('reconciliation.failed', { n: v.failed })}</span>
           {v.lastCycle
             ? <span className="flex items-center gap-2"><span className={`rounded border border-border bg-bg-card px-1.5 py-0.5 font-mono text-[11px] ${STATUS_TONE[v.lastCycle.status] ?? 'text-text-dim'}`} title={v.lastCycle.cycle_id}>{t('reconciliation.lastCycle', { status: v.lastCycle.status })}</span><span className="font-mono text-[11px] text-text-muted">{time(v.lastCycle.finished_at)}</span></span>
             : <span className="text-text-muted">{t('reconciliation.noCycle')}</span>}

@@ -259,7 +259,10 @@
       }
     },
     "reconciliation": {
-      "failed": "失败 {n}",
+      "matched": "一致 {n}",
+      "unlinked": "未关联 {n}",
+      "notCompared": "未比 {n}",
+      "failed": "不一致 {n}",
       "lastCycle": "最近周期 {status}",
       "noCycle": "无周期"
     },

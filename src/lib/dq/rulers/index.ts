@@ -1,3 +1,4 @@
+import {reconciliationCounts} from '../dashboard-blocks';
 import {selectAll,TableError,type TableClient} from '../../db/table-client';
 import {evalStore,RUNS} from '../../evals/store';
 import {registryFreshness} from '../freshness';
@@ -27,13 +28,10 @@ async function readDual(client:TableClient){
  const pair='us.companyfacts_vs_ixbrl';
  const [cycle]=await client.select('dq_reconcile_cycles',{pair},latest);
  if(!cycle)return dualSourceRuler([]);
- const match={pair,cycle_id:cycle.cycle_id};
- const count=(filters:Record<string,unknown>)=>client.count('dq_reconciliations',{...match,...filters});
- const [matched,mismatched,unlinked,total]=await Promise.all([
-  count({outcome:'compared',passed:true}),count({outcome:'compared',passed:false}),count({outcome:'left_unlinked'}),count({}),
- ]);
- return dualSourceRuler([{pair,market:'US',matched,mismatched,unlinked,notCompared:total-matched-mismatched-unlinked,
-  measuredAt:String(cycle.finished_at)}]);
+ const counts=(await reconciliationCounts(client,String(cycle.cycle_id))).get(pair);
+ if(!counts)return dualSourceRuler([]);
+ const {matched,failed:mismatched,unlinked,notCompared}=counts;
+ return dualSourceRuler([{pair,market:'US',matched,mismatched,unlinked,notCompared,measuredAt:String(cycle.finished_at)}]);
 }
 
 async function readQuarantine(client:TableClient,now:Date){

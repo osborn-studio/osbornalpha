@@ -259,7 +259,10 @@
       }
     },
     "reconciliation": {
-      "failed": "failed {n}",
+      "matched": "matched {n}",
+      "unlinked": "unlinked {n}",
+      "notCompared": "not compared {n}",
+      "failed": "mismatched {n}",
       "lastCycle": "last cycle {status}",
       "noCycle": "no cycle"
     },

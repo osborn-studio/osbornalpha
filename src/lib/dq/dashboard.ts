@@ -160,8 +160,8 @@ export async function loadDqDashboard(client:TableClient,query:DqQuery,now:Date,
    client.count('dq_quarantine',openMatch),
    dataset?client.count('dq_quarantine',pageMatch):null,
    client.select('dq_quarantine',pageMatch,{orderBy:'created_at',desc:true,limit:pageSize,offset:(page-1)*pageSize}),
-   client.count('dq_reconciliations',{passed:false}),
-   client.select('dq_reconciliations',{passed:false},{orderBy:'created_at',desc:true,limit:DQ_RECENT_RECONCILIATIONS}),
+   client.count('dq_reconciliations',{passed:false,outcome:'compared'}),
+   client.select('dq_reconciliations',{passed:false,outcome:'compared'},{orderBy:'created_at',desc:true,limit:DQ_RECENT_RECONCILIATIONS}),
   ]);
  const [calendar,claims,reconciliationsByPair]=await Promise.all([loadCalendarBlock(client,market,now),loadClaimsBlock(client),loadReconciliationsByPair(client)]);
  const batches24h=within(batches,'started_at',now,DAY_MS);

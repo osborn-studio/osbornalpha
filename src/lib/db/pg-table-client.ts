@@ -99,8 +99,10 @@ export function pgTableClient(pool:Pool,schema='public'):TableClient{
   },
   async rpc(fn,args){
    const names=Object.keys(args);
-   const text=`select ${ident(schema)}.${ident(fn)}(${names.map((k,i)=>`${ident(k)} => $${i+1}`).join(', ')}) as result`;
-   return (await run('rpc',fn,text,names.map(k=>param(args[k])))).rows[0]?.result;
+   const call=`${ident(schema)}.${ident(fn)}(${names.map((k,i)=>`${ident(k)} => $${i+1}`).join(', ')})`;
+   const values=names.map(k=>param(args[k]));
+   if(fn==='dq_reconcile_failed_counts')return (await run('rpc',fn,`select * from ${call}`,values)).rows;
+   return (await run('rpc',fn,`select ${call} as result`,values)).rows[0]?.result;
   },
  };
 }

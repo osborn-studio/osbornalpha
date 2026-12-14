@@ -15,6 +15,8 @@ import {parseTushareStatements} from '../../facts/providers/tushare-statements';
 import {DEFAULT_USER_AGENT} from '../../research/ingest/collectors/shared';
 import {createClient} from '@supabase/supabase-js';
 import type {Database} from '../../supabase/database.types';
+import {pairSourceDb} from '../adapters/pair-source-db';
+import type {PairSource} from '../kinds/dual-source';
 import {factsReader,privilegedFactsReader} from '../adapters/facts';
 import {supabaseRawStorage} from '../adapters/provenance';
 import type {SnapshotParsers} from '../adapters/provenance';
@@ -28,7 +30,7 @@ import type {EvalMode,ModuleReader,Projection,ReplayRequest,ReportEnvironment} f
 
 export const F6_BASE_SETUP='src/lib/evals/fixtures/replay/f6-base.setup.json';
 export const LANDED_PARSERS:SnapshotParsers={edgar:(s,o)=>parseCompanyFacts(s,{sinceYear:o.sinceYear}),tushare:(s,o)=>parseTushareStatements(s,{sinceYear:o.sinceYear})};
-export interface RunDeps{reader:ModuleReader;environment:ReportEnvironment;store:EvalStore|null;fetchSource?:(url:string)=>Promise<Uint8Array>;close():Promise<void>}
+export interface RunDeps{pairSource?:PairSource;reader:ModuleReader;environment:ReportEnvironment;store:EvalStore|null;fetchSource?:(url:string)=>Promise<Uint8Array>;close():Promise<void>}
 export interface BuildRunDepsOptions{env?:Record<string,string|undefined>;setupPath?:string;root?:string}
 
 export const hostOf=(url:string|undefined|null):string|null=>{if(!url)return null;try{return new URL(url).hostname||null;}catch{return null;}};
@@ -71,20 +73,21 @@ export async function buildRunDeps(mode:EvalMode,privileged:boolean,opts:BuildRu
    try{b=await buildFrozenDb(pool,setup,opts.root);}catch(e){await pool.end();throw e;}   // an isolated database (replay/setup.ts, R2-2)
    if(!b.ok){await pool.end();return {reader:setupMismatchReader(),environment:{...none,db_host:hostOf(adminUrl)},store:null,close:async()=>{}};}
    w=b.world;
-   return {reader:factsReader(withProjector({db:w.db,tables:w.tables,stateRev:async()=>null})),environment:{...none,db_host:hostOf(adminUrl)},store:null,close:async()=>{await w.close();await pool.end();}};
+   return {pairSource:pairSourceDb(w.tables),reader:factsReader(withProjector({db:w.db,tables:w.tables,stateRev:async()=>null})),environment:{...none,db_host:hostOf(adminUrl)},store:null,close:async()=>{await w.close();await pool.end();}};
   }
   const mem=await buildFrozenMemory(setup,opts.root);
   if(!mem.ok)return {reader:setupMismatchReader(),environment:none,store:null,close:async()=>{}};
   const world=mem.world;
-  return {reader:factsReader(withProjector({db:world.db,tables:world.tables,stateRev:async()=>null})),environment:none,store:null,close:async()=>{}};
+  return {pairSource:pairSourceDb(world.tables),reader:factsReader(withProjector({db:world.db,tables:world.tables,stateRev:async()=>null})),environment:none,store:null,close:async()=>{}};
  }
  const environment={...none,db_host:hostOf(env.NEXT_PUBLIC_SUPABASE_URL)};
  if(!privileged){
   const anon=clientsOf(env,'NEXT_PUBLIC_SUPABASE_ANON_KEY');
-  return {reader:factsReader(withProjector({db:supabaseFactsDb(anon),tables:supabaseTableClient(anon),stateRev:async()=>null})),environment,store:null,fetchSource:url=>fetchSourceBytes(url),close:async()=>{}};
+  const tables=supabaseTableClient(anon);
+  return {pairSource:pairSourceDb(tables),reader:factsReader(withProjector({db:supabaseFactsDb(anon),tables,stateRev:async()=>null})),environment,store:null,fetchSource:url=>fetchSourceBytes(url),close:async()=>{}};
  }
  const admin=clientsOf(env,'SUPABASE_SERVICE_ROLE_KEY');
  const tables=supabaseTableClient(admin);
- return {reader:privilegedFactsReader(withProjector({db:supabaseFactsDb(admin),tables,stateRev:async()=>null,storage:supabaseRawStorage(admin),parsers:LANDED_PARSERS})),
+ return {pairSource:pairSourceDb(tables),reader:privilegedFactsReader(withProjector({db:supabaseFactsDb(admin),tables,stateRev:async()=>null,storage:supabaseRawStorage(admin),parsers:LANDED_PARSERS})),
   environment,store:evalStore(tables),fetchSource:url=>fetchSourceBytes(url),close:async()=>{}};
 }

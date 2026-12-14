@@ -111,6 +111,21 @@ describe('us.companyfacts_vs_ixbrl',()=>{
   const res=await pair.evaluate(s.c,m);
   expect(res[2]).toMatchObject({outcome:'compared',passed:true,action:'quarantine_left',left_fact_id:assets.fact_id});
  });
+ it('pins unlinked reasons',async()=>{
+  const {UNLINKED_REASONS}=await import('./unlinked-reason');
+  expect(UNLINKED_REASONS).toEqual(['filing_absent','accession_mismatch','period_mismatch']);
+ });
+ it('distinguishes a different accession for the same period from an exact accession with a conflicting period',async()=>{
+  const s=await setup({sample:sample([filing(ACCN,URL1,KEYS),filing(UNLINKED,URL2,KEYS)]),docs:{}});
+  const local=s.db.filings()[0];
+  vi.spyOn(s.db,'findFilingBySourceRef').mockResolvedValueOnce({...local,period_end:'2023-12-31'}).mockResolvedValueOnce(null);
+  vi.spyOn(s.db,'filingsOfIssuer').mockResolvedValue([{...local,period_end:'2024-12-31'}]);
+  const pair=usCompanyfactsVsIxbrlPair(),[member]=await pair.members(s.c);
+  const results=await pair.evaluate(s.c,member);
+  expect(results.every(r=>r.outcome==='left_unlinked')).toBe(true);
+  expect(results.map(r=>r.detail.unlinked_reason)).toEqual([...KEYS.map(()=>'period_mismatch'),...KEYS.map(()=>'accession_mismatch')]);
+  expect(s.fetch).not.toHaveBeenCalled();
+ });
  it('an accession without a local filing is left_unlinked without fetching; 404 → unsupported(document_not_found); dry run records nothing',async()=>{
   const unlinkedKeys=KEYS.slice(0,4);
   const s=await setup({sample:sample([filing(ACCN,URL1,KEYS),filing(UNLINKED,URL2,unlinkedKeys)]),docs:{}});
@@ -118,6 +133,7 @@ describe('us.companyfacts_vs_ixbrl',()=>{
   const [m]=await pair.members(dry);
   const res=await pair.evaluate(dry,m);
   expect(res.slice(0,KEYS.length).every(r=>r.outcome==='unsupported'&&r.detail.reason==='document_not_found')).toBe(true);
+  expect(res.slice(KEYS.length).every(r=>r.detail.unlinked_reason==='filing_absent')).toBe(true);
   expect(res.slice(KEYS.length).map(r=>r.outcome)).toEqual(['left_unlinked','left_unlinked','left_unlinked','left_unlinked']);
   expect(s.fetch.mock.calls.map(c=>c[0])).toEqual([URL1]);
   expect(await s.tables.select('dq_reconciliations',{})).toEqual([]);

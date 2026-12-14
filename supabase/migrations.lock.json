@@ -388,6 +388,10 @@
     {
       "file": "20261227091000_dq_ruler_snapshots.sql",
       "sha256": "34544ef99f1e294335a258cb653d3463fdd2826f305c45429c160c5b401d177e"
+    },
+    {
+      "file": "20261227091500_dq_reconcile_unlinked.sql",
+      "sha256": "e6b0c8b55f3254b8935972e87d1131afe8f5c3ba109239e1d39b705cad1ca021"
     }
   ]
 }
