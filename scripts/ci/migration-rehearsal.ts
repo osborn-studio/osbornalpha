@@ -8,6 +8,49 @@ import { migrationInventory, recoveredMigration } from './research-checks';
 
 const onboardingMigration = '20261220090000_profiles_onboarding.sql';
 
+async function rehearseEntityMasterRollback(db: ReturnType<typeof ownedPool>) {
+  const migration = readFileSync(join('supabase/migrations', '20261225090000_entity_master.sql'), 'utf8');
+  const runbook = readFileSync('docs/runbooks/entity-master.md', 'utf8');
+  const rollback = /<!-- entity-master-rollback:start -->\s*```sql\r?\n([\s\S]+?)\r?\n```\s*<!-- entity-master-rollback:end -->/.exec(runbook)?.[1];
+  if (!rollback) throw new Error('Entity master rollback SQL missing from runbook');
+
+  // Complete the existing SYNTH fixture so all five legacy counts are nonzero.
+  await db.query(`insert into public.issuers(issuer_id,canonical_name_en,cik)
+      values('00000000-0000-4000-8000-000000000007','Synthetic','1717171');
+    insert into public.issuer_securities(issuer_id,ticker,share_class,valid_from,valid_from_method,source)
+      values('00000000-0000-4000-8000-000000000007','SYNTH','unknown','2020-01-01','curated','fixture');
+    insert into public.security_aliases(alias,ticker,alias_type,source) values('SYNTH.A','SYNTH','symbol','fixture');
+    insert into public.security_universe_memberships(ticker,universe,as_of_date,source)
+      values('SYNTH','sp500','2026-01-01','fixture');`);
+  const legacyCounts = async () => (await db.query(`select
+    (select count(*) from public.stocks_universe) as stocks_universe,
+    (select count(*) from public.issuers) as issuers,
+    (select count(*) from public.issuer_securities) as issuer_securities,
+    (select count(*) from public.security_aliases) as security_aliases,
+    (select count(*) from public.security_universe_memberships) as security_universe_memberships`)).rows[0];
+  const before = await legacyCounts();
+  await db.query(rollback);
+  await db.query(rollback); // A second rollback must be harmless.
+  const after = await legacyCounts();
+  for (const table of Object.keys(before)) {
+    if (before[table] !== after[table]) throw new Error(`Entity master rollback changed row count for ${table}`);
+  }
+
+  const remaining = await db.query(`select tablename as name from pg_tables where schemaname='public'
+      and tablename in ('exchanges','instruments','listings','identifier_schemes','identifiers','indexes','index_memberships')
+    union all select proname from pg_proc where pronamespace='public'::regnamespace
+      and proname in ('identifiers_validate','identifiers_guard_delete','project_code','project_index_membership',
+        'project_security_alias','project_link_codes','project_issuer_identifiers','project_retire_listing','project_security',
+        'project_stock_change','project_link_change','project_issuer_change','project_alias_change','project_membership_change',
+        'entity_master_drift','entity_master_drift_summary','resolve_identifier','ticker_for_listing','entity_master_backfill')
+    union all select column_name from information_schema.columns
+      where table_schema='public' and table_name='stocks_universe' and column_name='listing_id'`);
+  if (remaining.rows.length) throw new Error(`Entity master rollback left objects: ${remaining.rows.map(r => r.name).join(', ')}`);
+  await db.query(migration);
+  const drift = await db.query('select * from public.entity_master_drift() limit 1');
+  if (drift.rows.length) throw new Error(`Entity master drift after replay: ${JSON.stringify(drift.rows[0])}`);
+}
+
 async function main() {
   migrationInventory();
   mkdirSync('reports', { recursive: true }); rmSync('reports/migration-rehearsal.json', { force: true });
@@ -21,7 +64,7 @@ async function main() {
     states.push(await startLocalDatabase({ rehearsalDefaultTableGrants: true, beforeMigration: async (db, file) => {
       if (file !== recoveredMigration.file) return;
       await db.query(`insert into auth.users(id,email) values('00000000-0000-4000-8000-000000000001','migration@example.test');
-        insert into public.stocks_universe(ticker,name,market,exchange,currency) values('SYNTH','Synthetic','US','XNYS','USD');
+        insert into public.stocks_universe(ticker,name,market,exchange,currency) values('SYNTH','Synthetic','US','NYSE','USD');
         insert into public.watchlists(id,user_id,name) values('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','Synthetic');
         insert into public.watchlist_items(id,watchlist_id,user_id,ticker,notes) values('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','SYNTH','preserve me');
         insert into public.broker_reports(user_id,ticker,broker) values('00000000-0000-4000-8000-000000000001','SYNTH','Synthetic');
@@ -63,6 +106,7 @@ async function main() {
       if ((await readNewProfile())?.onboarding_dismissed_at !== null) throw new Error('New profile must start with onboarding undismissed');
       await db.query(readFileSync(join('supabase/migrations', onboardingMigration), 'utf8'));
       if ((await readNewProfile())?.onboarding_dismissed_at !== null) throw new Error('Onboarding migration replay dismissed a new profile');
+      await rehearseEntityMasterRollback(db);
     } finally { await db.end(); }
     // Exercise cleanup when a cluster has already stopped, without touching any external cluster.
     execFileSync(join(states[0].bin, 'pg_ctl'), ['-D', join(states[0].directory, 'data'), '-m', 'immediate', '-w', 'stop'], { stdio: 'pipe', timeout: 30_000 });
@@ -73,7 +117,7 @@ async function main() {
     process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
     if (failures.length) throw new AggregateError(primaryError ? [primaryError, ...failures] : failures, `${primaryError instanceof Error ? primaryError.message + '; ' : ''}Local rehearsal cleanup failed`);
   }
-  writeFileSync('reports/migration-rehearsal.json', JSON.stringify({ schemaHash, fresh: 'passed', seededUpgrade: 'passed', cleanup: 'stopped', productionEquivalence: 'not_verified', acl: 'passed', scope: 'public schema and ACL excluding owners; not full Supabase parity' }, null, 2));
-  console.log('PASS: fresh schema equals seeded upgrade; existing rows preserved; both local clusters stopped.');
+  writeFileSync('reports/migration-rehearsal.json', JSON.stringify({ schemaHash, fresh: 'passed', seededUpgrade: 'passed', entityMasterRollback: 'passed', cleanup: 'stopped', productionEquivalence: 'not_verified', acl: 'passed', scope: 'public schema and ACL excluding owners; not full Supabase parity' }, null, 2));
+  console.log('PASS: fresh schema equals seeded upgrade; existing rows preserved; entity master rollback and replay passed; both local clusters stopped.');
 }
 main().catch(e => { console.error((e as Error).message); process.exitCode = 1; });

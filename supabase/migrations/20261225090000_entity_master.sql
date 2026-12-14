@@ -837,8 +837,8 @@ grant execute on function public.resolve_identifier(text,text,date), public.tick
 -- End Task 5
 
 -- Task 4: ordered backfill. PL/pgSQL query loops fetch rows in batches.
--- Begin B1/B2
-do $$
+create or replace function public.entity_master_backfill()
+returns void language plpgsql security definer set search_path = '' as $$
 declare
   r record;
 begin
@@ -866,4 +866,9 @@ begin
     perform public.project_issuer_identifiers(r.issuer_id);
   end loop;
 end $$;
+revoke execute on function public.entity_master_backfill() from public, anon, authenticated;
+grant execute on function public.entity_master_backfill() to service_role;
+
+-- Begin B1/B2
+select public.entity_master_backfill();
 -- End B1/B2

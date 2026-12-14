@@ -191,7 +191,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
   });
 
   it('12. projects staged sync, promotion and index snapshot writes as service_role', async () => {
-    for (const signature of ['project_security(text)', 'project_issuer_identifiers(uuid)',
+    for (const signature of ['entity_master_backfill()', 'project_security(text)', 'project_issuer_identifiers(uuid)',
       'project_security_alias(text)', 'project_index_membership(text,text)']) {
       expect(await rows(`select has_function_privilege('anon',$1,'execute') as anon,
         has_function_privilege('authenticated',$1,'execute') as authenticated,
@@ -294,12 +294,10 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master projection', () => {
     await rows(`insert into security_universe_memberships(ticker,universe,as_of_date,source) values
       ('781001.SH','star50','2020-01-01','test'),('781001.SH','csi300','2020-01-01','test'),
       ('ZXNEW','sp500','2020-01-01','test')`);
-    await toggle('enable');
     expect(await drift()).toContainEqual({ category: 'unprojected', key: 'ZXNEW' });
-    const migration = readFileSync('supabase/migrations/20261225090000_entity_master.sql', 'utf8');
-    const backfill = migration.split('-- Begin B1/B2')[1].split('-- End B1/B2')[0];
     for (let i = 0; i < 2; i++) {
-      await db.query(backfill);
+      await db.query('select public.entity_master_backfill()');
+      if (i === 0) await toggle('enable');
       expect(await drift()).toEqual([]);
       expect(await rows("select valid_from_method from identifiers where value='ZXNEW' and scheme='OSA_TICKER'"))
         .toEqual([{ valid_from_method: 'first_observed' }]);
