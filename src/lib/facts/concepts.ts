@@ -18,10 +18,20 @@ const tsSum=(api:Api,sum:string[]):ConceptDef['tushare']=>({api,sum});
 const def=(id:string,statement:Statement,nature:'duration'|'instant',unitKind:UnitKind,usGaap:string[],ifrs:string[],tushare:ConceptDef['tushare'],notes?:string):ConceptDef=>
  notes===undefined?{id,statement,nature,unitKind,usGaap,ifrs,tushare}:{id,statement,nature,unitKind,usGaap,ifrs,tushare,notes};
 
+// Preserve independent fallback order; only these pairs support the US gross-profit check.
+const GP_TAG_PAIRS=[
+ ['Revenues','CostOfRevenue'],
+ ['RevenueFromContractWithCustomerExcludingAssessedTax','CostOfGoodsAndServicesSold'],
+ ['SalesRevenueNet','CostOfGoodsSold'],
+] as const;
+export const qualifyEdgarTag=(tag:string,tax:string)=>tag.includes(':')?tag:`${tax}:${tag}`;
+export const sameGrossProfitBasis=(revenue:string,cost:string)=>GP_TAG_PAIRS.some(([r,c])=>
+ revenue===qualifyEdgarTag(r,'us-gaap')&&cost===qualifyEdgarTag(c,'us-gaap'));
+
 export const FACT_CONCEPTS:readonly ConceptDef[]=[
- def('revenue','IS','duration','money',['Revenues','RevenueFromContractWithCustomerExcludingAssessedTax','SalesRevenueNet'],['Revenue'],ts('income','total_revenue')),
+ def('revenue','IS','duration','money',GP_TAG_PAIRS.map(([r])=>r),['Revenue'],ts('income','total_revenue')),
  def('revenue_operating','IS','duration','money',[],[],ts('income','revenue')),
- def('cost_of_revenue','IS','duration','money',['CostOfRevenue','CostOfGoodsAndServicesSold','CostOfGoodsSold'],['CostOfSales'],ts('income','oper_cost')),
+ def('cost_of_revenue','IS','duration','money',GP_TAG_PAIRS.map(([,c])=>c),['CostOfSales'],ts('income','oper_cost')),
  def('gross_profit','IS','duration','money',['GrossProfit'],['GrossProfit'],null),
  def('operating_income','IS','duration','money',['OperatingIncomeLoss'],['ProfitLossFromOperatingActivities'],ts('income','operate_profit')),
  def('net_income','IS','duration','money',['ProfitLoss'],['ProfitLoss'],ts('income','n_income')),

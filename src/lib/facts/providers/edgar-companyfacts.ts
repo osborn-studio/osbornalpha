@@ -16,7 +16,7 @@
 // of other forms (8-K, DEF 14A, …) become formType 'other' filings and are kept as disclosures, by design.
 import {secGet} from '../../sources/sec-transport';
 import type {Budget,ConceptDef,Duration,FactCandidate,FilingCandidate,FormType,ParseResult,RawSnapshot} from '../types';
-import {FACT_CONCEPTS} from '../concepts';
+import {FACT_CONCEPTS,qualifyEdgarTag} from '../concepts';
 import {EDGAR_NUMBER_SCHEMA,canonicalDecimal,decodeWithSchema,scanJsonNumbers} from '../json-numbers';
 import type {NumberSchema} from '../json-numbers';
 import {normalizeUnit,unitKindOf} from '../units';
@@ -96,8 +96,7 @@ export function decodeCompanyFacts(bytes:Uint8Array):CompanyFactsDoc{
 const FORM_TYPES:readonly string[]=['10-K','10-Q','20-F','40-F','10-K/A','10-Q/A','20-F/A'];
 export const mapForm=(form:unknown):FormType=>typeof form==='string'&&FORM_TYPES.includes(form)?form as FormType:'other';
 export const mapFp=(fp:unknown):FilingCandidate['fiscalPeriod']=>fp==='FY'||fp==='Q1'||fp==='Q2'||fp==='Q3'?fp:null;
-const qualify=(tag:string,tax:string)=>tag.includes(':')?tag:`${tax}:${tag}`;
-export const tagsOf=(c:ConceptDef)=>[...c.usGaap.map(t=>qualify(t,'us-gaap')),...c.ifrs.map(t=>qualify(t,'ifrs-full'))];
+export const tagsOf=(c:ConceptDef)=>[...c.usGaap.map(t=>qualifyEdgarTag(t,'us-gaap')),...c.ifrs.map(t=>qualifyEdgarTag(t,'ifrs-full'))];
 const daysBetween=(a:string,b:string)=>daysBetweenOrNull(a,b)??0;
 
 const validDecimal=(v:string)=>{try{canonicalDecimal(v);return true;}catch{return false;}};

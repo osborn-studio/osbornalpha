@@ -189,7 +189,7 @@ function ruleFailure(c:FactCandidate,filing:FilingRow,rows:FactRow[]):string|nul
  const row:FactInsert={fact_id:PROBE_ID,issuer_id:filing.issuer_id,market:filing.market,filing_id:filing.filing_id,concept:c.concept,source_concept:c.sourceConcept,statement:c.statement,period_start:c.periodStart,period_end:c.periodEnd,
   duration:c.duration,value:c.value,unit:c.unit,consolidation:'consolidated',available_date:filing.available_date,mapping_gen:filing.mapping_gen,mapping_version:MAPPING_VERSION,raw_hash:c.rawHash};
  const own=rows.filter(r=>r.filing_id===filing.filing_id&&r.mapping_gen===filing.mapping_gen&&r.status==='ok');
- const res=evaluateFactRules({newRows:[row],okRows:own,sourceRefOf:new Map([[filing.filing_id,filing.source_ref]]),issuerId:filing.issuer_id,market:filing.market,mappingGen:filing.mapping_gen});
+ const res=evaluateFactRules({newRows:[row],okRows:own,filings:new Map([[filing.filing_id,filing]]),sourceRefOf:new Map([[filing.filing_id,filing.source_ref]]),issuerId:filing.issuer_id,market:filing.market,mappingGen:filing.mapping_gen});
  return res.quarantine.find(q=>q.factIds.includes(PROBE_ID))?.reason??null;
 }
 

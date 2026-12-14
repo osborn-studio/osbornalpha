@@ -283,7 +283,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   steps.push('conflicts');
   const parked=new Set(plan.quarantinedFactIds);
   const sourceRefOf=new Map([...staged.filingRows.values()].map(f=>[f.filing_id,f.source_ref]));
-  const rules=evaluateFactRules({newRows:plan.inserts.filter((r):r is FactInsert=>standardPeriod(r)&&!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),sourceRefOf,issuerId:issuer,market,mappingGen:gen});
+  const rules=evaluateFactRules({newRows:plan.inserts.filter((r):r is FactInsert=>standardPeriod(r)&&!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),filings:staged.filingRows,sourceRefOf,issuerId:issuer,market,mappingGen:gen});
   await phase();
   for(const rq of rules.quarantine){
    const itemId=await park(rq.reason,rq.naturalKey,{key:rq.key,fact_ids:rq.factIds,rule:rq.rule,detail:rq.detail});
