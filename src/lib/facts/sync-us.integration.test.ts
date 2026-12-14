@@ -85,7 +85,7 @@ const zzDoc=()=>{
 describe.skipIf(!enabled)('F2-3 US offline replay on real PostgreSQL',()=>{
  let admin:Pool;let db:FactsDb;let deps:SyncDeps;
  const issuers:Record<string,string>={};
- let zz='';
+ let zz='',bank='';
  const fixtures={...FIX};
  let activeGen=MAPPING_GEN;   // bumped by the mapping-gen test; every later run must use it (a lower gen is mapping_gen_regression)
  // mappingGen is a SyncOptions field (Part B), not a SyncDeps field.
@@ -108,6 +108,8 @@ describe.skipIf(!enabled)('F2-3 US offline replay on real PostgreSQL',()=>{
    issuers[ticker]=await provision(ticker,cik,name);
   }
   zz=await provision(ZZ.ticker,ZZ.cik,ZZ.name);
+  bank=await provision('ZZRB','9990881','ZZ River Mint');
+  await admin.query(`update public.issuers set provenance=$1 where issuer_id=$2`,[{sec_submissions:{sic:'6021'}},bank]);
   db=pgFactsDb(admin);
   await db.reconcileScope('US',[...FIXTURE_ISSUERS.map(i=>({issuer_id:issuers[i.ticker],reasons:['test'],priority:10,fetch_key:i.cik.padStart(10,'0')})),{issuer_id:zz,reasons:['test'],priority:10,fetch_key:ZZ_CIK10}]);
   deps={db,tables:pgTableClient(admin),storage:memorySnapshotStore(),
@@ -115,7 +117,7 @@ describe.skipIf(!enabled)('F2-3 US offline replay on real PostgreSQL',()=>{
     if(cik10===ZZ_CIK10)return snapshotOf(zzDoc(),{source:'edgar',url:companyFactsUrl(cik10)});
     const n=fixtures[cik10];if(!n)throw new ProviderError('no_companyfacts',cik10);return snapshotOf(fx(n),{source:'edgar',url:companyFactsUrl(cik10)});},
    fetchCn:async()=>{throw new ProviderError('tushare_unavailable','not in this suite');},
-   parseUs:(snapshot,o)=>parseCompanyFacts(snapshot,{sinceYear:o.sinceYear}),
+   parseUs:parseCompanyFacts,
    parseCn:()=>{throw new ProviderError('parse_error','not in this suite');},
    now:()=>new Date(),deadline:null,codeVersion:'test'};
  });
@@ -123,8 +125,17 @@ describe.skipIf(!enabled)('F2-3 US offline replay on real PostgreSQL',()=>{
  // the cleanup that does apply covers every fixture issuer: retire their scope rows (priority 0) so no
  // scheduled-path test of another suite picks them up.
  afterAll(async()=>{
-  if(db&&Object.keys(issuers).length>0)await db.reconcileScope('US',[...FIXTURE_ISSUERS.filter(i=>issuers[i.ticker]).map(i=>({issuer_id:issuers[i.ticker],reasons:[],priority:0,fetch_key:i.cik.padStart(10,'0')})),...(zz?[{issuer_id:zz,reasons:[],priority:0,fetch_key:ZZ_CIK10}]:[])]).catch(()=>{});
+  if(db&&Object.keys(issuers).length>0)await db.reconcileScope('US',[...FIXTURE_ISSUERS.filter(i=>issuers[i.ticker]).map(i=>({issuer_id:issuers[i.ticker],reasons:[],priority:0,fetch_key:i.cik.padStart(10,'0')})),...(bank?[{issuer_id:bank,reasons:[],priority:0,fetch_key:'0009990881'}]:[]),...(zz?[{issuer_id:zz,reasons:[],priority:0,fetch_key:ZZ_CIK10}]:[])]).catch(()=>{});
   await admin?.end();
+ });
+
+ it('persists both indexed sources of derived bank revenue',async()=>{
+  const tag=(val:number)=>({units:{USD:[{val,accn:'0009990881-25-000001',start:'2024-01-01',end:'2024-12-31',filed:'2025-02-01',form:'10-K'}]}});
+  const bytes=new TextEncoder().encode(JSON.stringify({cik:9990881,facts:{'us-gaap':{InterestIncomeExpenseNet:tag(700),NoninterestIncome:tag(300),Revenues:tag(310)}}}));
+  const r=await runFactsSync({...deps,fetchUs:async cik=>snapshotOf(bytes,{source:'edgar',url:companyFactsUrl(cik)})},{market:'US',limit:1,issuerIds:[bank],dryRun:false,triggeredBy:'script'});
+  expect(r.detail.published).toBe(1);
+  expect((await db.readFacts(bank,'US',{concepts:['revenue'],asOf:'2025-03-01'})).rows).toMatchObject([{value_text:'1000',mapping_gen:MAPPING_GEN,
+   source_concept:'derived:facts.us-gaap.InterestIncomeExpenseNet.units.USD[0]+facts.us-gaap.NoninterestIncome.units.USD[0]'}]);
  });
 
  it('first run publishes every fixture issuer; AAPL revenue asOf 2024-06-30 is the 2023-11-03 10-K row, not a later comparative',async()=>{

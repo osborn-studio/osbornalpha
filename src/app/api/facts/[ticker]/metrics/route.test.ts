@@ -32,7 +32,7 @@ describe('GET /api/facts/[ticker]/metrics',()=>{
   const res=await get('AAPL','metrics=gross_margin&from=2024-01-01&to=2024-03-31');
   expect(res.status).toBe(200);
   const body=await res.json();
-  expect(body).toMatchObject({issuerId:ISSUER,ticker:'AAPL',market:'US',asOf:null,mappingGen:1,formulaVersion:FORMULA_VERSION,truncated:false,stale:false,lineage:[ISSUER],resolution:{tickerAsOf:expect.any(String),issuerId:ISSUER,validFromMethod:null}});
+  expect(body).toMatchObject({issuerId:ISSUER,ticker:'AAPL',market:'US',asOf:null,mappingGen:2,formulaVersion:FORMULA_VERSION,truncated:false,stale:false,lineage:[ISSUER],resolution:{tickerAsOf:expect.any(String),issuerId:ISSUER,validFromMethod:null}});
   expect(body.metrics).toEqual([{metric:'gross_margin',periodStart:'2024-01-01',periodEnd:'2024-03-31',duration:'3M',value:'0.4',unit:'pure',inputUnit:'USD',basis:'us_standard',inputs:[{fact_id:'f1',concept:'gross_profit',filing_id:'g',available_date:'2024-05-01'}],basedOnRev:3,basedOnLineage:V3}]);
   expect(mocks.metricsOfIssuer).toHaveBeenCalledWith(ISSUER,'US',FORMULA_VERSION);
   expect(mocks.readFactsLineage).toHaveBeenCalledTimes(1);   // conflicts only, inside the bracket

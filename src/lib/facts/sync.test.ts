@@ -55,6 +55,17 @@ const balanced=(c:{fetched:number;inserted:number;versioned:number;duplicates:nu
 beforeEach(()=>{vi.clearAllMocks();mocks.materialize.mockResolvedValue(0);});
 
 describe('runFactsSync — lifecycle',()=>{
+ it('uses the stored submissions SIC in dry runs and published facts',async()=>{
+  const e={start:'2024-01-01',end:'2024-12-31',filed:'2025-02-01',form:'10-K',accn:'zz-1'};
+  const tag=(val:number)=>({units:{USD:[{...e,val}]}});
+  const doc=snap(JSON.stringify({cik:9990881,facts:{'us-gaap':{InterestIncomeExpenseNet:tag(700),NoninterestIncome:tag(300),Revenues:tag(310)}}}));
+  const {deps,tables,db}=harness(FY23,{fetchUs:async()=>doc,parseUs:vi.fn(parseCompanyFacts)},[{issuer_id:ISSUER,fetch_key:'0009990881'}]);
+  await tables.update('issuers',{issuer_id:ISSUER},{provenance:{sec_submissions:{sic:'6021'}}});
+  await run(deps,{issuerIds:[ISSUER],dryRun:true});
+  expect(deps.parseUs).toHaveBeenCalledWith(doc,expect.objectContaining({sic:'6021'}));
+  await run(deps);
+  expect((await current(db)).rows).toMatchObject([{value:'1000',source_concept:expect.stringMatching(/^derived:.*InterestIncomeExpenseNet.*NoninterestIncome/)}]);
+ });
  it('publishes a run: facts visible, filing generation activated, snapshot stored, batch and freshness ok, lease released',async()=>{
   const {tables,db,storage,deps}=harness();
   const r=await run(deps);
@@ -63,11 +74,11 @@ describe('runFactsSync — lifecycle',()=>{
   expect(r.detail).toEqual({attempted:1,published:1,failed:0,skipped:0,idle:false});
   expect(r.issuers[0]).toMatchObject({issuerId:ISSUER,fetchKey:'0000320193',outcome:'published',snapshotSha256:[snap('{"facts":{}}').sha256]});
   const facts=await current(db);
-  expect(facts.rows.map(f=>[f.concept,f.value,f.status,f.mapping_gen,f.disclosure_seq])).toEqual([['net_income_parent','96995000000','ok',1,1],['revenue','383285000000','ok',1,1]]);
-  expect((await db.filingsOfIssuer(ISSUER,'US',{}))[0]).toMatchObject({source_ref:'acc-1',mapping_gen:1,available_date:'2023-11-03'});
+  expect(facts.rows.map(f=>[f.concept,f.value,f.status,f.mapping_gen,f.disclosure_seq])).toEqual([['net_income_parent','96995000000','ok',2,1],['revenue','383285000000','ok',2,1]]);
+  expect((await db.filingsOfIssuer(ISSUER,'US',{}))[0]).toMatchObject({source_ref:'acc-1',mapping_gen:2,available_date:'2023-11-03'});
   expect([...storage.objects.keys()]).toEqual([`edgar/${ISSUER}/${snap('{"facts":{}}').sha256}.json`,`edgar/${ISSUER}/${snap('{"facts":{}}').sha256}.meta.json`]);
   const batch=tables.rows('ingest_batches')[0];
-  expect(batch).toMatchObject({producer:'facts-sync',dataset:'facts.us',status:'success',code_version:'a'.repeat(40),triggered_by:'script',tool_versions:{mapping_gen:'1',rules:'dq-rules/1.0',formula:'facts-derive/1.0',source:'edgar'}});
+  expect(batch).toMatchObject({producer:'facts-sync',dataset:'facts.us',status:'success',code_version:'a'.repeat(40),triggered_by:'script',tool_versions:{mapping_gen:'2',rules:'dq-rules/1.0',formula:'facts-derive/1.0',source:'edgar'}});
   expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.us',status:'fresh',consecutive_errors:0,detail:{attempted:1,published:1,failed:0,skipped:0,idle:false}});
   const scope=(await db.scopeDue('US','9999-12-31T00:00:00.000Z',10))[0];
   expect(scope).toMatchObject({last_status:'success',lease_batch_id:null,next_due_at:'2027-03-08T08:00:00.000Z'});
@@ -185,7 +196,7 @@ describe('runFactsSync — conflicts and rules',()=>{
   const r=await run(deps);
   expect(r.counts).toMatchObject({inserted:1,quarantined:2});
   const item=tables.rows('dq_quarantine')[0];
-  expect(item).toMatchObject({reason_code:'identity_bs',natural_key:`${ISSUER}:US:BS:2023-09-30:USD:acc-1:1`});
+  expect(item).toMatchObject({reason_code:'identity_bs',natural_key:`${ISSUER}:US:BS:2023-09-30:USD:acc-1:2`});
   expect((item.payload as {fact_ids:string[];rule:string}).rule).toBe('identity_bs');
   expect((await current(db)).rows.map(f=>f.concept)).toEqual(['revenue']);
   const all=await db.readFacts(ISSUER,'US',{concepts:['total_assets','liabilities_and_equity'],asOf:'2030-01-01',history:true,includeNonOk:true});
@@ -193,11 +204,11 @@ describe('runFactsSync — conflicts and rules',()=>{
  });
  it('records parser leftovers as quarantine items without fact rows and warnings as one rule_warning_summary per rule',async()=>{
   const odd=cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M'});
-  const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100'),cand('acc-1','cost_of_revenue','250')],{oddDuration:[odd],ambiguous:[{key:`${ISSUER}:US:cash::2023-09-30:consolidated:USD:acc-1:1`,candidates:[bs('acc-1','cash','1'),bs('acc-1','cash','2')]}]}));
+  const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100'),cand('acc-1','cost_of_revenue','250')],{oddDuration:[odd],ambiguous:[{key:`${ISSUER}:US:cash::2023-09-30:consolidated:USD:acc-1:2`,candidates:[bs('acc-1','cash','1'),bs('acc-1','cash','2')]}]}));
   const r=await run(deps);
   expect(r.counts).toMatchObject({fetched:5,inserted:2,quarantined:3});balanced(r.counts);
   expect(tables.rows('dq_quarantine').map(i=>i.reason_code).sort()).toEqual(['ambiguous_value','odd_duration']);
-  expect(r.errors).toEqual([{code:'rule_warning_summary',key:'gross_margin_range',message:JSON.stringify({count:1,keys:[`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:1`]})}]);
+  expect(r.errors).toEqual([{code:'rule_warning_summary',key:'gross_margin_range',message:JSON.stringify({count:1,keys:[`${ISSUER}:US:IS:2022-10-01:2023-09-30:USD:acc-1:2`]})}]);
   expect(r.status).toBe('success');
  });
 });
@@ -249,7 +260,7 @@ describe('runFactsSync — failures',()=>{
   expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:0})]);
   db.readFacts=real;
   expect((await run(deps,{issuerIds:[ISSUER]})).issuers[0].outcome).toBe('published');
-  expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:1})]);
+  expect(await db.filingsOfIssuer(ISSUER,'US',{})).toEqual([expect.objectContaining({source_ref:'acc-1',mapping_gen:2})]);
  });
  it('stops the issuer on lease_lost without calling abandon or release',async()=>{
   const {db,deps}=harness();
@@ -760,7 +771,7 @@ it.each([true,false])('closes only a published key with approved auto-close poli
  const {deps,tables}=harness(parsed([filing('moon-1','2023-11-03')],[cand('moon-1','revenue','71')]));
  const scope={dataset:'facts.us',reason_code:'odd_duration'};
  for(const ref of ['moon-1','other'])await tables.insert('dq_quarantine',{...scope,id:ref,status:'open',
-  natural_key:ISSUER+':US:revenue:2022-10-01:2023-09-30:consolidated:USD:'+ref+':1'});
+  natural_key:ISSUER+':US:revenue:2022-10-01:2023-09-30:consolidated:USD:'+ref+':2'});
  if(approved)await tables.insert('dq_disposition_rules',{...scope,rule_id:'policy',approved_by:'admin',status:'approved',selector_id:'all_open_for_reason',action:'auto_close_on_pass'});
  expect((await run(deps)).status).toBe('success');
  const [first,other]=tables.rows('dq_quarantine');

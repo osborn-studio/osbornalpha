@@ -18,6 +18,7 @@ import {FactsDbError} from './types';
 import {classifyPeriod,standardPeriod,type Disclosed} from './period-class';
 import type {SyncFactsDb} from './abandon';
 import type {Budget,FactCandidate,FactInsert,FactsDb,FilingInsert,FilingRow,Market,ParseResult,RawSnapshot,ScopeRow,Source} from './types';
+import {submissionsSic} from './bank-revenue';
 import {FACT_CONCEPTS,MAPPING_GEN,MAPPING_VERSION} from './concepts';
 import {EDGAR_NUMBER_SCHEMA,TUSHARE_CONTROL_FIELDS} from './json-numbers';
 import {SyncError,TushareSyncError} from './errors';
@@ -39,7 +40,7 @@ export interface SyncDeps{
  fetchUs:(cik10:string,b:Budget)=>Promise<RawSnapshot>;
  fetchCn:(tsCode:string,sinceYear:number,b:Budget)=>Promise<RawSnapshot[]>;
  /** Adapters (Part C): parseCompanyFacts / parseTushareStatements wired by the route and scripts. */
- parseUs:(snapshot:RawSnapshot,opts:{sinceYear:number})=>ParseResult;
+ parseUs:(snapshot:RawSnapshot,opts:{sinceYear:number;sic?:string})=>ParseResult;
  parseCn:(snapshots:RawSnapshot[],opts:{sinceYear:number})=>ParseResult;
  /** 'unlinkable' = issuer metadata (no current A-share ticker) prevented any request: not an attempt, link_attempts stays untouched. */
  linkCn?:(filing:FilingRow,b:Budget)=>Promise<{document_ref:string;document_url:string}|'none'|'ambiguous'|'unlinkable'>;
@@ -158,7 +159,7 @@ const missingDateKey=(issuer:string,fetchKey:string,r:Record<string,unknown>)=>{
  return [issuer,fetchKey,s(r.end_date),s(r.report_type),s(r.api),s(r.page),s(r.row)].join(':');
 };
 
-async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:string,sinceYear:number,budget:Budget,store:boolean,steps?:string[]):Promise<Fetched>{
+async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:string,sinceYear:number,budget:Budget,store:boolean,sic?:string,steps?:string[]):Promise<Fetched>{
  const snapshots:RawSnapshot[]=market==='US'?[await deps.fetchUs(fetchKey,budget)]:await deps.fetchCn(fetchKey,sinceYear,budget);
  steps?.push('fetch');
  // Evidence integrity: what is stored and parsed must be the bytes the declared hash names; checked BEFORE anything is stored (round-3 #8, round-4 #8).
@@ -167,7 +168,7 @@ async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:
  if(store)steps?.push('store');
  const sha256s=snapshots.map(s=>s.sha256);
  let parsed:ParseResult;
- try{parsed=market==='US'?deps.parseUs(snapshots[0],{sinceYear}):deps.parseCn(snapshots,{sinceYear});}
+ try{parsed=market==='US'?deps.parseUs(snapshots[0],{sinceYear,sic}):deps.parseCn(snapshots,{sinceYear});}
  catch(e){throw new SyncError('parse_error',e instanceof Error?e.message:'unknown');}   // sanitised by safeParseMessage when recorded
  // EDGAR parks out-of-band rows with a nearest-band placeholder. Never persist that guess.
  const nonstandard:Disclosed<FactCandidate>[]=[];
@@ -230,7 +231,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
  const afterPublish=async(code:string,e:unknown)=>{out.errors.push({code,key:issuer,message:errMsg(e)});await releaseOnce('failed');return out;};
  try{
   runId=await db.beginRun(issuer,market,batchId,gen);out.runId=runId;steps.push('begin_run');
-  const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,steps);
+  const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,submissionsSic(issuerRow?.provenance),steps);
   out.snapshotSha256=sha256s;
   out.counts.fetched=nonstandard.length+parsed.candidates.length+parsed.ambiguous.reduce((n,a)=>n+a.candidates.length,0)+parsed.oddDuration.length+parsed.missingAvailableDate.length;
   const park=(reasonCode:string,naturalKey:string,payload:Record<string,unknown>)=>{
@@ -434,7 +435,8 @@ async function dryRun(deps:SyncDeps,opts:SyncOptions,sinceYear:number,gen:number
   const scope=sel.scope;
   const out:IssuerOutcome={issuerId:scope.issuer_id,fetchKey:scope.fetch_key,runId:null,outcome:'skipped',counts:emptyCounts(),errors:[],warnings:new Map(),snapshotSha256:[]};
   try{
-   const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,opts.market,scope.issuer_id,scope.fetch_key,sinceYear,budget,false);
+   const [issuer]=opts.market==='US'?await deps.tables.select('issuers',{issuer_id:scope.issuer_id},{limit:1}):[];
+   const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,opts.market,scope.issuer_id,scope.fetch_key,sinceYear,budget,false,submissionsSic(issuer?.provenance));
    out.snapshotSha256=sha256s;
    const known=new Map((await deps.db.filingsOfIssuer(scope.issuer_id,opts.market,{})).map(f=>[f.source_ref,f.filing_id]));
    const filings=new Map(parsed.filings.map(f=>[f.sourceRef,known.get(f.sourceRef)??randomUUID()]));

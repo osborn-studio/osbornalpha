@@ -9,8 +9,8 @@
 // facts['us-gaap'].* ; the EDGAR adapter splits on that prefix.
 import type {ConceptDef,Statement,UnitKind} from './types';
 
-export const MAPPING_GEN=1;
-export const MAPPING_VERSION='facts-map/1';
+export const MAPPING_GEN=2;
+export const MAPPING_VERSION='facts-map/2';
 
 type Api='income'|'balancesheet'|'cashflow';
 const ts=(api:Api,field:string):ConceptDef['tushare']=>({api,field});
@@ -29,6 +29,7 @@ export const sameGrossProfitBasis=(revenue:string,cost:string)=>GP_TAG_PAIRS.som
  revenue===qualifyEdgarTag(r,'us-gaap')&&cost===qualifyEdgarTag(c,'us-gaap'));
 
 export const FACT_CONCEPTS:readonly ConceptDef[]=[
+ // EDGAR applies the SIC-specific override in bank-revenue.ts before this ordinary fallback.
  def('revenue','IS','duration','money',GP_TAG_PAIRS.map(([r])=>r),['Revenue'],ts('income','total_revenue')),
  def('revenue_operating','IS','duration','money',[],[],ts('income','revenue')),
  def('cost_of_revenue','IS','duration','money',GP_TAG_PAIRS.map(([,c])=>c),['CostOfSales'],ts('income','oper_cost')),
