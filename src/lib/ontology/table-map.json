@@ -1,0 +1,160 @@
+{
+  "format": 1,
+  "local_schemes": [
+    "OSA_TICKER"
+  ],
+  "classes": {
+    "LegalEntity": {
+      "table": "issuers",
+      "slots": {
+        "country": "country_code",
+        "id": "issuer_id",
+        "merged_into": "merged_into",
+        "name_en": "canonical_name_en",
+        "name_zh": "canonical_name_zh",
+        "status": "status"
+      },
+      "not_implemented": {
+        "legal_form": "Existing issuer records do not capture the legal form.",
+        "roles": "Issuer records do not track the full set of entity roles."
+      },
+      "local_columns": [],
+      "legacy_columns": [
+        "lei",
+        "cik",
+        "usci",
+        "cninfo_org_id",
+        "hkex_stock_code_primary",
+        "provenance",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "Exchange": {
+      "table": "exchanges",
+      "slots": {
+        "country": "country",
+        "id": "id",
+        "mic": "mic",
+        "name_en": "name_en",
+        "name_zh": "name_zh",
+        "operating_mic": "operating_mic",
+        "timezone": "timezone"
+      },
+      "not_implemented": {
+        "operator": "The MIC vocabulary does not identify an operator entity."
+      },
+      "local_columns": [],
+      "legacy_columns": []
+    },
+    "Instrument": {
+      "table": "instruments",
+      "slots": {
+        "cfi_code": "cfi_code",
+        "currency": "currency",
+        "id": "id",
+        "instrument_type": "instrument_type",
+        "issuer": "issuer_id",
+        "name_en": "name_en",
+        "name_zh": "name_zh",
+        "share_class": "share_class",
+        "status": "status",
+        "fund_kind": "fund_kind"
+      },
+      "not_implemented": {},
+      "local_columns": [],
+      "legacy_columns": [],
+      "slot_classes": {
+        "fund_kind": "FundUnit"
+      }
+    },
+    "Listing": {
+      "table": "listings",
+      "slots": {
+        "board": "board",
+        "exchange": "exchange_id",
+        "id": "id",
+        "instrument": "instrument_id",
+        "lot_size": "lot_size",
+        "status": "status",
+        "trading_currency": "trading_currency",
+        "valid_from": "valid_from",
+        "valid_to": "valid_to"
+      },
+      "not_implemented": {},
+      "local_columns": [],
+      "legacy_columns": []
+    },
+    "IdentifierScheme": {
+      "table": "identifier_schemes",
+      "slots": {
+        "applies_to": "applies_to",
+        "code": "code",
+        "is_public": "is_public",
+        "issuing_body": "issuing_body",
+        "name": "name",
+        "pattern": "pattern"
+      },
+      "not_implemented": {},
+      "local_columns": [],
+      "legacy_columns": []
+    },
+    "Identifier": {
+      "table": "identifiers",
+      "slots": {
+        "id": "id",
+        "is_primary": "is_primary",
+        "scheme": "scheme",
+        "source": "source",
+        "target_id": "target_id",
+        "target_type": "target_type",
+        "valid_from": "valid_from",
+        "valid_to": "valid_to",
+        "value": "value"
+      },
+      "not_implemented": {},
+      "local_columns": [
+        "valid_from_method",
+        "valid_to_method",
+        "provenance",
+        "created_at",
+        "updated_at"
+      ],
+      "legacy_columns": []
+    },
+    "Index": {
+      "table": "indexes",
+      "slots": {
+        "currency": "currency",
+        "id": "id",
+        "index_kind": "index_kind",
+        "name_en": "name_en",
+        "name_zh": "name_zh",
+        "provider": "provider"
+      },
+      "not_implemented": {},
+      "local_columns": [],
+      "legacy_columns": []
+    },
+    "IndexMembership": {
+      "table": "index_memberships",
+      "slots": {
+        "available_at": "available_at",
+        "id": "id",
+        "index": "index_id",
+        "instrument": "instrument_id",
+        "source": "source",
+        "valid_from": "valid_from",
+        "valid_to": "valid_to",
+        "weight": "weight"
+      },
+      "not_implemented": {
+        "evidence": "Membership records carry the source without a separate evidence reference."
+      },
+      "local_columns": [
+        "valid_from_method"
+      ],
+      "legacy_columns": []
+    }
+  }
+}
