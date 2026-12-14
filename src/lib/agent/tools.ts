@@ -1,3 +1,6 @@
+import {SOURCE_CATALOG} from '@/lib/sources/catalog';
+import type {ViewerLevel} from '@/lib/sources/audience';
+import {macroPack} from './packs/macro';
 import type {HandleRegistry} from '@/lib/copilot/evidence-pack';
 import {factsPack} from './packs/facts';
 import type {DataDomain,SourceId} from '@/lib/sources/catalog';
@@ -13,7 +16,7 @@ import { topicsEnabled } from '@/lib/topics/flags';
 import { topicDossierTool } from '@/lib/topics/copilot';
 // TOPICS ↑
 
-export interface ToolCtx { handles?:HandleRegistry; origin: string; cookie?: string | null; }
+export interface ToolCtx { handles?:HandleRegistry; viewer?:ViewerLevel; asOf?:string; origin: string; cookie?: string | null; }
 export interface AgentTool {
   name: string;
   sources: readonly {source:SourceId;domain?:DataDomain}[];
@@ -46,6 +49,11 @@ export const TOOLS: AgentTool[] = [
     description: '实时行情：价格、涨跌幅、PE/PB。A/HK/US。',
     inputSchema: tickerSchema,
     handler: (a, c) => callApi(c, `/api/quote/${enc(a.ticker)}`) },
+  { name: 'macro_series', category: '研究',
+    sources: using('macro_series',...SOURCE_CATALOG.filter(s=>s.capabilities.some(c=>c.domain==='macro_series')).map(s=>s.id)),
+    description: '按序列编号读取最近的宏观观测，默认 8 期，最多 24 期。',
+    inputSchema: {type:'object',properties:{series_id:{type:'string'},periods:{type:'integer',minimum:1,maximum:24}},required:['series_id']},
+    handler: (a,c)=>macroPack(a,c) },
   { name: 'financials', sources: using('financial_facts','sec','tushare'), category: '研究',
     description: '最近 5 个财年三张报表 + 最近 4 个披露期，仅提供可引用的原始事实；A/US；港股暂无；被裁期数见 clipped。',
     inputSchema: tickerSchema,
