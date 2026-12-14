@@ -43,7 +43,7 @@
 | `fetchTushareAnnouncements` | 6h | `tushare`, `tushare-anns` |
 | `fetchTushareDisclosureDate` / `Forecast` / `Dividend` / `ShareFloat` | 24h | `tushare`, `tushare-calendar` |
 
-- **失效**：`unstable_cache` 的 tag 是 per-wrapper 静态的（不能含参数），故仅按 TTL 过期；可经 `POST /api/cache/revalidate?tag=...`（`X-Purge-Secret` 头鉴权）调用 `revalidateTag()` 做全局刷新（tag `tushare` 一键全清，或单 endpoint tag）。
+- **失效**：`unstable_cache` 的 tag 是 per-wrapper 静态的（不能含参数），故仅按 TTL 过期；可经 `POST /api/cache/revalidate?tag=...`（未配置 `CACHE_PURGE_SECRET` 时关闭，配置后校验 `X-Purge-Secret` 头）调用 `revalidateTag()` 做全局刷新（tag `tushare` 一键全清，或单 endpoint tag）。
 - **路由级缓存**：各 GET Route Handler 另设 `export const revalidate = N`（行情 30s、K 线 300s、财务 3600s、雷达/信号 1800s、视角 86400s 等），与上述数据缓存叠加。
 
 ---
