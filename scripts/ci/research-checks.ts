@@ -17,6 +17,7 @@ export const criticalSuites = [
  .concat('src/lib/evals/evals-store.integration.test.ts', 'src/lib/evals/evals-facts.integration.test.ts', 'src/lib/evals/gold/registration-lifecycle.test.ts')
  // F6 end
 ;
+criticalSuites.push('src/lib/dq/disposition/disposition.integration.test.ts');
 criticalSuites.push('src/lib/dq/rulers/rulers.integration.test.ts');
 criticalSuites.push('src/lib/evals/f3-hook.integration.test.ts');
 // INDUSTRY:BEGIN — appended without touching the list above (parallel plans edit that line)

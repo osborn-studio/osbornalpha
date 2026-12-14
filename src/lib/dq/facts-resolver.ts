@@ -82,7 +82,7 @@ const payloadOf=(item:Row):Payload=>(item.payload??{}) as Payload;
 const detailOf=(item:Row):Record<string,unknown>=>(item.detail??{}) as Record<string,unknown>;
 const hookOf=(item:Row):HookState|undefined=>detailOf(item).hook as HookState|undefined;
 const marketOfDataset=(d:unknown):Market|null=>d===DATASETS.facts('US')?'US':d===DATASETS.facts('CN')?'CN':null;
-class RuleFailed extends Error{constructor(public rule:string){super(rule);this.name='RuleFailed';}}
+export class RuleFailed extends Error{constructor(public rule:string){super(rule);this.name='RuleFailed';}}
 
 /** Where an item materialises: the persisted detail.issuer_id/market (plan-3 verdicts and reconciliation items), else payload.key (plan-2 items). */
 export function hookTarget(item:Row):{issuer:string;market:Market}|null{
@@ -180,14 +180,17 @@ function candidateOf(x:unknown):FactCandidate|null{
  if(!(c.periodStart===null||s('periodStart'))||(c.periodStart===null)!==(c.duration==='INSTANT'))return null;
  return c as unknown as FactCandidate;
 }
+function candidateRow(c:FactCandidate,filing:FilingRow):FactInsert{
+ return {fact_id:PROBE_ID,issuer_id:filing.issuer_id,market:filing.market,filing_id:filing.filing_id,concept:c.concept,source_concept:c.sourceConcept,statement:c.statement,period_start:c.periodStart,period_end:c.periodEnd,
+  duration:c.duration,value:c.value,unit:c.unit,consolidation:'consolidated',available_date:filing.available_date,mapping_gen:filing.mapping_gen,mapping_version:MAPPING_VERSION,raw_hash:c.rawHash};
+}
 /**
  * plan-2 §7 statement rules on {candidate} ∪ EVERY ok row of the candidate's filing at the filing's
  * active generation (the read carries history, so rows a later disclosure superseded still count —
  * they are the filing's own balancing inputs; plan audit P1); the failing rule id, else null.
  */
 function ruleFailure(c:FactCandidate,filing:FilingRow,rows:FactRow[]):string|null{
- const row:FactInsert={fact_id:PROBE_ID,issuer_id:filing.issuer_id,market:filing.market,filing_id:filing.filing_id,concept:c.concept,source_concept:c.sourceConcept,statement:c.statement,period_start:c.periodStart,period_end:c.periodEnd,
-  duration:c.duration,value:c.value,unit:c.unit,consolidation:'consolidated',available_date:filing.available_date,mapping_gen:filing.mapping_gen,mapping_version:MAPPING_VERSION,raw_hash:c.rawHash};
+ const row=candidateRow(c,filing);
  const own=rows.filter(r=>r.filing_id===filing.filing_id&&r.mapping_gen===filing.mapping_gen&&r.status==='ok');
  const res=evaluateFactRules({newRows:[row],okRows:own,filings:new Map([[filing.filing_id,filing]]),sourceRefOf:new Map([[filing.filing_id,filing.source_ref]]),issuerId:filing.issuer_id,market:filing.market,mappingGen:filing.mapping_gen});
  return res.quarantine.find(q=>q.factIds.includes(PROBE_ID))?.reason??null;
@@ -302,4 +305,36 @@ export async function resolveFactsItem(db:FactsDb,tables:TableClient,item:Row,in
  // from here on the resolution is committed: nothing below may throw
  const hook=FACT_ROW_REASONS.includes(reason)?await runHook(db,tables,id,where,now):await writeHook(tables,id,{stage:'done',state:'done',at:now().toISOString()});
  return {outcome:'resolved',hook,promoted,skipped,chosenFactIds};
+}
+
+// Check all candidates in a filing together: two individually plausible choices can break
+// a statement identity when adopted together. SQL fences these reads on candidate and state_rev.
+export async function checkAdoptions(db:FactsDb,items:{id:string;dataset:string;candidate:unknown}[]){
+ const groups=new Map<string,{filing:FilingRow;rows:FactInsert[];items:typeof items}>();
+ const checks:Record<string,unknown>={};
+ for(const item of items){
+  const c=candidateOf(item.candidate),market=marketOfDataset(item.dataset);
+  if(!market||!c)throw new FactsDbError('invalid_candidate');
+  const source=market==='US'?'edgar':'tushare',key=JSON.stringify([source,c.filingRef]);
+  let group=groups.get(key);
+  if(!group){
+   const filing=await db.findFilingBySourceRef(source,c.filingRef);
+   if(!filing||filing.market!==market)throw new FactsDbError('filing_not_found');
+   group={filing,rows:[],items:[]};groups.set(key,group);
+  }
+  group.items.push(item);
+  const period=market==='US'?classifyPeriod(c.periodStart,c.periodEnd):c.duration;
+  if(period==='odd')throw new FactsDbError('invalid_candidate');
+  if(period!=='NONSTANDARD')group.rows.push({...candidateRow(c,group.filing),fact_id:item.id});
+ }
+ for(const {filing,rows,items} of groups.values()){
+  const {issuer_id:issuer,market,filing_id:id,mapping_gen:gen}=filing;
+  const dates=rows.map(r=>r.period_end).sort();
+  const read=await db.readFacts(issuer,market,{concepts:[...CONCEPT_IDS],history:true,asOf:new Date().toISOString().slice(0,10),from:dates[0],to:dates.at(-1)});
+  if(read.truncated)throw new FactsDbError('read_truncated');
+  const okRows=read.rows.filter(r=>r.filing_id===id&&r.mapping_gen===gen&&r.status==='ok');
+  if(evaluateFactRules({newRows:rows,okRows,filings:new Map([[id,filing]]),sourceRefOf:new Map([[id,filing.source_ref]]),issuerId:issuer,market,mappingGen:gen}).quarantine.length)throw new RuleFailed('statement_identity');
+  for(const item of items)checks[item.id]={issuer,rev:read.stateRev,candidate:item.candidate};
+ }
+ return checks;
 }

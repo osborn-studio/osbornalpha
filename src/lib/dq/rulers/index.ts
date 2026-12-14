@@ -1,14 +1,15 @@
 import {reconciliationCounts} from '../dashboard-blocks';
-import {selectAll,TableError,type TableClient} from '../../db/table-client';
+import {type TableClient} from '../../db/table-client';
 import {evalStore,RUNS} from '../../evals/store';
 import {registryFreshness} from '../freshness';
 import {dualSourceRuler} from './dual-source-ruler';
 import {freshnessRuler} from './freshness-ruler';
 import {goldRuler} from './gold-ruler';
 import {placeholderRuler} from './placeholders';
-import {quarantineRuler,type ReasonStats} from './quarantine-ruler';
+import {quarantineRuler} from './quarantine-ruler';
 import {recentUnresolvedSince} from './snapshot';
-import {DAY,RULERS,unmeasured,type RulerId,type RulerReading} from './types';
+import {reasonStats} from '../disposition/rules';
+import {RULERS,unmeasured,type RulerId,type RulerReading} from './types';
 
 export {dualSourceRuler,freshnessRuler,goldRuler,placeholderRuler,quarantineRuler};
 export type {RulerId,RulerReading,RulerStatus} from './types';
@@ -35,27 +36,9 @@ async function readDual(client:TableClient){
 }
 
 async function readQuarantine(client:TableClient,now:Date){
- const rows=await selectAll(client,'dq_quarantine',{status:'open'},'id');
- const key=(r:Record<string,unknown>)=>JSON.stringify([r.dataset,r.reason_code]);
- const approved=new Set<string>();
- if(rows.length){
-  try{
-   for(const rule of await selectAll(client,'dq_disposition_rules',{status:'approved'},'rule_id'))approved.add(key(rule));
-  }catch(error){
-   // Until the disposition migration lands, no reason has an approved rule.
-   if(!(error instanceof TableError&&['42P01','PGRST205'].includes(error.code??'')))throw error;
-  }
- }
- const stats=new Map<string,ReasonStats>();
- for(const row of rows){
-  const id=key(row),at=String(row.created_at);
-  const s=stats.get(id)??{dataset:String(row.dataset),reason:String(row.reason_code),open:0,oldestAt:at,over14d:0,approved:approved.has(id)};
-  s.open++;
-  if(Date.parse(at)<Date.parse(s.oldestAt))s.oldestAt=at;
-  if(now.getTime()-Date.parse(at)>14*DAY)s.over14d++;
-  stats.set(id,s);
- }
- return quarantineRuler([...stats.values()],now);
+ const stats=await reasonStats(client,now);
+ return quarantineRuler(stats.map(s=>({dataset:s.dataset,reason:s.reason_code,open:s.open,issuers:s.issuers,
+  oldestAt:s.oldest_at,over14d:s.over_14d,approved:s.approved})),now);
 }
 
 export async function readRulers(client:TableClient,now=new Date()):Promise<RulerReading[]>{

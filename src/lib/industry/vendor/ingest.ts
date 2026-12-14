@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import type {TableClient} from '../../db/table-client';
 import {emptyCounts,finishBatch,startBatch} from '../../dq/batches';
 import {recordAttempt} from '../../dq/freshness';
-import {quarantine} from '../../dq/quarantine';
+import {autoCloseOnPass,quarantine} from '../../dq/quarantine';
 import {budgetFor} from '../../facts/providers/shared';
 import {canonicalRequest,VendorError,type VendorRequest,type VendorSource} from '../../vendor/source';
 import {vendorRawPath,type VendorRawStore} from '../../vendor/raw-store';
@@ -149,7 +149,10 @@ async function ingest(kind:VendorRunKind,deps:VendorDeps,opts:VendorOptions):Pro
    if(answered)return evidence;
    throw e;
   }
-  if(apply)await db!.recordRetrieval(evidence);
+  if(apply){
+   await db!.recordRetrieval(evidence);
+   await autoCloseOnPass(tables!,dataset,retrieval_id);
+  }
   counts.industries_ok++;return evidence;
  }
  async function replayArchived(industry:Industry,r:Retrieval){

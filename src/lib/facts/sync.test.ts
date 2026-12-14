@@ -755,3 +755,15 @@ it('keeps the disclosed period when a reviewer selects one of two ambiguous valu
  expect(db.facts().find(f=>f.concept==='revenue')).toMatchObject({duration:'NONSTANDARD',status:'ok',value:'71'});
  expect((await current(db)).rows).toEqual([]);
 });
+
+it.each([true,false])('closes only a published key with approved auto-close policy (%s)',async approved=>{
+ const {deps,tables}=harness(parsed([filing('moon-1','2023-11-03')],[cand('moon-1','revenue','71')]));
+ const scope={dataset:'facts.us',reason_code:'odd_duration'};
+ for(const ref of ['moon-1','other'])await tables.insert('dq_quarantine',{...scope,id:ref,status:'open',
+  natural_key:ISSUER+':US:revenue:2022-10-01:2023-09-30:consolidated:USD:'+ref+':1'});
+ if(approved)await tables.insert('dq_disposition_rules',{...scope,rule_id:'policy',approved_by:'admin',status:'approved',selector_id:'all_open_for_reason',action:'auto_close_on_pass'});
+ expect((await run(deps)).status).toBe('success');
+ const [first,other]=tables.rows('dq_quarantine');
+ expect(first).toMatchObject(approved?{status:'resolved_accept',resolution_kind:'auto',disposition_rule_id:'policy'}:{status:'open'});
+ expect(other.status).toBe('open');
+});

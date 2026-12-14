@@ -11,7 +11,7 @@ import type {TableClient} from '../db/table-client';
 import {emptyCounts,finishBatch,isInfoError,startBatch} from '../dq/batches';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from '../dq/batches';
 import {recordAttempt,type RunOutcome} from '../dq/freshness';
-import {quarantine} from '../dq/quarantine';
+import {autoCloseOnPass,quarantine} from '../dq/quarantine';
 import {RULES_VERSION} from '../dq/rules';
 import {DATASETS,inventoryEntry} from '../dq/datasets';
 import {FactsDbError} from './types';
@@ -24,6 +24,7 @@ import {SyncError,TushareSyncError} from './errors';
 import {ambiguousKey,keyComponents} from './keys';
 import {planFactWrites} from './plan';
 import {evaluateFactRules,mergeWarnings,summarizeWarnings} from './rules';
+import {rawHashOf} from './providers/shared';
 import {snapshotPath} from './snapshot-store';
 import type {SnapshotStore} from './snapshot-store';
 import {reconcileScope,scopeRowFor} from './scope';
@@ -232,7 +233,14 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,steps);
   out.snapshotSha256=sha256s;
   out.counts.fetched=nonstandard.length+parsed.candidates.length+parsed.ambiguous.reduce((n,a)=>n+a.candidates.length,0)+parsed.oddDuration.length+parsed.missingAvailableDate.length;
-  const park=(reasonCode:string,naturalKey:string,payload:Record<string,unknown>)=>quarantine(tables,{dataset,table:'financial_facts',naturalKey,reasonCode,batchId,payload:{...payload,run_id:runId}});
+  const park=(reasonCode:string,naturalKey:string,payload:Record<string,unknown>)=>{
+   // The raw hash names a row, not an object. Preserve the matching snapshot for previews
+   // where the filing has no document URL (notably CN before linking).
+   const first=(payload.candidate??(payload.candidates as unknown[])?.[0]??payload.row) as Record<string,unknown>|undefined;
+   const locator=first?.locator;
+   const sha=first?.snapshot_sha256??(sha256s.length===1?sha256s[0]:typeof locator==='string'&&sha256s.find(h=>rawHashOf(h,locator)===first?.rawHash));
+   return quarantine(tables,{dataset,table:'financial_facts',naturalKey,reasonCode,batchId,payload:{...payload,run_id:runId,...(sha?{snapshot_sha256:sha}:{})}});
+  };
   // Parser leftovers come FIRST (round-1 #9): they need no filing row, and an input whose rows all
   // lack an available date must still leave its missing_available_date evidence behind even though
   // the empty-result branch below publishes an empty run. Parser-level ambiguity: the adapter's
@@ -283,7 +291,8 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   steps.push('conflicts');
   const parked=new Set(plan.quarantinedFactIds);
   const sourceRefOf=new Map([...staged.filingRows.values()].map(f=>[f.filing_id,f.source_ref]));
-  const rules=evaluateFactRules({newRows:plan.inserts.filter((r):r is FactInsert=>standardPeriod(r)&&!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),filings:staged.filingRows,sourceRefOf,issuerId:issuer,market,mappingGen:gen});
+  const passed=new Set<string>();
+  const rules=evaluateFactRules({passedKeys:passed,newRows:plan.inserts.filter((r):r is FactInsert=>standardPeriod(r)&&!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),filings:staged.filingRows,sourceRefOf,issuerId:issuer,market,mappingGen:gen});
   await phase();
   for(const rq of rules.quarantine){
    const itemId=await park(rq.reason,rq.naturalKey,{key:rq.key,fact_ids:rq.factIds,rule:rq.rule,detail:rq.detail});
@@ -306,6 +315,13 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   publishedRun=true;
   out.outcome='published';
   for(const k of ['inserted','versioned','duplicates','quarantined'] as const)out.counts[k]+=committed[k];
+  for(const r of plan.inserts){
+   if(plan.outcomes.get(r.fact_id)==='quarantined')continue;
+   const ref=sourceRefOf.get(r.filing_id)!;
+   passed.add(ambiguousKey(issuer,market,r,ref,gen));
+  }
+  for(const q of rules.quarantine)passed.delete(q.naturalKey);
+  await autoCloseOnPass(tables,dataset,[...passed]);
   if(market==='CN'&&deps.linkCn)await linkFilings(deps,issuer,market,budget,out,renewIfNeeded);
   if(budget.signal.aborted||budget.remainingMs()<=0)return afterPublish('deadline_hit',new Error('materialize_not_started'));
   await renewIfNeeded();

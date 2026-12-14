@@ -37,6 +37,32 @@ const isObj=(v:unknown):v is Row=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const sameEvidence=(a:unknown,b:Row)=>isObj(a)&&a.source===b.source&&a.evidence_sha256===b.evidence_sha256;
 const SHA256=/^[0-9a-f]{64}$/;
 const MEMORY_RPC:Record<string,(rowsOf:(t:string)=>Row[],a:Row)=>unknown>={
+ dq_disposition_stats(rowsOf,a){
+  const rules=rowsOf('dq_disposition_rules'),groups=new Map<string,Row[]>();
+  for(const q of rowsOf('dq_quarantine')){
+   if(q.status!=='open')continue;
+   const key=JSON.stringify([q.dataset,q.reason_code]),group=groups.get(key)??[];
+   group.push(q);groups.set(key,group);
+  }
+  return [...groups.values()].map(rows=>{
+   const {dataset,reason_code}=rows[0],dates=rows.map(r=>String(r.created_at)).sort();
+   const issuers=rows.map(r=>(r.payload as {key?:Row})?.key?.issuer_id??(r.detail as Row)?.issuer_id).filter(Boolean);
+   return {dataset,reason_code,open:rows.length,issuers:new Set(issuers).size,oldest_at:dates[0],
+    over_14d:dates.filter(d=>Date.parse(String(a.p_now))-Date.parse(d)>14*86400000).length,
+    approved:rules.some(r=>r.status==='approved'&&r.dataset===dataset&&r.reason_code===reason_code)};
+  });
+ },
+ dq_auto_close_on_pass(rowsOf,a){
+  let n=0;
+  for(const q of rowsOf('dq_quarantine')){
+   if(q.status!=='open'||q.dataset!==a.p_dataset||!(a.p_keys as unknown[]).includes(q.natural_key))continue;
+   const rule=rowsOf('dq_disposition_rules').find(r=>r.status==='approved'&&r.action==='auto_close_on_pass'&&
+    r.dataset===q.dataset&&r.reason_code===q.reason_code&&r.selector_id==='all_open_for_reason');
+   if(!rule)continue;
+   Object.assign(q,{status:'resolved_accept',resolution_kind:'auto',resolved_by:rule.approved_by,resolved_at:new Date().toISOString(),disposition_rule_id:rule.rule_id});n++;
+  }
+  return n;
+ },
  // twin of dq_reconcile_failed_counts: distinct (pair, natural_key) by latest row (created_at, then id), failures per pair
  dq_reconcile_failed_counts(rowsOf,a){
   const latest=new Map<string,Row>();

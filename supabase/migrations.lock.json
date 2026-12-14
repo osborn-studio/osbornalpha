@@ -394,6 +394,10 @@
       "sha256": "e6b0c8b55f3254b8935972e87d1131afe8f5c3ba109239e1d39b705cad1ca021"
     },
     {
+      "file": "20261227092000_dq_disposition_rules.sql",
+      "sha256": "6ec452e79c9ffc127a299249182065b302d86ebe90c30b1d79e92b9bb0636a0d"
+    },
+    {
       "file": "20261227093000_facts_nonstandard_duration.sql",
       "sha256": "6148f0543b4f511f875b5e44c15ef23e87c84a9ea5ed32c67ad4544a83a0a57b"
     }
