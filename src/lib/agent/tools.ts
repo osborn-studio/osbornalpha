@@ -1,3 +1,4 @@
+import {livePack} from './packs/live';
 import {industryPack} from './packs/industry';
 import {SIC_METRICS} from '@/lib/industry/read';
 import {SOURCE_CATALOG} from '@/lib/sources/catalog';
@@ -46,11 +47,11 @@ export const TOOLS: AgentTool[] = [
   { name: 'search', sources: using('security_master','tushare','nasdaq','sp-global','eastmoney','twse','tpex'), category: '行情',
     description: '按名称或代码解析股票 → ticker。当 ticker 不确定时先调用。',
     inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
-    handler: (a, c) => callApi(c, `/api/search?q=${enc(a.q)}`) },
+    handler: async (a, c) => livePack('search',await callApi(c, `/api/search?q=${enc(a.q)}`),c.handles) },
   { name: 'quote', sources: using('quote','eastmoney','sina','tencent','twse','datagateway','eodhd'), category: '行情',
     description: '实时行情：价格、涨跌幅、PE/PB。A/HK/US。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/quote/${enc(a.ticker)}`) },
+    handler: async (a, c) => livePack('quote',await callApi(c, `/api/quote/${enc(a.ticker)}`),c.handles) },
   { name: 'industry_metrics', category: '研究', sources: using('industry_classification','sec'),
     description: '读取当前生效的美股 SIC 行业聚合指标。',
     inputSchema: {type:'object',properties:{scheme:{type:'string',enum:['sic']},code:{type:'string'},metric:{type:'string',enum:SIC_METRICS}},required:['scheme','code','metric']},
@@ -67,19 +68,19 @@ export const TOOLS: AgentTool[] = [
   { name: 'flows', sources: using(undefined,'tushare'), category: '资金', aShareOnly: true,
     description: '资金流：北向持股、涨跌停。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/flows/${enc(a.ticker)}`) },
+    handler: async (a, c) => livePack('flows',await callApi(c, `/api/flows/${enc(a.ticker)}`),c.handles) },
   { name: 'holders', sources: using(undefined,'tushare'), category: '研究', aShareOnly: true,
     description: '股东 / 机构持仓变动。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/holders/${enc(a.ticker)}`) },
+    handler: async (a, c) => livePack('holders',await callApi(c, `/api/holders/${enc(a.ticker)}`),c.handles) },
   { name: 'calendar', sources: using('filing_calendar','tushare'), category: '研究', aShareOnly: true,
     description: '事件日历：财报日、分红、解禁等。仅 A 股。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/calendar/${enc(a.ticker)}`) },
+    handler: async (a, c) => livePack('calendar',await callApi(c, `/api/calendar/${enc(a.ticker)}`),c.handles) },
   { name: 'kline', sources: using('kline_daily','eastmoney','sina','tencent','twse','tpex','datagateway'), category: '行情',
-    description: 'K 线历史（价格序列），用于技术面/趋势判断。A/HK/US。',
+    description: '最近一根 K 线的开高低收。A/HK/US。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/kline/${enc(a.ticker)}`) },
+    handler: async (a, c) => livePack('kline',await callApi(c, `/api/kline/${enc(a.ticker)}`),c.handles) },
   { name: 'dcf', sources: using('financial_facts','sec','tushare'), category: '估值',
     description: 'DCF 估值的原始披露事实输入，不提供估值结果。',
     inputSchema: {
