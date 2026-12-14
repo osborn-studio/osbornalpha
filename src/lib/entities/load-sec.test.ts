@@ -135,7 +135,7 @@ describe('applySecLoad',()=>{
   expect(res.errors).toEqual([{code:'rejected_summary',message:JSON.stringify({rejected_invalid_cik:99})}]);
   const status=batchStatusFromCounts(res.counts,res.errors);
   expect(status).toBe('partial');
-  expect(loaderOutcome(status,res.counts,res.rejectedSummary)).toEqual({ok:true,exitCode:1});
+  expect(loaderOutcome(status,res.counts,res.rejectedSummary)).toEqual({ok:false,exitCode:1});
  });
 
  it('counts the row as failed when the quarantine write itself fails',async()=>{
@@ -171,15 +171,15 @@ describe('applySecLoad',()=>{
 
 describe('loaderOutcome',()=>{
  const counts=(over:object)=>({fetched:1,inserted:0,duplicates:0,versioned:0,quarantined:0,failed:0,...over});
- it('is ok on success or on a partial run that landed rows without failures, never on quarantine only',()=>{
+ it('only success refreshes the dataset, independently of exit code',()=>{
   expect(loaderOutcome('success',counts({inserted:1}))).toEqual({ok:true,exitCode:0});
-  expect(loaderOutcome('partial',counts({duplicates:1}))).toEqual({ok:true,exitCode:0});
+  expect(loaderOutcome('partial',counts({duplicates:1}))).toEqual({ok:false,exitCode:0});
   expect(loaderOutcome('partial',counts({quarantined:1}))).toEqual({ok:false,exitCode:0});
   expect(loaderOutcome('partial',counts({inserted:1,failed:1}))).toEqual({ok:false,exitCode:1});
   expect(loaderOutcome('failed',counts({}))).toEqual({ok:false,exitCode:1});
  });
  it('exits 1 when any input row was rejected as invalid, even without failed rows',()=>{
-  expect(loaderOutcome('partial',counts({inserted:1}),{rejected_invalid_cik:1})).toEqual({ok:true,exitCode:1});
+  expect(loaderOutcome('partial',counts({inserted:1}),{rejected_invalid_cik:1})).toEqual({ok:false,exitCode:1});
   expect(loaderOutcome('success',counts({inserted:1}),{})).toEqual({ok:true,exitCode:0});
  });
 });

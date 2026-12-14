@@ -83,6 +83,14 @@ async function harness(o:{market?:Market;members?:string[];filings?:Record<strin
 const rowsOf=(tables:ReturnType<typeof memoryTableClient>,issuer:string)=>tables.rows('dq_filing_expectations').filter(r=>r.issuer_id===issuer&&!r.deleted) as unknown as ExpectationRow[];
 
 describe('runCalendarSync (US)',()=>{
+ it.each([4,5,6])('applies the US registry deadline to a %i-day pass',async days=>{
+  const h=await harness();
+  await h.passes.holdBy('US','previous');
+  await h.tables.update('dq_calendar_passes',{market:'US'},{started_at:new Date(NOW.getTime()-days*86_400_000).toISOString()});
+  h.passes.expire();
+  expect((await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'})).passStatus).toBe('complete');
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_ok_at:days<=5?NOW.toISOString():null,consecutive_errors:days<=5?0:1});
+ });
  it('claims a pass, writes profiles and rows for every member, settles complete and records fresh',async()=>{
   const h=await harness({filings:{[A]:[published(A,'10-Q','2026-06-30','2026-08-03')]}});
   const r=await runCalendarSync(h.deps,{market:'US',limit:100,triggeredBy:'cron'});
@@ -160,7 +168,7 @@ describe('runCalendarSync (US)',()=>{
   const h=await harness();
   const first=await runCalendarSync(h.deps,{market:'US',limit:1,triggeredBy:'cron'});
   expect(first).toMatchObject({passStatus:'running',counts:{fetched:1,inserted:1}});
-  expect(h.tables.rows('dq_freshness')).toHaveLength(0);
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_checked_at:NOW.toISOString(),last_ok_at:null,consecutive_errors:0});
   const low=await harness({budgetMs:59_000});
   const none=await runCalendarSync(low.deps,{market:'US',limit:100,triggeredBy:'cron'});
   expect(none.errors).toContainEqual({code:'deadline_hit',message:JSON.stringify({not_started:2})});
@@ -271,7 +279,7 @@ describe('review fixes (Task 18a)',()=>{
   expect(r).toMatchObject({passStatus:'running',counts:{failed:1,inserted:0}});
   expect(h.tables.rows('dq_calendar_pass_members')[0]).toMatchObject({state:'failed',attempts:1});
   expect(h.tables.rows('dq_filing_expectations')).toHaveLength(0);
-  expect(h.tables.rows('dq_freshness')).toHaveLength(0);
+  expect(h.tables.rows('dq_freshness')[0]).toMatchObject({last_checked_at:NOW.toISOString(),last_ok_at:null,consecutive_errors:0});
  });
 });
 

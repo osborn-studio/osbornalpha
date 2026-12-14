@@ -92,7 +92,7 @@ describe('runFactsSync — lifecycle',()=>{
    expect(r.detail).toEqual({idle:true,attempted:0,published:0,failed:0,skipped:0});
   }
   expect(tables.rows('ingest_batches').map(b=>b.status)).toEqual(['failed','failed']);
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.cn',status:'error',consecutive_errors:2,detail:{idle:true,empty_scope:true}});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'facts.cn',status:'missing',consecutive_errors:0,last_checked_at:NOW.toISOString(),detail:{idle:true,empty_scope:true}});
  });
  it('reports an empty scope in a scheduled dry run without writing a batch or freshness',async()=>{
   const {tables,deps}=harness(FY23,{},[]);
@@ -100,26 +100,41 @@ describe('runFactsSync — lifecycle',()=>{
   expect(await run(deps,{market:'CN',dryRun:true,issuerIds:[]})).toMatchObject({errors:[]});
   expect(tables.rows('ingest_batches')).toEqual([]);expect(tables.rows('dq_freshness')).toEqual([]);
  });
- describe('idle runs and freshness (healthy quiet weeks stay fresh, a failing active issuer is never masked)',()=>{
+ it.each([2,3])('records freshness for %i failures among 20 attempts',async failed=>{
+  const ids=Array.from({length:20},(_,i)=>ISSUER.slice(0,-2)+String(i+10));
+  let seq=0;
+  const {deps,tables}=harness(()=>{const ref='acc-'+(++seq);return parsed([filing(ref,'2023-11-03')],[cand(ref,'revenue','100')]);},{},ids.slice(failed).map(issuer_id=>({issuer_id,fetch_key:issuer_id.slice(-10)})));
+  expect((await run(deps,{issuerIds:ids})).detail).toMatchObject({attempted:20,failed});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({last_ok_at:failed===2?NOW.toISOString():null,consecutive_errors:failed===2?0:1});
+ });
+ it('counts issuers after three consecutive failures and clears them on publication',async()=>{
+  const {deps,tables}=harness();
+  const failing={...deps,fetchUs:async()=>{throw new SyncError('sec_unavailable');}};
+  for(const [source,n] of [[failing,0],[failing,0],[failing,1],[deps,0]] as const){
+   await run(source,{issuerIds:[ISSUER]});
+   expect(tables.rows('dq_freshness')[0].detail).toMatchObject({failing_issuers:n});
+  }
+ });
+ describe('idle runs and freshness',()=>{
   let clock=NOW;
   const at=(deps:SyncDeps,ms:number):SyncDeps=>{clock=new Date(NOW.getTime()+ms);return {...deps,now:()=>clock};};
-  it('idle + every active row healthy: an ok attempt is recorded',async()=>{
+  it('idle + every active row healthy: only check time advances',async()=>{
    const {tables,deps}=harness();
    await run(deps);
    const first=tables.rows('dq_freshness')[0].last_ok_at;
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
-   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'fresh',consecutive_errors:0,detail:{idle:true}});
-   expect(tables.rows('dq_freshness')[0].last_ok_at).not.toBe(first);
+   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'fresh',consecutive_errors:0,last_checked_at:clock.toISOString()});
+   expect(tables.rows('dq_freshness')[0].last_ok_at).toBe(first);
   });
-  it('idle + one active row whose last status is failed: dq_freshness is left untouched',async()=>{
+  it('idle + one active row whose last status is failed: check time advances without clearing failures',async()=>{
    const {tables,deps}=harness(FY23,{fetchUs:async()=>{throw new SyncError('sec_unavailable');}});
    await run(deps);
    const before=JSON.parse(JSON.stringify(tables.rows('dq_freshness')[0]));
    expect(before).toMatchObject({consecutive_errors:1});
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
-   expect(tables.rows('dq_freshness')).toEqual([before]);
+   expect(tables.rows('dq_freshness')).toMatchObject([{...before,last_attempt_at:clock.toISOString(),last_checked_at:clock.toISOString()}]);
   });
   it('a retired (priority 0) row alone still leaves the market empty',async()=>{
    const scopes=[{issuer_id:ISSUER,fetch_key:'0000320193'}];
@@ -130,7 +145,7 @@ describe('runFactsSync — lifecycle',()=>{
    const r=await run(at(deps,3_600_000));
    expect(r.idle).toBe(true);
    expect(r.status).toBe('failed');
-   expect(tables.rows('dq_freshness')[0]).toMatchObject({status:'error',consecutive_errors:2,detail:{empty_scope:true}});
+   expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1,last_checked_at:clock.toISOString()});
   });
  });
  it('publishes an empty run and reports no_rows when the source has nothing',async()=>{
@@ -193,7 +208,7 @@ describe('runFactsSync — failures',()=>{
   expect(r.issuers[0]).toMatchObject({outcome:'skipped',code:'leased',runId:null});
   expect(r.errors).toEqual([{code:'skipped_summary',key:ISSUER,message:'{"leased":1}'}]);
   expect(r.status).toBe('success');
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1,detail:{attempted:1,published:0,skipped:1}});
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0,last_ok_at:NOW.toISOString(),detail:{attempted:1,published:0,skipped:1}});
   await db.releaseLease(ISSUER,'US','99999999-0000-4000-8000-000000000000','failed',NOW.toISOString());
   await tables.update('issuers',{issuer_id:ISSUER},{status:'merged'});
   expect((await run(deps)).issuers[0]).toMatchObject({outcome:'skipped',code:'issuer_merged'});
@@ -291,7 +306,7 @@ describe('runFactsSync — failures',()=>{
   expect(r.issuers).toEqual([]);
   expect(r.errors).toEqual([{code:'deadline_hit',message:'{"not_started":1}'}]);
   expect(r.status).toBe('success');
-  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1});   // nothing published, not idle
+  expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0,last_checked_at:NOW.toISOString(),last_ok_at:null});
  });
  it('abandons an in-flight run when the budget aborts mid-fetch',async()=>{
   const {db,deps}=harness(FY23,{deadline:new Date(NOW.getTime()+120_000)});

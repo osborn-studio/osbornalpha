@@ -9,7 +9,7 @@
 // a stale worker therefore writes neither rows nor profile).
 // A member whose inputs fail → fail_calendar_member. Any fence_failed stops this worker at once.
 // With nothing left to process the pass is settled by finish_calendar_pass (from persisted state only)
-// and freshness is recorded: complete → ok, complete_with_failures or a pass older than 2 days → not ok.
+// and freshness is recorded: only a complete pass within the market's registry deadline is ok.
 // Upstream: US = SEC submissions (raw kept by the fetcher, Task 6); CN = Tushare disclosure_date via
 // tushareCallRaw, response bytes into reconcile-raw (T15). The disclosure_date semantics are verified against
 // real responses (CN_DISCLOSURE_VERIFIED); with the flag false CN rows would keep upstream_lookup='unavailable'.
@@ -22,8 +22,8 @@ import type {TushareRaw} from '../data/sources/tushare';
 import type {Budget,FactsDb,Market} from '../facts/types';
 import {emptyCounts,finishBatch,startBatch} from './batches';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from './batches';
-import {recordAttempt} from './freshness';
-import {DATASETS} from './datasets';
+import {recordAttempt,type RunOutcome} from './freshness';
+import {DATASETS,inventoryEntry} from './datasets';
 import {RawStoreError} from './raw-store';
 import type {RawStore} from './raw-store';
 import {CALENDAR_RULES_VERSION,computeExpectations,filingsWindowStart} from './calendar';
@@ -37,7 +37,6 @@ export const DISCLOSURE_FIELDS='ts_code,ann_date,end_date,pre_date,actual_date,m
 const CN_REQUIRED_FIELDS=['end_date','pre_date','actual_date'] as const;
 export const MIN_MEMBER_MS=60_000;
 export const MAX_MEMBER_ATTEMPTS=3;
-export const PASS_MAX_AGE_MS=2*86_400_000;
 
 // ---------------------------------------------------------------- pass functions (C5)
 export interface CalendarPassToken{market:Market;pass_id:string;batch_id:string}
@@ -236,6 +235,7 @@ async function runCalendarSyncInner(deps:CalendarSyncDeps,opts:CalendarSyncOptio
  const {batchId}=await startBatch(deps.tables,{producer:'filing-calendar',dataset:DATASETS.calendar(market),toolVersions:{rules:CALENDAR_RULES_VERSION,market},codeVersion:deps.codeVersion??undefined,triggeredBy:opts.triggeredBy});
  shared.batchId=batchId;
  const finish=async(passId:string|null,passStatus:CalendarReceipt['passStatus']):Promise<CalendarReceipt>=>{
+  if(passStatus==='running')await recordAttempt(deps.tables,DATASETS.calendar(market),{kind:'checked',cadence:'daily',now:deps.now()});
   if(Object.keys(schedule).length)errors.push({code:'skipped_summary',key:'schedule_unavailable',message:JSON.stringify(schedule)});
   const status=await finishBatch(deps.tables,batchId,{counts,errors},deps.now());
   return {batchId,status,passId,passStatus,counts,errors,detail};
@@ -283,8 +283,12 @@ async function runCalendarSyncInner(deps:CalendarSyncDeps,opts:CalendarSyncOptio
  catch(e){if(e instanceof CalendarPassError&&(e.code==='fence_failed'||e.code==='pass_incomplete')){errors.push({code:e.code,key:token.pass_id});return finish(token.pass_id,'running');}throw e;}
  const [pass]=await deps.tables.select('dq_calendar_passes',{market,pass_id:token.pass_id},{limit:1});
  const startedAt=String(pass?.started_at??now.toISOString()),finishedAt=String(pass?.finished_at??deps.now().toISOString());
- const tooLong=Date.parse(finishedAt)-Date.parse(startedAt)>PASS_MAX_AGE_MS;
- await recordAttempt(deps.tables,DATASETS.calendar(market),{ok:passStatus==='complete'&&!tooLong,cadence:'daily',now:deps.now(),detail:{pass_id:token.pass_id,started_at:startedAt,finished_at:finishedAt,status:passStatus,...(tooLong?{pass_too_long:true}:{})}});
+ const dataset=DATASETS.calendar(market);
+ const {maxAgeDays}=inventoryEntry(dataset).policy;
+ const tooLong=Date.parse(finishedAt)-Date.parse(startedAt)>(maxAgeDays??0)*86_400_000;
+ const failed=passStatus==='complete_with_failures'||after.some(m=>m.state==='failed');
+ const outcome:RunOutcome=failed||tooLong?{kind:'error',note:tooLong?'pass_too_long':'complete_with_failures'}:{kind:'ok'};
+ await recordAttempt(deps.tables,dataset,{...outcome,cadence:'daily',now:deps.now(),detail:{pass_id:token.pass_id,started_at:startedAt,finished_at:finishedAt,status:passStatus,...(tooLong?{pass_too_long:true}:{})}});
  return finish(token.pass_id,passStatus);
 }
 

@@ -43,6 +43,22 @@ describe('computeFreshness',()=>{
 });
 
 describe('recordAttempt',()=>{
+ it('checked advances only check and attempt times after a failure',async()=>{
+  const c=memoryTableClient(),ok=T('2026-11-01'),now=T('2026-11-03');
+  await recordAttempt(c,'facts.us',{kind:'ok',cadence:'daily',now:ok});
+  await recordAttempt(c,'facts.us',{kind:'error',note:'offline',cadence:'daily',now:T('2026-11-02')});
+  expect(c.rows('dq_freshness')[0].last_checked_at).toBe(ok.toISOString());
+  await recordAttempt(c,'facts.us',{kind:'checked',cadence:'daily',now});
+  expect(c.rows('dq_freshness')[0]).toMatchObject({last_ok_at:ok.toISOString(),last_checked_at:now.toISOString(),
+   last_attempt_at:now.toISOString(),consecutive_errors:1,detail:{last_error:'offline'}});
+ });
+ it('surfaces the recorded note ahead of legacy error fields',async()=>{
+  const c=memoryTableClient(),now=T('2026-11-01');
+  await recordAttempt(c,'facts.us',{kind:'error',note:'fetch timed out',detail:{code:'network'},cadence:'daily',now});
+  const row=c.rows('dq_freshness')[0];
+  expect(row.detail).toEqual({code:'network',last_error:'fetch timed out'});
+  expect(evaluateFreshness(inventoryEntry('facts.us').policy,{last_ok_at:null,consecutive_errors:1,detail:row.detail},now,{}).lastErrorNote).toBe('fetch timed out');
+ });
  it('upserts the dataset row, resets errors on success and counts consecutive failures',async()=>{
   const c=memoryTableClient();
   await recordAttempt(c,'facts.us',{ok:false,cadence:'daily',now:T('2026-11-05T00:00:00Z'),detail:{code:'network'}});

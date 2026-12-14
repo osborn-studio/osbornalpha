@@ -3,14 +3,14 @@
 // fetch → snapshot → parse → read + plan → stage → quarantine → publish → link (CN) →
 // materialize → release. Every write goes through the injected FactsDb (lease-checked SQL
 // functions); a lease_lost stops the issuer without any further database call; budget
-// exhaustion abandons the in-flight run. An empty scheduled market fails its batch and freshness
-// attempt; an active market with nothing due keeps its idle heartbeat policy.
+// exhaustion abandons the in-flight run. An empty scheduled market fails its batch;
+// zero attempts only advance freshness check time.
 import {execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import type {TableClient} from '../db/table-client';
 import {emptyCounts,finishBatch,isInfoError,startBatch} from '../dq/batches';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from '../dq/batches';
-import {recordAttempt} from '../dq/freshness';
+import {recordAttempt,type RunOutcome} from '../dq/freshness';
 import {quarantine} from '../dq/quarantine';
 import {RULES_VERSION} from '../dq/rules';
 import {DATASETS,inventoryEntry} from '../dq/datasets';
@@ -414,6 +414,18 @@ async function dryRun(deps:SyncDeps,opts:SyncOptions,sinceYear:number,gen:number
  return {batchId:null,status:'dry_run',counts,errors,issuers,idle,detail:{attempted:selected.length,published:0,failed,skipped:0,idle}};
 }
 
+// Scope stores only the last status. Keep streaks for failing issuers across batches and idle checks.
+async function failureDetail(tables:TableClient,dataset:string,issuers:IssuerOutcome[]){
+ const [row]=await tables.select('dq_freshness',{dataset});
+ const prior=row?.detail as {issuer_failures?:Record<string,number>}|undefined;
+ const streaks=new Map(Object.entries(prior?.issuer_failures??{}));
+ for(const {issuerId,outcome} of issuers){
+  if(outcome==='published')streaks.delete(issuerId);
+  if(outcome==='failed')streaks.set(issuerId,(streaks.get(issuerId)??0)+1);
+ }
+ return {issuer_failures:Object.fromEntries(streaks),failing_issuers:[...streaks.values()].filter(n=>n>=3).length};
+}
+
 export async function runFactsSync(deps:SyncDeps,opts:SyncOptions):Promise<SyncReceipt>{
  const {market}=opts;const dataset=datasetOf(market);
  const sinceYear=opts.sinceYear??deps.now().getUTCFullYear()-10;const gen=opts.mappingGen??MAPPING_GEN;
@@ -447,17 +459,17 @@ export async function runFactsSync(deps:SyncDeps,opts:SyncOptions):Promise<SyncR
   const emptyScope=idle&&reconcile!==null&&active.length===0;
   if(emptyScope)errors.push(emptyScopeError(market,reconcile.skipped));
   const status=await finishBatch(deps.tables,batchId,{counts,errors},deps.now());
-  const ok=!emptyScope&&(idle||published>=Math.max(1,Math.ceil(attempted/2)));
   const detail:SyncDetail={attempted,published,failed,skipped,idle};
-  // Idle runs between retries leave freshness untouched while an active issuer is failing.
-  const failingActive=active.some(s=>s.last_status==='failed');
-  if(!failingActive)await recordAttempt(deps.tables,dataset,{ok,cadence:inventoryEntry(dataset).cadence,now:deps.now(),detail:emptyScope?{...detail,empty_scope:true}:{...detail}});
+  const outcome:RunOutcome=attempted===0?{kind:'checked'}:failed*10<=attempted?{kind:'ok'}
+   :{kind:'error',note:`${failed}/${attempted} issuers failed`};
+  await recordAttempt(deps.tables,dataset,{...outcome,cadence:inventoryEntry(dataset).cadence,now:deps.now(),
+   detail:{...detail,...await failureDetail(deps.tables,dataset,issuers),...(emptyScope?{empty_scope:true}:{})}});
   return {batchId,status,counts,errors,issuers,idle,detail};
  }catch(e){
   // Infrastructure failure outside an issuer: close the receipt so no running batch dangles, then rethrow.
   errors.push({code:'unknown',message:errMsg(e)});
   try{await finishBatch(deps.tables,batchId,{counts,errors},deps.now());}catch{/* left running; runbook SQL marks it failed */}
-  try{await recordAttempt(deps.tables,dataset,{ok:false,cadence:inventoryEntry(dataset).cadence,now:deps.now(),detail:{attempted,published,failed,skipped,idle,error:errMsg(e)}});}catch{/* same */}
+  try{await recordAttempt(deps.tables,dataset,{kind:'error',note:errMsg(e),cadence:inventoryEntry(dataset).cadence,now:deps.now(),detail:{attempted,published,failed,skipped,idle,error:errMsg(e),...await failureDetail(deps.tables,dataset,issuers)}});}catch{/* same */}
   throw e;
  }
 }

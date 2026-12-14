@@ -138,7 +138,7 @@ describe.skipIf(!enabled)('F2-4 A-share offline replay on real PostgreSQL',()=>{
    await tables.insert('security_universe_memberships',{ticker,universe:'csi300',as_of_date:today(),source:'test',is_active:true});
    const r=await runFactsSync({...deps,db,tables},{market:'CN',limit:1,dryRun:false,triggeredBy:'cron'});
    expect(r).toMatchObject({status:'failed',idle:true,errors:[{code:'empty_scope',message:JSON.stringify({market:'CN',skipped:{csi300_unknown_ticker:1}})}]});
-   expect((await tables.select('dq_freshness',{dataset:'facts.cn'}))[0]).toMatchObject({consecutive_errors:1,detail:{empty_scope:true}});
+   expect((await tables.select('dq_freshness',{dataset:'facts.cn'}))[0]).toMatchObject({consecutive_errors:0,last_ok_at:null,last_checked_at:expect.any(String),detail:{empty_scope:true}});
    await tables.insert('issuers',{issuer_id,canonical_name_zh:'虚构发行人',country_code:'CN'});
    await tables.insert('issuer_securities',{issuer_id,ticker,share_class:'A',is_primary:true,valid_from:'2020-01-01',source:'test'});
    expect(await reconcileScope({db,tables},'CN')).toMatchObject({desired:1,skipped:{}});

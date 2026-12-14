@@ -28,7 +28,7 @@ import type {BatchError,TriggeredBy} from '../dq/batches';
 import {emptyCounts,finishBatch,startBatch} from '../dq/batches';
 import {recordAttempt} from '../dq/freshness';
 import {quarantine} from '../dq/quarantine';
-import {errorMessage,loaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
+import {errorMessage,partialLoaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
 import type {RunResult} from './classifications';
 import type {ClassificationRow,IndustryDeps} from './types-us';
 import {IndustryDbError} from './types-us';
@@ -83,7 +83,7 @@ export async function runClassificationsSic(deps:IndustryDeps,opts:{triggeredBy?
  }catch(e){errors.push({code:'sic_table_error',message:errorMessage(e)});}
  const all=withSkippedSummary(errors,{},rejected);
  const status=await finishBatch(deps.tables,batchId,{counts,errors:all},deps.now());
- const outcome=loaderOutcome(status,counts,rejected);
+ const outcome=partialLoaderOutcome(status,counts,rejected);
  await recordAttempt(deps.tables,SIC_CLASSIFY_DATASET,{ok:outcome.ok,cadence:'weekly',now:deps.now()});
  return {status,batchId,counts,errors:all,exitCode:outcome.exitCode};
 }
@@ -204,7 +204,7 @@ export async function runMembershipsSic(deps:IndustryDeps,opts:RunMembershipsSic
  const skippedSummary=summarizeSkips(skips);
  const all=withSkippedSummary(errors,skippedSummary);
  const status=await finishBatch(deps.tables,batchId,{counts,errors:all},deps.now());
- const outcome=loaderOutcome(status,counts);
+ const outcome=partialLoaderOutcome(status,counts);
  await recordAttempt(deps.tables,SIC_DATASET,{ok:outcome.ok,cadence:'weekly',now:deps.now(),detail:{processed,added,retired}});
  return {status,batchId,counts,errors:all,exitCode:outcome.exitCode,processed,added,retired};
 }
