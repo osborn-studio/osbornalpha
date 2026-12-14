@@ -1,9 +1,9 @@
 /** Synthetic local-only fixtures. No payload is evidence of a live provider read. */
-import { CATALOG_VERSION, catalogById, sha256HexSync } from '../../src/lib/macro/catalog';
+import { CATALOG_VERSION, catalogById, sha256HexSync } from '../../src/lib/macro/current-catalog';
 import type { DrawerTarget } from '../../src/components/macro/SourceDrawer';
 import type { ProvenanceJson, SeriesJson, SourceJson, VersionJson, VersionsJson } from '../../src/components/macro/view-model';
 import type { Envelope } from '../../src/lib/macro/views';
-import type { Bilingual, EvidenceObject, MacroSeriesDef, Retrieval } from '../../src/lib/macro/types';
+import type { Bilingual, EvidenceObject, MacroSeriesDef, Retrieval } from '../../src/lib/macro/current-types';
 import type { CycleTableView, ObsRef, PlaybookView, PolicyResponseView, Region, TransmissionResponse } from '../../src/lib/macro/strategy/contract';
 import type { ReviewDetailResponse, ReviewIndexResponse } from '../../src/lib/macro/strategy/route-helpers';
 

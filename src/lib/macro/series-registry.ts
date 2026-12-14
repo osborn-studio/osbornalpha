@@ -1,7 +1,7 @@
-import {MACRO_CATALOG} from './catalog';
+import {MACRO_CATALOG} from './current-catalog';
 import {DISPLAY_CATALOG} from './display-catalog';
 import type {AnySeriesDef} from './display-catalog';
-import type {Adapter,Region} from './types';
+import type {Adapter,Region} from './current-types';
 export const ALL_SERIES:readonly AnySeriesDef[]=Object.freeze([...MACRO_CATALOG,...DISPLAY_CATALOG]);
 const byId=new Map<string,AnySeriesDef>();
 for(const def of ALL_SERIES){if(byId.has(def.id))throw new Error(`duplicate_series:${def.id}`);byId.set(def.id,def);}

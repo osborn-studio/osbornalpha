@@ -6,7 +6,7 @@
 // derived_from / transform and their provenance is their ancestors' retrievals.
 import {memoryTableClient} from '../../db/memory-table-client';
 import {randomUUID} from 'node:crypto';
-import {CATALOG_VERSION,MACRO_CATALOG,catalogById} from '../catalog';
+import {CATALOG_VERSION,MACRO_CATALOG,catalogById} from '../current-catalog';
 import type {MacroDb} from '../db';
 import type {MemoryMacroDb} from '../memory-db';
 import {subtract} from '../decimal';

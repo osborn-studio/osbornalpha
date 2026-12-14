@@ -123,7 +123,7 @@ describe('source catalogue audiences', () => {
       hkex: 'admin',
       cninfo: 'admin',
       hkexnews: 'admin',
-      fred: 'admin',
+      fred: 'admin', treasury: 'public', bls: 'public', eia: 'admin', nyfed: 'admin',
       akshare: 'admin',
       nbs: 'admin',
       pboc: 'admin',

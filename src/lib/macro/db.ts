@@ -14,7 +14,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {MacroDbError,selectEligibleHistoryAsOf} from './regime-selection';
 export {MacroDbError,selectEligibleHistoryAsOf} from './regime-selection';
-import type {ChunkCounts,ChunkError,ChunkRecord,EvidenceObject,FinalizeResult,FinishProgress,IngestRunState,Locator,ObservationRow,ObservationStatus,ObservationWrite,PublishInput,QuarantineMember,RegimeRecord,Region,Retrieval,SnapshotRecord,WriteResult} from './types';
+import type {ChunkCounts,ChunkError,ChunkRecord,EvidenceObject,FinalizeResult,FinishProgress,IngestRunState,Locator,ObservationRow,ObservationStatus,ObservationWrite,PublishInput,QuarantineMember,RegimeRecord,Region,Retrieval,SnapshotRecord,WriteResult} from './current-types';
 
 export interface MacroDb{
  /** Finalization receipts for candidate observations; null means the cutoff cannot be proven. service */
@@ -24,8 +24,8 @@ export interface MacroDb{
  /** RPC macro_put_retrieval: inserts the evidence object if new (by sha256) and ALWAYS a new retrieval row; returns retrieval_id.
   *  ownerToken (第 5 稿 P1-3): the AKShare path passes its run's token (verified under the run lock, else `fenced`); FRED cron
   *  passes nothing (its batch has no run row; a batch WITH a run refuses a missing token). service */
- putRetrieval(obj:Omit<import('./types').EvidenceObject,'created_at'>,r:Omit<import('./types').Retrieval,'retrieval_id'|'sha256'>,ownerToken?:string|null):Promise<string>;
- evidenceObject(sha256:string):Promise<import('./types').EvidenceObject|null>;                                   // anon
+ putRetrieval(obj:Omit<EvidenceObject,'created_at'>,r:Omit<import('./types').Retrieval,'retrieval_id'|'sha256'>,ownerToken?:string|null):Promise<string>;
+ evidenceObject(sha256:string):Promise<EvidenceObject|null>;                                   // anon
  retrieval(retrievalId:string):Promise<import('./types').Retrieval|null>;                                        // anon
  /** Every retrieval of one evidence object, fetched_at ascending (≤ 1000). anon. */
  retrievalsOf(sha256:string):Promise<import('./types').Retrieval[]>;

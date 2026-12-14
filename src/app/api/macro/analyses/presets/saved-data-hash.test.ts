@@ -5,7 +5,7 @@ const m=vi.hoisted(()=>({single:vi.fn()}));
 vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:async()=>({data:{user:{id:'me'}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:m.single})})})})}));
 import {GET} from '../[runId]/route';
 import {freezeInputs,dataHash} from '@/lib/macro/analysis-spec';
-import {catalogById} from '@/lib/macro/catalog';
+import {catalogById} from '@/lib/macro/current-catalog';
 it('adds a data_hash derived from stored frozen inputs without database schema changes',async()=>{
  const inputs=freezeInputs({indicator:catalogById('US_DFF')!,asset:catalogById('US_UST10Y')!,indicatorRows:[],assetRows:[],cutoff:'2026-11-01T00:00:00Z',catalogVersion:'v'});
  m.single.mockResolvedValue({data:{inputs},error:null});

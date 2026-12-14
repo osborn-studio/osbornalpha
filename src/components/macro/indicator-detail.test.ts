@@ -5,7 +5,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {create, type ReactTestRenderer} from 'react-test-renderer';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DISPLAY_CATALOG} from '@/lib/macro/display-catalog';
-import {catalogById} from '@/lib/macro/catalog';
+import {catalogById} from '@/lib/macro/current-catalog';
 import {SourceDrawer} from './SourceDrawer';
 import {unitSuffix} from './macro-format';
 import {IndicatorDetail} from './IndicatorDetail';

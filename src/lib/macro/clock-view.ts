@@ -4,7 +4,7 @@ import type {Regime} from './judgment-contract';
 import type {ClockView,ClockMeta,ClockDiagnostic,ClockStatus,RegimeStatus,F4Match,MethodManifest,ClockObs,ClockRow,DisplayRow,QuadrantView} from './clock-contract';
 import {CLOCK_VIEW_VERSION} from './clock-contract';
 import {RULES,RULES_VERSION,METHODOLOGY_VERSION,regionWeights,pickStates} from './regime';
-import {CATALOG_VERSION,catalogById} from './catalog';
+import {CURRENT_METHOD,CATALOG_VERSION,catalogById} from './current-catalog';
 import {changeOf} from './views';
 import {shiftMonthEnd} from './periods';
 import {REGIMES} from './judgment-contract';
@@ -45,7 +45,7 @@ function roles(a:ObservationRow[]):{latest:ObservationRow|null;prev:ObservationR
  return {latest,prev,prev3m,valid:rest.every(x=>x===prev||x===prev3m)};
 }
 export function gateSnapshot(snapshot:SnapshotRecord):GateResult{
- return snapshot.catalog_version===CATALOG_VERSION&&snapshot.methodology_version===METHODOLOGY_VERSION?pass():reject('version_unsupported');
+ return snapshot.catalog_version===CATALOG_VERSION&&snapshot.methodology_version===CURRENT_METHOD?pass():reject('version_unsupported');
 }
 export function gateObservations(snapshot:SnapshotRecord,observations:ObservationRow[]):GateResult{
  const by=bySeries(observations);

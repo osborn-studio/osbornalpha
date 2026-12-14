@@ -28,7 +28,7 @@ import {REGISTRY} from './registry';
 import {resolverFor} from './resolvers';
 import type {JudgmentInputsDb,JudgmentsDb,MacroSnapshotRow,Methodology} from './types';
 
-export const MACRO_METHOD={id:'macro_regime',version:'v2'} as const;
+export const MACRO_METHOD={id:'macro_regime',version:'v3'} as const;
 export const SNAPSHOT_PAGE=200;
 export const COMPENSATION_BUDGET_MS=60_000;
 /** Consecutive failing runs after which a snapshot is skipped with a visible error (plan decision T-07). */
@@ -113,7 +113,10 @@ export async function compensateMacro(deps:CompensateDeps):Promise<CompensationR
     let ok=false,aborted=false;
     try{
      // T2-01: awaited, never raced — the in-flight item finishes (or defers cooperatively on `signal`) and the batch counts stay true.
-     const r=await run(mm,[{subject:{type:'macro_region',key:s.region},asOf:s.as_of,binding:{snapshot_id:s.snapshot_id}}],{db:deps.db,inputsDb:deps.inputsDb,tables:deps.tables,resolverOf:deps.resolverOf??defaultResolverOf,batchId:report.batchId,codeVersion:deps.codeVersion,signal,actor:'cron'});
+     // A new scan marker also sees old, unjudged snapshots. Keep their original binding.
+     const bound=deps.methodology===undefined
+      ?REGISTRY.find(x=>x.id===mm.id&&x.params.catalog_version===s.catalog_version)??mm:mm;
+     const r=await run(bound,[{subject:{type:'macro_region',key:s.region},asOf:s.as_of,binding:{snapshot_id:s.snapshot_id}}],{db:deps.db,inputsDb:deps.inputsDb,tables:deps.tables,resolverOf:deps.resolverOf??defaultResolverOf,batchId:report.batchId,codeVersion:deps.codeVersion,signal,actor:'cron'});
      for(const k of [...new Set([...Object.keys(counts),...Object.keys(r.counts)])] as (keyof BatchCounts)[])counts[k]=(counts[k]??0)+(r.counts[k]??0);
      produceErrors.push(...r.errors);
      aborted=(r.counts.deferred??0)>0||(r.counts.fetched===0&&r.errors.some(e=>e.code==='deadline_hit'));

@@ -23,7 +23,7 @@ describe('GET versions',()=>{
  });
  it('withholds restricted inputs before computation for a member',async()=>{
   audienceViewer.mockResolvedValueOnce('signed_in');
-  expect(await (await get('US_CPI_YOY','period_end=2026-09-30')).json()).toMatchObject({restricted:true});expect(m.versionsOf).not.toHaveBeenCalled();
+  const r=await get('US_RRPONTSYD','period_end=2026-09-30');expect(r.status).toBe(403);expect(await r.json()).toEqual({error:'source_restricted'});expect(m.versionsOf).not.toHaveBeenCalled();
  });
  it('401 without session; 404 unknown series; 400 bad period',async()=>{
   expect((await get('US_CPI_YOY','period_end=2026-09-30')).status).toBe(200);
