@@ -180,3 +180,16 @@ describe('consumers: every financial value is withheld when its fact is not elig
   expect(metricWithheldReason([{fact_id:'a'}],E([]))).toBe('evidence_incomplete');
  });
 });
+
+describe('CN file-grade release',()=>{
+ const opts={admin:false,cnFileGrade:true};
+ it('only releases the absent locator, after base and document checks',()=>{
+  expect(evidenceEligible(cnDto({},null),cn,cnF,'CN',opts)).toEqual({ok:true,grade:'file'});
+  expect(evidenceEligible(cnDto({snapshot_sha256:''},null),cn,cnF,'CN',opts)).toEqual(no('evidence_incomplete'));
+  expect(evidenceEligible(cnDto({},null),cn,{...cnF,citation:'pending'},'CN',opts)).toEqual(no('citation_pending'));
+  expect(evidenceEligible(cnDto({},pdfOf({page:0})),cn,cnF,'CN',opts)).toEqual(no('citation_pending'));
+  expect(evidenceEligible(cnDto(),cn,cnF,'CN',opts)).toEqual({ok:true});
+  expect(evidenceEligible(cnDto({},null),cn,cnF,'CN',{...opts,admin:true})).toEqual({ok:true});
+  expect(evidenceEligible(usDto(),us,usF,'US',opts)).toEqual({ok:true});
+ });
+});

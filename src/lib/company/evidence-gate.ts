@@ -7,6 +7,7 @@
 // cninfo filing with an https document URL and a per-value PDF locator bound to that document — the
 // only part the admin variant waives. Every route that returns a financial value calls gateFacts and
 // the consumer helpers below; an ineligible value never leaves the server (withheld, reason counted).
+import {mayServe} from '@/lib/sources/audience';
 import {rawHashOf} from '@/lib/facts/providers/shared';
 import {unitKindOf} from '@/lib/facts/units';
 import type {FactRow,Market} from '@/lib/facts/types';
@@ -14,7 +15,8 @@ import type {PdfLocatorSource} from './pdf-locator';
 import {EVIDENCE_INDEX_VERSION} from './types';
 import type {Cell,CompanyDb,EventKind,EvidenceDto,EvidenceRecord,FilingSummary,PdfLocator,WithheldCounts,WithheldReason} from './types';
 
-export type Eligibility={ok:true}|{ok:false;reason:WithheldReason};
+export function cnFileGradeEnabled():boolean{return process.env.FACTS_CN_FILE_GRADE==='1';}
+export type Eligibility={ok:true;grade?:'file'}|{ok:false;reason:WithheldReason};
 export type GateFact=Pick<FactRow,'fact_id'|'raw_hash'|'unit'|'filing_id'|'run_id'>;
 export const snapshotDownloadPath=(factId:string)=>`/api/companies/snapshot?fact=${encodeURIComponent(factId)}`;
 const HEX64=/^[0-9a-f]{64}$/;
@@ -35,7 +37,7 @@ export function toEvidenceDto(record:EvidenceRecord,fact:GateFact,filing:FilingS
 const nonBlank=(v:unknown)=>typeof v==='string'&&v.trim()!=='';
 const validPdfLocator=(p:PdfLocator)=>Number.isInteger(p.page)&&p.page>=1&&nonBlank(p.row)&&nonBlank(p.column)&&(p.table===null||nonBlank(p.table));
 const NO=(reason:WithheldReason):Eligibility=>({ok:false,reason});
-export function evidenceEligible(dto:EvidenceDto|null,fact:GateFact,filing:FilingSummary|null,market:Market,opts:{admin:boolean}):Eligibility{
+export function evidenceEligible(dto:EvidenceDto|null,fact:GateFact,filing:FilingSummary|null,market:Market,opts:{admin:boolean;cnFileGrade?:boolean}):Eligibility{
  if(!dto||dto.factId!==fact.fact_id||!filing||filing.filingId!==fact.filing_id||dto.rawHash!==fact.raw_hash)return NO('evidence_incomplete');
  if(!HEX64.test(dto.snapshot.sha256)||!dto.locator.hashLocator||rawHashOf(dto.snapshot.sha256,dto.locator.hashLocator)!==dto.rawHash)return NO('evidence_incomplete');
  if(dto.snapshot.source!==(market==='US'?'edgar':'tushare'))return NO('evidence_incomplete');
@@ -47,11 +49,13 @@ export function evidenceEligible(dto:EvidenceDto|null,fact:GateFact,filing:Filin
  }
  if(opts.admin)return {ok:true};
  const pdf=dto.locator.pdf;
- if(filing.citation!=='linked'||!httpsUrl(filing.documentUrl)||!pdf||pdf.documentUrl!==filing.documentUrl||!validPdfLocator(pdf))return NO('citation_pending');
+ if(filing.citation!=='linked'||!httpsUrl(filing.documentUrl))return NO('citation_pending');
+ if(market==='CN'&&!pdf&&(opts.cnFileGrade??cnFileGradeEnabled()))return {ok:true,grade:'file'};
+ if(!pdf||pdf.documentUrl!==filing.documentUrl||!validPdfLocator(pdf))return NO('citation_pending');
  return {ok:true};
 }
 
-export interface GateInput{factIds:Iterable<string>;facts:Map<string,GateFact>;filings:Map<string,FilingSummary>;records:Map<string,EvidenceRecord>;pdf:Map<string,PdfLocator>;market:Market;admin:boolean}
+export interface GateInput{cnFileGrade?:boolean;factIds:Iterable<string>;facts:Map<string,GateFact>;filings:Map<string,FilingSummary>;records:Map<string,EvidenceRecord>;pdf:Map<string,PdfLocator>;market:Market;admin:boolean}
 export interface GateResult{evidence:Record<string,EvidenceDto>;eligibility:Map<string,Eligibility>;withheld:WithheldCounts}
 export function applyGate(input:GateInput):GateResult{
  const evidence:Record<string,EvidenceDto>={};const eligibility=new Map<string,Eligibility>();const withheld:WithheldCounts={evidenceIncomplete:0,citationPending:0};
@@ -62,7 +66,9 @@ export function applyGate(input:GateInput):GateResult{
   else{
    const rec=input.records.get(id);const filing=input.filings.get(fact.filing_id)??null;
    dto=rec&&rec.index_version===EVIDENCE_INDEX_VERSION?toEvidenceDto(rec,fact,filing,input.pdf.get(id)??null):null;
-   e=evidenceEligible(dto,fact,filing,input.market,{admin:input.admin});
+   e=evidenceEligible(dto,fact,filing,input.market,{admin:input.admin,cnFileGrade:input.cnFileGrade});
+   // Shared public packets, event feeds and resolvers must also respect the source audience.
+   if(e.ok&&e.grade==='file'&&!mayServe('tushare','financial_facts','anon'))e=NO('citation_pending');
   }
   eligibility.set(id,e);
   if(e.ok&&dto)evidence[id]=dto;
