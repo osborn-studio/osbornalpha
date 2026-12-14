@@ -1,0 +1,86 @@
+{
+  "items": [
+    {
+      "code": "AU",
+      "name_en": "Australia",
+      "name_zh": "澳大利亚"
+    },
+    {
+      "code": "CA",
+      "name_en": "Canada",
+      "name_zh": "加拿大"
+    },
+    {
+      "code": "CH",
+      "name_en": "Switzerland",
+      "name_zh": "瑞士"
+    },
+    {
+      "code": "CN",
+      "name_en": "Mainland China",
+      "name_zh": "中国内地"
+    },
+    {
+      "code": "DE",
+      "name_en": "Germany",
+      "name_zh": "德国"
+    },
+    {
+      "code": "ES",
+      "name_en": "Spain",
+      "name_zh": "西班牙"
+    },
+    {
+      "code": "FR",
+      "name_en": "France",
+      "name_zh": "法国"
+    },
+    {
+      "code": "GB",
+      "name_en": "United Kingdom",
+      "name_zh": "英国"
+    },
+    {
+      "code": "HK",
+      "name_en": "Hong Kong",
+      "name_zh": "中国香港"
+    },
+    {
+      "code": "IT",
+      "name_en": "Italy",
+      "name_zh": "意大利"
+    },
+    {
+      "code": "JP",
+      "name_en": "Japan",
+      "name_zh": "日本"
+    },
+    {
+      "code": "KR",
+      "name_en": "Republic of Korea",
+      "name_zh": "韩国"
+    },
+    {
+      "code": "NL",
+      "name_en": "Netherlands",
+      "name_zh": "荷兰"
+    },
+    {
+      "code": "SG",
+      "name_en": "Singapore",
+      "name_zh": "新加坡"
+    },
+    {
+      "code": "TW",
+      "name_en": "Taiwan",
+      "name_zh": "中国台湾"
+    },
+    {
+      "code": "US",
+      "name_en": "United States",
+      "name_zh": "美国"
+    }
+  ],
+  "version": 1,
+  "vocab": "market"
+}

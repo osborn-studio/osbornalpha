@@ -92,7 +92,7 @@ function demoResult(entry) {
 }
 
 export function openFeishuWorkflow(db, transaction, {register, sendMessage, syncFormal, queryFormal, requestWorkbook, extractWithModel, respondToChat, searchSecurity, navigation, config, monitor, wake, now = Date.now,
-  classifyAssistantCommand, provisionAnalyst, registerDemoOnly, trackDemoRecap, reminderAfterMs = 30 * 60_000}) {
+  env = process.env, classifyAssistantCommand, provisionAnalyst, registerDemoOnly, trackDemoRecap, reminderAfterMs = 30 * 60_000}) {
   db.exec(`CREATE TABLE IF NOT EXISTS feishu_workflow_events (
     seq INTEGER PRIMARY KEY, event_id TEXT NOT NULL UNIQUE, message_id TEXT NOT NULL UNIQUE,
     chat_id TEXT NOT NULL, sender_id TEXT NOT NULL, parent_id TEXT, kind TEXT NOT NULL,
@@ -135,12 +135,15 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     proposal_id TEXT NOT NULL, version INTEGER NOT NULL, summary_id TEXT NOT NULL, body TEXT NOT NULL,
     replaced_at TEXT NOT NULL, PRIMARY KEY(proposal_id,version)
   );
+  CREATE TABLE IF NOT EXISTS feishu_cloud_notices (chat_id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS feishu_chat_turns (
     response_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, sender_id TEXT NOT NULL,
     session_id TEXT NOT NULL, user_text TEXT NOT NULL, created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS feishu_chat_member ON feishu_chat_turns(chat_id,sender_id,created_at);
   CREATE INDEX IF NOT EXISTS feishu_chat_expiry ON feishu_chat_turns(created_at);
+  CREATE INDEX IF NOT EXISTS feishu_event_text_age ON feishu_workflow_events(received_at) WHERE text<>'';
+  CREATE INDEX IF NOT EXISTS feishu_message_text_age ON feishu_workflow_messages(first_attempt_at) WHERE text<>'';
   CREATE INDEX IF NOT EXISTS feishu_workflow_event_status ON feishu_workflow_events(status,seq);
   CREATE INDEX IF NOT EXISTS feishu_workflow_messages_status ON feishu_workflow_messages(status,due_at,seq);`);
   transaction(() => {
@@ -166,7 +169,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!names.has(name)) db.exec(`ALTER TABLE feishu_workflow_proposals ADD COLUMN ${name} ${type}`);
     }
     const messageColumns = new Set(db.prepare('PRAGMA table_info(feishu_workflow_messages)').all().map(c => c.name));
-    for (const [name,type] of Object.entries({chat_source_id:'TEXT',chat_question:'TEXT',chat_at:'INTEGER',scope_sections:'TEXT',scope_owner:'TEXT'})) {
+    for (const [name,type] of Object.entries({queued_at:'INTEGER',chat_source_id:'TEXT',chat_question:'TEXT',chat_at:'INTEGER',scope_sections:'TEXT',scope_owner:'TEXT'})) {
       if (!messageColumns.has(name)) db.exec(`ALTER TABLE feishu_workflow_messages ADD COLUMN ${name} ${type}`);
     }
     db.exec('CREATE INDEX IF NOT EXISTS feishu_read_turn_time ON feishu_workflow_messages(chat_id,chat_at) WHERE chat_at IS NOT NULL');
@@ -196,6 +199,21 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const receivedAt = now();
     return new Date(Number.isFinite(createdAt) && createdAt <= receivedAt + 60_000 ? createdAt : receivedAt).toISOString();
   }
+  const notified = db.prepare('SELECT 1 FROM feishu_cloud_notices WHERE chat_id=?');
+  const recordNotice = db.prepare('INSERT OR IGNORE INTO feishu_cloud_notices VALUES (?)');
+  const notifying = new Set();
+  async function notifyCloud(chatId) {
+    if (notifying.has(chatId)) return;
+    try {
+      if (notified.get(chatId)) return;
+      notifying.add(chatId);
+      const result=await sendMessage({chatId,uuid:stableId('cloud_notice',chatId),
+        text:'本地模型响应较慢时，当前消息去除标识和联系方式后，可能交由已配置的云端模型服务处理。'});
+      if (identifier(result?.messageId)) recordNotice.run(chatId);
+    } catch { /* Notice delivery is independent of the reply. */ }
+    finally { notifying.delete(chatId); }
+  }
+
   const saveEvent = db.prepare(`INSERT INTO feishu_workflow_events
     (event_id,message_id,chat_id,sender_id,parent_id,kind,text,received_at,directed_to_bot) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
   const nextEvent = db.prepare(`SELECT * FROM feishu_workflow_events e WHERE status='pending' AND kind NOT IN ('chat','formal_report','group_report')
@@ -232,8 +250,8 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
   const rosterRequester = db.prepare('SELECT sender_id FROM feishu_workflow_events WHERE chat_id=? AND message_id=?');
   const ownBotMessage = db.prepare(`SELECT 1 FROM feishu_workflow_messages m JOIN feishu_workflow_events e
     ON e.chat_id=m.chat_id AND e.message_id=m.reply_to WHERE m.status='sent' AND m.chat_id=? AND m.message_id=? AND e.sender_id=?`);
-  const queueMessage = db.prepare(`INSERT INTO feishu_workflow_messages (id,chat_id,reply_to,text,kind,proposal_id)
-    VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`);
+  const queueMessage = db.prepare(`INSERT INTO feishu_workflow_messages (id,chat_id,reply_to,text,kind,proposal_id,queued_at)
+    VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`);
   const nextDemo = db.prepare(`SELECT * FROM feishu_workflow_proposals WHERE demo_status='pending'
     AND due_at<=? ${register ? '' : 'AND demo_only=1'} ORDER BY rowid LIMIT 1`);
   const proposalById = db.prepare('SELECT * FROM feishu_workflow_proposals WHERE id=?');
@@ -294,6 +312,24 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
   const pruneChatTurns = db.prepare(`DELETE FROM feishu_chat_turns WHERE chat_id=? AND sender_id=? AND rowid NOT IN
     (SELECT rowid FROM feishu_chat_turns WHERE chat_id=? AND sender_id=? ORDER BY created_at DESC,rowid DESC LIMIT 8)`);
   const expireChatTurns = db.prepare('DELETE FROM feishu_chat_turns WHERE created_at<?');
+  const days = env.FEISHU_TEXT_RETENTION_DAYS;
+  const retentionMs = (/^\d+$/.test(days) && days>=7 && days<=3650 ? Number(days) : 90)*86_400_000;
+  const openProposals = `SELECT id,origin,approval,chat_id FROM feishu_workflow_proposals
+    WHERE demo_status IN ('awaiting_approval','pending') OR formal_status IN ('pending_formal_sync','awaiting_account')`;
+  const expireEvents = db.prepare(`WITH active AS (${openProposals})
+    UPDATE feishu_workflow_events SET text='' WHERE text<>'' AND status<>'pending' AND received_at<?
+    AND event_id NOT IN (SELECT event_id FROM feishu_event_deferrals)
+    AND message_id NOT IN (SELECT origin FROM feishu_workflow_drafts UNION ALL SELECT origin FROM active
+      UNION ALL SELECT approval FROM active WHERE approval IS NOT NULL)`);
+  const expireMessages = db.prepare(`WITH active AS MATERIALIZED (${openProposals})
+    UPDATE feishu_workflow_messages AS m SET text='' WHERE text<>'' AND status NOT IN ('pending','sending_webhook')
+    AND coalesce(first_attempt_at,queued_at,chat_at,(SELECT unixepoch(received_at,'subsec')*1000 FROM feishu_workflow_events
+      WHERE message_id=m.reply_to),(SELECT first_attempt_at FROM feishu_workflow_messages WHERE message_id=m.reply_to))<?
+    AND (chat_at IS NULL OR chat_at<?) AND NOT EXISTS (SELECT 1 FROM feishu_chat_turns WHERE response_id=m.id)
+    AND NOT EXISTS (SELECT 1 FROM feishu_workflow_drafts WHERE id=m.proposal_id)
+    AND NOT EXISTS (SELECT 1 FROM active WHERE id=m.proposal_id)
+    AND NOT (kind='assistant_reply' AND text LIKE '本群待确认%' AND EXISTS
+      (SELECT 1 FROM active WHERE chat_id=m.chat_id AND instr(m.text,' · '||id)>0))`);
   const clarification = db.prepare(`SELECT m.proposal_id,d.* FROM feishu_workflow_messages m
     LEFT JOIN feishu_workflow_drafts d ON d.id=m.proposal_id
     WHERE m.chat_id=? AND m.message_id=? AND m.kind='clarification'`);
@@ -344,6 +380,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
   function approvalTarget(current, sender, parentId, row) {
     const pending = pendingProposals(current,sender);
     const listed = parentId && pendingListAt.get(current.chatId,parentId);
+    if (listed && !listed.text) return null;
     if (listed && listed.text.startsWith('本群待确认')) {
       const rows = new Map();
       for (const line of listed.text.split('\n')) {
@@ -505,7 +542,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
 
   function notice(event, kind, text, proposalId = null) {
     const id = stableId('feishu-reply',event.message_id,kind);
-    queueMessage.run(id,event.chat_id,event.message_id,text,kind,proposalId);
+    queueMessage.run(id,event.chat_id,event.message_id,text,kind,proposalId,now());
     if (kind==='summary' || kind==='clarification') {
       const excerpt = publicChatExcerpt(event.text);
       if (excerpt) rememberPublicInput.run(excerpt,now(),id);
@@ -684,11 +721,12 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
 
   async function getInterpretation(event,trace) {
     const startedAt = now();
+    const onCloudRequest=()=>void notifyCloud(event.chat_id);
     async function extract(input) {
-      if (!trace) return extractWithModel?.(input);
+      if (!trace) return extractWithModel?.(input,onCloudRequest);
       trace.input = input;
       try {
-        const packet = await extractWithModel?.({...input,onRawPacket:packet => { trace.rawPacket = packet; }});
+        const packet = await extractWithModel?.({...input,onRawPacket:packet => { trace.rawPacket = packet; }},onCloudRequest);
         trace.packet = packet;
         return packet;
       } catch (error) {
@@ -754,7 +792,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
       if (!threaded && recent.length > 1 && (packet?.intent === 'cancel' || (packet?.intent === 'proposal' && !completeNew))) {
         return {role,packet,chooseDraft:true};
       }
-      // A short reply such as 「ant」 or 「就是这个」 can answer the candidate list even when the model reads it as chat.
+      // A short reply such as 「zed」 or 「就是这个」 can answer the candidate list even when the model reads it as chat.
       const answersCandidates = draft && ['help','other'].includes(packet?.intent) && !priorFields.ticker && priorFields.securityName;
       const query = searchSecurity && (packet?.intent === 'proposal' || answersCandidates) && proposalSecurityQuery(event.text,packet,priorFields);
       if (wake && query && packet?.intent === 'proposal') {
@@ -939,7 +977,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         const options = listingChoices(inference.catalogue,fields.market)
           .map(item => `${item.name ? item.name + ' ' : ''}${item.market === 'A' ? 'A 股' : item.market === 'HK' ? '港股' : '美股'} ${item.ticker}`);
         if (interpretation.fields?.ticker?.requiresListing) lines.push(`我读到了 ${interpretation.fields.ticker.value}，目前无法在证券主表中核实对应代码。请核对代码或稍后重试。`);
-        else if (inference.lookupFailed) lines.push(`证券主表这次没有响应，我没能核对「${fields.securityName ?? '该标的'}」。请稍后再回复一次，或直接回完整代码，例如 ANT、00700.HK。`);
+        else if (inference.lookupFailed) lines.push(`证券主表这次没有响应，我没能核对「${fields.securityName ?? '该标的'}」。请稍后再回复一次，或直接回完整代码，例如 ZED、00700.HK。`);
         else if (options?.length) lines.push(`「${fields.securityName}」查到 ${options.slice(0,8).join('、')}。你指哪一只？可以直接回代码。`);
         else if (fields.securityName) lines.push(`我读到的标的是「${fields.securityName}」。可以补充上市市场，或把公司名和完整代码一起发来。`);
         else lines.push('请回复这家公司的全名、上市市场或完整股票代码。');
@@ -1130,7 +1168,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
         .get(proposal.id);
       if (!previous) queueMessage.run(stableId('pm-reminder',proposal.id,proposal.revision),proposal.chat_id,proposal.summary_id,
         `提醒 PM：${JSON.parse(proposal.body).recommendation.ticker} 的提案 ${proposal.id.slice(0,8)} 仍待确认，请在上方最新摘要回复「同意」。`,
-        'reminder',proposal.id);
+        'reminder',proposal.id,now());
     });
   }
 
@@ -1510,9 +1548,13 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const time = now();
     const since = time-chatWindow;
     if (time >= nextChatCleanup) {
-      expireChatTurns.run(since);
-      db.prepare(`UPDATE feishu_workflow_messages SET chat_question=NULL,chat_at=NULL WHERE chat_at<?
-        AND status NOT IN ('pending','sending_webhook')`).run(since);
+      transaction(()=>{
+        expireChatTurns.run(since);
+        expireEvents.run(new Date(time-retentionMs).toISOString());
+        expireMessages.run(time-retentionMs,since);
+        db.prepare(`UPDATE feishu_workflow_messages SET chat_question=NULL,chat_at=NULL WHERE chat_at<?
+          AND status NOT IN ('pending','sending_webhook')`).run(since);
+      });
       nextChatCleanup = time+60_000;
     }
     const event = nextChatEvent.get();
@@ -1537,7 +1579,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     try {
       const answer = await respondToChat({text,history,...(groupContext.length && {groupContext}),...(readContext && {readContext}),
         ...(monitor && {onSentHistory:sent => { sentHistory = sent; }}),isAnalyst:Boolean(roleFor(current,event.sender_id)),
-        isApprover:isApprover(current,event.sender_id),...(proposalContext && {proposalContext})});
+        isApprover:isApprover(current,event.sender_id),...(proposalContext && {proposalContext})},()=>void notifyCloud(event.chat_id));
       if (typeof answer === 'string' && answer.trim()) reply = answer.trim().slice(0,800);
       else if (answer?.read) tool=answer;
     } catch (error) {

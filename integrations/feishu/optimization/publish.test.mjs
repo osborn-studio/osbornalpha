@@ -106,3 +106,23 @@ test('dry run leaves file intact and eligible apply is serialized and refuses st
   writeFileSync(paths.approvedPath,JSON.stringify(candidate));
   assert.throws(()=>publishExtraction(f,{...paths,apply:true}),/现役提示词/u);
 });
+
+test('first publication requires the synthetic baseline and refuses malformed existing files', async t => {
+  const {readPromptBaseline} = await import('../feishu-prompt.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'feishu-bootstrap-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const paths={dataDir:dir,apply:true};
+  const approved=join(dir,'prompt','approved.json');
+  assert.throws(()=>publishExtraction(fixture(),paths),/现役提示词/u);
+  const start=readPromptBaseline(approved);
+  const f=fixture();
+  f.baseline=f.pool.candidates[0].candidate=start;
+  f.candidate.chat=start.chat;
+  f.pool.candidates[1].candidate=f.candidate;
+  f.report.baselineHash=f.business.baselineHash=hash(start);
+  f.report.candidateHash=f.business.candidateHash=hash(f.candidate);
+  assert.equal(publishExtraction(f,paths).pending,true);
+  assert.equal(existsSync(approved),false);
+  writeFileSync(approved,'{');
+  assert.throws(()=>publishExtraction(f,paths),SyntaxError);
+});

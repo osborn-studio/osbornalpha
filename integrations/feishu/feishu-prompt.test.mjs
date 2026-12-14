@@ -62,3 +62,41 @@ test('approved prompts override the baseline until removed, including across inv
   writeFileSync(path,JSON.stringify(version));
   assert.deepEqual(read(),version);
 });
+
+test('a configured external file can appear after startup and missing or broken files use safe defaults', t=>{
+  const dir=mkdtempSync(join(tmpdir(),'feishu-external-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'active.json');
+  const original=process.env.FEISHU_ACTIVE_PROMPT_PATH;
+  t.after(()=>{
+    if(original===undefined) delete process.env.FEISHU_ACTIVE_PROMPT_PATH;
+    else process.env.FEISHU_ACTIVE_PROMPT_PATH=original;
+  });
+  process.env.FEISHU_ACTIVE_PROMPT_PATH=path;
+  const read=createPublishedPromptReader();
+  const fallback=read();
+  writeFileSync(path,'{');
+  assert.deepEqual(createPublishedPromptReader()(),fallback);
+  const example={extraction:'测试提取',chat:'测试聊天'};
+  writeFileSync(path,JSON.stringify(example));
+  assert.equal(read().chat===example.chat,true,'read the configured file');
+  rmSync(path);
+  assert.deepEqual(read(),example);
+  assert.deepEqual(createPublishedPromptReader()(),fallback);
+});
+
+test('approval overrides a private baseline and revert picks up its latest version without loading pending edits',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'feishu-layered-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const baseline=join(dir,'baseline.json'),approved=join(dir,'approved.json');
+  const read=createPublishedPromptReader(approved,{FEISHU_ACTIVE_PROMPT_PATH:baseline});
+  const save=(path,chat)=>writeFileSync(path,JSON.stringify({extraction:'测试',chat}));
+  save(baseline,'原版');
+  save(join(dir,'pending.json'),'待审');
+  assert.equal(read().chat,'原版');
+  save(approved,'已批准');
+  save(baseline,'更新基线');
+  assert.equal(read().chat,'已批准');
+  rmSync(approved);
+  assert.equal(read().chat,'更新基线');
+});

@@ -19,7 +19,7 @@ The gap I1b must close is therefore: a durable AnchorStore outside the Alpha dat
 |---|---|---|---|
 | Vercel project `stock-monitor` (Alpha web, serverless, CLI-only deploys) | Owner; this session can deploy | No durable disk; functions are short-lived | Business transactions and outbox only. Cannot host runner or store. |
 | Supabase (Alpha production PostgreSQL) | Owner; connection details not held by this session | Alpha database domain. D4 recovery (logical dump → isolated restore) still open | Outbox, ACK, `AnchorReceipt`, a **cache** of the last confirmed checkpoint for gating. Never the independent proof. |
-| Tencent Lighthouse `lhins-cafjip8t`, ap-singapore ("Daoplatform" host) | Owner (root via TAT/console key); **not** reachable from this session (`osborn@dmserver` denied) | Brain VM domain, shared Caddy with the Daoplatform portal (the 2026-10-14 ledger-site wipe); whole-VM restore boundary; host rebuild tooling exists (Brain #63) but has never run on the real host | Runner host and journal volume. Already runs hardened systemd services under dedicated users (`brain-ledger`), outbound TLS to managed PostgreSQL proven. |
+| Shared Lighthouse host | Owner access only | A whole-VM restore also affects other services. | Runner and journal volume, with a dedicated service account. |
 | Tencent managed PostgreSQL, Shanghai (reused from the retired finance project; semi-sync configured; dedicated `brain_deletion_ledger` database) | Owner authorized reuse 2026-09-24; roles created by owner in console | Outside Brain VM and PA backups; its own backup can still lose acknowledged rows (documented) | Independent checkpoint registry. Measured 2.5–4.5 s per request from Singapore, so **not** a journal. |
 | Owner's Mac (`~/.osborn/brain-cloud-backup/`, private CMS key, daily `backup_pull.py`) | Owner | Owner custody | Off-host copy of the journal, same pattern as Brain backups. |
 | Mac mini (this session), Mac Studio (shared tenancy, other Tailscale account) | Development only | Not owner-controlled always-on hosts | Local mode only. Rejected for production. |
@@ -33,7 +33,7 @@ The gap I1b must close is therefore: a durable AnchorStore outside the Alpha dat
 |---|---|---|---|
 | **R1** | New systemd unit `alpha-anchor-runner` on the Lighthouse host, dedicated OS user `alpha-anchor`, hardened like `brain-deletion-ledger.service` (NoNewPrivileges, ProtectSystem=strict, private tmp, no capabilities), outbound only | none | Already approved compute; same operational pattern as the ledger API; the 2026-10-14 Caddy incident does not touch an outbound-only unit. Shares the VM restore boundary, which is why the checkpoint lives elsewhere (C1). |
 | R2 | Mac mini local worker | none | Only for local mode and staging rehearsal. Not production. |
-| R3 | New dedicated VPS | new monthly cost | Only if the owner rejects co-tenancy with Brain/Daoplatform. Isolates the VM boundary but adds a second host to rebuild and back up. |
+| R3 | New dedicated VPS | new monthly cost | Only if the owner rejects co-tenancy with other services. Isolates the VM boundary but adds a second host to rebuild and back up. |
 | R4 | GitHub Actions scheduled job | none | Rejected: no durable volume, secrets would leave the authorized hosts, no single-writer guarantee. |
 
 ### AnchorStore (journal)
@@ -78,7 +78,7 @@ The journal is append-only at the application level and protected by Unix owners
 
 ## 6. What this ADR does not decide
 
-- Whether the Lighthouse host is `dmserver` on the owner's tailnet, the Supabase region, pooler mode and the total connection budget (06 §A inventory, D6.2) remain unknown here and must be filled by the owner before I1.7.
+- The host identity, the Supabase region, pooler mode and the total connection budget (06 §A inventory, D6.2) remain unknown here and must be filled by the owner before I1.7.
 - D4 recovery proof (Supabase dump → isolated restore, host rebuild on the real host) is a release gate for I1.8, not satisfied by this document.
 - Multi-owner, multi-runner HA, WORM storage and third-party timestamping are out of scope for the first canary (one owner, one runner instance).
 
@@ -94,10 +94,10 @@ The journal is append-only at the application level and protected by Unix owners
 
 | # | Decision or action | Where | Cost | Needed before |
 |---|---|---|---|---|
-| 1 | Approve R1: the anchor runner shares the Lighthouse host with Brain and the Daoplatform portal (or choose R3 and name the budget) | Reply here | none / new VPS | I1.4b |
+| 1 | Approve R1: the anchor runner shares the Lighthouse host with other services (or choose R3 and name the budget) | Reply here | none / new VPS | I1.4b |
 | 2 | Approve C1: a dedicated `alpha_anchor_checkpoint` database plus two roles on the Shanghai managed PostgreSQL instance | Tencent console, as the instance administrator | none | I1.5 |
 | 3 | Approve B1 and choose the recipient key: reuse the Brain backup certificate or generate a second pair for Alpha | Owner's Mac | none | I1.7 |
 | 4 | Create `alpha-anchor` user, unit, `/var/lib/alpha-anchor` and the manifest on the host; this session has no SSH access to that host | Host root session (TAT or console key) | none | I1.7 |
-| 5 | Fill the S0 inventory fields this ADR could not: Supabase region and pooler mode, connection budget, whether `dmserver` is the Lighthouse host | D6.2 STATUS table | none | I1.7 |
+| 5 | Fill the S0 inventory fields this ADR could not: Supabase region and pooler mode, connection budget, host identity | D6.2 STATUS table | none | I1.7 |
 
 Until items 1 and 2 are answered, I1.4a proceeds as local-only code with synthetic tests, which the plan explicitly allows, and nothing else in I1b moves.

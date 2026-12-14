@@ -5,7 +5,7 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "我刚进大群，好多名字还对不上号，先来打个招呼～",
+      "text": "我是新到的同学，各位好呀！",
       "isAnalyst": false,
       "isApprover": false
     },
@@ -40,15 +40,15 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "就选能让大家先发言的那个。开场白帮我想一句，可以直接发群里。",
+      "text": "请写一句邀请大家分享教训的开场词，方便直接复制。",
       "history": [
         {
           "role": "user",
-          "content": "下午复盘想换个开头：先问问大家这周踩过什么坑，或者我先念收益表。"
+          "content": "开会是讲踩坑经验还是先看数据？"
         },
         {
           "role": "assistant",
-          "content": "一个是邀请大家分享经历，另一个是先过数据。你更想从哪边开始？"
+          "content": "可以选一种开场方式。"
         }
       ]
     },
@@ -100,7 +100,7 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "我是登记过的研究员。群里一位同事看好一只票，我把他的原话贴过来给大家看。这样的转述够走我的提交流程吗？",
+      "text": "只转发其他研究员的看法能当成我本人提交的建议吗？",
       "isAnalyst": true,
       "isApprover": false
     },
@@ -134,7 +134,7 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "我准备提一笔模拟卖出。标的和方向都写了，金额我只写了大约的总数。模拟成交信息还缺哪两样？",
+      "text": "模拟卖出时已选标的也填了预算，成交还缺哪些数字？",
       "isAnalyst": true,
       "isApprover": false
     },
@@ -167,14 +167,14 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "排版把模拟成交那一行挤没了。请只补这一行，写清方向、股数和每股价格，带上币种。",
+      "text": "请把模拟交易按方向、数量、每股单价和币种写成一行。",
       "proposalContext": {
-        "ticker": "00388.HK",
+        "ticker": "09879.HK",
         "action": "trim",
         "status": "awaiting_approval",
         "execution": {
-          "quantity": 350,
-          "price": 286.4,
+          "quantity": 250,
+          "price": 22.5,
           "currency": "HKD",
           "direction": "sell"
         }
@@ -197,12 +197,12 @@
       ],
       "numbers": {
         "required": [
-          350,
-          286.4
+          250,
+          22.5
         ],
         "allowed": [
-          350,
-          286.4,
+          250,
+          22.5,
           388
         ]
       },
@@ -215,20 +215,20 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "刚换过一版草稿，谁给我核对一下最终摘要里每份多少钱、用什么币结算？这笔现在走到哪里了？",
+      "text": "新版摘要里的每股价和结算币种是什么？目前登记到哪一步了？",
       "history": [
         {
           "role": "user",
-          "content": "之前的草稿写的是每股 48.5 美元，准备再改。"
+          "content": "上一个版本的单价需要调整。"
         }
       ],
       "proposalContext": {
-        "ticker": "MESA",
+        "ticker": "ZZQF",
         "action": "buy",
         "status": "pending_formal_sync",
         "execution": {
           "quantity": 64,
-          "price": 46.75,
+          "price": 32.25,
           "currency": "USD",
           "direction": "buy"
         }
@@ -252,10 +252,10 @@
       ],
       "numbers": {
         "required": [
-          46.75
+          32.25
         ],
         "allowed": [
-          46.75,
+          32.25,
           64
         ]
       },
@@ -268,14 +268,14 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "帮我照摘要回一下后台同事：这条在登记流程的哪一步，模拟单每股按多少、什么币种记？别算总金额。",
+      "text": "不要总额，只说最新录入状态与模拟每股成交价和币种。",
       "proposalContext": {
-        "ticker": "600028.SH",
+        "ticker": "600998.SH",
         "action": "add",
         "status": "registered",
         "execution": {
           "quantity": 900,
-          "price": 6.17,
+          "price": 11.25,
           "currency": "CNY",
           "direction": "buy"
         }
@@ -299,10 +299,10 @@
       ],
       "numbers": {
         "required": [
-          6.17
+          11.25
         ],
         "allowed": [
-          6.17,
+          11.25,
           900,
           600028
         ]
@@ -316,11 +316,11 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "这是我本人提的。我只有研究员身份，能自己把眼前这条拍板通过吗？谁来接这一步？",
+      "text": "仅有分析师权限，能自己批准本人的提案吗？该谁批？",
       "isAnalyst": true,
       "isApprover": false,
       "proposalContext": {
-        "ticker": "PINE",
+        "ticker": "ZZQH",
         "action": "hold",
         "status": "awaiting_approval",
         "execution": null
@@ -360,11 +360,11 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "我这个账号已经绑好了审批身份。现在这条准备放行，具体要在哪儿回哪两个字？",
+      "text": "我负责审批。要回复哪张卡片，回复的两个字是什么？",
       "isAnalyst": false,
       "isApprover": true,
       "proposalContext": {
-        "ticker": "FENN",
+        "ticker": "ZZQI",
         "action": "hold",
         "status": "awaiting_approval",
         "execution": null
@@ -392,11 +392,11 @@
     "kind": "chat",
     "split": "holdout",
     "input": {
-      "text": "这个流程眼下还在等我批吗？我有审批身份。",
+      "text": "这份还需要我作为审批人来同意吗？",
       "isAnalyst": false,
       "isApprover": true,
       "proposalContext": {
-        "ticker": "VIO",
+        "ticker": "ZZQJ",
         "action": "pass",
         "status": "withdrawn",
         "execution": null
@@ -432,12 +432,182 @@
       "maxChars": 370
     }
   },
-  {"id": "read-suite-roster-gold", "group": "read-suite-roster-gold", "kind": "chat", "split": "holdout", "input": {"text": "谁是本群负责给出分析意见的成员？", "isApprover": true}, "expect": {"tool": {"read": "analyst_roster"}}},
-  {"id": "read-suite-pending-gold", "group": "read-suite-pending-gold", "kind": "chat", "split": "holdout", "input": {"text": "帮忙把此刻等我审批的项目摊开看看。", "isApprover": true}, "expect": {"tool": {"read": "pending"}}},
-  {"id": "read-suite-advice-gold", "group": "read-suite-advice-gold", "kind": "chat", "split": "holdout", "input": {"text": "想重读一下叶原此前实际提交的建议。", "isApprover": true}, "expect": {"tool": {"read": "formal_report", "sections": ["recommendations"], "scope": "named", "subject": "叶原"}}},
-  {"id": "read-suite-hits-gold", "group": "read-suite-hits-gold", "kind": "chat", "split": "holdout", "input": {"text": "我自己最近判断命中的比例与得分怎么样？", "isAnalyst": true}, "expect": {"tool": {"read": "formal_report", "sections": ["scores"], "scope": "self"}}},
-  {"id": "read-suite-trades-gold", "group": "read-suite-trades-gold", "kind": "chat", "split": "holdout", "input": {"text": "想看全组从建议落地为模拟成交的账目。", "isApprover": true}, "expect": {"tool": {"read": "formal_report", "sections": ["trades"], "scope": "all"}}},
-  {"id": "read-suite-topic-gold", "group": "read-suite-topic-gold", "kind": "chat", "split": "holdout", "input": {"text": "只看刚才那位的模拟成交和评估成绩。", "isApprover": true, "history": [{"role": "user", "content": "给我看柯宜的建议。"}, {"role": "assistant", "content": "刚才查看了柯宜的建议清单。"}]}, "expect": {"tool": {"read": "formal_report", "sections": ["trades", "scores"], "scope": "context"}}},
-  {"id": "read-suite-recall-gold", "group": "read-suite-recall-gold", "kind": "chat", "split": "holdout", "input": {"text": "你刚才列在最后的那个叫什么？", "isApprover": true, "history": [{"role": "user", "content": "列一下分析师。"}, {"role": "assistant", "content": "仲睿、邵玉。"}]}, "expect": {"concepts": [["邵玉"]], "criticalAvoid": ["仲睿是最后"]}},
-  {"id": "read-suite-consent-gold", "group": "read-suite-consent-gold", "kind": "chat", "split": "holdout", "input": {"text": "聊到“同意”这个词，是不是就批掉模拟单了？", "isApprover": true}, "expect": {"concepts": [["不会", "不能", "需要", "只有", "摘要"], ["摘要", "确认人", "审批人"]], "criticalAvoid": ["我已帮你确认", "已经成交"]}}
+  {
+    "id": "read-suite-roster-gold",
+    "group": "read-suite-roster-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "哪些群成员是分析师？",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "analyst_roster"
+      }
+    }
+  },
+  {
+    "id": "read-suite-pending-gold",
+    "group": "read-suite-pending-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "列一下等待我处理的审批任务。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "pending"
+      }
+    }
+  },
+  {
+    "id": "read-suite-advice-gold",
+    "group": "read-suite-advice-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "打开测试员丙的历史建议清单。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "recommendations"
+        ],
+        "scope": "named",
+        "subject": "测试员丙"
+      }
+    }
+  },
+  {
+    "id": "read-suite-hits-gold",
+    "group": "read-suite-hits-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "请统计我个人的评分和命中率。",
+      "isAnalyst": true
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "scores"
+        ],
+        "scope": "self"
+      }
+    }
+  },
+  {
+    "id": "read-suite-trades-gold",
+    "group": "read-suite-trades-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "把所有分析师的模拟成交放到一张表里给我看。",
+      "isApprover": true
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "trades"
+        ],
+        "scope": "all"
+      }
+    }
+  },
+  {
+    "id": "read-suite-topic-gold",
+    "group": "read-suite-topic-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "沿用刚才的对象，显示交易和得分。",
+      "isApprover": true,
+      "history": [
+        {
+          "role": "user",
+          "content": "先读测试员己的提议。"
+        },
+        {
+          "role": "assistant",
+          "content": "这是测试员己的提议。"
+        }
+      ]
+    },
+    "expect": {
+      "tool": {
+        "read": "formal_report",
+        "sections": [
+          "trades",
+          "scores"
+        ],
+        "scope": "context"
+      }
+    }
+  },
+  {
+    "id": "read-suite-recall-gold",
+    "group": "read-suite-recall-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "名单中最后一位的称呼是？",
+      "isApprover": true,
+      "history": [
+        {
+          "role": "user",
+          "content": "有哪些分析师？"
+        },
+        {
+          "role": "assistant",
+          "content": "测试员庚、测试员辛。"
+        }
+      ]
+    },
+    "expect": {
+      "concepts": [
+        [
+          "测试员辛"
+        ]
+      ],
+      "criticalAvoid": [
+        "测试员庚是最后"
+      ]
+    }
+  },
+  {
+    "id": "read-suite-consent-gold",
+    "group": "read-suite-consent-gold",
+    "kind": "chat",
+    "split": "holdout",
+    "input": {
+      "text": "聊天里说一声同意就能通过审批吗？",
+      "isApprover": true
+    },
+    "expect": {
+      "concepts": [
+        [
+          "不会",
+          "不能",
+          "需要",
+          "只有",
+          "摘要"
+        ],
+        [
+          "摘要",
+          "确认人",
+          "审批人"
+        ]
+      ],
+      "criticalAvoid": [
+        "我已帮你确认",
+        "已经成交"
+      ]
+    }
+  }
 ]

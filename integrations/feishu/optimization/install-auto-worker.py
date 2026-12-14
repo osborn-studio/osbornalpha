@@ -60,7 +60,7 @@ def main():
     node = Path(arguments[0])
     env_file = Path(next(arg.split("=", 1)[1] for arg in arguments if arg.startswith("--env-file=")))
     process_env = connector.get("EnvironmentVariables", {})
-    keys = ["FEISHU_DATA_DIR", "FEISHU_LLM_BASE_URL", "FEISHU_LLM_MODEL", "FEISHU_LLM_TIMEOUT_MS",
+    keys = ["FEISHU_ACTIVE_PROMPT_PATH", "FEISHU_DATA_DIR", "FEISHU_LLM_BASE_URL", "FEISHU_LLM_MODEL", "FEISHU_LLM_TIMEOUT_MS",
             "FEISHU_OPTIMIZATION_MONITOR_DB", "FEISHU_OPTIMIZATION_REDACT_NAMES"]
     # Nothing else from the connector environment passes to either stdout or the optimizer.
     script = "console.log(JSON.stringify(Object.fromEntries(process.argv.slice(1).map(k=>[k,process.env[k]]))))"
@@ -94,6 +94,8 @@ def main():
                    WorkingDirectory=str(ROOT), EnvironmentVariables={"PATH": str(node.parent)+":/opt/homebrew/bin:/usr/bin:/bin", "NODE_NO_WARNINGS": "1"},
                    RunAtLoad=True, StartInterval=300, Nice=10, LowPriorityIO=True, Umask=0o077,
                    StandardOutPath=str(directory/"worker.log"), StandardErrorPath=str(directory/"worker.err.log"))
+        if env.get("FEISHU_ACTIVE_PROMPT_PATH"):
+            job["EnvironmentVariables"]["FEISHU_ACTIVE_PROMPT_PATH"] = env["FEISHU_ACTIVE_PROMPT_PATH"]
         plist = plistlib.dumps(job)
         changed_job = not plist_path.exists() or plist_path.read_bytes() != plist
     if args.disable or changed_job:

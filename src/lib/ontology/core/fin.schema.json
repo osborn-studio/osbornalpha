@@ -1,0 +1,5177 @@
+{
+  "$defs": {
+    "Account": {
+      "additionalProperties": false,
+      "description": "A financial account operated through a broker or custodian.",
+      "properties": {
+        "account_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccountKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Operational type of financial account."
+        },
+        "base_currency": {
+          "description": "Base accounting currency used by the account.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "broker": {
+          "description": "Broker or custodian servicing the account.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fund": {
+          "description": "Fund associated with the account, when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Account",
+      "type": "object"
+    },
+    "AccountKind": {
+      "description": "Financial account categories.",
+      "enum": [
+        "cash",
+        "margin",
+        "swap",
+        "custody",
+        "futures"
+      ],
+      "title": "AccountKind",
+      "type": "string"
+    },
+    "BalanceType": {
+      "description": "Normal balance directions for reporting concepts.",
+      "enum": [
+        "debit",
+        "credit",
+        "none"
+      ],
+      "title": "BalanceType",
+      "type": "string"
+    },
+    "Broker": {
+      "additionalProperties": false,
+      "description": "The role of a legal entity providing execution, prime brokerage or custody services, or acting as an internal channel.",
+      "properties": {
+        "broker_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BrokerKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Service category of the broker or custody role."
+        },
+        "entity": {
+          "description": "Legal entity providing the brokerage or custody services.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "entity"
+      ],
+      "title": "Broker",
+      "type": "object"
+    },
+    "BrokerKind": {
+      "description": "Types of brokerage, custody and internal channels.",
+      "enum": [
+        "executing",
+        "prime",
+        "custodian",
+        "qd_channel",
+        "internal"
+      ],
+      "title": "BrokerKind",
+      "type": "string"
+    },
+    "CallPut": {
+      "description": "Direction of the right granted by an option.",
+      "enum": [
+        "call",
+        "put"
+      ],
+      "title": "CallPut",
+      "type": "string"
+    },
+    "ClassificationMembership": {
+      "additionalProperties": false,
+      "description": "Time-bounded classification of a legal entity or instrument into a category.",
+      "properties": {
+        "classifier": {
+          "description": "Category assigned to the member.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "member_id": {
+          "description": "Identifier of the classified object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "member_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Object type of the classified legal entity or instrument.",
+          "enum": [
+            "LegalEntity",
+            "Instrument"
+          ]
+        },
+        "source": {
+          "description": "Source of the classification assignment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_from": {
+          "description": "First effective date, inclusive.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "description": "First ineffective date, exclusive, or absent for an open end.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "classifier"
+      ],
+      "title": "ClassificationMembership",
+      "type": "object"
+    },
+    "ClassificationScheme": {
+      "additionalProperties": false,
+      "description": "A versioned industry classification taxonomy.",
+      "properties": {
+        "code": {
+          "description": "Unique code of the classification scheme version.",
+          "type": "string"
+        },
+        "levels": {
+          "description": "Number of hierarchical levels in the scheme.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "publisher": {
+          "description": "Legal entity publishing the taxonomy.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "Published version of the scheme.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "ClassificationScheme",
+      "type": "object"
+    },
+    "Classifier": {
+      "additionalProperties": false,
+      "description": "An industry classification category at a level in a scheme.",
+      "properties": {
+        "code": {
+          "description": "Category code within the scheme.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "level": {
+          "description": "Depth of the category in the classification hierarchy.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "description": "Immediate parent category in the scheme.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scheme": {
+          "description": "Classification scheme containing the category.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "scheme",
+        "code"
+      ],
+      "title": "Classifier",
+      "type": "object"
+    },
+    "Concept": {
+      "additionalProperties": false,
+      "description": "A canonical financial reporting concept in the local catalogue.",
+      "properties": {
+        "balance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BalanceType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Normal debit or credit balance when applicable."
+        },
+        "code": {
+          "description": "Unique code of the canonical reporting concept.",
+          "type": "string"
+        },
+        "data_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConceptDataType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Expected measurement form of facts for the concept."
+        },
+        "definition": {
+          "description": "Text defining the meaning and scope.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether facts for the concept cover a duration or an instant."
+        },
+        "statement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FinancialStatement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Financial statement or metadata group containing the concept."
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Concept",
+      "type": "object"
+    },
+    "ConceptDataType": {
+      "description": "Measurement forms used by financial concepts.",
+      "enum": [
+        "monetary",
+        "shares",
+        "per_share",
+        "ratio",
+        "pure"
+      ],
+      "title": "ConceptDataType",
+      "type": "string"
+    },
+    "ConceptMapping": {
+      "additionalProperties": false,
+      "description": "A correspondence between a canonical concept and an external taxonomy element or vendor field.",
+      "properties": {
+        "concept": {
+          "description": "Canonical financial concept being mapped.",
+          "type": "string"
+        },
+        "element": {
+          "description": "Element name or field identifier in the external taxonomy.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "mapping_version": {
+          "description": "Version of the correspondence definition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MatchLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Strength or direction of the semantic correspondence."
+        },
+        "priority": {
+          "description": "Ordering of candidate mappings for resolution.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "taxonomy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisclosureTaxonomy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Taxonomy or vendor field catalogue of the target element."
+        },
+        "vendor": {
+          "description": "Vendor supplying the field, when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "concept",
+        "element"
+      ],
+      "title": "ConceptMapping",
+      "type": "object"
+    },
+    "ConsolidationScope": {
+      "description": "Reporting scopes for consolidation.",
+      "enum": [
+        "consolidated",
+        "parent_only"
+      ],
+      "title": "ConsolidationScope",
+      "type": "string"
+    },
+    "CorporateAction": {
+      "additionalProperties": false,
+      "description": "An issuer or instrument event affecting listed instruments or their holders.",
+      "properties": {
+        "action_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CorporateActionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Category of corporate action."
+        },
+        "announce_date": {
+          "description": "Date on which the action was announced.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cash_amount": {
+          "description": "Cash amount specified by the action.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Currency of the cash amount.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ex_date": {
+          "description": "Date from which trading no longer carries the entitlement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Instrument affected by the corporate action.",
+          "type": "string"
+        },
+        "pay_date": {
+          "description": "Date on which the payment or distribution is due.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ratio": {
+          "description": "Action ratio applicable to the affected units.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "record_date": {
+          "description": "Date on which entitlement holders are determined.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "instrument"
+      ],
+      "title": "CorporateAction",
+      "type": "object"
+    },
+    "CorporateActionType": {
+      "description": "Categories of issuer and instrument events.",
+      "enum": [
+        "cash_dividend",
+        "stock_dividend",
+        "split",
+        "reverse_split",
+        "rights_issue",
+        "merger",
+        "spin_off",
+        "delisting",
+        "name_change",
+        "other"
+      ],
+      "title": "CorporateActionType",
+      "type": "string"
+    },
+    "Country": {
+      "additionalProperties": false,
+      "description": "A country or area represented by its ISO 3166-1 assignment.",
+      "properties": {
+        "alpha3": {
+          "description": "ISO 3166-1 alpha-3 country or area code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "ISO 3166-1 alpha-2 country or area code.",
+          "type": "string"
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Country",
+      "type": "object"
+    },
+    "Currency": {
+      "additionalProperties": false,
+      "description": "A currency represented by its ISO 4217 designation.",
+      "properties": {
+        "code": {
+          "description": "ISO 4217 alphabetic currency code.",
+          "type": "string"
+        },
+        "minor_unit": {
+          "description": "Number of decimal places used for the ISO 4217 minor unit.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Human-readable display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Currency",
+      "type": "object"
+    },
+    "Dataset": {
+      "additionalProperties": false,
+      "description": "Top-level container for exchanging concrete ontology instances in one document.",
+      "properties": {
+        "accounts": {
+          "description": "Inlined Account records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Account"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "brokers": {
+          "description": "Inlined Broker records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Broker"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "classification_memberships": {
+          "description": "Inlined ClassificationMembership records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ClassificationMembership"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "classification_schemes": {
+          "description": "Inlined ClassificationScheme records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ClassificationScheme"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "classifiers": {
+          "description": "Inlined Classifier records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Classifier"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "concept_mappings": {
+          "description": "Inlined ConceptMapping records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ConceptMapping"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "concepts": {
+          "description": "Inlined Concept records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Concept"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "corporate_actions": {
+          "description": "Inlined CorporateAction records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/CorporateAction"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "countries": {
+          "description": "Inlined Country records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Country"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "currencies": {
+          "description": "Inlined Currency records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Currency"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "debt_instruments": {
+          "description": "Inlined DebtInstrument records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/DebtInstrument"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "documents": {
+          "description": "Inlined Document records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Document"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "economic_indicators": {
+          "description": "Inlined EconomicIndicator records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/EconomicIndicator"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "equity_instruments": {
+          "description": "Inlined EquityInstrument records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/EquityInstrument"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Inlined Evidence records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "exchanges": {
+          "description": "Inlined Exchange records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Exchange"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "filings": {
+          "description": "Inlined Filing records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Filing"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fund_units": {
+          "description": "Inlined FundUnit records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/FundUnit"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "funds": {
+          "description": "Inlined Fund records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Fund"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "futures_contracts": {
+          "description": "Inlined FuturesContract records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/FuturesContract"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "identifier_schemes": {
+          "description": "Inlined IdentifierScheme records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/IdentifierScheme"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "identifiers": {
+          "description": "Inlined Identifier records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "index_memberships": {
+          "description": "Inlined IndexMembership records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/IndexMembership"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "indexes": {
+          "description": "Inlined Index records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Index"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "instruments": {
+          "description": "Inlined Instrument records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "judgments": {
+          "description": "Inlined Judgment records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Judgment"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "legal_entities": {
+          "description": "Inlined LegalEntity records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/LegalEntity"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "licences": {
+          "description": "Inlined Licence records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Licence"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "listings": {
+          "description": "Inlined Listing records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Listing"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "methodologies": {
+          "description": "Inlined Methodology records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Methodology"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nav_records": {
+          "description": "Inlined NavRecord records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/NavRecord"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "observations": {
+          "description": "Inlined Observation records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "option_contracts": {
+          "description": "Inlined OptionContract records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/OptionContract"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "portfolios": {
+          "description": "Inlined Portfolio records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Portfolio"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "positions": {
+          "description": "Inlined Position records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Position"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "prices": {
+          "description": "Inlined Price records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Price"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "publishers": {
+          "description": "Inlined Publisher records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Publisher"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reconciliation_items": {
+          "description": "Inlined ReconciliationItem records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ReconciliationItem"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reported_facts": {
+          "description": "Inlined ReportedFact records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ReportedFact"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "research_reports": {
+          "description": "Inlined ResearchReport records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/ResearchReport"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "series": {
+          "description": "Inlined Series records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Series"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sources": {
+          "description": "Inlined Source records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subject_refs": {
+          "description": "Inlined SubjectRef records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/SubjectRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "topics": {
+          "description": "Inlined Topic records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Topic"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "trades": {
+          "description": "Inlined Trade records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Trade"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "trading_calendars": {
+          "description": "Inlined TradingCalendar records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/TradingCalendar"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "units": {
+          "description": "Inlined Unit records in this dataset.",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "Dataset",
+      "type": "object"
+    },
+    "DebtInstrument": {
+      "additionalProperties": false,
+      "description": "An instrument representing a debt obligation.",
+      "properties": {
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coupon_rate": {
+          "description": "Stated interest rate expressed as a fraction.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maturity_date": {
+          "description": "Contractual maturity date of the debt.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "DebtInstrument",
+      "type": "object"
+    },
+    "DisclosureTaxonomy": {
+      "description": "Taxonomy catalogues eligible as mapping targets.",
+      "enum": [
+        "us-gaap",
+        "ifrs-full",
+        "cas",
+        "vendor"
+      ],
+      "title": "DisclosureTaxonomy",
+      "type": "string"
+    },
+    "DisplayScope": {
+      "description": "Audience categories for permitted display.",
+      "enum": [
+        "none",
+        "internal",
+        "authenticated",
+        "public"
+      ],
+      "title": "DisplayScope",
+      "type": "string"
+    },
+    "Document": {
+      "additionalProperties": false,
+      "description": "A file associated with a filing or other publication, with page metadata.",
+      "properties": {
+        "content_hash": {
+          "description": "Digest of the original content bytes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filing": {
+          "description": "Filing that contains this document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "language": {
+          "description": "BCP 47 language tag of the content.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "media_type": {
+          "description": "IANA media type of the content.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "page_count": {
+          "description": "Number of pages in a paginated document.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "storage_visibility": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StorageVisibility"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the stored document may be accessed publicly."
+        },
+        "title": {
+          "description": "Title as displayed on the publication.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "description": "Resource locator for the document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "EconomicIndicator": {
+      "additionalProperties": false,
+      "description": "The definition of an economic indicator independent of any particular series.",
+      "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IndicatorCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Economic domain to which the indicator belongs."
+        },
+        "code": {
+          "description": "Local code identifying the indicator definition.",
+          "type": "string"
+        },
+        "definition": {
+          "description": "Text defining the meaning and scope.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "EconomicIndicator",
+      "type": "object"
+    },
+    "EquityInstrument": {
+      "additionalProperties": false,
+      "description": "An instrument representing an ownership interest.",
+      "properties": {
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "EquityInstrument",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "A retrieved artifact and its source, location and integrity metadata.",
+      "properties": {
+        "adapter_version": {
+          "description": "Version of the adapter used to retrieve the evidence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_hash": {
+          "description": "Digest of the retrieved content bytes.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "locator": {
+          "description": "Location within the retrieved content, such as a page or row.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "media_type": {
+          "description": "IANA media type of the content.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retrieved_at": {
+          "description": "Time at which the source content was retrieved.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "source": {
+          "description": "Source from which the artifact was retrieved.",
+          "type": "string"
+        },
+        "storage_ref": {
+          "description": "Reference for locating the stored evidence artifact.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "content_hash",
+        "retrieved_at"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Exchange": {
+      "additionalProperties": false,
+      "description": "A trading venue identified externally by its market identifier code.",
+      "properties": {
+        "country": {
+          "description": "Country in which the venue operates.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "mic": {
+          "description": "ISO 10383 market identifier code of the venue or segment.",
+          "type": "string"
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operating_mic": {
+          "description": "ISO 10383 code of the associated operating market.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operator": {
+          "description": "Legal entity operating the venue.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timezone": {
+          "description": "IANA time zone used by the venue.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "mic"
+      ],
+      "title": "Exchange",
+      "type": "object"
+    },
+    "ExerciseStyle": {
+      "description": "Conventions determining when an option can be exercised.",
+      "enum": [
+        "american",
+        "european"
+      ],
+      "title": "ExerciseStyle",
+      "type": "string"
+    },
+    "Filing": {
+      "additionalProperties": false,
+      "description": "A regulatory or market disclosure submission made by a legal entity.",
+      "properties": {
+        "accepted_at": {
+          "description": "Time at which the submission was accepted.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accession": {
+          "description": "Accession reference assigned by the receiving system.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filed_at": {
+          "description": "Time at which the filing was submitted.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filer": {
+          "description": "Legal entity responsible for the submission.",
+          "type": "string"
+        },
+        "fiscal_period": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FiscalPeriod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fiscal period label within the fiscal year."
+        },
+        "fiscal_year": {
+          "description": "Fiscal year reported by the filing.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "form_type": {
+          "description": "Regulatory or market disclosure form designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "period_end": {
+          "description": "End date of the reported period.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "supersedes": {
+          "description": "Earlier filing superseded by this submission.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "filer"
+      ],
+      "title": "Filing",
+      "type": "object"
+    },
+    "FinancialStatement": {
+      "description": "Financial statement and metadata groups.",
+      "enum": [
+        "IS",
+        "BS",
+        "CF",
+        "DEI",
+        "METRIC"
+      ],
+      "title": "FinancialStatement",
+      "type": "string"
+    },
+    "FiscalPeriod": {
+      "description": "Reporting periods within a fiscal year.",
+      "enum": [
+        "FY",
+        "H1",
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4"
+      ],
+      "title": "FiscalPeriod",
+      "type": "string"
+    },
+    "Fund": {
+      "additionalProperties": false,
+      "description": "An investment fund or product that may issue multiple share classes.",
+      "properties": {
+        "base_currency": {
+          "description": "Base reporting currency of the fund.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Operational code of the fund or product, not its primary key.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fund_type": {
+          "description": "Provider-defined type of fund or investment product.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "inception_date": {
+          "description": "Date on which the fund or product commenced operations.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "description": "Legal entity responsible for managing the fund.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Human-readable display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_classes": {
+          "description": "Share or unit classes offered by the fund.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Fund",
+      "type": "object"
+    },
+    "FundKind": {
+      "description": "Fund categories applicable to investment units.",
+      "enum": [
+        "etf",
+        "money_market",
+        "open_end",
+        "closed_end"
+      ],
+      "title": "FundKind",
+      "type": "string"
+    },
+    "FundUnit": {
+      "additionalProperties": false,
+      "description": "An instrument representing a unit or share in an investment fund.",
+      "properties": {
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fund_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FundKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Investment fund category of the unit."
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "FundUnit",
+      "type": "object"
+    },
+    "FuturesContract": {
+      "additionalProperties": false,
+      "description": "A standardized futures contract on an identified underlying subject.",
+      "properties": {
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contract_root": {
+          "description": "Product-level root distinguishing a family of futures contracts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expiry": {
+          "description": "Contract expiry date.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "multiplier": {
+          "description": "Underlying units represented by one contract.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        },
+        "underlying": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Typed underlying subject, such as an instrument or an index."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "FuturesContract",
+      "type": "object"
+    },
+    "HasProvenance": {
+      "additionalProperties": false,
+      "description": "Provenance and availability metadata for a record.",
+      "properties": {
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "HasProvenance",
+      "type": "object"
+    },
+    "HasValidity": {
+      "additionalProperties": false,
+      "description": "A half-open effective date interval.",
+      "properties": {
+        "valid_from": {
+          "description": "First effective date, inclusive.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "description": "First ineffective date, exclusive, or absent for an open end.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "HasValidity",
+      "type": "object"
+    },
+    "Identifier": {
+      "additionalProperties": false,
+      "description": "An external identifier assigned to a typed target under a scheme.",
+      "properties": {
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "is_primary": {
+          "description": "Whether this assignment is preferred within its scheme and interval.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "scheme": {
+          "description": "Scheme governing issuance of the identifier.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Source that attests to the identifier assignment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_id": {
+          "description": "Identifier of the target in its object type.",
+          "type": "string"
+        },
+        "target_type": {
+          "$ref": "#/$defs/SubjectType",
+          "description": "Object type identified by the external code."
+        },
+        "valid_from": {
+          "description": "First effective date, inclusive.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "description": "First ineffective date, exclusive, or absent for an open end.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Identifier value as issued by its scheme.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "scheme",
+        "value",
+        "target_type",
+        "target_id"
+      ],
+      "title": "Identifier",
+      "type": "object"
+    },
+    "IdentifierScheme": {
+      "additionalProperties": false,
+      "description": "A scheme governing how identifiers are issued and interpreted.",
+      "properties": {
+        "applies_to": {
+          "description": "Subject types eligible to receive identifiers under the scheme.",
+          "items": {
+            "$ref": "#/$defs/SubjectType"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Unique code of the identifier scheme.",
+          "type": "string"
+        },
+        "is_public": {
+          "description": "Whether the identifier scheme is publicly available.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "issuing_body": {
+          "description": "Organization responsible for administering the scheme.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Human-readable display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pattern": {
+          "description": "Regular expression describing the expected identifier format.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "IdentifierScheme",
+      "type": "object"
+    },
+    "Index": {
+      "additionalProperties": false,
+      "description": "A calculated market index for a defined universe or basket.",
+      "properties": {
+        "currency": {
+          "description": "Reporting or calculation currency of the index.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "index_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IndexKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Asset or market category measured by the index."
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "description": "Legal entity administering the index.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Index",
+      "type": "object"
+    },
+    "IndexKind": {
+      "description": "Asset categories covered by an index.",
+      "enum": [
+        "equity",
+        "bond",
+        "commodity",
+        "other"
+      ],
+      "title": "IndexKind",
+      "type": "string"
+    },
+    "IndexMembership": {
+      "additionalProperties": false,
+      "description": "Time-bounded membership and optional weight of an instrument in an index.",
+      "properties": {
+        "available_at": {
+          "description": "Earliest time at which this membership and weight became available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the constituent assignment and weight.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "index": {
+          "description": "Index in which the instrument is included.",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Financial instrument included in the index.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Source of the constituent assignment and weight.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_from": {
+          "description": "First effective date, inclusive.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "description": "First ineffective date, exclusive, or absent for an open end.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "weight": {
+          "description": "Constituent weight expressed as a fraction.",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "index",
+        "instrument"
+      ],
+      "title": "IndexMembership",
+      "type": "object"
+    },
+    "IndicatorCategory": {
+      "description": "Economic domains covered by indicators.",
+      "enum": [
+        "growth",
+        "inflation",
+        "employment",
+        "money_credit",
+        "rates",
+        "trade",
+        "fiscal",
+        "sentiment",
+        "other"
+      ],
+      "title": "IndicatorCategory",
+      "type": "string"
+    },
+    "Instrument": {
+      "additionalProperties": false,
+      "description": "A financial instrument independent of the venues at which it trades.",
+      "properties": {
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Instrument",
+      "type": "object"
+    },
+    "InstrumentStatus": {
+      "description": "Lifecycle states of a financial instrument.",
+      "enum": [
+        "active",
+        "expired",
+        "redeemed",
+        "cancelled"
+      ],
+      "title": "InstrumentStatus",
+      "type": "string"
+    },
+    "InstrumentType": {
+      "description": "Instrument categories in the local model.",
+      "enum": [
+        "equity",
+        "fund_unit",
+        "future",
+        "option",
+        "debt",
+        "depositary_receipt",
+        "other"
+      ],
+      "title": "InstrumentType",
+      "type": "string"
+    },
+    "Judgment": {
+      "additionalProperties": false,
+      "description": "A research claim with a versioned method, evidence inputs and a testable outcome.",
+      "properties": {
+        "as_of": {
+          "description": "Information cutoff time of the research judgment.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "falsifiable_condition": {
+          "description": "Condition under which the claim would be disproved.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "horizon_end": {
+          "description": "End date of the claim evaluation horizon.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "input_snapshot_hash": {
+          "description": "Digest of the versioned inputs used by the judgment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "methodology": {
+          "description": "Versioned method used to reach the claim.",
+          "type": "string"
+        },
+        "settled_at": {
+          "description": "Time at which the evaluation outcome was recorded.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "settlement_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SettlementStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Outcome or current state of claim evaluation."
+        },
+        "statement": {
+          "description": "Text stating the research claim.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/SubjectRef",
+          "description": "Typed subject of the research claim."
+        },
+        "value_text": {
+          "description": "Text representation of the judgment result.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "methodology"
+      ],
+      "title": "Judgment",
+      "type": "object"
+    },
+    "LegalEntity": {
+      "additionalProperties": false,
+      "description": "A legally recognized entity acting in one or more financial roles.",
+      "properties": {
+        "country": {
+          "description": "Country of legal registration or establishment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "legal_form": {
+          "description": "Legal form under the applicable jurisdiction.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "merged_into": {
+          "description": "Surviving legal entity after a merger.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roles": {
+          "description": "Financial roles performed by the legal entity.",
+          "items": {
+            "$ref": "#/$defs/LegalEntityRole"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LegalEntityStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the legal entity."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LegalEntity",
+      "type": "object"
+    },
+    "LegalEntityRole": {
+      "description": "Financial roles held by a legal entity.",
+      "enum": [
+        "issuer",
+        "broker",
+        "custodian",
+        "publisher",
+        "exchange_operator",
+        "research_institution",
+        "fund_manager"
+      ],
+      "title": "LegalEntityRole",
+      "type": "string"
+    },
+    "LegalEntityStatus": {
+      "description": "Lifecycle states of a legal entity.",
+      "enum": [
+        "active",
+        "merged",
+        "dissolved"
+      ],
+      "title": "LegalEntityStatus",
+      "type": "string"
+    },
+    "Licence": {
+      "additionalProperties": false,
+      "description": "The licence and display terms for a dataset from a particular source.",
+      "properties": {
+        "confirmed_at": {
+          "description": "Time at which the applicable terms were confirmed.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataset": {
+          "description": "Dataset designation covered by the licence.",
+          "type": "string"
+        },
+        "display_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Audience permitted to see dataset content."
+        },
+        "expires_at": {
+          "description": "Time at which the licence expires.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "source": {
+          "description": "Data source supplying the licensed dataset.",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LicenceStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current state of the licence assessment."
+        },
+        "terms_ref": {
+          "description": "Reference to the applicable licence terms.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "dataset"
+      ],
+      "title": "Licence",
+      "type": "object"
+    },
+    "LicenceStatus": {
+      "description": "States of licence assessment.",
+      "enum": [
+        "unverified",
+        "confirmed",
+        "restricted",
+        "denied"
+      ],
+      "title": "LicenceStatus",
+      "type": "string"
+    },
+    "Listing": {
+      "additionalProperties": false,
+      "description": "The listing of one instrument on a venue, distinguishing trading counters.",
+      "properties": {
+        "board": {
+          "description": "Market board or segment designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exchange": {
+          "description": "Venue at which the instrument is listed.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Financial instrument admitted to trading.",
+          "type": "string"
+        },
+        "lot_size": {
+          "description": "Number of units in a standard trading lot.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Trading and listing status during the effective interval."
+        },
+        "trading_currency": {
+          "description": "Currency in which this counter trades.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_from": {
+          "description": "First effective date, inclusive.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valid_to": {
+          "description": "First ineffective date, exclusive, or absent for an open end.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "instrument",
+        "exchange"
+      ],
+      "title": "Listing",
+      "type": "object"
+    },
+    "ListingStatus": {
+      "description": "Trading availability states of a listing.",
+      "enum": [
+        "listed",
+        "suspended",
+        "delisted"
+      ],
+      "title": "ListingStatus",
+      "type": "string"
+    },
+    "MatchLevel": {
+      "description": "Semantic relationship of a local concept to its mapping target.",
+      "enum": [
+        "exact",
+        "close",
+        "broad",
+        "narrow",
+        "none"
+      ],
+      "title": "MatchLevel",
+      "type": "string"
+    },
+    "Measurement": {
+      "additionalProperties": false,
+      "description": "A versioned measurement of a typed subject over a period.",
+      "properties": {
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "measure": {
+          "description": "Code identifying the measure applied to the subject.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_end": {
+          "description": "End date of a duration or reference date of an instant measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_start": {
+          "description": "Start date of a duration measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Revision number within the subject, measure and period.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_id": {
+          "description": "Identifier of the measured subject in its type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Object type of the measured subject."
+        },
+        "unit": {
+          "description": "Unit of the numeric value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Numeric value of the measurement.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_text": {
+          "description": "Textual value when the observation is not numeric.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    },
+    "Methodology": {
+      "additionalProperties": false,
+      "description": "A versioned method used to produce a research judgment.",
+      "properties": {
+        "code": {
+          "description": "Stable code grouping versions of the same method.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Human-readable explanation of the method.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "formula_hash": {
+          "description": "Digest of the versioned computational formula.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "published_at": {
+          "description": "Time at which the publication was made available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MethodologyStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Publication lifecycle state of the method."
+        },
+        "version": {
+          "description": "Version identifying the method definition.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "version"
+      ],
+      "title": "Methodology",
+      "type": "object"
+    },
+    "MethodologyStatus": {
+      "description": "Publication lifecycle of a research method.",
+      "enum": [
+        "draft",
+        "published",
+        "retired"
+      ],
+      "title": "MethodologyStatus",
+      "type": "string"
+    },
+    "NavRecord": {
+      "additionalProperties": false,
+      "description": "A dated net asset valuation for a fund or one of its share classes.",
+      "properties": {
+        "as_of": {
+          "description": "Valuation date for the net assets.",
+          "format": "date",
+          "type": "string"
+        },
+        "available_at": {
+          "description": "Earliest time at which this NAV version was available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Currency in which the NAV is reported.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting this NAV version.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fund": {
+          "description": "Fund to which the NAV applies.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "nav_per_unit": {
+          "description": "Net asset value per share or unit.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Revision number for the same date and fund or share class.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share class valued by the record, when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NavStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Publication or revision state of the NAV."
+        },
+        "total_nav": {
+          "description": "Total net asset value of the fund or share class.",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "fund",
+        "as_of"
+      ],
+      "title": "NavRecord",
+      "type": "object"
+    },
+    "NavStatus": {
+      "description": "Publication and revision states of fund valuations.",
+      "enum": [
+        "estimated",
+        "official",
+        "revised"
+      ],
+      "title": "NavStatus",
+      "type": "string"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "description": "One vintage of a period value in a statistical series.",
+      "properties": {
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "measure": {
+          "description": "Code identifying the measure applied to the subject.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_end": {
+          "description": "End date of a duration or reference date of an instant measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_start": {
+          "description": "Start date of a duration measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Revision number within the subject, measure and period.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "series": {
+          "description": "Statistical series containing this observation.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_id": {
+          "description": "Identifier of the measured subject in its type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Object type of the measured subject."
+        },
+        "unit": {
+          "description": "Unit of the numeric value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Numeric value of the measurement.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_text": {
+          "description": "Textual value when the observation is not numeric.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vintage": {
+          "description": "Release date identifying this vintage of the observation.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "series",
+        "id"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "OptionContract": {
+      "additionalProperties": false,
+      "description": "An option contract giving its holder a right over an underlying instrument.",
+      "properties": {
+        "call_put": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallPut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the option grants a buy or sell right."
+        },
+        "cfi_code": {
+          "description": "Classification of Financial Instruments code under ISO 10962.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Denomination currency of the instrument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exercise_style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExerciseStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Timing convention for exercise rights."
+        },
+        "expiry": {
+          "description": "Contract expiry date.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of financial instrument."
+        },
+        "issuer": {
+          "description": "Issuing legal entity when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "multiplier": {
+          "description": "Underlying units represented by one contract.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name_en": {
+          "description": "English name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name_zh": {
+          "description": "Chinese name of the object.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "share_class": {
+          "description": "Share or unit class designation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Current lifecycle status of the instrument."
+        },
+        "strike": {
+          "description": "Contractual exercise price.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "underlying": {
+          "description": "Instrument subject to the option right.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "OptionContract",
+      "type": "object"
+    },
+    "PeriodType": {
+      "description": "XBRL-style duration or instant period types.",
+      "enum": [
+        "duration",
+        "instant"
+      ],
+      "title": "PeriodType",
+      "type": "string"
+    },
+    "Portfolio": {
+      "additionalProperties": false,
+      "description": "A grouping used to aggregate holdings for a fund or individual investor.",
+      "properties": {
+        "fund": {
+          "description": "Fund whose holdings are grouped in the portfolio.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Human-readable display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PortfolioOwnerKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of investment owner associated with the portfolio."
+        },
+        "strategy": {
+          "description": "Strategy designation associated with the portfolio.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Portfolio",
+      "type": "object"
+    },
+    "PortfolioOwnerKind": {
+      "description": "Kinds of investment owners associated with portfolios.",
+      "enum": [
+        "fund",
+        "user"
+      ],
+      "title": "PortfolioOwnerKind",
+      "type": "string"
+    },
+    "Position": {
+      "additionalProperties": false,
+      "description": "A dated holding and valuation of an instrument within a portfolio.",
+      "properties": {
+        "account": {
+          "description": "Account in which the instrument is held.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "as_of": {
+          "description": "Date to which the holding and valuation apply.",
+          "format": "date",
+          "type": "string"
+        },
+        "available_at": {
+          "description": "Earliest time at which this position snapshot was available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "avg_cost": {
+          "description": "Average acquisition cost per instrument unit.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Currency of the holding valuation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting this position snapshot.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exposure": {
+          "description": "Financial exposure attributed to the holding.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fx_rate": {
+          "description": "Exchange rate used to translate the valuation.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Financial instrument held by the portfolio.",
+          "type": "string"
+        },
+        "market_price": {
+          "description": "Market price per unit used for the valuation.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "market_value": {
+          "description": "Market value of the holding.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "portfolio": {
+          "description": "Portfolio in which the holding is recorded.",
+          "type": "string"
+        },
+        "quantity": {
+          "description": "Number of instrument units held.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PositionSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Long or short orientation of the holding."
+        }
+      },
+      "required": [
+        "id",
+        "portfolio",
+        "instrument",
+        "as_of"
+      ],
+      "title": "Position",
+      "type": "object"
+    },
+    "PositionSide": {
+      "description": "Directions of an instrument holding.",
+      "enum": [
+        "long",
+        "short"
+      ],
+      "title": "PositionSide",
+      "type": "string"
+    },
+    "Price": {
+      "additionalProperties": false,
+      "description": "A traded or calculated price, including adjusted prices and exchange rates.",
+      "properties": {
+        "adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Corporate action adjustment convention for historical prices."
+        },
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_currency": {
+          "description": "Base currency of an exchange rate.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "measure": {
+          "description": "Code identifying the measure applied to the subject.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_end": {
+          "description": "End date of a duration or reference date of an instant measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_start": {
+          "description": "Start date of a duration measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "price_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kind of price or rate represented by the measurement."
+        },
+        "quote_currency": {
+          "description": "Quote currency of an exchange rate.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Revision number within the subject, measure and period.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_id": {
+          "description": "Identifier of the measured subject in its type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Object type of the measured subject."
+        },
+        "unit": {
+          "description": "Unit of the numeric value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Numeric value of the measurement.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_text": {
+          "description": "Textual value when the observation is not numeric.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Price",
+      "type": "object"
+    },
+    "PriceAdjustment": {
+      "description": "Price series adjustment conventions.",
+      "enum": [
+        "none",
+        "forward",
+        "backward"
+      ],
+      "title": "PriceAdjustment",
+      "type": "string"
+    },
+    "PriceType": {
+      "description": "Price and rate measures supported by the price object.",
+      "enum": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "adjusted_close",
+        "settlement",
+        "fx_rate",
+        "nav"
+      ],
+      "title": "PriceType",
+      "type": "string"
+    },
+    "Publisher": {
+      "additionalProperties": false,
+      "description": "The role of a legal entity that publishes statistical series.",
+      "properties": {
+        "entity": {
+          "description": "Legal entity fulfilling the publisher role.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "publisher_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublisherKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Type of organization acting as publisher."
+        }
+      },
+      "required": [
+        "id",
+        "entity"
+      ],
+      "title": "Publisher",
+      "type": "object"
+    },
+    "PublisherKind": {
+      "description": "Organization types acting as statistics publishers.",
+      "enum": [
+        "statistical_agency",
+        "central_bank",
+        "exchange",
+        "association",
+        "vendor"
+      ],
+      "title": "PublisherKind",
+      "type": "string"
+    },
+    "ReconciliationItem": {
+      "additionalProperties": false,
+      "description": "A discrepancy between two operational sources and its resolution status.",
+      "properties": {
+        "as_of": {
+          "description": "Business date to which the discrepancy applies.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available_at": {
+          "description": "Earliest time at which these reconciliation values were available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "difference": {
+          "description": "First source value minus second source value.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the reconciliation values.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fund": {
+          "description": "Fund affected by the discrepancy.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Instrument affected by the discrepancy.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "left_source": {
+          "description": "Designation of the first source being compared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "left_value": {
+          "description": "Numeric value provided by the first source.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "recon_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReconciliationKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Operational record category being reconciled."
+        },
+        "resolution_note": {
+          "description": "Explanation of how the discrepancy was addressed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "right_source": {
+          "description": "Designation of the second source being compared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "right_value": {
+          "description": "Numeric value provided by the second source.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReconciliationStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Disposition state of the discrepancy."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ReconciliationItem",
+      "type": "object"
+    },
+    "ReconciliationKind": {
+      "description": "Categories of records included in reconciliation.",
+      "enum": [
+        "holding",
+        "trade",
+        "valuation",
+        "nav",
+        "cash"
+      ],
+      "title": "ReconciliationKind",
+      "type": "string"
+    },
+    "ReconciliationStatus": {
+      "description": "Disposition states of a reconciliation discrepancy.",
+      "enum": [
+        "open",
+        "explained",
+        "repaired",
+        "ignored"
+      ],
+      "title": "ReconciliationStatus",
+      "type": "string"
+    },
+    "ReportedFact": {
+      "additionalProperties": false,
+      "description": "A reported financial fact with filing context and consolidation scope.",
+      "properties": {
+        "available_at": {
+          "description": "Earliest time at which this record version became available to users.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportingBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the fact reflects the original or restated basis."
+        },
+        "concept": {
+          "description": "Canonical reporting concept measured by the fact.",
+          "type": "string"
+        },
+        "consolidation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConsolidationScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Consolidation scope of the reporting entity."
+        },
+        "evidence": {
+          "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filing": {
+          "description": "Filing from which the fact was obtained.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "measure": {
+          "description": "Code identifying the measure applied to the subject.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_end": {
+          "description": "End date of a duration or reference date of an instant measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "period_start": {
+          "description": "Start date of a duration measurement.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "Revision number within the subject, measure and period.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Origin of the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_element": {
+          "description": "Source taxonomy element from which the fact was extracted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportedFactStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lifecycle or review state of the fact."
+        },
+        "subject_id": {
+          "description": "Identifier of the measured subject in its type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "const": "LegalEntity",
+          "description": "Object type of the measured subject."
+        },
+        "unit": {
+          "description": "Unit of the numeric value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Numeric value of the measurement.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value_text": {
+          "description": "Textual value when the observation is not numeric.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "concept",
+        "id"
+      ],
+      "title": "ReportedFact",
+      "type": "object"
+    },
+    "ReportedFactStatus": {
+      "description": "Lifecycle or review states of reported facts.",
+      "enum": [
+        "active",
+        "superseded",
+        "quarantined"
+      ],
+      "title": "ReportedFactStatus",
+      "type": "string"
+    },
+    "ReportingBasis": {
+      "description": "Original and restated reporting bases.",
+      "enum": [
+        "as_reported",
+        "restated"
+      ],
+      "title": "ReportingBasis",
+      "type": "string"
+    },
+    "ResearchReport": {
+      "additionalProperties": false,
+      "description": "Metadata for an external research publication and its coverage.",
+      "properties": {
+        "analyst_names": {
+          "description": "Names listed in the report's analyst byline.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "available_at": {
+          "description": "Earliest time at which this report and target price were available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document": {
+          "description": "Document carrying the research report content.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting the reported target price or other metadata.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "institution": {
+          "description": "Institution responsible for publishing the report.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "language": {
+          "description": "BCP 47 language tag of the report.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "licence": {
+          "description": "Licence governing access and display of the report.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "published_at": {
+          "description": "Time at which the publication was made available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rating": {
+          "description": "Rating stated by the originating research institution.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subjects": {
+          "description": "Typed subjects covered by the report.",
+          "items": {
+            "$ref": "#/$defs/SubjectRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target_currency": {
+          "description": "Currency of the target price.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_price": {
+          "description": "Price target stated in the report.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Title as displayed on the publication.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ResearchReport",
+      "type": "object"
+    },
+    "SeasonalAdjustment": {
+      "description": "Statistical seasonal adjustment and annualization conventions.",
+      "enum": [
+        "sa",
+        "nsa",
+        "saar"
+      ],
+      "title": "SeasonalAdjustment",
+      "type": "string"
+    },
+    "Series": {
+      "additionalProperties": false,
+      "description": "A published statistical series distinguished by indicator, geography, frequency and adjustment.",
+      "properties": {
+        "country": {
+          "description": "Country or area covered by the series.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "frequency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeriesFrequency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Observation frequency of the series."
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "indicator": {
+          "description": "Indicator measured by this series.",
+          "type": "string"
+        },
+        "publisher": {
+          "description": "Organization role publishing the series.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seasonal_adjustment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeasonalAdjustment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Seasonality and annualization convention of the series."
+        },
+        "source": {
+          "description": "Source from which the series is obtained.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_series_code": {
+          "description": "Series identifier as issued by the source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "description": "Default reporting unit of the series.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "indicator"
+      ],
+      "title": "Series",
+      "type": "object"
+    },
+    "SeriesFrequency": {
+      "description": "Supported statistical observation frequencies.",
+      "enum": [
+        "D",
+        "W",
+        "M",
+        "Q",
+        "A"
+      ],
+      "title": "SeriesFrequency",
+      "type": "string"
+    },
+    "SettlementStatus": {
+      "description": "States of judgment outcome evaluation.",
+      "enum": [
+        "open",
+        "settled_true",
+        "settled_false",
+        "void"
+      ],
+      "title": "SettlementStatus",
+      "type": "string"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "A primary, supplier or derived origin of research data.",
+      "properties": {
+        "code": {
+          "description": "Local identifier of the data source.",
+          "type": "string"
+        },
+        "homepage": {
+          "description": "Public landing address of the data source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Origin category of the data source."
+        },
+        "name": {
+          "description": "Human-readable display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operator": {
+          "description": "Legal entity operating the data source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "upstream": {
+          "description": "Source from which this data source derives its content.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceKind": {
+      "description": "Origin categories for research data.",
+      "enum": [
+        "primary",
+        "vendor",
+        "derived"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    },
+    "StorageVisibility": {
+      "description": "Visibility of a stored document.",
+      "enum": [
+        "public",
+        "private"
+      ],
+      "title": "StorageVisibility",
+      "type": "string"
+    },
+    "SubjectRef": {
+      "additionalProperties": false,
+      "description": "Embedded pair identifying the type and identifier of a subject.",
+      "properties": {
+        "subject_id": {
+          "description": "Identifier of the subject in its type, using an internal UUID or a declared code key.",
+          "type": "string"
+        },
+        "subject_type": {
+          "$ref": "#/$defs/SubjectType",
+          "description": "Object type of the subject."
+        }
+      },
+      "required": [
+        "subject_type",
+        "subject_id"
+      ],
+      "title": "SubjectRef",
+      "type": "object"
+    },
+    "SubjectType": {
+      "description": "Allowed object types for a typed subject reference.",
+      "enum": [
+        "LegalEntity",
+        "Instrument",
+        "Listing",
+        "Classifier",
+        "Index",
+        "Series",
+        "Country"
+      ],
+      "title": "SubjectType",
+      "type": "string"
+    },
+    "Topic": {
+      "additionalProperties": false,
+      "description": "A versioned research theme with covered subjects and evidence.",
+      "properties": {
+        "evidence": {
+          "description": "Evidence supporting the research topic.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "published_at": {
+          "description": "Time at which the publication was made available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TopicStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Publication lifecycle state of the topic."
+        },
+        "subjects": {
+          "description": "Typed subjects included in the research topic.",
+          "items": {
+            "$ref": "#/$defs/SubjectRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "title_en": {
+          "description": "English title of the research topic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title_zh": {
+          "description": "Chinese title of the research topic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "Revision number of the research topic.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Topic",
+      "type": "object"
+    },
+    "TopicStatus": {
+      "description": "Publication lifecycle of a research topic.",
+      "enum": [
+        "draft",
+        "published",
+        "withdrawn"
+      ],
+      "title": "TopicStatus",
+      "type": "string"
+    },
+    "Trade": {
+      "additionalProperties": false,
+      "description": "An executed trade booking for a portfolio in a financial instrument.",
+      "properties": {
+        "account": {
+          "description": "Account through which the trade was booked.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available_at": {
+          "description": "Earliest time at which this trade booking was available.",
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "broker": {
+          "description": "Broker through which the trade was executed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currency": {
+          "description": "Currency in which the price and notional are stated.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "Evidence supporting this trade booking.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external_ref": {
+          "description": "Trade reference assigned by an external system.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fees": {
+          "description": "Fees associated with executing or settling the trade.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fx_rate": {
+          "description": "Exchange rate used for trade reporting.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "instrument": {
+          "description": "Financial instrument bought or sold.",
+          "type": "string"
+        },
+        "listing": {
+          "description": "Trading listing or counter on which the trade was executed, when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notional": {
+          "description": "Trade notional amount before fees.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "portfolio": {
+          "description": "Portfolio to which the trade was booked.",
+          "type": "string"
+        },
+        "price": {
+          "description": "Execution price per instrument unit.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantity": {
+          "description": "Number of instrument units executed.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "settle_date": {
+          "description": "Contractual settlement date for the trade.",
+          "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TradeSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Buy, sell, short sale or cover direction."
+        },
+        "trade_date": {
+          "description": "Date on which the trade executed.",
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "portfolio",
+        "instrument",
+        "trade_date"
+      ],
+      "title": "Trade",
+      "type": "object"
+    },
+    "TradeSide": {
+      "description": "Transaction directions relevant to portfolio accounting.",
+      "enum": [
+        "buy",
+        "sell",
+        "short",
+        "cover"
+      ],
+      "title": "TradeSide",
+      "type": "string"
+    },
+    "TradingCalendar": {
+      "additionalProperties": false,
+      "description": "The trading availability of a particular exchange on a date.",
+      "properties": {
+        "date": {
+          "description": "Calendar date in the exchange local time zone.",
+          "format": "date",
+          "type": "string"
+        },
+        "exchange": {
+          "description": "Venue whose trading schedule is described.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Opaque internal UUID of the object.",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "type": "string"
+        },
+        "is_open": {
+          "description": "Whether the exchange is open for trading that day.",
+          "type": "boolean"
+        },
+        "session_note": {
+          "description": "Optional details about trading session exceptions.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "exchange",
+        "date",
+        "is_open"
+      ],
+      "title": "TradingCalendar",
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "description": "A unit used to interpret a numeric measurement.",
+      "properties": {
+        "code": {
+          "description": "Unique code of the measurement unit.",
+          "type": "string"
+        },
+        "currency": {
+          "description": "Currency component for monetary or per-share units.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "description": "Human-readable explanation of the unit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Category of measurement unit."
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Unit",
+      "type": "object"
+    },
+    "UnitKind": {
+      "description": "Measurement unit categories.",
+      "enum": [
+        "currency",
+        "shares",
+        "per_share",
+        "pure",
+        "other"
+      ],
+      "title": "UnitKind",
+      "type": "string"
+    }
+  },
+  "$id": "https://osborn-studio.github.io/fin-ontology/",
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "additionalProperties": false,
+  "description": "Top-level container for exchanging concrete ontology instances in one document.",
+  "metamodel_version": "1.12.0",
+  "properties": {
+    "accounts": {
+      "description": "Inlined Account records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Account"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "brokers": {
+      "description": "Inlined Broker records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Broker"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "classification_memberships": {
+      "description": "Inlined ClassificationMembership records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ClassificationMembership"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "classification_schemes": {
+      "description": "Inlined ClassificationScheme records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ClassificationScheme"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "classifiers": {
+      "description": "Inlined Classifier records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Classifier"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "concept_mappings": {
+      "description": "Inlined ConceptMapping records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ConceptMapping"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "concepts": {
+      "description": "Inlined Concept records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Concept"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "corporate_actions": {
+      "description": "Inlined CorporateAction records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/CorporateAction"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "countries": {
+      "description": "Inlined Country records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Country"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "currencies": {
+      "description": "Inlined Currency records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Currency"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "debt_instruments": {
+      "description": "Inlined DebtInstrument records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/DebtInstrument"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "documents": {
+      "description": "Inlined Document records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Document"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "economic_indicators": {
+      "description": "Inlined EconomicIndicator records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/EconomicIndicator"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "equity_instruments": {
+      "description": "Inlined EquityInstrument records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/EquityInstrument"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "evidence": {
+      "description": "Inlined Evidence records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "exchanges": {
+      "description": "Inlined Exchange records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Exchange"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "filings": {
+      "description": "Inlined Filing records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Filing"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "fund_units": {
+      "description": "Inlined FundUnit records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/FundUnit"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "funds": {
+      "description": "Inlined Fund records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Fund"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "futures_contracts": {
+      "description": "Inlined FuturesContract records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/FuturesContract"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "identifier_schemes": {
+      "description": "Inlined IdentifierScheme records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/IdentifierScheme"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "identifiers": {
+      "description": "Inlined Identifier records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Identifier"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "index_memberships": {
+      "description": "Inlined IndexMembership records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/IndexMembership"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "indexes": {
+      "description": "Inlined Index records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Index"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "instruments": {
+      "description": "Inlined Instrument records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Instrument"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "judgments": {
+      "description": "Inlined Judgment records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Judgment"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "legal_entities": {
+      "description": "Inlined LegalEntity records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/LegalEntity"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "licences": {
+      "description": "Inlined Licence records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Licence"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "listings": {
+      "description": "Inlined Listing records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Listing"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "methodologies": {
+      "description": "Inlined Methodology records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Methodology"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "nav_records": {
+      "description": "Inlined NavRecord records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/NavRecord"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "observations": {
+      "description": "Inlined Observation records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Observation"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "option_contracts": {
+      "description": "Inlined OptionContract records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/OptionContract"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "portfolios": {
+      "description": "Inlined Portfolio records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Portfolio"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "positions": {
+      "description": "Inlined Position records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Position"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "prices": {
+      "description": "Inlined Price records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Price"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "publishers": {
+      "description": "Inlined Publisher records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Publisher"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "reconciliation_items": {
+      "description": "Inlined ReconciliationItem records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ReconciliationItem"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "reported_facts": {
+      "description": "Inlined ReportedFact records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ReportedFact"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "research_reports": {
+      "description": "Inlined ResearchReport records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/ResearchReport"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "series": {
+      "description": "Inlined Series records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Series"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "sources": {
+      "description": "Inlined Source records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "subject_refs": {
+      "description": "Inlined SubjectRef records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/SubjectRef"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "topics": {
+      "description": "Inlined Topic records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Topic"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "trades": {
+      "description": "Inlined Trade records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Trade"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "trading_calendars": {
+      "description": "Inlined TradingCalendar records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/TradingCalendar"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "units": {
+      "description": "Inlined Unit records in this dataset.",
+      "items": {
+        "$ref": "#/$defs/Unit"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "title": "fin",
+  "type": "object",
+  "version": "0.1.0"
+}

@@ -2,7 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {chmodSync,mkdirSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
-import {activePrompt,approvedPromptPath,validatePromptCandidate} from '../feishu-prompt.mjs';
+import {publishedPromptPath,readPromptBaseline,approvedPromptPath,validatePromptCandidate} from '../feishu-prompt.mjs';
 
 export const promptHash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -10,7 +10,7 @@ export function currentPrompt(dataDir) {
   try {
     return validatePromptCandidate(JSON.parse(readFileSync(approvedPromptPath(dataDir),'utf8')));
   } catch (error) {
-    if (error.code==='ENOENT') return activePrompt;
+    if (error.code==='ENOENT') return readPromptBaseline(publishedPromptPath());
     throw error;
   }
 }

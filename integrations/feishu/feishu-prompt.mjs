@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import active from './active-prompt.json' with {type:'json'};
+import example from './active-prompt.example.json' with {type:'json'};
 
 export function validatePromptCandidate(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -13,7 +13,22 @@ export function validatePromptCandidate(value) {
   return value;
 }
 
-export const activePrompt = Object.freeze(validatePromptCandidate(active));
+const fallback = Object.freeze(validatePromptCandidate(example));
+
+export function publishedPromptPath(env = process.env) {
+  const path = env.FEISHU_ACTIVE_PROMPT_PATH?.trim();
+  return path ? resolve(path) : fileURLToPath(new URL('./active-prompt.json',import.meta.url));
+}
+
+// Optimizers can bootstrap a missing file, but must never publish over an invalid version.
+export function readPromptBaseline(path) {
+  try {
+    return validatePromptCandidate(JSON.parse(readFileSync(path,'utf8')));
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    throw error;
+  }
+}
 
 const defaultDirectory=fileURLToPath(new URL('../../build/feishu/',import.meta.url));
 
@@ -25,9 +40,14 @@ export function approvedPromptPath(dataDir=feishuDataDirectory()) {
   return join(dataDir,'prompt','approved.json');
 }
 
-export function createPublishedPromptReader(path=approvedPromptPath()) {
+export function createPublishedPromptReader(path=approvedPromptPath(),env=process.env) {
+  const readBaseline=createFileReader(publishedPromptPath(env));
+  return createFileReader(path,readBaseline);
+}
+
+function createFileReader(path,readBaseline) {
   let lastText;
-  let lastValid=activePrompt;
+  let lastValid;
   return () => {
     try {
       const text=readFileSync(path,'utf8');
@@ -37,14 +57,16 @@ export function createPublishedPromptReader(path=approvedPromptPath()) {
       }
     } catch (error) {
       // Removal restores the baseline. Other read or validation failures keep the last verified version.
-      if (error.code==='ENOENT') {
+      if (readBaseline && error.code==='ENOENT') {
         lastText=undefined;
-        lastValid=activePrompt;
+        lastValid=undefined;
       }
     }
-    return lastValid;
+    return lastValid ?? readBaseline?.() ?? fallback;
   };
 }
+
+export const activePrompt = createFileReader(publishedPromptPath())();
 
 export function withPromptGuidance(instructions, guidance) {
   return guidance?.trim() ? instructions + '\n\n' + guidance.trim() : instructions;

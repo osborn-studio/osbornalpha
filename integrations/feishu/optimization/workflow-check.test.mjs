@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {assessBusinessCase,businessComparison,loadBusinessFixtures} from './workflow-check.mjs';
 
-const examples = JSON.parse(readFileSync(new URL('./cases.json',import.meta.url),'utf8'));
+const examples = JSON.parse(readFileSync(new URL('./cases.example.json',import.meta.url),'utf8'));
 const byId = id=>examples.find(example=>example.id===id);
 const field = (value,evidence)=>({value,evidence});
 const proposal = fields=>({intent:'proposal',fields});
 const other = {intent:'other',fields:{}};
 const amount = proposal({action:field('buy','建仓'),securityName:field('英伟达','英伟达'),executionMode:field('simulate','先买五万美元')});
-const trade = proposal({ticker:field('AAPL','AAPL'),action:field('sell','卖出'),executionMode:field('simulate','模拟卖出'),
-  quantity:field(18,'18股'),price:field(223.5,'每股223.5美元成交'),fee:field(1,'手续费1美元')});
+const trade = proposal({ticker:field('ZZZX','ZZZX'),action:field('sell','卖出'),executionMode:field('simulate','模拟卖出'),
+  quantity:field(21,'21股'),price:field(23.5,'每股23.5美元成交'),fee:field(1,'手续费1美元')});
 
 test('fixed budget leads to the true parser asking for shares and unit price, without a summary',()=>{
   const {observed,passed} = assessBusinessCase(byId('t-budget'),amount);
@@ -24,8 +24,8 @@ test('fixed budget leads to the true parser asking for shares and unit price, wi
 test('reads a simulated sell from the formal PM summary, with exact fee, direction, per-share price and volume',()=>{
   const {observed,passed} = assessBusinessCase(byId('h-sell'),trade);
   assert.equal(passed,true);
-  assert.deepEqual(observed.simulation,{direction:'sell',quantity:18,price:223.5,fee:1});
-  assert.match(observed.summary,/卖出 18 股 × 223.5 USD，手续费 1/u);
+  assert.deepEqual(observed.simulation,{direction:'sell',quantity:21,price:23.5,fee:1});
+  assert.match(observed.summary,/卖出 21 股 × 23.5 USD，手续费 1/u);
   assert.match(observed.summary,/直接回复这条摘要「同意」/u);
   const dropped = {...trade,fields:{...trade.fields,fee:field(1,'别的收费')}};
   assert.equal(assessBusinessCase(byId('h-sell'),dropped).passed,false);
@@ -49,7 +49,7 @@ test('resolves independent market fixtures only on the real search key; a dual l
 
 test('valid analyst supplements preserve the original stock and identify a changed share count',()=>{
   assert.equal(assessBusinessCase(byId('t-quantity'),proposal({quantity:field(30,'三十股'),price:field(128,'每股128美元模拟成交')})).passed,true);
-  assert.equal(assessBusinessCase(byId('v-bare'),proposal({quantity:field(45,'45')})).passed,true);
+  assert.equal(assessBusinessCase(byId('v-bare'),proposal({quantity:field(47,'47')})).passed,true);
   const corrected = assessBusinessCase(byId('h-correction'),proposal({quantity:field(24,'24股')}));
   assert.equal(corrected.passed,true);
   assert.deepEqual(corrected.observed.missing,['price']);
@@ -61,7 +61,7 @@ test('a grounded new proposal differs from casual chat or an extractor outage, w
   assert.equal(assessBusinessCase(reported,other).passed,true);
   assert.equal(assessBusinessCase(reported,null).passed,false);
   assert.equal(assessBusinessCase(reported,proposal({action:field('sell','卖出'),securityName:field('腾讯','腾讯')})).passed,false);
-  const multiple = {intent:'ambiguous',fields:{},intentEvidence:'我有两条独立建议要录，各算各的：苹果减仓，微软加仓'};
+  const multiple = {intent:'ambiguous',fields:{},intentEvidence:'请分别登记苹果减仓和微软加仓，两条建议分开'};
   assert.equal(assessBusinessCase(byId('t-double'),multiple).passed,true);
   assert.equal(assessBusinessCase(byId('t-double'),{...multiple,intentEvidence:'完全无关'}).passed,false);
 });
@@ -98,4 +98,20 @@ test('external expectations bind the case fingerprint and use only the supplied 
   assert.equal(businessComparison([example],report,emptyCatalogue).candidatePassed,0);
   assert.throws(()=>loadBusinessFixtures([{...example,input:{...example.input,text:'改题'}}],fixture),/指纹/u);
   assert.throws(()=>loadBusinessFixtures([example],{...fixture,cases:[recorded,recorded]}),/重复/u);
+});
+
+test('synthetic acceptance orders distinguish the execution price from the reference price',()=>{
+  const load=name=>JSON.parse(readFileSync(new URL('./extraction-cases/'+name+'.example.json',import.meta.url),'utf8'));
+  const rows=load('acceptance');
+  const fixtures=loadBusinessFixtures(rows,load('business-fixtures'));
+  const check=(id,fields)=>{
+    const row=rows.find(item=>item.id===id);
+    const replay=assessBusinessCase(row,proposal(fields),fixtures);
+    assert.deepEqual(replay.failures,[]);
+  };
+  check('independent-r2-08',{securityName:field('样本芯片','样本芯片'),action:field('add','加仓'),
+    market:field('US','美股'),executionMode:field('simulate','模拟成交'),
+    quantity:field(12,'12股'),price:field(24.6,'每股24.6美元'),currency:field('USD','美元')});
+  check('independent-r2-10',{reference_price:field(56.5,'参考价格为56.5'),
+    price:field(54.5,'每股54.5元人民币'),currency:field('CNY','元人民币')});
 });

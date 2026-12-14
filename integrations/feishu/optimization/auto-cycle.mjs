@@ -135,8 +135,8 @@ export async function runAutoCycle({component,development,holdout,businessFixtur
   if (options.liveQueuePath) env.FEISHU_OPT_QUEUE_DB=resolve(options.liveQueuePath);
   const dir=resolve(runDirectory);
   const {dataDir}=options;
-  const historicalPath=component==='extraction'?join(scripts,'extraction-cases','acceptance.json'):join(scripts,'chat-acceptance.json');
-  const historicalFixtures=join(scripts,'extraction-cases','business-fixtures.json');
+  const historicalPath=component==='extraction'?join(scripts,'extraction-cases','acceptance.example.json'):join(scripts,'chat-acceptance.example.json');
+  const historicalFixtures=join(scripts,'extraction-cases','business-fixtures.example.json');
   const history=await read(historicalPath);
   validateBatch(component,development,holdout,history,targetIds);
   if (!Number.isInteger(budget) || budget<1 || budget>200) throw Error('自动搜索预算无效。');

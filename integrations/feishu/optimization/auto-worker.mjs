@@ -100,8 +100,8 @@ function openSource(path){
   return db;
 }
 function makeDevelopment(batch,component){
-  const base=component==='extraction'?load(join(here,'extraction-cases','development.json')):
-    load(join(here,'cases.json')).filter(r=>r.kind==='chat'&&r.split!=='holdout');
+  const base=component==='extraction'?load(join(here,'extraction-cases','development.example.json')):
+    load(join(here,'cases.example.json')).filter(r=>r.kind==='chat'&&r.split!=='holdout');
   // A repeated question can have opposite answers with and without a prior message.
   // Keep those two inputs distinct and reserve validation wording across all training groups.
   const validation=new Set(base.filter(row=>row.split==='validation').map(row=>holdoutTextHash(row.input.text)));
