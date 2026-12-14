@@ -428,6 +428,14 @@
     {
       "file": "20261227100000_company_fact_evidence_audience.sql",
       "sha256": "82aa884e754f487a5b4e8ab38a1fd57b5a31a30803ec56e4fc17c85a90a6a824"
+    },
+    {
+      "file": "20261227101000_sec_universes.sql",
+      "sha256": "f284f2092094a00e513ccb74f43bf713864f7eaa336b6bd96b6d3282b2974215"
+    },
+    {
+      "file": "20261227102000_security_master_audience.sql",
+      "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
     }
   ]
 }

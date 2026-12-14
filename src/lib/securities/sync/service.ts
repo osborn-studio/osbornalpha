@@ -1,3 +1,6 @@
+import { readAllPages } from '../reconcile';
+import { secEnabled, usUniverses } from '../us-scopes';
+import { chinaListings, fetchListings, revenueLeaders, secSnapshot } from '../sources/sec-universes';
 import overridesJson from '../../../../data/securities/us-china-overrides.json';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import type { SecuritySnapshot, SecurityUniverse } from '../model';
@@ -22,9 +25,8 @@ export const ALL_SECURITY_SCOPES: SecurityUniverse[] = [
   'a_exchange_fund',
   'a_cb',
   'hk_main',
-  'sp500',
-  'nasdaq_top500',
-  'us_china',
+  ...(secEnabled() ? ['us_sec_listed' as const] : []),
+  ...usUniverses(),
 ];
 
 export interface SyncSecurityOptions {
@@ -50,12 +52,21 @@ export interface SyncSecurityDependencies {
 }
 
 function createDefaultSnapshotLoader() {
+  let listings: ReturnType<typeof fetchListings> | undefined;
   let usCandidates: Promise<UsUniverseCandidate[]> | undefined;
   return async (scope: SecurityUniverse, asOf: string): Promise<SecuritySnapshot> => {
     if (scope === 'a_stock') return fetchAShareSnapshot({ asOf });
     if (scope === 'a_exchange_fund') return fetchExchangeFundSnapshot({ asOf });
     if (scope === 'a_cb') return fetchConvertibleBondSnapshot({ asOf });
     if (scope === 'hk_main') return fetchHongKongMainBoardSnapshot({ asOf });
+    if (secEnabled()) {
+      if (scope === 'sp500' || scope === 'nasdaq_top500') throw new Error('Inactive scope');
+      const rows = await (listings ??= fetchListings(asOf));
+      const selected = scope === 'us_china' ? await chinaListings(rows)
+        : scope === 'us_sec_revenue_top500' ? await revenueLeaders(rows, asOf) : rows;
+      return secSnapshot(scope, selected, asOf);
+    }
+    if (scope === 'us_sec_listed' || scope === 'us_sec_revenue_top500') throw new Error('Inactive scope');
     if (scope === 'sp500') return fetchSp500Snapshot({});
 
     usCandidates ??= fetchUsUniverseCandidates(asOf);
@@ -70,13 +81,13 @@ function createDefaultSnapshotLoader() {
 
 async function loadPreviousState(scope: SecurityUniverse): Promise<PreviousSecurityState> {
   const client = getAdminSupabase() as any;
-  const { data, error } = await client
-    .from('security_universe_memberships')
-    .select('ticker')
-    .eq('universe', scope)
-    .eq('is_active', true);
-  if (error) throw Object.assign(new Error('Previous security state unavailable.'), { code: 'previous_state_failed' });
-  const tickers = (data ?? []).map((row: { ticker: string }) => row.ticker);
+  const data = await readAllPages<{ ticker: string }>(() => {
+    const query = client.from('security_universe_memberships')
+      .select('ticker').eq('universe', scope).eq('is_active', true).order('ticker');
+    // First SEC publication starts a new series with a different eligibility rule.
+    return scope === 'us_china' && secEnabled() ? query.eq('source', 'sec_submissions') : query;
+  });
+  const tickers = data.map(row => row.ticker);
   return { previousCount: tickers.length, previousMemberships: tickers, previousIdentityTickers: tickers };
 }
 

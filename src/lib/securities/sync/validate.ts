@@ -60,8 +60,8 @@ export function validateSecuritySnapshot(
   if (thresholds.maximum !== undefined && activeMemberships.length > thresholds.maximum) {
     errors.push({ code: snapshot.scope === 'nasdaq_top500' ? 'top500_count' : 'above_maximum', message: 'Snapshot exceeds the approved maximum.', count: activeMemberships.length });
   }
-  if (snapshot.scope === 'nasdaq_top500' && activeMemberships.length !== 500) {
-    errors.push({ code: 'top500_count', message: 'NASDAQ Top 500 must contain exactly 500 active members.', count: activeMemberships.length });
+  if ((snapshot.scope === 'nasdaq_top500' || snapshot.scope === 'us_sec_revenue_top500') && activeMemberships.length !== 500) {
+    errors.push({ code: 'top500_count', message: 'Top 500 must contain exactly 500 active members.', count: activeMemberships.length });
   }
   if (previous.previousCount && activeMemberships.length < previous.previousCount * thresholds.relativeMinimum) {
     errors.push({ code: 'relative_count_drop', message: 'Snapshot count dropped beyond the approved relative threshold.', count: activeMemberships.length });

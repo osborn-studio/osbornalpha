@@ -229,3 +229,15 @@ describe('reconcileScope: CN ticker choice, skips and paging',()=>{
   await expect(scopeRowFor(boom,'CN',K,{today:TODAY})).rejects.toThrow('db_down');
  });
 });
+
+it('uses SEC revenue and submissions membership only after cutover', async () => {
+ vi.stubEnv('SEC_US_UNIVERSE_ENABLED','1');
+ try {
+  const tables=await seed();const {db,calls}=recordingDb();
+  await tables.insert('security_universe_memberships',{ticker:'AAPL',universe:'us_sec_revenue_top500',source:'edgar',is_active:true,as_of_date:TODAY});
+  await tables.insert('security_universe_memberships',{ticker:'AAPL',universe:'us_china',source:'sec_submissions',is_active:true,as_of_date:TODAY});
+  const result=await reconcileScope({tables,db},'US',{today:TODAY});
+  expect(result.skipped).toEqual({});
+  expect(calls[0].rows[0].reasons).toEqual(['universe:us_china','universe:us_sec_revenue_top500']);
+ } finally { vi.unstubAllEnvs(); }
+});
