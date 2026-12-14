@@ -1,0 +1,54 @@
+name: 判断记录存证 / Judgment ledger anchors
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ledger-digests
+
+jobs:
+  anchor:
+    if: github.repository == 'osborn-studio/osbornalpha'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: anchors
+      - name: 准备存证分支 / Prepare anchor branch
+        working-directory: anchors
+        run: |
+          branch=$(git ls-remote --heads origin refs/heads/ledger-digests)
+          if [ -n "$branch" ]; then
+            git fetch --depth=1 origin refs/heads/ledger-digests
+            git switch -c ledger-digests FETCH_HEAD
+          else
+            git switch --orphan ledger-digests
+          fi
+      - run: node scripts/judgments/anchor-digests.mjs --base https://www.osbornalpha.com --file anchors/digests.jsonl
+      - name: 仅提交新增摘要 / Commit new digests only
+        working-directory: anchors
+        run: |
+          if [ ! -s digests.jsonl ]; then
+            exit 0
+          fi
+          git add README.md digests.jsonl
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '追加每日摘要 / Append daily digests'
+          git push origin HEAD:refs/heads/ledger-digests
