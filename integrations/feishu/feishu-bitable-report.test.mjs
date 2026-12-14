@@ -47,7 +47,7 @@ function fakeBitable({pageSize = 500} = {}) {
   return {call, calls, tables, rows};
 }
 
-const payload = (holdings, summaryRows = [{汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0042}]) => ({
+const payload = (holdings, summaryRows = [{汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0125}]) => ({
   reportDate: '2026-11-27',
   tables: [
     {name: '每日汇总', key: '汇总键', replace: false, fields: [{field_name: '汇总键', type: 1}, {field_name: '范围', type: 3}, {field_name: 'Long（%）', type: 2, property: {formatter: '0.0000'}}, {field_name: 'Excel', type: 15}], rows: summaryRows},
@@ -73,21 +73,21 @@ test('first run creates the tables, later runs write only what changed and drop 
   const {statePath} = setup(t);
   const base = fakeBitable();
   const first = await syncBitable({call: base.call, appToken: app, statePath,
-    payload: payload([{持仓键: '全组 300 HK', 股数: 100}, {持仓键: '全组 1810 HK', 股数: 200}])});
+    payload: payload([{持仓键: '全组 991 HK', 股数: 100}, {持仓键: '全组 1810 HK', 股数: 200}])});
   assert.deepEqual(first, {每日汇总: {created: 1, updated: 0, deleted: 0}, 当前持仓: {created: 2, updated: 0, deleted: 0}});
   assert.equal(base.tables.size, 2);
 
   base.calls.length = 0;
   const second = await syncBitable({call: base.call, appToken: app, statePath,
-    payload: payload([{持仓键: '全组 300 HK', 股数: 100}, {持仓键: '全组 1810 HK', 股数: 300}])});
+    payload: payload([{持仓键: '全组 991 HK', 股数: 100}, {持仓键: '全组 1810 HK', 股数: 300}])});
   assert.deepEqual(second.当前持仓, {created: 0, updated: 1, deleted: 0});
   assert.deepEqual(second.每日汇总, {created: 0, updated: 0, deleted: 0});
   assert.ok(!base.calls.some(c => c.startsWith('GET /tables') && !c.includes('/records')), 'schema check is cached');
 
-  const third = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 300 HK', 股数: 100}],
-    [{汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0042}, {汇总键: '2026-11-28 全组', 范围: '全组', 'Long（%）': 0.005}])});
+  const third = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 991 HK', 股数: 100}],
+    [{汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0125}, {汇总键: '2026-11-28 全组', 范围: '全组', 'Long（%）': 0.005}])});
   assert.deepEqual(third.当前持仓, {created: 0, updated: 0, deleted: 1});
-  assert.deepEqual(base.rows('当前持仓'), [{持仓键: '全组 300 HK', 股数: 100}]);
+  assert.deepEqual(base.rows('当前持仓'), [{持仓键: '全组 991 HK', 股数: 100}]);
   assert.equal(base.rows('每日汇总').length, 2); // the daily summary accumulates
 });
 
@@ -106,10 +106,10 @@ test('adds fields a person removed and tables missing from an existing base', as
 test('rebuilds the cached schema when a table was deleted by hand', async t => {
   const {statePath} = setup(t);
   const base = fakeBitable();
-  await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 300 HK', 股数: 100}])});
+  await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 991 HK', 股数: 100}])});
   const holdings = [...base.tables.values()].find(x => x.name === '当前持仓');
   base.tables.delete(holdings.id);
-  const counts = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 300 HK', 股数: 100}])});
+  const counts = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([{持仓键: '全组 991 HK', 股数: 100}])});
   assert.deepEqual(counts.当前持仓, {created: 1, updated: 0, deleted: 0});
 });
 
@@ -126,11 +126,11 @@ test('pages through large tables and writes in batches of 500', async t => {
 test('compares stored rich text and links with the values to write', async t => {
   const {statePath} = setup(t);
   const base = fakeBitable();
-  const row = {汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0042, Excel: {text: '2026-11-27.xlsx', link: 'https://osbornalpha.com/x'}};
+  const row = {汇总键: '2026-11-27 全组', 范围: '全组', 'Long（%）': 0.0125, Excel: {text: '2026-11-27.xlsx', link: 'https://osbornalpha.com/x'}};
   await syncBitable({call: base.call, appToken: app, statePath, payload: payload([], [row])});
   const stored = [...[...base.tables.values()][0].records.values()][0];
   stored.汇总键 = [{type: 'text', text: '2026-11-27 全组'}]; // how the API returns multi-line text
-  stored['Long（%）'] = '0.0042'; // and number fields, as strings
+  stored['Long（%）'] = '0.0125'; // and number fields, as strings
   const counts = await syncBitable({call: base.call, appToken: app, statePath, payload: payload([], [row])});
   assert.deepEqual(counts.每日汇总, {created: 0, updated: 0, deleted: 0});
   stored['Long（%）'] = '0.0043';

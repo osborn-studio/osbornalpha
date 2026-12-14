@@ -1,3 +1,4 @@
+import type { StepKind } from '@/lib/copilot/trace';
 import { extractJson } from '@/lib/data/sources/llm';
 import { sanitizeAiText } from '@/lib/llm/sanitize';
 
@@ -45,6 +46,7 @@ export interface LoopOpts {
   model: (messages: OaiMessage[]) => Promise<ModelTurn>;
   runTool: (name: string, args: any) => Promise<unknown>;
   maxHops: number;
+  onStep?: (kind: StepKind, name: string | null, payload: unknown) => void;
   onEvent: (e: CopilotProgressEvent) => void;
 }
 
@@ -61,9 +63,18 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
     : `请对标的 ${o.ticker} 执行你的分析框架并给出结论。`;
   const messages: OaiMessage[] = [{ role: 'user', content: task }];
 
+  const step = (kind: StepKind, name: string | null, payload: unknown) => {
+    try { o.onStep?.(kind, name, payload); } catch { /* Tracing is optional. */ }
+  };
   let finalResponseReceived = false;
   for (let hop = 0; hop < o.maxHops; hop++) {
     const turn = await o.model(messages);
+    step('model_turn', null, {
+      hop,
+      content: turn.content,
+      tool_calls: turn.toolCalls.map(tc => ({ name: tc.name, arguments: tc.arguments })),
+      finish_reason: turn.finishReason,
+    });
     const cleanedContent = sanitizeAiText(turn.content);
     if (cleanedContent) o.onEvent({ type: 'token', text: cleanedContent });
 
@@ -83,6 +94,7 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
       // together so a slow endpoint does not make the whole John workflow
       // exceed the serverless request budget.
       for (const tc of turn.toolCalls) {
+        step('tool_call', tc.name, { id: tc.id, arguments: tc.arguments });
         o.onEvent({ type: 'tool_call', name: tc.name, args: tc.arguments });
       }
       const toolResults = await Promise.all(turn.toolCalls.map(async (tc) => {
@@ -90,11 +102,12 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
         try { result = await o.runTool(tc.name, tc.arguments); }
         catch (e) { ok = false; result = { error: String(e) }; }
         o.onEvent({ type: 'tool_result', name: tc.name, ok, summary: ok ? '完成' : '失败' });
-        return { tc, result };
+        return { tc, ok, result };
       }));
       // Preserve the provider's original tool-call order in conversation
       // history even though execution completes concurrently.
-      for (const { tc, result } of toolResults) {
+      for (const { tc, ok, result } of toolResults) {
+        step('tool_result', tc.name, { id: tc.id, ok, result });
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result).slice(0, 6000) });
       }
       // Budget guard: the richer methods (15-dimension chain, 7-section

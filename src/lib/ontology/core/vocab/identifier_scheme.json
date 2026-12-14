@@ -1,0 +1,152 @@
+{
+  "items": [
+    {
+      "applies_to": [
+        "Listing"
+      ],
+      "code": "BBG_TICKER",
+      "is_public": false,
+      "name_en": "Bloomberg-style Ticker",
+      "name_zh": "彭博式交易代码",
+      "notes": "Product convention illustrated by a symbol and a space-separated market suffix.",
+      "pattern": null
+    },
+    {
+      "applies_to": [
+        "LegalEntity"
+      ],
+      "code": "CIK",
+      "is_public": true,
+      "name_en": "SEC Central Index Key",
+      "name_zh": "SEC 中央索引键",
+      "notes": "EDGAR API submissions use a ten-digit zero-padded rendering.",
+      "pattern": "^[0-9]{1,10}$"
+    },
+    {
+      "applies_to": [
+        "LegalEntity"
+      ],
+      "code": "CNINFO_ORG",
+      "is_public": true,
+      "name_en": "CNINFO Organization Identifier",
+      "name_zh": "巨潮机构号",
+      "pattern": null
+    },
+    {
+      "applies_to": [
+        "Listing"
+      ],
+      "code": "EXCH_LOCAL",
+      "is_public": true,
+      "name_en": "Exchange-local Code",
+      "name_zh": "交易所本地代码",
+      "notes": "Interpret within the listing exchange.",
+      "pattern": null
+    },
+    {
+      "applies_to": [
+        "Instrument",
+        "Listing"
+      ],
+      "code": "FIGI",
+      "is_public": true,
+      "name_en": "Financial Instrument Global Identifier",
+      "name_zh": "金融工具全球标识符",
+      "pattern": "^[BCDFGHJKLMNPQRSTVWXYZ]{2}G[BCDFGHJKLMNPQRSTVWXYZ0-9]{8}[0-9]$"
+    },
+    {
+      "applies_to": [
+        "LegalEntity",
+        "Instrument",
+        "Listing",
+        "Index",
+        "Series"
+      ],
+      "code": "GILDATA",
+      "is_public": false,
+      "name_en": "Gildata Code",
+      "name_zh": "聚源代码",
+      "pattern": null
+    },
+    {
+      "applies_to": [
+        "Listing"
+      ],
+      "code": "HKEX_CODE",
+      "is_public": true,
+      "name_en": "HKEX Stock Code",
+      "name_zh": "港交所证券代码",
+      "notes": "Official sources use both display and five-digit padded forms.",
+      "pattern": "^[0-9]{1,5}$"
+    },
+    {
+      "applies_to": [
+        "Instrument"
+      ],
+      "code": "ISIN",
+      "is_public": false,
+      "name_en": "International Securities Identification Number",
+      "name_zh": "国际证券识别码",
+      "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+    },
+    {
+      "applies_to": [
+        "LegalEntity"
+      ],
+      "code": "LEI",
+      "is_public": true,
+      "name_en": "Legal Entity Identifier",
+      "name_zh": "法人机构识别编码",
+      "pattern": "^[A-Z0-9]{18}[0-9]{2}$"
+    },
+    {
+      "applies_to": [
+        "Instrument"
+      ],
+      "code": "OCC_OSI",
+      "is_public": true,
+      "name_en": "Options Symbology Initiative Series Key",
+      "name_zh": "美国期权系列代码",
+      "notes": "Store the canonical 21-character representation with the option root padded to six characters.",
+      "pattern": "^(?=.{21}$)[A-Z0-9]{1,6} {0,5}[0-9]{6}[CP][0-9]{8}$"
+    },
+    {
+      "applies_to": [
+        "Instrument",
+        "Listing",
+        "Index",
+        "Series"
+      ],
+      "code": "TUSHARE",
+      "is_public": false,
+      "name_en": "Tushare Code",
+      "name_zh": "Tushare 代码",
+      "pattern": null
+    },
+    {
+      "applies_to": [
+        "LegalEntity"
+      ],
+      "code": "USCI",
+      "is_public": true,
+      "name_en": "Unified Social Credit Identifier",
+      "name_zh": "统一社会信用代码",
+      "pattern": "^[0-9ABCDEFGHJKLMNPQRTUWXY]{18}$"
+    },
+    {
+      "applies_to": [
+        "Instrument",
+        "Listing",
+        "Index",
+        "Series"
+      ],
+      "code": "WIND",
+      "is_public": false,
+      "name_en": "Wind Code",
+      "name_zh": "Wind 代码",
+      "pattern": null
+    }
+  ],
+  "version": 1,
+  "vocab": "identifier_scheme"
+}

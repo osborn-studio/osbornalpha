@@ -10,15 +10,23 @@ export interface CreateRunInput {
   ticker?: string | null;
   methodId: string;
   question?: string | null;
+  origin?: 'user' | 'eval';
+  evalSet?: string | null;
 }
 
-export interface CompleteRunInput {
+interface RunProvider {
+  provider?: string | null;
+  model?: string | null;
+  keySource?: 'platform' | 'byo' | null;
+}
+
+export interface CompleteRunInput extends RunProvider {
   contentMd: string;
   verdict: Record<string, unknown> | null;
   durationMs: number;
 }
 
-export interface FailedRunInput {
+export interface FailedRunInput extends RunProvider {
   errorCode: string;
   partialContent: string;
   durationMs: number;
@@ -27,11 +35,15 @@ export interface FailedRunInput {
 const SECRET_ASSIGNMENT = /\b(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|secret|authorization)\s*[:=]\s*\S+/gi;
 const PROVIDER_KEY = /\bsk-[A-Za-z0-9_-]{12,}\b/g;
 
-function safeText(value: string | null | undefined, max: number): string | null {
-  if (!value) return null;
-  const redacted = value
+export function redactSecrets(text: string): string {
+  return text
     .replace(SECRET_ASSIGNMENT, '$1=[redacted]')
     .replace(PROVIDER_KEY, '[redacted]');
+}
+
+function safeText(value: string | null | undefined, max: number): string | null {
+  if (!value) return null;
+  const redacted = redactSecrets(value);
   const sanitized = sanitizeAiText(redacted).slice(0, max);
   return sanitized || null;
 }
@@ -41,39 +53,56 @@ function safeDuration(value: number): number {
 }
 
 export async function createAiRun(db: RunDb, input: CreateRunInput): Promise<string> {
+  if (input.origin === 'eval' && !input.evalSet?.trim()) throw new Error('evalSet is required for eval runs');
   const { data, error } = await db.from('ai_runs').insert({
     user_id: input.userId,
     ticker: input.ticker ?? null,
     method_id: input.methodId,
     question: safeText(input.question, 2_000),
     status: 'running',
+    ...(input.origin && { origin: input.origin, eval_set: input.origin === 'eval' ? input.evalSet : null }),
   }).select('id').single();
   if (error) throw new Error(error.message);
   if (!data?.id) throw new Error('ai run insert returned no id');
   return data.id as string;
 }
 
+async function finalizeRun(db: RunDb, id: string, input: RunProvider, row: Record<string, unknown>) {
+  const update = async (values: Record<string, unknown>) => {
+    const { error } = await db.from('ai_runs').update(values).eq('id', id);
+    if (error) throw new Error(error.message);
+  };
+  const { provider, model, keySource } = input;
+  if (provider !== undefined || model !== undefined || keySource !== undefined) {
+    try {
+      await update({ ...row, provider, model, key_source: keySource });
+      return;
+    } catch {
+      console.warn('ai run provider update failed', { run_id: id, code: 'trace_columns_unavailable' });
+    }
+  }
+  await update(row);
+}
+
 export async function completeAiRun(db: RunDb, id: string, input: CompleteRunInput): Promise<void> {
-  const { error } = await db.from('ai_runs').update({
+  await finalizeRun(db, id, input, {
     status: 'completed',
     content_md: safeText(input.contentMd, 200_000),
     verdict: input.verdict ? sanitizeEventMetadata(input.verdict) : null,
     error_code: null,
     duration_ms: safeDuration(input.durationMs),
     completed_at: new Date().toISOString(),
-  }).eq('id', id);
-  if (error) throw new Error(error.message);
+  });
 }
 
 export async function failAiRun(db: RunDb, id: string, input: FailedRunInput): Promise<void> {
-  const { error } = await db.from('ai_runs').update({
+  await finalizeRun(db, id, input, {
     status: 'failed',
     content_md: safeText(input.partialContent, 200_000),
     error_code: input.errorCode.slice(0, 80),
     duration_ms: safeDuration(input.durationMs),
     completed_at: new Date().toISOString(),
-  }).eq('id', id);
-  if (error) throw new Error(error.message);
+  });
 }
 
 export async function failStaleAiRuns(db: RunDb, userId: string, cutoff: Date): Promise<number> {

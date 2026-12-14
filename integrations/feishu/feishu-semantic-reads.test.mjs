@@ -4,7 +4,7 @@ import test from 'node:test';
 import {openFeishuWorkflow} from './feishu-workflow.mjs';
 import {groundFormalRead} from './feishu-report-intent.mjs';
 
-const owner='258ce2ae-c88c-408d-a948-0b1fc5fd4618';
+const owner='81000000-0000-4000-8000-000000000001';
 const modelReport=(scope,sections,subject)=>({read:'formal_report',scope,sections,...(subject && {subject})});
 function fixture(t,options={}) {
   const config={chatId:'room',approverIds:['pm'],simulationAccount:{id:owner,confirmed:true},
@@ -62,7 +62,7 @@ test('query recognized by analyst extractor uses a single model call and survive
 
 test('a zero-row report preserves the verified display subject for both models without exposing the internal role',async t=>{
   const h=fixture(t,{query:async()=> '正式模拟账户查询（指定分析师，北京时间）\n\n有效建议 0 条'});
-  const role='analyst-98205c20-52ea-46b1-b87d-c417f37c844b';
+  const role='analyst-81000001-0000-4000-8000-000000000001';
   h.config.analystBySender.b=role;
   h.config.analystNamesByRole={[role]:'analystB'};
   h.config.analystAliasesByRole={[role]:['示例分析师乙']};
@@ -72,7 +72,7 @@ test('a zero-row report preserves the verified display subject for both models w
   await h.ask(asker,{senderId:'b'});
   const context=h.extracts.at(-1).readContext;
   assert.deepEqual(context,{source:'formal_report',scope:'named',analyst:'示例分析师乙（analystB）',sections:['scores']});
-  assert.doesNotMatch(JSON.stringify(context),/analyst-98205c20/);
+  assert.doesNotMatch(JSON.stringify(context),/analyst-81000001/);
   assert.deepEqual(h.queries.map(x=>x.analystKey),[role,role]);
   assert.deepEqual(h.queries[1].sections,['trades']);
 });
@@ -199,22 +199,22 @@ test('a stalled formal API has its own lane and proceeds concurrently with a cha
 });
 
 test('holdings group, owner, and named queries reuse a delivered group report for ordinal and named follow-ups',async t=>{
-  const groupText='本群分析师正式记录（北京时间）\n\nlina\n分析师持仓（按成本，按币种分别计算）\n暂无归属持仓。\n\nbin\n分析师持仓（按成本，按币种分别计算）\n暂无归属持仓。';
+  const groupText='本群分析师正式记录（北京时间）\n\nsampleB\n分析师持仓（按成本，按币种分别计算）\n暂无归属持仓。\n\nsampleA\n分析师持仓（按成本，按币种分别计算）\n暂无归属持仓。';
   const h=fixture(t,{query:({analystKey})=>analystKey ? '正式模拟账户查询（分析师 '+analystKey+'，北京时间）' : groupText});
-  h.config.analystBySender={a:'lina',b:'bin'};
+  h.config.analystBySender={a:'sampleB',b:'sampleA'};
   await h.ask('仓位占比各自是多少');
   await h.ask('后者');
-  await h.ask('我要lina提案过的仓位');
-  await h.ask('那 bin 呢');
+  await h.ask('我要sampleB提案过的仓位');
+  await h.ask('那 sampleA 呢');
   await h.ask('我的仓位',{senderId:'a'});
-  assert.deepEqual(h.queries,[{expectedOwnerId:owner,analystKey:null,analystKeys:['bin','lina'],sections:['positions']},
-    ...['bin','lina','bin','lina'].map(analystKey=>({expectedOwnerId:owner,analystKey,sections:['positions']}))]);
+  assert.deepEqual(h.queries,[{expectedOwnerId:owner,analystKey:null,analystKeys:['sampleA','sampleB'],sections:['positions']},
+    ...['sampleA','sampleB','sampleA','sampleB'].map(analystKey=>({expectedOwnerId:owner,analystKey,sections:['positions']}))]);
   assert.deepEqual(h.calls,[]);assert.deepEqual(h.extracts,[]);
   const successfulReads=h.observations.filter(e=>e.readAction==='positions').length;
   assert.equal(successfulReads,5);
   assert.match((await h.ask('仓位占比各自是多少',{senderId:'a'})).text,/跨分析师/u);
-  assert.match((await h.ask('我要lina提案过的仓位',{senderId:'guest'})).text,/正式报表仅/u);
-  assert.match((await h.ask('那 bin 呢',{senderId:'a',parentId:'out5'})).text,/跨分析师/u);
+  assert.match((await h.ask('我要sampleB提案过的仓位',{senderId:'guest'})).text,/正式报表仅/u);
+  assert.match((await h.ask('那 sampleA 呢',{senderId:'a',parentId:'out5'})).text,/跨分析师/u);
   assert.equal(h.queries.length,5);assert.deepEqual(h.writes,[]);
   assert.equal(h.observations.filter(e=>e.readAction==='positions').length,successfulReads);
 });

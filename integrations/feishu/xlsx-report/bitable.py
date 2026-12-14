@@ -4,7 +4,7 @@ The 多维表格 mirrors the Excel report in record form: 每日汇总 (one row 
 appended), 当前持仓 (replaced on every run), 模拟成交 and 建议台账 (one row per formal id, updated in
 place). The schema travels with the rows, so the connector can create or extend the tables itself.
 Field types follow the Bitable API: 1 text, 2 number, 3 single select, 5 date, 15 URL.
-Exposures relative to fixed notional capital are stored in percentage points with four decimals (0.0042 = 0.0042%),
+Exposures relative to fixed notional capital are stored in percentage points with four decimals (0.0125 = 0.0125%),
 because the API's percent formats stop at two decimals.
 """
 from __future__ import annotations

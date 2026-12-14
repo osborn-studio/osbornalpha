@@ -1,4 +1,16 @@
 {
+  "provenance": {
+    "open": {
+      "value": "{text}, open source",
+      "file": "{text}, file-grade source, open",
+      "derived": "{text}, derived, open formula"
+    },
+    "tag": {
+      "file": "File",
+      "live": "Live",
+      "none": "Unsourced"
+    }
+  },
   "chain": {
     "label": "Research chain",
     "steps": {
@@ -68,6 +80,12 @@
     "retracted": "The object was quarantined or retracted"
   },
   "drawer": {
+    "grade": {
+      "value": "Value grade · all seven items",
+      "file": "File grade · no in-file locator",
+      "note": "From the data vendor's archived API response; not checked value by value against the original filing.",
+      "unchecked": "Not checked against the original filing"
+    },
     "title": "Source",
     "close": "Close source drawer",
     "copy": "Copy",
@@ -82,7 +100,7 @@
       "identity": "Identity",
       "source": "Source",
       "times": "Times",
-      "transform": "Transform",
+      "transform": "How it was computed",
       "licence": "Licence",
       "links": "Links"
     },
@@ -106,8 +124,8 @@
       "sha256": "Evidence SHA-256",
       "period": "Period",
       "availableAt": "Available at",
-      "ingestedAt": "Ingested at",
-      "transform": "Transform",
+      "ingestedAt": "Retrieved at",
+      "transform": "How it was computed",
       "methodVersion": "Method version",
       "mappingVersion": "Mapping version",
       "codeVersion": "Code version",

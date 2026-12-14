@@ -1,4 +1,16 @@
 {
+  "provenance": {
+    "open": {
+      "value": "{text}，打开出处",
+      "file": "{text}，文件级出处，打开",
+      "derived": "{text}，推算，打开算式"
+    },
+    "tag": {
+      "file": "文件",
+      "live": "实时",
+      "none": "无出处"
+    }
+  },
   "chain": {
     "label": "研究链",
     "steps": {
@@ -68,6 +80,12 @@
     "retracted": "对象被隔离或撤回"
   },
   "drawer": {
+    "grade": {
+      "value": "值级 · 七项齐全",
+      "file": "文件级 · 缺文件内定位",
+      "note": "来自数据商接口存档，未与原始公告逐值核对。",
+      "unchecked": "未核对到原始公告"
+    },
     "title": "来源",
     "close": "关闭来源抽屉",
     "copy": "复制",
@@ -82,7 +100,7 @@
       "identity": "身份",
       "source": "来源",
       "times": "时间",
-      "transform": "变换",
+      "transform": "怎么算的",
       "licence": "许可",
       "links": "链接"
     },
@@ -106,8 +124,8 @@
       "sha256": "证据 SHA-256",
       "period": "数据期",
       "availableAt": "可得时间",
-      "ingestedAt": "入库时间",
-      "transform": "变换",
+      "ingestedAt": "取数时间",
+      "transform": "怎么算的",
       "methodVersion": "方法版本",
       "mappingVersion": "映射版本",
       "codeVersion": "代码版本",

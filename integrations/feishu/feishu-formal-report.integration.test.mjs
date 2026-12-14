@@ -9,7 +9,7 @@ import test from 'node:test';
 import {normalizeGroupMessage} from './feishu-connector.mjs';
 import {createFormalFeishuWorkflow} from './feishu-formal.mjs';
 
-const owner='11ade467-5f79-4e5f-b8ee-db4ba102d2e8';
+const owner='81000002-0000-4000-8000-000000000001';
 const chatId='oc_report_fixture',botId='ou_report_bot',pmId='ou_report_pm';
 const appId='cli_0000000000000000',token='loopback-fixture-does-not-authorize-any-account';
 const fixtureReport='正式分析建议：XYZ 买入\n正式建议评分：平均分 2.5\n我的投资：模拟成交 5 股';
