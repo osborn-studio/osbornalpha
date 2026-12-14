@@ -74,9 +74,11 @@ describe.skipIf(!enabled)('F3 migration two (fact_citations, filing_documents, H
  const one=async(text:string,values:unknown[]=[])=>(await q(text,values))[0]?.v;
  const count=async(text:string,values:unknown[]=[])=>Number(await one(text,values));
  /** Runs one statement as `role` inside a rolled-back transaction. */
- const asRole=async(role:'anon'|'authenticated'|'service_role',text:string,values:unknown[]=[])=>{
+ const asRole=async(role:'anon'|'authenticated'|'service_role',text:string,values:unknown[]=[],publicHk=false)=>{
   const c=await admin.connect();
-  try{await c.query('begin');await c.query(`set local role ${role}`);return (await c.query(text,values)).rows as Record<string,any>[];}
+  try{await c.query('begin');
+   if(publicHk)await c.query("update public.source_audience set audience='public' where source='hkex'");
+   await c.query(`set local role ${role}`);return (await c.query(text,values)).rows as Record<string,any>[];}
   finally{await c.query('rollback').catch(()=>{});c.release();}
  };
  const checksOf=(table:string)=>q(`select conname, pg_get_constraintdef(oid) def from pg_constraint where conrelid=('public.'||$1)::regclass and contype='c' order by conname`,[table]);
@@ -309,15 +311,16 @@ describe.skipIf(!enabled)('F3 migration two (fact_citations, filing_documents, H
   const item=await quarantine(h.tables,{dataset:'facts.hk',table:'financial_facts',naturalKey:`${w.iss}:HK:vis:${randomUUID()}`,reasonCode:'identity_gp',batchId:r.batch,payload:{fact_ids:[],run_id:r.run}});
   await h.port.quarantineFacts(r.run,[r.fact24.fact_id],item);
   const all=[w.cit.v25,w.cit.v24,w.cit.col24,w.cit.title,w.cit.label,w.cit.unit,w.cit.col25,loose];
-  const seen=async(role:'anon'|'authenticated')=>({
-   citations:(await asRole(role,`select citation_id::text id from public.document_citations where citation_id=any($1::uuid[])`,[all])).map(x=>String(x.id)).sort(),
-   facts:(await asRole(role,`select distinct fact_id::text id from public.fact_citations where fact_id=any($1::uuid[])`,[[r.fact25.fact_id,r.fact24.fact_id]])).map(x=>String(x.id)).sort(),
-   filings:(await asRole(role,`select filing_id::text id from public.filing_documents where filing_id=$1`,[r.filingId])).map(x=>String(x.id)),
+  const seen=async(role:'anon'|'authenticated',publicHk=false)=>({
+   citations:(await asRole(role,`select citation_id::text id from public.document_citations where citation_id=any($1::uuid[])`,[all],publicHk)).map(x=>String(x.id)).sort(),
+   facts:(await asRole(role,`select distinct fact_id::text id from public.fact_citations where fact_id=any($1::uuid[])`,[[r.fact25.fact_id,r.fact24.fact_id]],publicHk)).map(x=>String(x.id)).sort(),
+   filings:(await asRole(role,`select filing_id::text id from public.filing_documents where filing_id=$1`,[r.filingId],publicHk)).map(x=>String(x.id)),
   });
   for(const role of ['anon','authenticated'] as const)expect(await seen(role)).toEqual({citations:[],facts:[],filings:[]});
   await h.port.publishHkRun(w.iss,r.batch,r.run,[r.filingId],await stateRev(h,w.iss),[]);       // fact25 ok, fact24 quarantined
   const okOnly=[w.cit.v25,w.cit.title,w.cit.label,w.cit.unit,w.cit.col25].sort();
-  for(const role of ['anon','authenticated'] as const)expect(await seen(role)).toEqual({citations:okOnly,facts:[r.fact25.fact_id],filings:[r.filingId]});
+  for(const role of ['anon','authenticated'] as const)expect(await seen(role)).toEqual({citations:[],facts:[],filings:[]});
+  for(const role of ['anon','authenticated'] as const)expect(await seen(role,true)).toEqual({citations:okOnly,facts:[r.fact25.fact_id],filings:[r.filingId]});
   expect((await asRole('service_role',`select count(*)::int n from public.document_citations where citation_id=any($1::uuid[])`,[all]))[0].n).toBe(8);
  });
 

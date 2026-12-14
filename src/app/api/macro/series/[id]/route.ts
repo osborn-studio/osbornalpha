@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {seriesAllowed,restrictedSeries} from '@/lib/macro/audience';
 // src/app/api/macro/series/[id]/route.ts
 // GET /api/macro/series/[id]?from&to&asOf&transform (spec §3.3, §8): catalog-whitelisted history,
 // at most 600 points, asOf ⇒ available_at ≤ asOf, transform raw | yoy (declared yoy derivation only)
@@ -42,6 +44,8 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   if(!y)return errorResponse('invalid_parameter:transform','series declares no yoy derivation',400);
   source=y;
  }
+ if((!seriesAllowed(def.id,'signed_in')||!seriesAllowed(source.id,'signed_in'))
+  && await viewerLevel({session:auth.session,userId:auth.user.id})!=='admin')return okJson(restrictedSeries(def));
  const provenance={publisher:source.source?.publisher??null,via:source.source?.via??null,fetch_host:source.source?.fetchHost??null,adapter:source.source?.adapter??null,
   series_key:source.source?.seriesKey??null,rights:source.source?.rights??null,attribution:source.source?.attribution??null,
   transform:source.derive?`${source.derive.kind}@1`:null,derived_from_series:source.derive?.from??null};
@@ -51,7 +55,7 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
  const base={catalogVersion:isDisplayOnly(def.id)?DISPLAY_CATALOG_VERSION:CATALOG_VERSION,def:exposed,seriesRead:source.id,transform:q.transform,provenance};
  if(source.status!=='active')return okJson({...base,...empty,provenance:{...provenance,ancestors:[]},observations:[]});
  try{
-  const deps=macroRouteDeps();
+  const deps=macroRouteDeps(auth.session);
   const today=new Date().toISOString().slice(0,10);
   const anchor=q.to??q.asOf?.slice(0,10)??today;   // the implicit window never depends on the wall clock when the query names its own date
   const from=q.from??(source.period==='day'?dayShift(anchor,-DAILY_DEFAULT_DAYS):undefined);

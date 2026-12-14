@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // Capability matrix (spec §9.1) for every /api/macro/strategy route and the review cron, in decision order: 401 →
 // 404 strategy_disabled → 503 macro_foundation_unavailable → 400 parameters → judgment layer. Combined routes stay 200
 // with judgment_status and carry no judgment field while the layer is off; only /deviations answers 404/503 for it.
@@ -562,4 +564,10 @@ describe('strategy warm cron',()=>{
   const response=await warmCron(new Request('https://fixture.invalid/api/cron/macro-strategy-warm',{headers:{authorization:'Bearer cron-secret'}}));
   expect(response.status).toBe(200);expect((await response.json()).outcomes.map((r:{outcome:string})=>r.outcome)).toEqual(Array(8).fill('built'));
  });
+});
+
+it.each(ALL_ROUTES)('%s withholds strategy data before cache lookup',async(_n,call)=>{
+ audienceViewer.mockResolvedValueOnce('signed_in');
+ expect(await (await call()).json()).toEqual({restricted:true});
+ expect(m.port).not.toHaveBeenCalled();
 });

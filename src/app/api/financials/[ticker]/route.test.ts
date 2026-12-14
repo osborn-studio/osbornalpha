@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'admin'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 // src/app/api/financials/[ticker]/route.test.ts
 import {describe,expect,it,vi} from 'vitest';
 const mocks=vi.hoisted(()=>({configured:vi.fn(()=>false),income:vi.fn()}));

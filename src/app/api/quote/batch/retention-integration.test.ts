@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'admin'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/data/sources/datagateway-quote', () => ({ isDatagatewayConfigured: () => false, fetchDatagatewayRealtimeQuotes: vi.fn() }));
 vi.mock('@/lib/data/sources/registry', () => ({ quoteSourcesFor: () => [] }));

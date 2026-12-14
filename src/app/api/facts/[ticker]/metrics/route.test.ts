@@ -1,14 +1,21 @@
+const restrictedCount = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock('@/lib/facts/restricted-count', () => ({restrictedCount}));
+vi.mock('@/lib/supabase/server', () => ({getServerSupabase: async () => ({})}));
+const viewer = vi.hoisted(() => vi.fn(async () => 'anon'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 // src/app/api/facts/[ticker]/metrics/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {FactRow,LineageRev,MetricRow} from '@/lib/facts/types';
 import {FORMULA_VERSION} from '@/lib/facts/derive';
 import {FactsDbError} from '@/lib/facts/types';
 
-const mocks=vi.hoisted(()=>({resolve:vi.fn(),readFactsLineage:vi.fn(),metricsOfIssuer:vi.fn(),lineageOf:vi.fn(),stateRevs:vi.fn()}));
+const mocks=vi.hoisted(()=>({filings:vi.fn(),resolve:vi.fn(),readFactsLineage:vi.fn(),metricsOfIssuer:vi.fn(),lineageOf:vi.fn(),stateRevs:vi.fn()}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({rpc:()=>Promise.resolve({data:null,error:{message:'unexpected rpc'}})})}));
 vi.mock('@/lib/entities/resolve',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/entities/resolve')>(),resolveIssuer:mocks.resolve}));
 vi.mock('@/lib/facts/db',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/facts/db')>(),
- supabaseFactsDb:()=>({readFactsLineage:mocks.readFactsLineage,metricsOfIssuer:mocks.metricsOfIssuer,lineageOf:mocks.lineageOf,stateRevs:mocks.stateRevs})}));
+ supabaseFactsDb:()=>({filingsOfIssuer:mocks.filings,readFactsLineage:mocks.readFactsLineage,metricsOfIssuer:mocks.metricsOfIssuer,lineageOf:mocks.lineageOf,stateRevs:mocks.stateRevs})}));
 
 import {GET} from './route';
 
@@ -22,11 +29,35 @@ const get=(ticker:string,qs:string)=>GET(new Request(`https://alpha.example/api/
 describe('GET /api/facts/[ticker]/metrics',()=>{
  beforeEach(()=>{
   vi.clearAllMocks();
+  mocks.filings.mockResolvedValue([{filing_id:'g',source:'edgar',mapping_gen:1}]);
   mocks.resolve.mockImplementation(async(_c:unknown,q:{ticker:string})=>({issuer_id:ISSUER,status:'active',names:{zh:null,en:null},identifiers:{cik:null,lei:null,usci:null},securities:[{ticker:q.ticker,isin:null,figi:null,share_class:null,is_primary:true,valid_from:'2000-01-01',valid_to:null}]}));
   mocks.lineageOf.mockImplementation(async(t:string)=>[t]);
   mocks.stateRevs.mockResolvedValue(V3);
   mocks.metricsOfIssuer.mockResolvedValue([metric(),metric({metric:'net_margin',value:'0.1',period_end:'2024-06-30',period_start:'2024-04-01'})]);
   mocks.readFactsLineage.mockResolvedValue({stateRevs:[{issuer_id:ISSUER,state_rev:9}],lineage:[ISSUER],conflicts:[],truncated:false,rows:[fact({fact_id:'f1'}),fact({fact_id:'f2',concept:'gross_profit',source_concept:'GrossProfit',value:'4',value_text:'4'})]});
+ });
+ it.each(['anon','signed_in','admin'])('checks every input for %s, live and materialized',async level=>{
+  mocks.filings.mockResolvedValue([{filing_id:'g',source:'edgar',mapping_gen:1},{filing_id:'h',source:'tushare',mapping_gen:1}]);
+  mocks.metricsOfIssuer.mockResolvedValue([metric({inputs:[...metric().inputs,{...metric().inputs[0],filing_id:'h'}]})]);
+  mocks.readFactsLineage.mockResolvedValue({stateRevs:V3,conflicts:[],truncated:false,rows:[
+   fact({fact_id:'f1'}),fact({fact_id:'f2',filing_id:'h',concept:'gross_profit',value:'4',value_text:'4'}),
+  ]});
+  for(const suffix of ['','&asOf=2024-06-30']){
+   viewer.mockResolvedValueOnce(level);
+   const res=await get('AAPL','metrics=gross_margin'+suffix);
+   const body=await res.json();
+   if(level==='admin'){
+    expect(body.metrics).toHaveLength(1);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+   }else expect(body).toMatchObject({metrics:[],withheld:{sourceRestricted:1,reason:'source_restricted'}});
+  }
+ });
+ it.each(['anon','signed_in','admin'])('preserves inputless metrics only for admins (viewer %s)',async level=>{
+  mocks.metricsOfIssuer.mockResolvedValue([metric({inputs:[]})]);
+  viewer.mockResolvedValueOnce(level);
+  const body=await (await get('AAPL','')).json();
+  expect(body.metrics).toHaveLength(level==='admin'?1:0);
+  if(level!=='admin')expect(body.withheld).toMatchObject({sourceRestricted:1,reason:'source_restricted'});
  });
  it('without asOf serves the materialized rows of the target when lineage and revs agree before and after and every row carries that vector',async()=>{
   const res=await get('AAPL','metrics=gross_margin&from=2024-01-01&to=2024-03-31');
@@ -150,5 +181,12 @@ describe('GET /api/facts/[ticker]/metrics',()=>{
   mocks.resolve.mockResolvedValue(null);
   expect((await get('ZZZZ','metrics=not_a_metric')).status).toBe(400);
   expect((await get('ZZZZ','metrics=gross_margin')).status).toBe(404);
+ });
+ it('reports the server count when RLS removes the entire result',async()=>{
+  mocks.metricsOfIssuer.mockResolvedValue([]);
+  restrictedCount.mockResolvedValueOnce(3);
+  const res=await get('AAPL','');
+  expect(await res.json()).toMatchObject({metrics:[],withheld:{sourceRestricted:3,reason:'source_restricted'}});
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
 });

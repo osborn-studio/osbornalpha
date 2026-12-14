@@ -1,10 +1,8 @@
 // src/lib/macro/deps.ts
-// Production wiring for the macro write paths (spec §4.4): MacroDb over Supabase (writes through the
-// service-role client's RPCs, reads through the anon client so RLS applies), the private macro-raw
+// Production wiring for the macro write paths (spec §4.4): MacroDb over Supabase (service reads and writes), the private macro-raw
 // evidence store, the DQ TableClient, the global fetch and the real clock. Used by
 // /api/cron/macro-sync and /api/macro/ingest; tests mock this module and inject memory doubles.
 import {getAdminSupabase} from '../supabase/admin';
-import {getAnonSupabase} from '../supabase/anon';
 import {supabaseTableClient} from '../db/table-client';
 import {supabaseMacroDb} from './db';
 import {supabaseEvidenceStore} from './evidence';
@@ -17,7 +15,7 @@ export interface MacroDeps extends IngestDeps{onPublished?:OnPublished;fetch:typ
 export function productionMacroDeps(opts:{codeVersion:string;triggeredBy?:'cron'|'script'}):MacroDeps{
  const admin=getAdminSupabase();
  return {
-  db:supabaseMacroDb({admin,anon:getAnonSupabase()}),
+  db:supabaseMacroDb({admin,anon:admin}),
   evidence:supabaseEvidenceStore(admin),
   tables:supabaseTableClient(admin),
   codeVersion:opts.codeVersion,

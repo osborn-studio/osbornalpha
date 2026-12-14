@@ -19,7 +19,7 @@ let fixture:ReturnType<typeof publishedFixture>;
 beforeEach(()=>{
  vi.stubEnv('TOPICS_ENABLED','1');vi.stubEnv('TOPICS_E2E_FIXTURES',undefined);
  fixture=publishedFixture();vi.mocked(publicDeps).mockResolvedValue({db:fixture.db,now:()=>new Date('2026-11-15T00:00:00Z'),preview:false});
- vi.mocked(requireSessionUser).mockResolvedValue({ok:true,user:{id:'user'}});
+ vi.mocked(requireSessionUser,{partial:true}).mockResolvedValue({ok:true,user:{id:'user'}});
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.clearAllMocks();});
 it('A1: every route is 404 topics_disabled while TOPICS_ENABLED is unset',async()=>{

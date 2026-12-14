@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/analyst/book/route.test.ts
 // Task 20 (spec §8.6, §10): GET /api/analyst/book keeps { profile, book } and adds self_assessment (state self_assessed, no percent).
 import {beforeEach,describe,expect,it,vi} from 'vitest';
@@ -16,6 +18,12 @@ const url=(q:string)=>new Request(`https://alpha.example/api/analyst/book${q}`);
 describe('GET /api/analyst/book',()=>{
  beforeEach(()=>vi.clearAllMocks());
 
+ it.each(['anon','signed_in','admin'])('prevents books from exposing unrecorded prices for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  mocks.loadBookRows.mockResolvedValue([{recommendation:fixtureRecommendation(),score:fixtureScore()}]);
+  const {book}=await (await GET(url(`?analyst=${ANALYST}`))).json();
+  expect(book.summary.unpriced).toBe(viewer==='admin'?0:1);
+ });
  it('rejects a non-uuid analyst before reading',async()=>{
   const res=await GET(url('?analyst=nope'));
   expect(res.status).toBe(400);

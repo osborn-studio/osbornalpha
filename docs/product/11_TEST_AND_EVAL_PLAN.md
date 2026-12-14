@@ -52,7 +52,6 @@ npm run lint        # next lint —— 可选，建议过
 
 ### 2.7 数据接口冒烟
 - [ ] `/api/quote/[ticker]`、`/api/kline/[ticker]`、`/api/financials/[ticker]`、`/api/radar/[ticker]`、`/api/signals/[ticker]` 各返回 200 + 合理 payload（或在数据源未配时优雅降级，不 500）。
-- [ ] `/api/diag/tushare` 用于诊断 Tushare token 是否生效。
 
 ---
 

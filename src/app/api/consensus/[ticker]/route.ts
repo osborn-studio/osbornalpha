@@ -1,9 +1,9 @@
+import { singleSourceRoute } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import { isTushareConfigured, fetchTushareReportRc, TushareError } from '@/lib/data/sources/tushare-cached';
 import { deriveConsensus } from '@/lib/stocks/consensus';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600; // 1h cache
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
@@ -15,7 +15,7 @@ interface Ctx { params: Promise<{ ticker: string }> }
  *   2. Anything else (non-A-share, no token, Tushare error, no usable reports) → { source: 'none', consensus: null }
  * The former mock fallback (fabricated broker_reports) is closed.
  */
-export async function GET(_req: Request, { params }: Ctx) {
+async function handle(_req: Request, { params }: Ctx) {
   const { ticker: raw } = await params;
   const ticker = decodeURIComponent(raw);
   const isAShare = /\.(SH|SZ|BJ)$/i.test(ticker);
@@ -36,3 +36,5 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
   return NextResponse.json({ source: 'none', ticker, consensus: null });
 }
+
+export const GET = singleSourceRoute('tushare', undefined, handle);

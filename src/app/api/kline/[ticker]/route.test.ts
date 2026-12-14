@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'admin'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn() }));
@@ -40,6 +44,15 @@ describe('GET /api/kline/[ticker]', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each(['admin', 'signed_in', 'anon'])('filters the cascade for %s', async level => {
+    viewer.mockResolvedValueOnce(level);
+    const res = await GET(new Request('https://example.test/api/kline/AAPL?range=1y'), ctx('AAPL'));
+    expect(res.status).toBe(level === 'admin' ? 200 : 403);
+    expect(mocks.resolve).toHaveBeenCalledTimes(level === 'admin' ? 1 : 0);
+    if (level !== 'admin') expect(await res.json()).toEqual({ error: 'source_restricted' });
+    expect(viewer).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { season: 'winter', start: '2026-12-08T22:31:00Z', now: '2026-12-08T16:00:00Z', day: '2026-12-08', end: '11:00', count: 90 },
     { season: 'summer', start: '2026-07-14T21:31:00Z', now: '2026-07-14T16:00:00Z', day: '2026-07-14', end: '12:00', count: 150 },
@@ -73,7 +86,7 @@ describe('GET /api/kline/[ticker]', () => {
   it('maps the public 1D range to the reliability layer and complete metadata', async () => {
     const response = await GET(new Request('https://example.test/api/kline/NVDA?range=1d'), ctx('NVDA'));
     expect(response.status).toBe(200);
-    expect(mocks.resolve).toHaveBeenCalledWith({ ticker: 'NVDA', range: '1d' });
+    expect(mocks.resolve).toHaveBeenCalledWith({ ticker: 'NVDA', range: '1d' }, expect.any(Array));
     const body = await response.json();
     expect(body.meta).toMatchObject({
       range: '1d',
@@ -137,7 +150,7 @@ describe('GET /api/kline/[ticker]', () => {
     }));
     const response = await GET(new Request(`https://example.test/api/kline/${ticker}?range=1y`), ctx(ticker));
     expect(response.status).toBe(200);
-    expect(mocks.resolve).toHaveBeenCalledWith({ ticker, range: '1y' });
+    expect(mocks.resolve).toHaveBeenCalledWith({ ticker, range: '1y' }, expect.any(Array));
     expect((await response.json()).meta.timezone).toBe('Asia/Taipei');
   });
 
@@ -195,11 +208,11 @@ describe('GET /api/kline/[ticker]', () => {
 
     const ok = await GET(new Request('https://example.test/api/kline/600519.SH?range=1y&adjust=hfq'), ctx('600519.SH'));
     expect(ok.status).toBe(200);
-    expect(mocks.resolve).toHaveBeenCalledWith({ ticker: '600519.SH', range: '1y', adjustment: 'hfq' });
+    expect(mocks.resolve).toHaveBeenCalledWith({ ticker: '600519.SH', range: '1y', adjustment: 'hfq' }, expect.any(Array));
 
     const untouched = await GET(new Request('https://example.test/api/kline/NVDA?range=1y'), ctx('NVDA'));
     expect(untouched.status).toBe(200);
-    expect(mocks.resolve).toHaveBeenLastCalledWith({ ticker: 'NVDA', range: '1y', adjustment: undefined });
+    expect(mocks.resolve).toHaveBeenLastCalledWith({ ticker: 'NVDA', range: '1y', adjustment: undefined }, expect.any(Array));
   });
 
   it.each([

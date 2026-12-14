@@ -75,7 +75,7 @@ describe.skipIf(!enabled)('F3 HK offline integration on real PostgreSQL',()=>{
  const docRow=async(ref:string)=>(await admin.query(`select document_id,issuer_id,market,language,doc_class,status,source_version,permission,mime,content_sha256,available_date::text available_date,current_extraction_id
   from public.disclosure_documents where source='hkexnews' and source_ref=$1 order by source_version desc limit 1`,[ref])).rows[0];
  const allCandidates=async(extractionId:string)=>{const out:CandidateRow[]=[];let cursor:string|null=null;do{const p=await db.candidatesOf({extractionId},{cursor,limit:1000});out.push(...p.rows);cursor=p.nextCursor;}while(cursor!==null);return out;};
- const asAnon=async<T,>(fn:(c:PoolClient)=>Promise<T>):Promise<T>=>{const c=await admin.connect();try{await c.query('set role anon');return await fn(c);}finally{await c.query('reset role').catch(()=>{});c.release();}};
+ const asAnon=async<T,>(fn:(c:PoolClient)=>Promise<T>):Promise<T>=>{const c=await admin.connect();try{await c.query("begin; update public.source_audience set audience='public' where source='hkex'; set local role anon");return await fn(c);}finally{await c.query('rollback').catch(()=>{});c.release();}};
  const valueCitation=(c:CandidateRow)=>(c.citations as {value:string}).value;
 
  beforeAll(async()=>{
@@ -172,12 +172,14 @@ describe.skipIf(!enabled)('F3 HK offline integration on real PostgreSQL',()=>{
   expect(cands.every(c=>c.status==='candidate'&&c.extractor_ref===HK_EXTRACTOR_REF)).toBe(true);
   const revenue=cands.find(x=>x.natural_key===SYNTHETIC_ANCHORS[0].natural_key)!;
   await asAnon(async c=>{
+   await c.query("savepoint denied");
    await expect(c.query('select 1 from public.extraction_candidates limit 1')).rejects.toThrow(/permission denied/);
+   await c.query("rollback to savepoint denied");
    expect((await c.query('select citation_id from public.document_citations where citation_id=$1',[valueCitation(revenue)])).rows).toEqual([]);
   });
  },120_000);
 
- it('human confirmation and the promote phase publish HK facts with evidence; anon sees the evidence only after publish (spec §12 example 3)',async()=>{
+ it('human confirmation and the promote phase publish HK facts with evidence; with a public HK fixture anon sees evidence only after publish (spec §12 example 3)',async()=>{
   const d=await docRow(SYNTHETIC_SOURCE_REF);
   const main=(await allCandidates(d.current_extraction_id)).filter(c=>c.checks_passed);
   expect(main.length).toBeGreaterThanOrEqual(SYNTHETIC_ANCHORS.filter(a=>a.natural_key.includes(':2025-12-31:')).length);

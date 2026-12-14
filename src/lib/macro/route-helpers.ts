@@ -21,11 +21,11 @@ export const okJson=(body:unknown)=>NextResponse.json(body,{status:200,headers:{
 export const errorResponse=(code:string,message:string,status:number)=>NextResponse.json({error:{code,message}},{status,headers:{'Cache-Control':'no-store'}});
 
 /** Session gate shared by every /api/macro route (read routes here, analyses routes in Task 15). */
-export async function requireSessionUser():Promise<{ok:true;user:{id:string}}|{ok:false;response:NextResponse}>{
+export async function requireSessionUser():Promise<{ok:true;user:{id:string};session:SupabaseClient}|{ok:false;response:NextResponse}>{
  try{
   const sb=await getServerSupabase();
   const {data,error}=await sb.auth.getUser();
-  if(!error&&data?.user?.id)return {ok:true,user:{id:data.user.id}};
+  if(!error&&data?.user?.id)return {ok:true,user:{id:data.user.id},session:sb as unknown as SupabaseClient};
  }catch(e){console.error('[macro-auth]',e instanceof Error?e.message:e);}
  return {ok:false,response:errorResponse('unauthenticated','sign in required',401)};
 }
@@ -77,18 +77,29 @@ export const publicObservation=(r:ObservationRow)=>({observation_id:r.observatio
  *  the DQ table client and URL signing are route-specific. */
 export interface MacroRouteDeps{
  db:MacroDb;tables:TableClient;
+ evidenceMetadata?(hash:string):Promise<{source:string;fetched_at:string|null}|null>;
  signedUrl(objectPath:string,expiresIn:number):Promise<string>;
 }
 /** retrieval_id → evidence sha256 for a set of observation rows (one batched MacroDb read). */
 export async function shaOfRetrievals(db:Pick<MacroDb,'retrievalsByIds'>,ids:string[]):Promise<Map<string,string>>{
  return new Map((await db.retrievalsByIds(ids)).map(r=>[r.retrieval_id,r.sha256]));
 }
-/** Production deps; called only after requireSessionUser succeeded (admin.ts rule): admin reads dq_freshness and signs URLs; facts read via anon (RLS). */
-export function macroRouteDeps():MacroRouteDeps{
- const anon=getAnonSupabase();const admin=getAdminSupabase();
+/** Production deps; called only after requireSessionUser succeeded (admin.ts rule): admin reads dq_freshness and signs URLs; reads use the caller session (RLS). */
+export function macroRouteDeps(session?:SupabaseClient):MacroRouteDeps{
+ const anon=session??getAnonSupabase();const admin=getAdminSupabase();
  return {
   db:supabaseMacroDb({admin,anon}),
   tables:supabaseTableClient(admin as unknown as SupabaseClient),
+  async evidenceMetadata(hash){
+   const client=admin as unknown as SupabaseClient;
+   const obj=await client.from('macro_evidence_objects').select('adapter').eq('sha256',hash).maybeSingle();
+   if(obj.error)throw obj.error;
+   if(!obj.data)return null;
+   const latest=await client.from('macro_retrievals').select('fetched_at').eq('sha256',hash)
+    .order('fetched_at',{ascending:false}).limit(1).maybeSingle();
+   if(latest.error)throw latest.error;
+   return {source:obj.data.adapter,fetched_at:latest.data?.fetched_at??null};
+  },
   async signedUrl(objectPath,expiresIn){
    const {data,error}=await admin.storage.from('macro-raw').createSignedUrl(objectPath,expiresIn);
    if(error||!data?.signedUrl)throw new Error('signed_url_failed');

@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/industries/[scheme]/[code]/replay/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
@@ -25,6 +27,10 @@ describe('GET /api/industries/[scheme]/[code]/replay',()=>{
   mocks.get.mockResolvedValue(manifestOf());mocks.recompute.mockResolvedValue(manifestOf());mocks.official.mockResolvedValue('24.6');
   setPublic(['tushare:sw2021:2021']);
  });
+ it.each(['anon','signed_in'])('denies SW even with a public dataset for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  expect((await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2025-12-31`)).status).toBe(403);
+ });
  it('original: filtered manifest, replayed cell, reproduced=true, max-age=3600',async()=>{
   const res=await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2025-12-31`);
   expect(res.status).toBe(200);
@@ -33,7 +39,7 @@ describe('GET /api/industries/[scheme]/[code]/replay',()=>{
   expect(body.manifest.roles.every((r:{metric:string})=>r.metric==='gross_margin')).toBe(true);
   expect(body.manifest.cells).toHaveLength(1);
   expect(body).not.toHaveProperty('officialValue');
-  expect(res.headers.get('cache-control')).toBe('public, max-age=3600');
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
  it('recompute: match|changed',async()=>{
   const res=await get(`runId=${RUN_ID}&metric=gross_margin&periodEnd=2025-12-31&mode=recompute`);

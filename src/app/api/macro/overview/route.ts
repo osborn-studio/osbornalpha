@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {restrictedInputs,restrictedSeries} from '@/lib/macro/audience';
 // src/app/api/macro/overview/route.ts
 // GET /api/macro/overview?region=US|CN|all&compact=1 (spec §8): per-region fact envelopes from the
 // active snapshots. Never contains judgment fields (F4 /api/judgments serves those).
@@ -20,10 +22,15 @@ export async function GET(req:Request){
   compact=flagParam(p,'compact');
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const deps=macroRouteDeps();
+  const viewer=await viewerLevel({session:auth.session,userId:auth.user.id});
+  const deps=macroRouteDeps(auth.session);
   const today=new Date().toISOString().slice(0,10);
   const regions:Region[]=region==='all'?['US','CN']:[region];
-  const envs=await Promise.all(regions.map(r=>overviewEnvelope({...deps,factsCache},r,today,{compact})));
+  const envs=await Promise.all(regions.map(async r=>{
+   const denied=restrictedInputs(viewer,r);
+   if(denied.length)return {restricted:true,indicators:denied.map(restrictedSeries)};
+   return overviewEnvelope({...deps,factsCache:viewer==='admin'?factsCache:undefined},r,today,{compact});
+  }));
   const response=okJson({catalogVersion:CATALOG_VERSION,regions:Object.fromEntries(regions.map((r,i)=>[r,envs[i]]))});
   // Every request must reach the session gate, including account changes in one browser.
   response.headers.set('Cache-Control','private, no-store');

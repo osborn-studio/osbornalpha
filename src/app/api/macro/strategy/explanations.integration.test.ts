@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // POST/GET /api/macro/strategy/explanations through the real route, real handleExplainRequest, real productionLlmDeps
 // (limiter, metering, quota.ts). Only the lowest layers are faked: the provider (chatResolved), the billing transport
 // (admin rpc begin_usage_run / finalize_usage_run, the profile / usage reads checkQuota makes, the cost reservation) and

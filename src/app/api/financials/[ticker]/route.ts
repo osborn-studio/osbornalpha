@@ -1,3 +1,5 @@
+import { guardSource, viewerLevel } from '@/lib/sources/audience';
+import { privateResponse } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import {
   isTushareConfigured,
@@ -8,7 +10,6 @@ import {
 } from '@/lib/data/sources/tushare-cached';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600;  // 1h cache
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
@@ -96,13 +97,14 @@ async function handle(_req: Request, { params }: Ctx) {
 // Spec (data foundation 2) §9: this Tushare summary is superseded by the disclosure log.
 // Every response (success, validation and error alike) carries the deprecation headers.
 export async function GET(req: Request, ctx: Ctx) {
+  const denied = guardSource('tushare', 'financial_facts', await viewerLevel());
   const { ticker: raw } = await ctx.params;
   let decoded: string;
   try { decoded = decodeURIComponent(raw); } catch { decoded = ''; }
-  const res = decoded
+  const res = denied ?? (decoded
     ? await handle(req, ctx)
-    : NextResponse.json({ source: 'error', ticker: raw, error: 'invalid ticker' }, { status: 400 });
+    : NextResponse.json({ source: 'error', ticker: raw, error: 'invalid ticker' }, { status: 400 }));
   res.headers.set('Deprecation', 'true');
   res.headers.set('Link', `</api/facts/${encodeURIComponent(decoded || raw)}>; rel="successor-version"`);
-  return res;
+  return privateResponse(res);
 }

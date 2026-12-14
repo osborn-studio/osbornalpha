@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from '@/app/api/diag/tushare/route';
 import { tushareCall, tushareCallRaw, TushareError } from '@/lib/data/sources/tushare';
 import { callTushare, SecuritySourceError } from '@/lib/securities/sources/tushare-client';
 
@@ -17,10 +16,9 @@ function stub(reply: () => Promise<Response>) {
   return fetch;
 }
 
-function request(fetch: ReturnType<typeof stub>, expectedBody = body, hasSignal = true) {
+function request(fetch: ReturnType<typeof stub>, expectedBody = body) {
   expect(fetch.mock.calls).toEqual([['https://api.tushare.pro', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: expectedBody,
-    ...(hasSignal ? { signal: expect.any(AbortSignal) } : {}),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: expectedBody, signal: expect.any(AbortSignal),
   }]]);
 }
 
@@ -30,7 +28,6 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const rows = () => tushareCall('daily', params, fields);
 const securities = () => callTushare({ apiName: 'daily', params, fields: ['a', 'b'] });
 const raw = () => tushareCallRaw('daily', params, fields);
-const diag = () => GET(new Request('http://localhost/api/diag/tushare?ts_code=600519.SH&api_name=daily&fields=a,b'));
 
 for (const [name, invoke, ErrorClass, httpMessage, apiMessage] of [
   ['tushareCall', rows, TushareError, 'HTTP 500', 'denied'],
@@ -91,31 +88,6 @@ describe('tushareCallRaw', () => {
   it('propagates an abort', async () => {
     stub(async () => { throw abort; });
     await expect(raw()).rejects.toBe(abort);
-  });
-});
-
-describe('diagnostic route', () => {
-  it.each([[200, page], [500, 'failure'], [200, denied]] as const)('reports the upstream response (%i, %s)', async (status, text) => {
-    const fetch = stub(async () => new Response(text, { status }));
-    const response = await diag();
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      request: { api_name: 'daily', params, fields, sent_body: { api_name: 'daily', token: '***REDACTED***', params, fields } },
-      response: {
-        status, code: text === page ? 0 : text === denied ? 17 : null,
-        msg: text === page ? '' : text === denied ? 'denied' : null,
-        has_data: text === page, row_count: text === page ? 1 : 0,
-        fields_returned: text === page ? ['a', 'b'] : null, first_row: text === page ? ['x', 2] : null,
-        first_3_rows: text === page ? [['x', 2]] : null, raw_body: text,
-      },
-    });
-    request(fetch, body, false);
-  });
-  it('returns the network error as a 502', async () => {
-    stub(async () => { throw abort; });
-    const response = await diag();
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: 'request cancelled', api_name: 'daily' });
   });
 });
 

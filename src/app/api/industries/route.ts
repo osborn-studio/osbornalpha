@@ -1,3 +1,4 @@
+import {industryGate} from '@/lib/industry/audience';
 // src/app/api/industries/route.ts
 // GET /api/industries (spec §9): the active aggregate run's cells for one metric × duration over the
 // last `periods` period ends (missing cells carry their reason), the stored YoY companion of a sum,
@@ -23,12 +24,13 @@ export async function GET(req:Request){
   const metric=metricOf(p,undefined,scheme);
   q={scheme,version:versionOf(p,scheme),level:levelOf(p,scheme),metric,duration:durationOf(p,metric,scheme),periods:intParam(p,'periods',10,MAX_PERIODS)};
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
+ const denied=await industryGate(q.scheme);if(denied)return denied;
  try{
   const v=await industryListView(publicReadDeps(now),q);
   if(v.state==='unlicensed')return errorResponse('unlicensed',`dataset ${v.datasetKey} is not public`,403);
   const h=v.state==='ok'&&v.kind==='aggregate'?v.header:null;
   const body={methodVersion:h?.methodVersion??null,runId:h?.runId??null,factsAsOf:h?.factsAsOf??null,historyClass:h?.historyClass??null,scheme:q.scheme,version:q.version,level:q.level,...v};
-  return NextResponse.json(body,{headers:successHeaders(now,undefined,v.state==='empty')});
+  return NextResponse.json(body,{headers:q.scheme==='sw2021'&&v.state!=='empty'?{'Cache-Control':'private, no-store'}:successHeaders(now,undefined,v.state==='empty')});
  }catch(e){
   console.error('[industries]',e instanceof Error?e.message:e);
   return errorResponse('internal','industries read failed',500);

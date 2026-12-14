@@ -1,3 +1,4 @@
+import { mayServe } from '@/lib/sources/audience';
 import { supabaseCompanyDb } from '@/lib/company/db';
 import { supabaseTableClient } from '@/lib/db/table-client';
 import { utcDate } from '@/lib/facts/public-route';
@@ -10,6 +11,14 @@ import { seriesById } from '@/lib/macro/series-registry';
 import { getAnonSupabase } from '@/lib/supabase/anon';
 
 const SERIES_ID = 'US_CPI_YOY';
+function publicFigure() {
+  const definition = seriesById(SERIES_ID);
+  const input = definition?.derive && seriesById(definition.derive.from);
+  return !!definition?.source && !!input?.source
+    && mayServe(definition.source.adapter, 'macro_series', 'anon')
+    && mayServe(input.source.adapter, 'macro_series', 'anon');
+}
+const publicShenwan = () => mayServe('gildata', 'industry_classification', 'anon');
 export const LANDING_CACHE_SECONDS = 600;
 
 type Unavailable = { status: 'unavailable' };
@@ -67,6 +76,7 @@ async function readCount(read: () => Promise<CountRead | null>) {
 export async function readLanding(deps: LandingDeps): Promise<LandingPayload> {
   const [figure, macroSeries, industries, companies] = await Promise.all([
     readPart<LandingFigure>(async () => {
+      if (!publicFigure()) return null;
       const item = await deps.figure(SERIES_ID);
       if (!item || item.seriesId !== SERIES_ID || item.unit !== 'percent' || !Number.isFinite(item.value)) return null;
       const { value, observationPeriod, publisher, fetchedAt, contentHash, sourceUrl } = item;
@@ -77,7 +87,7 @@ export async function readLanding(deps: LandingDeps): Promise<LandingPayload> {
       const item = await deps.industries();
       if (!item || !Number.isSafeInteger(item.sic) || item.sic < 0 || !Number.isFinite(Date.parse(item.asOf))) return null;
       const { sic, asOf } = item;
-      const shenwan = item.shenwan !== null && Number.isSafeInteger(item.shenwan) && item.shenwan > 0 ? item.shenwan : null;
+      const shenwan = publicShenwan() && item.shenwan !== null && Number.isSafeInteger(item.shenwan) && item.shenwan > 0 ? item.shenwan : null;
       return { status: 'ok', count: sic + (shenwan ?? 0), sic, shenwan, asOf };
     }),
     readCount(deps.companies),
@@ -134,7 +144,7 @@ function cached<T>(read: () => Promise<T | null>) {
 const readLicensedFigure = cached(() => readFigure(SERIES_ID));
 
 export const landingDeps: LandingDeps = {
-  figure: async seriesId => seriesId === SERIES_ID ? readLicensedFigure() : null,
+  figure: async seriesId => seriesId === SERIES_ID && publicFigure() ? readLicensedFigure() : null,
   macroSeries: cached(async () => ({
     count: await supabaseTableClient(getAnonSupabase()).count('macro_series', { status: 'active', alias_of: null }),
     asOf: utcDate(new Date()),
@@ -144,7 +154,7 @@ export const landingDeps: LandingDeps = {
     const [sic, shenwan] = await Promise.all([
       supabaseIndustryDb(anon).classificationTree('sic', SCHEME_VERSION.sic).then(rows => rows.length),
       // The vendor store may not permit anonymous reads. Never retry with a privileged client.
-      Promise.resolve().then(async () => {
+      !publicShenwan() ? null : Promise.resolve().then(async () => {
         const db = supabaseVendorIndustryDb(anon);
         const levels = await Promise.all(([1, 2, 3] as const).map(level => cnListClassification(db, level)));
         return levels.reduce((count, level) => count + (level?.universe.length ?? 0), 0) || null;

@@ -2,10 +2,12 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {FilingRow} from '@/lib/facts/types';
 
-const mocks=vi.hoisted(()=>({resolve:vi.fn(),filingsOfIssuer:vi.fn(),lineageOf:vi.fn()}));
+vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>mocks.session}));
+vi.mock('@/lib/sources/audience',()=>({viewerLevel:()=>mocks.viewer()}));
+const mocks=vi.hoisted(()=>({viewer:vi.fn(()=> 'anon'),session:{},client:vi.fn(),resolve:vi.fn(),filingsOfIssuer:vi.fn(),lineageOf:vi.fn()}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({})}));
 vi.mock('@/lib/entities/resolve',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/entities/resolve')>(),resolveIssuer:mocks.resolve}));
-vi.mock('@/lib/facts/db',()=>({supabaseFactsDb:()=>({filingsOfIssuer:mocks.filingsOfIssuer,lineageOf:mocks.lineageOf})}));
+vi.mock('@/lib/facts/db',()=>({supabaseFactsDb:(client:unknown)=>(mocks.client(client),{filingsOfIssuer:mocks.filingsOfIssuer,lineageOf:mocks.lineageOf})}));
 
 import {GET} from './route';
 
@@ -19,6 +21,12 @@ describe('GET /api/filings/[ticker]',()=>{
   mocks.resolve.mockImplementation(async(_c:unknown,q:{ticker:string})=>({issuer_id:ISSUER,status:'active',names:{zh:null,en:null},identifiers:{cik:null,lei:null,usci:null},securities:[{ticker:q.ticker,isin:null,figi:null,share_class:null,is_primary:true,valid_from:'2000-01-01',valid_to:null}]}));
   mocks.lineageOf.mockImplementation(async(t:string)=>[t]);
   mocks.filingsOfIssuer.mockResolvedValue([filing(),filing({filing_id:'h',form_type:'q1',document_ref:null,document_url:null,link_attempts:5,available_date:'2025-04-29'})]);
+ });
+ it('passes the admin session to RLS and marks the response private',async()=>{
+  mocks.viewer.mockReturnValueOnce('admin');
+  const res=await get('600519.SH','');
+  expect(mocks.client.mock.calls[0][0]).toBe(mocks.session);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
  it('lists filings in the available_date window with citation, acceptedAt and recordedIssuerId, newest first, and caches until midnight',async()=>{
   const res=await get('600519.SH','from=2025-01-01&to=2025-12-31&limit=50');

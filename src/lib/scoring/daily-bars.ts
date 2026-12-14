@@ -33,6 +33,7 @@ function completedDailyBars(ticker: string, result: KlineResolution): KlineBar[]
 export async function fetchScoringBars(
   tickers: readonly string[],
   resolve: Resolve = resolveScoringKline,
+  sources?: Map<string,string>,
 ): Promise<Map<string, KlineBar[] | null>> {
   const unique = [...new Set(tickers)];
   const out = new Map<string, KlineBar[] | null>();
@@ -42,7 +43,9 @@ export async function fetchScoringBars(
       const ticker = unique[next++];
       try {
         const r = await resolve({ ticker, range: SCORING_RANGE });
-        out.set(ticker, completedDailyBars(ticker, r));
+        const bars = completedDailyBars(ticker, r);
+        out.set(ticker, bars);
+        if (bars?.length) sources?.set(ticker, r.source);
       } catch {
         out.set(ticker, null); // skip this ticker's candidates, keep going
       }

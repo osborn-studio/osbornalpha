@@ -47,8 +47,8 @@ async function main(){
   report=await replayJudgment(fx.judgment.judgment_id,deps);
   if(report.status!==fx.expect&&report.status!=='input_hash_mismatch'&&report.status!=='diverged'){print(report,json);console.error(`fixture expects ${fx.expect}`);process.exit(2);}
  }else{
-  const anon=getAnonSupabase();
-  report=await replayJudgment(id!,{db:supabaseJudgmentsDb({anon,admin:getAdminSupabase()}),registry:REGISTRY,inputsDb:anonJudgmentInputsDb({anon}),reconcile});
+  const anon=getAnonSupabase(),admin=getAdminSupabase();
+  report=await replayJudgment(id!,{db:supabaseJudgmentsDb({anon,admin}),registry:REGISTRY,inputsDb:anonJudgmentInputsDb({anon,factReader:admin}),reconcile});
  }
  print(report,json);
  process.exit(replayExitCode(report));

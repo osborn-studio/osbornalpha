@@ -27,6 +27,8 @@ import {methodologyRowOf} from '../registry';
 import {macroRegimeReplayResolver} from '../resolvers/macro';
 import {settleOne} from '../settle';
 
+const viewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('../../sources/audience',async original=>({...await original<typeof import('../../sources/audience')>(),viewerLevel:viewer}));
 const routeReads=vi.hoisted(()=>({current:null as import('../public-reads').PublicReads|null}));
 vi.mock('../public-reads',async importOriginal=>{const actual=await importOriginal<typeof import('../public-reads')>();return {...actual,publicReads:()=>{if(!routeReads.current)throw new Error('missing PG route dependencies');return routeReads.current;}};});
 const enabled=!!process.env.S4_TEST_STATE;
@@ -173,6 +175,10 @@ describe.skipIf(!enabled)('macro ↔ F4 bridge on PG17',()=>{
    }
    // CI has no PostgREST or Next server: GET runs directly over F4's PG SQL port.
    routeReads.current={db:judgments,settlements:async()=>judgments.settlementsOf([id]),judgmentLocator:async()=>null,recentSettlements:async()=>[]};
+   viewer.mockResolvedValueOnce('signed_in');
+   const restricted=await GET(new Request(`https://alpha.example/api/judgments/${id}`),{params:Promise.resolve({id})});
+   expect(restricted.status).toBe(200);
+   expect(await restricted.json()).toMatchObject({card:{inputs:[]},judgment:{inputs:[]}});
    const response=await GET(new Request(`https://alpha.example/api/judgments/${id}`),{params:Promise.resolve({id})});
    expect(response.status).toBe(200);const payload=await response.json();const detail=judgmentDetailOf(payload);const lite=cardLite(payload.card);
    const projected=await judgmentDetailPayload(routeReads.current,id,{view:'latest',asOf:null},new Date().toISOString());

@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/judgments/[id]/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {envelope,methodologyRow,settlementRow,uuidOf} from '@/lib/judgments/testing/envelopes';
@@ -22,10 +24,25 @@ describe('GET /api/judgments/[id]',()=>{
   mocks.listMethodologies.mockResolvedValue([methodologyRow()]);
   mocks.settlements.mockResolvedValue([settlementRow({judgment_id:ID,seq:1,settled_at:'2026-03-01T03:00:00.000Z'}),settlementRow({judgment_id:ID,seq:2,kind:'withdrawn',outcome:null,realized:null,reason:'x',settled_at:'2026-07-01T00:00:00.000Z'})]);
  });
+ it.each(['anon','signed_in','admin'])('filters snapshots and references for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  const e=envelope();
+  const i=e.judgment.inputs[0];
+  e.judgment.inputs=[i,{...i,origin:{...i.origin,adapter:'tushare'}},{...i,origin:{...i.origin,adapter:''}}];
+  mocks.envelopeById.mockResolvedValueOnce(e);
+  const res=await get(ID);
+  const body=await res.json();
+  for(const row of body.cards??[body.card,body.judgment]){
+   expect(row.inputs).toHaveLength(viewer==='admin'?3:1);
+   expect(row).not.toHaveProperty('omitted_inputs');
+   expect(row.inputs.map((input:typeof i)=>input.origin.adapter))
+    .toEqual(viewer==='admin'?[i.origin.adapter,'tushare','']:[i.origin.adapter]);
+  }
+ });
  it('returns card, judgment, settlements and calibration from ONE envelopeById lookup (no history scan; P2-01)',async()=>{
   const res=await get(ID);
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=600');
+  expect(res.headers.get('cache-control')).toBe('no-store');
   const body=await res.json();
   expect(body).toMatchObject({codeVersion:'abc1234',view:'latest',card:{judgment_id:ID,lifecycle:'settled'},judgment:{judgment_id:ID},calibration:null});
   expect(body.settlements).toHaveLength(2);

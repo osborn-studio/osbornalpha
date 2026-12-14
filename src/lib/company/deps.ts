@@ -12,6 +12,7 @@ import {companyEvidenceFetch} from './evidence-request';
 import type {DigestDeps} from './digest';
 import {supabaseSnapshotObjectStore} from './evidence-index';
 import {readSnapshot} from './snapshot-read';
+import {getServerSupabase} from '../supabase/server';
 import {getAnonSupabase} from '../supabase/anon';
 import type {TableClient} from '../db/table-client';
 import {lineageFilings,publicClients} from '../facts/public-route';
@@ -50,9 +51,13 @@ export interface ReadDeps{
 }
 /** What the shared event gate (Task 10 event-dto.ts) reads: evidence via service_role, facts/filings via anon, CN PDF locators. */
 export type EventGateDeps=Pick<ReadDeps,'company'|'facts'|'pdf'>;
-export function productionReadDeps():ReadDeps{
- const anon=getAnonSupabase() as unknown as SupabaseClient;
- const {tables,db,stateRev}=publicClients();
+export function productionReadDeps():ReadDeps;
+export function productionReadDeps(mode:'admin'):Promise<ReadDeps>;
+export function productionReadDeps(mode?:'admin'):ReadDeps|Promise<ReadDeps>{
+ return mode==='admin'?getServerSupabase().then(sb=>readDeps(sb as unknown as SupabaseClient)):readDeps(getAnonSupabase());
+}
+function readDeps(anon:SupabaseClient):ReadDeps{
+ const {tables,db,stateRev}=publicClients(anon);
  let admin:SupabaseClient|null=null;
  const adminClient=()=>admin??=(getAdminSupabase() as unknown as SupabaseClient);
  let service:CompanyDb|null=null;

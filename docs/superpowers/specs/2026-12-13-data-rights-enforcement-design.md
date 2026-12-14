@@ -86,12 +86,12 @@ mayServe(sourceId, domain, viewerLevel) → boolean
 |---|---|---|
 | `/api/diag/tushare` | 不登录可访问，透出原始返回 | **删除**路由和它的测试、文档引用 |
 | `/api/quote/[ticker]`、`/api/quote/batch`、`/api/kline/[ticker]` | 不登录可访问 | 按 3.1 的级联用法过滤 |
-| `/api/search`、`/api/securities/validate` | 不登录可访问；检索会调上游名称检索 | 自有证券主表的检索保持可用（主表里按来源过滤行，见下）；上游名称检索只在访问者有权时调用 |
+| `/api/search`、`/api/securities/validate` | 不登录可访问；检索会调上游名称检索 | 上游名称检索只在访问者有权时调用；自有证券主表的检索保持可用，主表按来源过滤行与 3.8 的新清单一起上线 |
 | `/api/flows`、`/api/holders`、`/api/consensus`、`/api/calendar/*`、`/api/financials/[ticker]` | 不登录可访问 | 单一来源用法 |
 | `/api/facts/[ticker]`、`/api/facts/[ticker]/metrics` | 不登录可读全部市场 | 按事实行的来源判定；访问者无权的来源的行不返回，并在响应里给出被扣住的数量和原因 `source_restricted`（沿用 `citation_pending` 的响应形状）|
 | `financial_facts` 表的匿名与登录读取策略 | `status = 'ok'` 即可读 | 追加来源条件：只有来源受众为 `public` 的行可被匿名读，`public` 与 `signed_in` 的行可被登录角色读。来源到受众的映射用一张只读的小表 `source_audience` 承载，由迁移从目录生成，并用测试保证与目录一致 |
 | `financial_metrics`、`company_fact_evidence`、`filings`、`issuer_events` | 匿名可读 | 同上，按行的来源过滤 |
-| `stocks_universe`、`security_universe_memberships`、`security_aliases` | 登录或匿名可读 | 同上，按行的来源过滤 |
+| `stocks_universe`、`security_universe_memberships`、`security_aliases` | 登录或匿名可读 | 同上，按行的来源过滤；与 3.8 的新清单一起上线（现有行全部来自受限来源，提前过滤会让检索变空）|
 | 宏观表（`macro_observations`、`macro_series`、`macro_evidence_objects`、`macro_snapshots`、`macro_retrievals`）| 对匿名角色有读权限 | 同上，按序列的来源过滤 |
 | `/api/macro/*` | 须登录 | 按序列来源判定；无权的序列在响应里标为 `restricted`，不返回数值 |
 | `/api/macro/evidence/[sha256]` | 登录即可拿原件签名链接 | 只对来源受众允许的证据对象签发；其余返回来源名称和取数时间，不给文件 |
@@ -135,7 +135,7 @@ mayServe(sourceId, domain, viewerLevel) → boolean
 - 用户地域在每次请求时判断：取部署平台提供的请求来源国家标头。值为中国大陆时算“大陆”，其他值或取不到都算“其他”。取不到按“其他”处理，因为“其他”的可用模型是“大陆”的子集。
 - 平台密钥的可用模型：大陆为 DeepSeek、豆包、MiniMax；其他为 DeepSeek。
 - OpenAI、Kimi 从平台密钥顺序里移除。用户自带密钥不受影响。
-- 用户自带密钥调用失败时的回退，只回退到该用户地域允许的平台模型。
+- 用户自带密钥调用失败时默认不回退。只有用户事先在设置里明确同意才回退，并且只回退到该用户地域允许的平台模型；不回退时给出清楚的错误说明。
 - `LLM_PROVIDER` 这类全局覆盖变量如果指向该地域不允许的模型，对该请求不生效，并记一条日志。
 
 ### 3.7 美国宏观改为直取

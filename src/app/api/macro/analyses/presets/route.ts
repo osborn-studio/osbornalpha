@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {analysisAllowed} from '@/lib/macro/audience';
 import {NextResponse} from 'next/server';
 import {resolveCodeVersion} from '@/lib/facts/deps';
 import {PRESETS,PRESETS_VERSION} from '@/components/macro/correlation-presets';
@@ -18,17 +20,21 @@ export async function GET(req:Request){
  const auth=await requireSessionUser();if(!auth.ok)return auth.response;
  const params=new URL(req.url).searchParams;const region=params.get('region');
  if(params.getAll('region').length!==1||(region!=='US'&&region!=='CN'))return errorResponse('invalid_parameter:region','region must be US or CN',400);
+ const viewer=await viewerLevel({session:auth.session,userId:auth.user.id});
+ const presets=PRESETS.filter(p=>p.region===region);
+ if(presets.every(p=>!analysisAllowed(p.form,viewer)))
+  return NextResponse.json({region,restricted:true,cards:presets.map(p=>({preset_id:p.id,restricted:true}))},{headers});
  let cv:string|null;try{cv=resolveCodeVersion({allowGit:false});}catch{cv=null;}
  if(!cv)return errorResponse('code_version_unavailable','no verifiable code version; analysis not run',503);
  const codeVersion=cv;
  try{
-  const {db}=macroRouteDeps();const snapshot=await db.activeSnapshot(region);
+  const {db}=macroRouteDeps(auth.session);const snapshot=await db.activeSnapshot(region);
   if(!snapshot)return NextResponse.json({cards:[],reason:'no_published_snapshot'},{headers});
   const cutoff=snapshot.created_at;
-  const key=[region,snapshot.snapshot_id,CATALOG_VERSION,CORRELATION_VERSION,EVENTS_VERSION,PRESETS_VERSION,codeVersion].join('|');
+  const key=[viewer,region,snapshot.snapshot_id,CATALOG_VERSION,CORRELATION_VERSION,EVENTS_VERSION,PRESETS_VERSION,codeVersion].join('|');
   const {value,hit}=await memo.get(key,async()=>{
    const computed_at=new Date().toISOString();
-   const cards=await Promise.all(PRESETS.filter(p=>p.region===region).map(async(p):Promise<PresetCard>=>{
+   const cards=await Promise.all(presets.filter(p=>analysisAllowed(p.form,viewer)).map(async(p):Promise<PresetCard>=>{
     const request_id=presetRequestId(p.id);const spec={...p.form,request_id};
     const base={preset_id:p.id,run_id:null,request_id,kind:spec.kind,spec,method_version:CORRELATION_VERSION,code_version:codeVersion,created_at:computed_at};
     try{
@@ -47,6 +53,7 @@ export async function GET(req:Request){
    }));
    return {region,snapshot_id:snapshot.snapshot_id,cutoff,computed_at,code_version:codeVersion,method_version:CORRELATION_VERSION,presets_version:PRESETS_VERSION,catalog_version:CATALOG_VERSION,cards};
   },value=>!value.cards.some(card=>card.error==='read_failed'));
-  return NextResponse.json(value,{headers:{...headers,'X-Macro-Presets-Memo':hit?'hit':'miss'}});
+  const cards=presets.map(p=>value.cards.find(c=>c.preset_id===p.id)??{preset_id:p.id,restricted:true});
+  return NextResponse.json({...value,cards},{headers:{...headers,'X-Macro-Presets-Memo':hit?'hit':'miss'}});
  }catch{return errorResponse('read_failed','macro presets could not be read',503);}
 }

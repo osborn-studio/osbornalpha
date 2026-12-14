@@ -1,3 +1,5 @@
+import { viewerLevel } from '@/lib/sources/audience';
+import { availabilityLine, toolsForViewer } from '@/lib/agent/selection';
 import {
   runCopilotLoop,
   type CopilotEvent,
@@ -8,7 +10,7 @@ import { after } from 'next/server';
 import { toolChat } from '@/lib/llm/openai-compat';
 import { anthropicToolChat } from '@/lib/llm/anthropic-compat';
 import { resolveLlm, resolvePlatformLlm, type ResolvedLlm } from '@/lib/llm/resolve';
-import { TOOLS_BY_NAME, OPENAI_TOOL_DEFS } from '@/lib/agent/tools';
+import { TOOLS_BY_NAME, OPENAI_TOOL_DEFS as ALL_TOOL_DEFS } from '@/lib/agent/tools';
 import { JOHN_CAMERON_5STEP } from '@/lib/agent/methods/john-cameron-5step';
 import { AGENT_METHODS } from '@/lib/agent/methods/registry';
 import { createArtifact } from '@/lib/portfolio/artifacts-store';
@@ -156,9 +158,13 @@ export async function POST(req: Request) {
     + (resolvedMethod.id === HIPHON_PM_DEEPDIVE.id
       ? ''
       : ' Write the final verdict summary in English. Keep the verdict JSON schema keys unchanged.');
-  const systemPrompt = locale === 'en'
+  const {allowed,dropped} = toolsForViewer(Object.values(TOOLS_BY_NAME), await viewerLevel());
+  // Keep the request's model and trace inputs scoped to the same audience.
+  const OPENAI_TOOL_DEFS = ALL_TOOL_DEFS.filter(t => allowed.has(t.name));
+  const cookie = req.headers.get('cookie');
+  const systemPrompt = (locale === 'en'
     ? resolvedMethod.systemPrompt + EN_OUTPUT_DIRECTIVE
-    : resolvedMethod.systemPrompt;
+    : resolvedMethod.systemPrompt) + availabilityLine(dropped, locale);
 
   // Resolve the user's (or env) LLM provider config.
   const llm = await resolveLlm();
@@ -579,9 +585,9 @@ export async function POST(req: Request) {
           model: invokeModel,
           onStep: (kind, name, payload) => writer?.step(kind, name, payload),
           runTool: (name, args) => {
-            const tool = TOOLS_BY_NAME[name];
+            const tool = allowed.get(name);
             if (!tool) return Promise.resolve({ error: `unknown tool ${name}` });
-            return tool.handler(args, { origin });
+            return tool.handler(args, { origin, cookie });
           },
         });
 

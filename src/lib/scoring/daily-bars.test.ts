@@ -59,3 +59,9 @@ describe('fetchScoringBars', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 });
+
+it('records the actual daily fallback provider by ticker',async()=>{
+ const sources=new Map<string,string>();
+ await fetchScoringBars(['NVDA'],async()=>resolution({source:'sina'}),sources);
+ expect(sources.get('NVDA')).toBe('sina');
+});
