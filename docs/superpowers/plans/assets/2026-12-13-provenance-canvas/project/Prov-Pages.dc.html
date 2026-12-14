@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>页面补齐</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:1920px;min-height:1240px;padding:28px;display:flex;flex-direction:column;gap:16px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">研究链页面补齐 Page gaps</span><h1 class="h1">今天裸着的数字，补齐之后</h1><span class="sub">只画有改动的局部。页面其余部分不变。</span></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start">
+<section class="card"><h2 class="h2">宏观 · 关键指标卡与变化卡 <span class="en">/macro</span></h2>
+<div class="g4"><div class="card in" style="gap:4px"><span class="tiny">美国失业率</span><span style="font-size:20px;font-weight:600"><button type="button" class="pv v" aria-label="4.2%，打开出处">4.2%</button></span><span class="tiny"><span class="m">2026-09</span> · 较上期 <button type="button" class="pv c" aria-label="−0.1，推算，打开算式">−0.1</button></span></div><div class="card in" style="gap:4px"><span class="tiny">核心 PCE 同比</span><span style="font-size:20px;font-weight:600"><button type="button" class="pv v" aria-label="2.6%，打开出处">2.6%</button></span><span class="tiny"><span class="m">2026-09</span> · 较上期 <button type="button" class="pv c" aria-label="+0.1，推算，打开算式">+0.1</button></span></div><div class="card in" style="gap:4px"><span class="tiny">10 年期美债收益率</span><span style="font-size:20px;font-weight:600"><button type="button" class="pv v" aria-label="4.05%，打开出处">4.05%</button></span><span class="tiny"><span class="m">2026-11-13</span> · 较上期 <button type="button" class="pv c" aria-label="−0.08，推算，打开算式">−0.08</button></span></div><div class="card in" style="gap:4px"><span class="tiny">制造业 PMI</span><span style="font-size:20px;font-weight:600"><button type="button" class="pv v" aria-label="49.1，打开出处">49.1</button></span><span class="tiny"><span class="m">2026-10</span> · 较上期 <button type="button" class="pv c" aria-label="+0.4，推算，打开算式">+0.4</button></span></div></div>
+<span class="tiny">主值打开该期观测的来源抽屉。“较上期”是推算：打开后列出本期与上期两条观测。相关性页签里的系数同样按推算处理。图表上的点：悬停读数带“打开出处”。</span></section>
+<section class="card"><h2 class="h2">研究首页 · 摘要与计数 <span class="en">/intel</span></h2>
+<div class="g3"><div class="card in" style="gap:4px"><span class="tiny">当前宏观阶段</span><span style="font-size:16px;font-weight:600">[阶段名] <span class="tag judg">判断</span></span><span class="tiny">增长分位 <button type="button" class="pv v" aria-label="62，打开出处">62</button> · 通胀分位 <button type="button" class="pv v" aria-label="41，打开出处">41</button></span></div>
+<div class="card in" style="gap:4px"><span class="tiny">行业</span><span style="font-size:16px;font-weight:600"><span class="m">[n]</span> 个行业有值</span><span class="tiny">界面计数，不带出处</span></div>
+<div class="card in" style="gap:4px"><span class="tiny">公司</span><span style="font-size:16px;font-weight:600"><span class="m">[n]</span> 家已覆盖</span><span class="tiny">界面计数，不带出处</span></div></div>
+<span class="tiny">摘要里的指标值打开宏观观测。条数、家数是界面自身的数，标为界面范围，不进分母。</span></section>
+<section class="card"><h2 class="h2">方法页 · 校准统计 <span class="en">/intel/methods</span></h2>
+<div class="tw"><table class="t"><thead><tr><th>方法</th><th class="r">已结算</th><th class="r">成立</th><th class="r">命中率</th></tr></thead><tbody>
+<tr><td class="m">macro_regime@v2</td><td class="r"><button type="button" class="pv v" aria-label="24，打开出处">24</button></td><td class="r"><button type="button" class="pv v" aria-label="15，打开出处">15</button></td><td class="r"><button type="button" class="pv c" aria-label="62.5%，推算，打开算式">62.5%</button></td></tr>
+<tr><td class="m">[method@v]</td><td class="r"><span class="st miss">样本不足</span></td><td class="r">—</td><td class="r">—</td></tr></tbody></table></div>
+<span class="tiny">计数打开判断清单（判断类证据）；命中率是推算，打开后列出两个计数。样本不足时不显示百分比。</span></section>
+<section class="card"><h2 class="h2">DCF · 假设与结果 <span class="en">公司页 → DCF</span></h2>
+<div class="g2"><div class="col"><span class="cap">输入</span><table class="t"><tbody>
+<tr><td>最近十二个月自由现金流</td><td class="r"><button type="button" class="pv v" aria-label="38.6 亿美元，打开出处">38.6 亿美元</button></td></tr>
+<tr><td>净负债</td><td class="r"><button type="button" class="pv v" aria-label="12.1 亿美元，打开出处">12.1 亿美元</button></td></tr>
+<tr><td>折现率 <span class="tiny">你输入的</span></td><td class="m r dim">9.0%</td></tr>
+<tr><td>永续增长率 <span class="tiny">你输入的</span></td><td class="m r dim">2.5%</td></tr></tbody></table></div>
+<div class="col"><span class="cap">结果</span><table class="t"><tbody>
+<tr><td>企业价值</td><td class="r"><button type="button" class="pv c" aria-label="612 亿美元，推算，打开算式">612 亿美元</button></td></tr><tr><td>每股价值</td><td class="r"><button type="button" class="pv c" aria-label="47.20 美元，推算，打开算式">47.20 美元</button></td></tr>
+<tr><td>相对现价</td><td class="r"><span class="pv l">−9.8%</span><span class="pm l">实时</span></td></tr></tbody></table></div></div>
+<span class="tiny">披露事实照常可打开。你输入的假设写明“你输入的”，灰字，不进分母。结果是推算：面板里列出事实输入和你的假设。与现价的比较用到实时数据，归为实时。</span></section>
+</div>
+<section class="card"><h2 class="h2">公式抽屉与输入抽屉 <span class="en">FormulaDrawer / InputsDrawer</span></h2>
+<div class="row" style="gap:24px"><span>输入值 <button type="button" class="pv v" aria-label="4.2%，打开出处">4.2%</button></span><span>阈值 <span class="m dim">5.0%</span> <span class="tiny">方法参数，随方法版本登记</span></span><span>中间量 <button type="button" class="pv c" aria-label="0.84，推算，打开算式">0.84</button></span></div>
+<span class="tiny">抽屉里的输入值可继续打开各自的观测；阈值是方法参数，标为界面范围并指向方法版本；中间量按推算处理。</span></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
