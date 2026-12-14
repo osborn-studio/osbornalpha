@@ -126,6 +126,20 @@ export interface TradeInput {
   note?: string;
 }
 
+// Venue-level currency matches public.ingest_feishu_simulation (market → currency).
+// B shares and HKEX RMB counters need a listing reference on trades.
+export function tradeCurrencyForTicker(ticker: string): string | null {
+  const t = ticker.trim().toUpperCase();
+  if (/^\d{6}\.(SH|SZ|BJ)$/.test(t)) return 'CNY';
+  if (/^\d{1,5}\.HK$/.test(t)) return 'HKD';
+  if (/^\d{3}[A-Z0-9]\.T$/.test(t)) return 'JPY';
+  if (/^\d{6}\.(KS|KQ)$/.test(t)) return 'KRW';
+  if (/^\d{4,6}[A-Z]?\.TWO?$/.test(t)) return 'TWD';
+  // Allow US share classes without treating arbitrary venue suffixes as USD.
+  if (t.length <= 8 && /^[A-Z][A-Z0-9]*(\.[AB])?$/.test(t)) return 'USD';
+  return null;
+}
+
 export function parseTradeInput(body: unknown): Parsed<TradeInput> {
   const b = (body ?? {}) as Record<string, unknown>;
   const ticker = requiredTicker(b.ticker);
@@ -136,6 +150,11 @@ export function parseTradeInput(body: unknown): Parsed<TradeInput> {
   const fee = typeof b.fee === 'number' && b.fee >= 0 ? b.fee : 0;
   if (typeof b.currency === 'string' && b.currency.length > MAX_CURRENCY) {
     return { ok: false, error: `currency too long (max ${MAX_CURRENCY})` };
+  }
+  const currency = tradeCurrencyForTicker(ticker.value);
+  if (!currency) return { ok: false, error: 'cannot determine market currency from ticker' };
+  if (typeof b.currency === 'string' && b.currency !== currency) {
+    return { ok: false, error: `currency mismatch: expected ${currency} for ${ticker.value}` };
   }
   const note = optionalString(b.note, MAX_TEXT, 'note');
   if (!note.ok) return note;
@@ -149,7 +168,7 @@ export function parseTradeInput(body: unknown): Parsed<TradeInput> {
       price: b.price,
       quantity: b.quantity,
       fee,
-      currency: typeof b.currency === 'string' && b.currency ? b.currency : 'CNY',
+      currency,
       decision_id: typeof b.decision_id === 'string' ? b.decision_id : undefined,
       executed_at: executed_at.value,
       note: note.value,

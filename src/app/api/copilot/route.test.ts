@@ -219,6 +219,40 @@ describe('Copilot platform cost budget', () => {
     mocks.radarHandler.mockResolvedValue({ score: 1 });
   });
 
+  it('emits success done exactly once and only after durable usage finalization', async () => {
+    const audit = deferred();
+    mocks.finalizeUsageRun.mockImplementation(async () => audit.promise);
+    mocks.reserveCostBudget.mockResolvedValue(reservation(100));
+    mocks.toolChat.mockResolvedValue({
+      content: 'Provider answer',
+      toolCalls: [],
+      finishReason: 'stop',
+      usage: usage(20, 0, 4),
+    });
+
+    const response = await POST(request());
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = decoder.decode((await reader.read()).value);
+    const second = decoder.decode((await reader.read()).value);
+    expect(first).toContain('"type":"steps"');
+    expect(second).toContain('"type":"token"');
+    await vi.waitFor(() => expect(mocks.finalizeUsageRun).toHaveBeenCalledTimes(1));
+
+    let terminalReadable = false;
+    const terminalRead = reader.read().then((chunk) => {
+      terminalReadable = true;
+      return chunk;
+    });
+    await Promise.resolve();
+    expect(terminalReadable).toBe(false);
+
+    audit.resolve();
+    const terminal = decoder.decode((await terminalRead).value)
+      + decoder.decode((await reader.read()).value);
+    expectDoneExactlyOnceAndLast(sseEvents(terminal));
+  });
+
   describe('run tracing', () => {
     beforeEach(() => {
       mocks.createAiRun.mockResolvedValue('r');
@@ -274,8 +308,10 @@ describe('Copilot platform cost budget', () => {
       expect(mocks.createTraceWriter).toHaveBeenCalledWith(mocks.getAdminSupabase.mock.results[0].value, {
         runId: 'r', userId: 'user-1',
       });
+      const offered = mocks.toolChat.mock.calls[0][1];
       expect(mocks.step.mock.calls[0]).toEqual(['system_prompt', 'john-cameron-5step', {
-        method_id: 'john-cameron-5step', locale: 'en', system: mocks.toolChat.mock.calls[0][1].system, tools: ['radar'],
+        method_id: 'john-cameron-5step', locale: 'en', system: offered.system,
+        tools: offered.tools.map((tool: { name: string }) => tool.name),
       }]);
       expect(mocks.step.mock.calls[1][0]).toBe('model_turn');
       expect(mocks.flush).toHaveBeenCalledOnce();
@@ -307,40 +343,6 @@ describe('Copilot platform cost budget', () => {
         warn.mockRestore();
       }
     });
-  });
-
-  it('emits success done exactly once and only after durable usage finalization', async () => {
-    const audit = deferred();
-    mocks.finalizeUsageRun.mockImplementation(async () => audit.promise);
-    mocks.reserveCostBudget.mockResolvedValue(reservation(100));
-    mocks.toolChat.mockResolvedValue({
-      content: 'Provider answer',
-      toolCalls: [],
-      finishReason: 'stop',
-      usage: usage(20, 0, 4),
-    });
-
-    const response = await POST(request());
-    const reader = response.body!.getReader();
-    const decoder = new TextDecoder();
-    const first = decoder.decode((await reader.read()).value);
-    const second = decoder.decode((await reader.read()).value);
-    expect(first).toContain('"type":"steps"');
-    expect(second).toContain('"type":"token"');
-    await vi.waitFor(() => expect(mocks.finalizeUsageRun).toHaveBeenCalledTimes(1));
-
-    let terminalReadable = false;
-    const terminalRead = reader.read().then((chunk) => {
-      terminalReadable = true;
-      return chunk;
-    });
-    await Promise.resolve();
-    expect(terminalReadable).toBe(false);
-
-    audit.resolve();
-    const terminal = decoder.decode((await terminalRead).value)
-      + decoder.decode((await reader.read()).value);
-    expectDoneExactlyOnceAndLast(sseEvents(terminal));
   });
 
   it('emits provider error then done only after failed usage is durably finalized', async () => {

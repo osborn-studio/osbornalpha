@@ -1,3 +1,4 @@
+> **Frozen** — Do not install or extend. See [FROZEN.md](../FROZEN.md)
 # Data Access — Stock Monitor API (for Hiphon PM skills)
 
 How Hiphon PM skills (`hiphon-pm-pick`, `hiphon-pm-deepdive`) and the `john-cameron`

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>助理回答 状态</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:1920px;min-height:1160px;padding:28px;display:flex;flex-direction:column;gap:16px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">助理回答 · 状态 Answer states</span><h1 class="h1">六种情形</h1><span class="sub">每张卡是回答区域的一段，外壳同“助理回答”画板。</span></div></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start"><section class="card" style="gap:12px"><h2 class="h2">全部有出处 <span class="en">All sourced</span></h2><div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">8</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">6</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">2</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">0</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">0</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:6"></i><i class="c" style="flex:2"></i></div></div><p class="ans">营收 <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button><span class="hd">F1</span>，上年同期 <button type="button" class="pv v" aria-label="119.3 亿美元，打开出处">119.3 亿美元</button><span class="hd">F2</span>，同比 <button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button>。</p><span class="tiny">不出现任何提示条。</span></section><section class="card" style="gap:12px"><h2 class="h2">含无出处 <span class="en">With unsourced</span></h2><div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">9</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">5</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">2</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">0</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">2</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:5"></i><i class="c" style="flex:2"></i><i class="n" style="flex:2"></i></div></div><p class="ans">营收 <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button><span class="hd">F1</span>。管理层目标增速 <span class="pv n">两位数</span><span class="pm n">无出处</span>，行业规模 <span class="pv n">约 3,000 亿美元</span><span class="pm n">无出处</span>。</p><div class="note"><b>2 个数字没有出处。</b>它们没有可以打开的来源，请不要当作事实引用。</div></section><section class="card" style="gap:12px"><h2 class="h2">含与出处不符 <span class="en">With mismatch</span></h2><div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">7</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">4</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">2</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">0</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">0</span></span> · <span class="lg"><i class="x"></i>与出处不符 <span class="m">1</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:4"></i><i class="c" style="flex:2"></i><i class="x" style="flex:1"></i></div></div><p class="ans">营收 <button type="button" class="pv x" aria-label="131.0 亿美元，与出处不符，打开对照">131.0 亿美元</button><span class="pm x">不符</span><span class="hd">F1</span>，同比 <button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button>。</p><div class="note err"><b>1 个数字与出处不符。</b>回答写 <span class="m">131.0 亿美元</span>，出处 F1 为 <span class="m">128.4 亿美元</span>。以出处为准。</div><span class="tiny">不替换回答里的字；并列写出两个值。引用编号不存在、算式无法计算也归入这一类，说明写具体原因。</span></section><section class="card" style="gap:12px"><h2 class="h2">工具失败 <span class="en">Tool failed</span></h2><div class="note warn"><b>有 1 个工具没有取回数据：</b><span class="m">macro_series</span>。回答里不会出现宏观数字。</div><div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">4</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">3</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">1</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">0</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">0</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:3"></i><i class="c" style="flex:1"></i></div></div><p class="ans">营收 <button type="button" class="pv v" aria-label="128.4 亿美元，打开出处">128.4 亿美元</button><span class="hd">F1</span>，同比 <button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button>。宏观部分本次无法提供。</p><span class="tiny">失败不补数：缺失保持缺失。</span></section><section class="card" style="gap:12px"><h2 class="h2">A 股 · 文件级 <span class="en">CN, file grade</span></h2><div class="foot" role="status" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="gap:6px;font-size:12px;color:var(--tx)">本次回答 <span class="m">6</span> 个数字：<span class="lg"><i class="s"></i>有出处 <span class="m">4</span></span> · <span class="lg"><i class="c"></i>推算 <span class="m">2</span></span> · <span class="lg"><i class="l"></i>实时 <span class="m">0</span></span> · <span class="lg"><i class="n"></i>无出处 <span class="m">0</span></span></div><div class="pbar" aria-hidden="true"><i class="s" style="flex:4"></i><i class="c" style="flex:2"></i></div></div><p class="ans">[公司 02] 2026 年三季度营业收入 <button type="button" class="pv f" aria-label="96.2 亿元，文件级出处，打开">96.2 亿元</button><span class="pm">文件</span><span class="hd">F1</span>，上年同期 <button type="button" class="pv f" aria-label="88.7 亿元，文件级出处，打开">88.7 亿元</button><span class="pm">文件</span><span class="hd">F2</span>，同比 <button type="button" class="pv c" aria-label="8.5%，推算，打开算式">8.5%</button>。</p><div class="note">本回答引用的 A 股数字为<b>文件级</b>：来自数据商接口存档，未与原始公告逐值核对。</div><span class="tiny">开关关闭时：财务工具对 A 股返回“受限”，回答里写“这家公司的披露事实暂不可引用”。</span></section><section class="card" style="gap:12px"><h2 class="h2">没有数字 <span class="en">No numbers</span></h2><div class="foot" role="status">本次回答没有数字。</div><p class="ans">尽调提纲：一、业务构成；二、客户集中度；三、现金流质量。</p><span class="tiny">统计行仍然出现，写明没有数字，不留空。</span></section></div>
+<div class="note">生成过程中：文字逐段出现时不带标注，统计行显示“正在核对数字…”；整段回答结束后一次性换成带标注的版本，统计行同时出现。核对失败（服务异常）时保留不带标注的回答，统计行写“本次未能核对数字来历”，不写任何计数。</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
