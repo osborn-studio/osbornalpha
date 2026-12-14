@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs';
+import type { Pool, PoolClient } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pgTableClient } from '../../db/pg-table-client';
+import { freshMigratedDatabase, type FreshDatabase } from '../../documents/fresh-db';
+import { attachSecurity } from '../../entities/securities';
+import { applyHkIssuers, loadHkIssuerInputs, planHkIssuers } from './hk-issuers';
+
+describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as service_role', () => {
+  let database: FreshDatabase;
+  let db: PoolClient;
+  const hk = '07811.HK';
+  const counter = '87811.HK';
+  const listed = '2020-01-01';
+  const asOf = '2026-12-01';
+  const rows = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
+  const tables = () => pgTableClient(db as unknown as Pool);
+  beforeAll(async () => {
+    database = await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!, 'utf8')).adminUrl);
+  }, 120_000);
+  afterAll(async () => { await database?.drop(); });
+  beforeEach(async () => {
+    db = await database.pool.connect();
+    await db.query('begin');
+    await db.query('set local role service_role');
+    await rows(`insert into stocks_universe(ticker,name,name_en,market,exchange,asset_type,currency,list_date)
+      values($1,'示例控股','Fixture Holdings','HK','HKEX','stock','HKD',$2)`, [hk, listed]);
+  });
+  afterEach(async () => {
+    try { await db.query('rollback'); } finally { db.release(); }
+  });
+
+  async function run(apply = true) {
+    const client = tables();
+    return applyHkIssuers(client, planHkIssuers(await loadHkIssuerInputs(client), asOf), { apply });
+  }
+  async function seedIssuer(orphan = false) {
+    const [issuer] = await rows(`insert into issuers(issuer_id,canonical_name_en,hkex_stock_code_primary,provenance)
+      values(gen_random_uuid(),'Fixture Ltd','07811',$1) returning issuer_id`, [orphan ? { backfill: 'B6' } : {}]);
+    return issuer.issuer_id as string;
+  }
+  const projection = async (ticker: string) => (await rows(`select l.id listing_id,i.id instrument_id,i.issuer_id,i.share_class
+    from stocks_universe s join listings l on l.id=s.listing_id join instruments i on i.id=l.instrument_id
+    where s.ticker=$1`, [ticker]))[0];
+  const counts = () => rows(`select (select count(*) from issuers) issuers,
+    (select count(*) from issuer_securities) links, (select count(*) from issuer_identifier_claims) claims,
+    (select count(*) from instruments) instruments, (select count(*) from listings) listings,
+    (select count(*) from identifiers) identifiers`);
+  const drift = () => rows('select * from entity_master_drift()');
+
+  it('B5 projects an H link to the existing A issuer', async () => {
+    const issuer_id = await seedIssuer();
+    const a = '781011.SH';
+    await rows(`insert into stocks_universe(ticker,name,market,exchange,asset_type,currency,list_date)
+      values($1,'示例控股','A','SSE','stock','CNY',$2)`, [a, listed]);
+    const link = { issuer_id, source: 'fixture', valid_from: listed, valid_from_method: 'listing_date' } as const;
+    expect(await attachSecurity(tables(), { ...link, ticker: a, share_class: 'A' })).toBe('inserted');
+    expect(await attachSecurity(tables(), { ...link, ticker: hk, share_class: 'H' })).toBe('inserted');
+    expect(await projection(hk)).toMatchObject({ issuer_id, share_class: 'H' });
+    expect(await drift()).toEqual([]);
+  });
+
+  it('B6 dry run preserves counts, creation projects the HKEX code, and replay writes nothing', async () => {
+    const before = await counts();
+    expect(await run(false)).toMatchObject({ writes: 0, counts: { create_issuer: 1 } });
+    expect(await counts()).toEqual(before);
+    expect(await run()).toMatchObject({ writes: 2, counts: { create_issuer: 1 } });
+    const [issuer] = await rows("select issuer_id from issuers where hkex_stock_code_primary='07811'");
+    const listing = await projection(hk);
+    expect(listing).toMatchObject({ issuer_id: issuer.issuer_id, share_class: 'common' });
+    expect(await rows(`select value from identifiers where scheme='HKEX_CODE' and target_type='Listing'
+      and target_id=$1 and valid_to is null`, [listing.listing_id])).toEqual([{ value: '07811' }]);
+    const after = await counts();
+    expect((await run()).writes).toBe(0);
+    expect(await counts()).toEqual(after);
+    expect(await drift()).toEqual([]);
+  });
+
+  it('files a single pending name claim without creating or attaching an issuer', async () => {
+    const issuer_id = await seedIssuer();
+    const before = await rows('select issuer_id from issuers order by issuer_id');
+    expect((await run()).counts.claim_name_match).toBe(1);
+    expect((await run()).writes).toBe(0);
+    expect(await rows('select issuer_id from issuers order by issuer_id')).toEqual(before);
+    expect((await projection(hk)).issuer_id).toBeNull();
+    expect(await rows('select issuer_id,status,op,detail from issuer_identifier_claims where value=$1', [hk]))
+      .toMatchObject([{ issuer_id, status: 'pending', op: 'attach_security', detail: {
+        evidence_kind: 'name_match', target: { issuer_id }, params: { ticker: hk, valid_from: listed } } }]);
+  });
+
+  it('resumes a B6 orphan before considering its matching name', async () => {
+    const issuer_id = await seedIssuer(true);
+    expect(await run()).toMatchObject({ writes: 1, counts: { reuse_orphan: 1 } });
+    expect(await projection(hk)).toMatchObject({ issuer_id });
+    expect(await drift()).toEqual([]);
+  });
+
+  it('attaches the second counter to its linked sibling', async () => {
+    await run();
+    await rows(`insert into stocks_universe(ticker,name,market,exchange,asset_type,currency,list_date)
+      values($1,'示例第二柜台','HK','HKEX','stock','HKD',$2)`, [counter, listed]);
+    const primary = await projection(hk);
+    const other = await projection(counter);
+    await rows('update listings set instrument_id=$1 where id=$2', [primary.instrument_id, other.listing_id]);
+    await rows('delete from instruments where id=$1', [other.instrument_id]);
+    expect((await run()).counts.attach_sibling).toBe(1);
+    // TODO(task 9): instrument_mismatch compares both counter names with one shared instrument.
+    expect(await drift()).toEqual([{ category: 'instrument_mismatch', key: counter,
+      detail: { instrument_id: primary.instrument_id } }]);
+  });
+});
