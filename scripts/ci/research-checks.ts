@@ -48,6 +48,7 @@ criticalSuites.push('src/lib/broker-research/broker-research.integration.test.ts
 // TOPICS ↓ topic research critical suites
 criticalSuites.push('src/lib/topics/topics.integration.test.ts');
 // TOPICS ↑
+criticalSuites.push('src/lib/copilot/trace.integration.test.ts');
 // Manual trades and Feishu fills must agree on currency.
 criticalSuites.push('src/lib/portfolio/trade-currency.integration.test.ts');
 

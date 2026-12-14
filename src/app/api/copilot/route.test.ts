@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedUsage } from '@/lib/billing/llm-pricing';
 
 const mocks = vi.hoisted(() => ({
+  after: vi.fn(),
   toolChat: vi.fn(),
   anthropicToolChat: vi.fn(),
   resolveLlm: vi.fn(),
@@ -28,8 +29,15 @@ const mocks = vi.hoisted(() => ({
   failAiRun: vi.fn(),
   failStaleAiRuns: vi.fn(),
   radarHandler: vi.fn(),
+  createTraceWriter: vi.fn(),
+  step: vi.fn(),
+  flush: vi.fn(),
 }));
 
+vi.mock('next/server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: mocks.after,
+}));
 vi.mock('@/lib/llm/openai-compat', () => ({ toolChat: mocks.toolChat }));
 vi.mock('@/lib/llm/anthropic-compat', () => ({ anthropicToolChat: mocks.anthropicToolChat }));
 vi.mock('@/lib/llm/resolve', () => ({
@@ -67,6 +75,7 @@ vi.mock('@/lib/copilot/runs', async (importOriginal) => {
     failStaleAiRuns: mocks.failStaleAiRuns,
   };
 });
+vi.mock('@/lib/copilot/trace', () => ({ createTraceWriter: mocks.createTraceWriter }));
 vi.mock('@/lib/agent/tools', () => ({
   OPENAI_TOOL_DEFS: [{ name: 'radar', description: 'radar', parameters: {} }],
   TOOLS_BY_NAME: { radar: { handler: mocks.radarHandler } },
@@ -202,6 +211,8 @@ describe('Copilot platform cost budget', () => {
     });
     mocks.getAdminSupabase.mockReturnValue({ rpc: vi.fn() });
     mocks.createAiRun.mockResolvedValue(null);
+    mocks.createTraceWriter.mockReturnValue({ step: mocks.step, flush: mocks.flush });
+    mocks.flush.mockResolvedValue({ written: 2, failed: 0 });
     mocks.completeAiRun.mockResolvedValue(undefined);
     mocks.failAiRun.mockResolvedValue(undefined);
     mocks.failStaleAiRuns.mockResolvedValue(0);
@@ -240,6 +251,98 @@ describe('Copilot platform cost budget', () => {
     const terminal = decoder.decode((await terminalRead).value)
       + decoder.decode((await reader.read()).value);
     expectDoneExactlyOnceAndLast(sseEvents(terminal));
+  });
+
+  describe('run tracing', () => {
+    beforeEach(() => {
+      mocks.createAiRun.mockResolvedValue('r');
+      mocks.resolveLlm.mockResolvedValue(BYO);
+      mocks.toolChat.mockResolvedValue({ content: 'ok', toolCalls: [], finishReason: 'stop', usage: usage(2, 0, 1) });
+    });
+
+    it('closes the response while after waits for the trace flush', async () => {
+      const flush = deferred();
+      mocks.flush.mockReturnValueOnce(flush.promise);
+
+      const response = await POST(request());
+      expect(mocks.after).toHaveBeenCalledOnce();
+      expect(mocks.after).toHaveBeenCalledWith(expect.any(Function));
+      const events = sseEvents(await response.text());
+      expectDoneExactlyOnceAndLast(events);
+      expect(mocks.flush).toHaveBeenCalledOnce();
+
+      const settled = vi.fn();
+      const pending = mocks.after.mock.calls[0][0]().then(settled);
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+      flush.resolve();
+      await pending;
+      expect(settled).toHaveBeenCalledOnce();
+    });
+
+    it('releases after on cancellation even while the stream is still working', async () => {
+      const audit = deferred();
+      mocks.finalizeUsageRun.mockReturnValueOnce(audit.promise);
+      const response = await POST(request());
+      await vi.waitFor(() => expect(mocks.finalizeUsageRun).toHaveBeenCalledOnce());
+      try {
+        await response.body!.cancel();
+        await mocks.after.mock.calls[0][0]();
+        expect(mocks.flush).not.toHaveBeenCalled();
+      } finally {
+        audit.resolve();
+      }
+      await vi.waitFor(() => expect(mocks.flush).toHaveBeenCalledOnce());
+    });
+
+    it('preserves streaming events when after throws outside request scope', async () => {
+      const baseline = await runRoute();
+      mocks.after.mockImplementationOnce(() => { throw new Error('outside request scope'); });
+      expect((await runRoute()).text).toBe(baseline.text);
+      expect(mocks.after).toHaveBeenCalledTimes(2);
+      expect(mocks.flush).toHaveBeenCalledTimes(2);
+    });
+
+    it('records the offered prompt first and preserves events on rejected flush', async () => {
+      const baseline = await runRoute();
+      expect(mocks.createTraceWriter).toHaveBeenCalledWith(mocks.getAdminSupabase.mock.results[0].value, {
+        runId: 'r', userId: 'user-1',
+      });
+      const offered = mocks.toolChat.mock.calls[0][1];
+      expect(mocks.step.mock.calls[0]).toEqual(['system_prompt', 'john-cameron-5step', {
+        method_id: 'john-cameron-5step', locale: 'en', system: offered.system,
+        tools: offered.tools.map((tool: { name: string }) => tool.name),
+      }]);
+      expect(mocks.step.mock.calls[1][0]).toBe('model_turn');
+      expect(mocks.flush).toHaveBeenCalledOnce();
+      mocks.flush.mockRejectedValueOnce(new Error('offline'));
+      expect((await runRoute()).text).toBe(baseline.text);
+      expect(mocks.flush).toHaveBeenCalledTimes(2);
+      expect(mocks.completeAiRun).toHaveBeenCalledTimes(2);
+    });
+
+    it('flushes after loop failure and records the last attempt', async () => {
+      mocks.toolChat.mockRejectedValueOnce(new Error('timeout'));
+      const { text } = await runRoute();
+      expectDoneExactlyOnceAndLast(sseEvents(text));
+      expect(mocks.flush).toHaveBeenCalledOnce();
+      expect(mocks.failAiRun.mock.calls[0][2]).toMatchObject({ provider: BYO.provider, model: BYO.model, keySource: 'byo' });
+    });
+
+    it('completes without a trace when admin credentials are unavailable', async () => {
+      mocks.getAdminSupabase.mockImplementation(() => { throw new Error('offline'); });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const { text } = await runRoute();
+        expectDoneExactlyOnceAndLast(sseEvents(text));
+        expect(mocks.completeAiRun).toHaveBeenCalledOnce();
+        expect(mocks.createTraceWriter).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledOnce();
+        expect(warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ code: 'trace_unavailable' }));
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   it('emits provider error then done only after failed usage is durably finalized', async () => {
@@ -387,6 +490,8 @@ describe('Copilot platform cost budget', () => {
     const { response, text } = await runRoute();
 
     expect(response.status).toBe(503);
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.flush).toHaveBeenCalledOnce();
     expect(text).toContain('usage_audit_unavailable');
     expect(mocks.toolChat).not.toHaveBeenCalled();
     expect(mocks.reserveCostBudget).not.toHaveBeenCalled();
@@ -592,6 +697,7 @@ describe('Copilot platform cost budget', () => {
   });
 
   it('writes one mixed completed run after a successful BYO tool turn falls back to platform', async () => {
+    mocks.createAiRun.mockResolvedValue('mixed-run');
     mocks.resolveLlm.mockResolvedValue(BYO);
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     const fallbackReservation = reservation(321);
@@ -619,6 +725,9 @@ describe('Copilot platform cost budget', () => {
     });
 
     await runRoute();
+    expect(mocks.completeAiRun.mock.calls[0][2]).toMatchObject({
+      provider: PLATFORM.provider, model: PLATFORM.model, keySource: 'platform',
+    });
 
     expect(mocks.usageFinalized).toHaveBeenCalledTimes(1);
     expect(mocks.usageFinalized).toHaveBeenCalledWith('copilot', {

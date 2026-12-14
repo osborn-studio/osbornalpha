@@ -139,3 +139,37 @@ describe('ai run lifecycle', () => {
     })).toMatchObject({ error_code: 'stream_incomplete' });
   });
 });
+
+describe('run provenance', () => {
+  it('omits default origin columns and requires a named eval set for evaluations', async () => {
+    const db = makeRunDb();
+    const base = { userId: 'u', methodId: 'm' };
+    await createAiRun(db.client, base);
+    expect(db.insert.mock.calls[0][0]).not.toHaveProperty('origin');
+    expect(db.insert.mock.calls[0][0]).not.toHaveProperty('eval_set');
+    await createAiRun(db.client, { ...base, origin: 'eval', evalSet: 'x' });
+    expect(db.insert.mock.calls[1][0]).toMatchObject({ origin: 'eval', eval_set: 'x' });
+    await expect(createAiRun(db.client, { ...base, origin: 'eval' })).rejects.toThrow(/evalSet/);
+    expect(db.insert).toHaveBeenCalledTimes(2);
+  });
+
+  const fields = { provider: 'p', model: 'm', keySource: 'byo' as const };
+  it.each(['complete', 'fail'])('tries provider columns then retries the original %s update once', async (status) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = makeRunDb();
+    db.eq.mockResolvedValueOnce({ error: { message: 'missing column' } });
+    const base = { ...fields, durationMs: 1 };
+    try {
+      if (status === 'complete') await completeAiRun(db.client, 'r', { ...base, contentMd: 'ok', verdict: null });
+      else await failAiRun(db.client, 'r', { ...base, partialContent: '', errorCode: 'timeout' });
+      expect(db.update).toHaveBeenCalledTimes(2);
+      const [[first], [retry]] = db.update.mock.calls;
+      expect(first).toEqual({ ...retry, provider: 'p', model: 'm', key_source: 'byo' });
+      for (const key of ['provider', 'model', 'key_source']) expect(retry).not.toHaveProperty(key);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ code: 'trace_columns_unavailable' }));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
