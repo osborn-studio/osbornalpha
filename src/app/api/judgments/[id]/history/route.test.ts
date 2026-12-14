@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/judgments/[id]/history/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {envelope,methodologyRow,uuidOf} from '@/lib/judgments/testing/envelopes';
@@ -17,6 +19,21 @@ describe('GET /api/judgments/[id]/history',()=>{
   mocks.locator.mockResolvedValue({subject_type:'issuer',subject_key:'11111111-1111-4111-8111-111111111111',judgment_type:'synthetic_fact_metric',methodology_id:'synthetic_fact_metric',methodology_version:'v1'});
   mocks.historyOf.mockResolvedValue([envelope({judgment:{n:9}}),envelope({judgment:{n:8}})]);
   mocks.listMethodologies.mockResolvedValue([methodologyRow()]);
+ });
+ it.each(['anon','signed_in','admin'])('filters snapshots and references for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  const e=envelope();
+  const i=e.judgment.inputs[0];
+  e.judgment.inputs=[i,{...i,origin:{...i.origin,adapter:'tushare'}},{...i,origin:{...i.origin,adapter:''}}];
+  mocks.historyOf.mockResolvedValueOnce([e]);
+  const res=await get();
+  const body=await res.json();
+  for(const row of body.cards??[body.card,body.judgment]){
+   expect(row.inputs).toHaveLength(viewer==='admin'?3:1);
+   expect(row).not.toHaveProperty('omitted_inputs');
+   expect(row.inputs.map((input:typeof i)=>input.origin.adapter))
+    .toEqual(viewer==='admin'?[i.origin.adapter,'tushare','']:[i.origin.adapter]);
+  }
  });
  it('defaults to 50, passes before; next_before = the last id of any non-empty page, null only on an empty page (a short page is not the end: P1-02)',async()=>{
   const body=await (await get()).json();

@@ -8,6 +8,7 @@ const req=(query='',authorization='Bearer secret')=>new Request('https://alpha.e
 describe('ledger cron',()=>{
  beforeEach(()=>{
   vi.stubEnv('CRON_SECRET','secret');vi.stubEnv('TRACK_RECORD_ENABLED','1');vi.stubEnv('VERCEL_GIT_COMMIT_SHA',undefined);
+  vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED',undefined);
   deps.mockReset();
  });
  afterEach(()=>{vi.unstubAllEnvs();});
@@ -27,6 +28,17 @@ describe('ledger cron',()=>{
   const res=await GET(req());
   expect(res.status).toBe(200);expect((await res.json()).status).toBe('disabled');
   expect(deps).not.toHaveBeenCalled();
+ });
+ it('writes a digest with only the ledger enabled',async()=>{
+  vi.stubEnv('TRACK_RECORD_ENABLED',undefined);
+  vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED','1');
+  vi.stubEnv('VERCEL_GIT_COMMIT_SHA','a'.repeat(40));
+  const append=vi.fn();
+  deps.mockReturnValue({now:()=>new Date('2026-01-02'),lastDigest:async()=>null,firstJudgmentDay:async()=>'2026-01-01',rowsForDay:async()=>[],append});
+  const res=await GET(req());
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({status:'success',days:[{day:'2026-01-01'}]});
+  expect(append).toHaveBeenCalledOnce();
  });
  it('previews without a SHA and returns only safe receipt fields',async()=>{
   const append=vi.fn();

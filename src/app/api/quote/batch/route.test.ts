@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'admin'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -5,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   fallbackFetch: vi.fn(),
   fetchTwseQuotesBatch: vi.fn(),
   twseQuoteRetentionStart: vi.fn(),
-  sourceNames: ['public-fallback'],
+  sourceNames: ['eastmoney'],
   paidConfigured: false,
   gatewayConfigured: true,
   paidDaily: vi.fn(),
@@ -70,13 +74,13 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     ({ GET } = await import('./route'));
     vi.clearAllMocks();
     mocks.twseQuoteRetentionStart.mockReset();
-    mocks.sourceNames = ['public-fallback'];
+    mocks.sourceNames = ['eastmoney'];
     mocks.paidConfigured = false;
     mocks.gatewayConfigured = true;
     mocks.fetchDatagatewayRealtimeQuotes.mockResolvedValue(new Map([
       ['AAPL', quote('AAPL', 'datagateway-wind')],
     ]));
-    mocks.fallbackFetch.mockImplementation(async (ticker: string) => quote(ticker, 'public-fallback'));
+    mocks.fallbackFetch.mockImplementation(async (ticker: string) => quote(ticker, 'eastmoney'));
     mocks.fetchTwseQuotesBatch.mockResolvedValue(new Map());
   });
 
@@ -88,15 +92,16 @@ describe('GET /api/quote/batch DataGateway routing', () => {
   it('disconnect discards late gateway results without writing cache or starting fallback', async () => {
     let deliver:(v:Map<string,ReturnType<typeof quote>>)=>void=()=>{};
     mocks.fetchDatagatewayRealtimeQuotes.mockImplementationOnce(()=>new Promise(resolve=>{deliver=resolve;}));
-    const c=new AbortController();const pending=GET(new Request('https://example.test/api/quote/batch?tickers=DISCONNECT',{signal:c.signal}));c.abort();
+    const c=new AbortController();const pending=GET(new Request('https://example.test/api/quote/batch?tickers=DISCONNECT',{signal:c.signal}));await Promise.resolve();c.abort();
     expect((await pending).status).toBe(503);deliver(new Map([['DISCONNECT',quote('DISCONNECT','datagateway-wind')]])); await Promise.resolve();
     expect(mocks.fallbackFetch).not.toHaveBeenCalled();mocks.fetchDatagatewayRealtimeQuotes.mockResolvedValue(new Map());
-    const body=await (await GET(new Request('https://example.test/api/quote/batch?tickers=DISCONNECT'))).json();expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledTimes(2);expect(body.meta.selected_sources.DISCONNECT).toBe('public-fallback');
+    const body=await (await GET(new Request('https://example.test/api/quote/batch?tickers=DISCONNECT'))).json();expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledTimes(2);expect(body.meta.selected_sources.DISCONNECT).toBe('eastmoney');
   });
   it('soft ticker budget preserves gateway success and stale cache with no later dispatch', async () => {
     vi.useFakeTimers();
+    mocks.sourceNames=['eastmoney','sina','tencent','eodhd'];
     await GET(new Request('https://example.test/api/quote/batch?tickers=SLOWSTALE&_=1'));
-    mocks.sourceNames=['synthetic1','synthetic2','synthetic3','synthetic4'];mocks.fallbackFetch.mockImplementation(()=>new Promise(()=>{}));
+    mocks.fallbackFetch.mockImplementation(()=>new Promise(()=>{}));
     mocks.fetchDatagatewayRealtimeQuotes.mockResolvedValue(new Map([['FASTPARTIAL',quote('FASTPARTIAL','datagateway-wind')]]));
     const pending=GET(new Request('https://example.test/api/quote/batch?tickers=FASTPARTIAL,SLOWSTALE,EMPTYBUDGET&_=1'));
     await vi.advanceTimersByTimeAsync(14_000);const response=await pending;const body=await response.json();
@@ -125,10 +130,10 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     expect(mocks.fallbackFetch).toHaveBeenCalledTimes(1);
     expect(mocks.fallbackFetch).toHaveBeenCalledWith('MSFT', expect.any(AbortSignal));
     expect(body.quotes.AAPL).toMatchObject({ source: 'datagateway-wind', ticker: 'AAPL' });
-    expect(body.quotes.MSFT).toMatchObject({ source: 'public-fallback', ticker: 'MSFT' });
+    expect(body.quotes.MSFT).toMatchObject({ source: 'eastmoney', ticker: 'MSFT' });
     expect(body.meta.selected_sources).toEqual({
       AAPL: 'datagateway-wind',
-      MSFT: 'public-fallback',
+      MSFT: 'eastmoney',
     });
   });
 
@@ -139,9 +144,9 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     const response = await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL,msft&_=1'));
     const body = await response.json(); expect(response.status).toBe(200);
     expect(mocks.fallbackFetch).toHaveBeenCalledExactlyOnceWith('msft', expect.any(AbortSignal));
-    expect(body.meta.selected_sources).toEqual({ AAPL: 'datagateway-wind', msft: 'public-fallback' });
+    expect(body.meta.selected_sources).toEqual({ AAPL: 'datagateway-wind', msft: 'eastmoney' });
     expect(body.meta.sources['datagateway-wind']).toMatchObject({ attempted: 2, succeeded: 1, failed: 1 });
-    expect(body.quotes.msft).toMatchObject({ ticker: 'msft', source: 'public-fallback' });
+    expect(body.quotes.msft).toMatchObject({ ticker: 'msft', source: 'eastmoney' });
     expect(body.quotes.MSFT).toBeUndefined();
     expect(body.meta.failed).toBe(0); expect(body.meta.stale).toBe(0);
   });
@@ -163,7 +168,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     expect(mocks.fallbackFetch).toHaveBeenCalledTimes(2);
     expect(body.quotes.MSFT).toBeNull(); expect(body.meta.failed_tickers).toEqual(['MSFT']);
     expect(body.meta.failed).toBe(1); expect(body.meta.selected_sources.MSFT).toBeUndefined();
-    expect(body.meta.sources['public-fallback']).toMatchObject({ attempted: 1, succeeded: 0, failed: 1, retries: 1 });
+    expect(body.meta.sources['eastmoney']).toMatchObject({ attempted: 1, succeeded: 0, failed: 1, retries: 1 });
     expect(body.meta.stale).toBe(0);
     expect(body.meta.sources['datagateway-wind']).toMatchObject({ succeeded: 0, failed: 1 });
   });
@@ -178,7 +183,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
 
     expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledTimes(1);
     expect(mocks.fallbackFetch).toHaveBeenCalledTimes(1);
-    expect(body.quotes.AAPL).toMatchObject({ source: 'public-fallback', ticker: 'AAPL' });
+    expect(body.quotes.AAPL).toMatchObject({ source: 'eastmoney', ticker: 'AAPL' });
     expect(body.meta.sources['datagateway-wind']).toMatchObject({ attempted: 1, failed: 1, retries: 0 });
   });
   it('reaches paid fallback within the ticker budget after all three free providers hang', async () => {
@@ -219,6 +224,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     mocks.fetchDatagatewayRealtimeQuotes.mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }))
       .mockResolvedValueOnce(new Map([['CACHEORDER', { ...quote('CACHEORDER', 'datagateway-wind'), price: 102 }]]));
     const older = GET(new Request('https://example.test/api/quote/batch?tickers=CACHEORDER&_=1'));
+    await Promise.resolve();
     expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledOnce(); // Dispatch established before advancing the clock.
     clock.mockReturnValue(2000);
     await GET(new Request('https://example.test/api/quote/batch?tickers=CACHEORDER&_=1'));
@@ -232,6 +238,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     let deliver: (value: Map<string, ReturnType<typeof quote>>) => void = () => {};
     mocks.fetchDatagatewayRealtimeQuotes.mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
     const pending = GET(new Request('https://example.test/api/quote/batch?tickers=CACHETIME&_=1'));
+    await Promise.resolve();
     clock.mockReturnValue(4900); deliver(new Map([['CACHETIME', quote('CACHETIME', 'datagateway-wind')]])); await pending;
     wall.mockReturnValue(1); clock.mockReturnValue(61_000);
     mocks.fetchDatagatewayRealtimeQuotes.mockResolvedValue(new Map([['CACHETIME', quote('CACHETIME', 'datagateway-wind')]]));
@@ -251,7 +258,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     mocks.fallbackFetch.mockImplementation(async (ticker: string) => {
       logsAtFallback.push(warn.mock.calls.length);
       clock.mockReturnValue(4000); // fallback cost must not enter gateway duration
-      return quote(ticker, 'public-fallback');
+      return quote(ticker, 'eastmoney');
     });
     const body = await (await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL,MSFT&_=1'))).json();
     expect(body.meta.failed).toBe(0);
@@ -260,7 +267,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
       requested_count: 2, usable_count: 0, missing_count: 2, attempts: 1,
       failure_kind: 'protocol', http_status: 403, duration_ms: 125,
     });
-    expect(body.meta.selected_sources).toEqual({ AAPL: 'public-fallback', MSFT: 'public-fallback' });
+    expect(body.meta.selected_sources).toEqual({ AAPL: 'eastmoney', MSFT: 'eastmoney' });
     // Existing public counters remain per symbol, including the duration sum.
     expect(body.meta.sources['datagateway-wind']).toEqual({ attempted: 2, succeeded: 0, failed: 2, retries: 0, duration_ms: 250 });
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/SECRET|private|AAPL|MSFT|issuer/);
@@ -284,7 +291,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     mocks.fetchDatagatewayRealtimeQuotes.mockRejectedValue(Object.assign(new Error('HTTP 403 timeout SECRET'), { kind: 'protocol', status: 403 }));
     const body = await (await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL&_=1'))).json();
     expect(warn).toHaveBeenCalledExactlyOnceWith('quote datagateway miss', expect.objectContaining({ failure_kind: 'unknown', http_status: null }));
-    expect(body.meta.selected_sources.AAPL).toBe('public-fallback');
+    expect(body.meta.selected_sources.AAPL).toBe('eastmoney');
   });
 
   it.each(['throw', 'reject'] as const)('preserves fallback and fresh cache if diagnostic logging fails (%s)', async mode => {
@@ -295,7 +302,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     mocks.fetchDatagatewayRealtimeQuotes.mockResolvedValue(new Map());
     const first = await (await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL&_=1'))).json();
     const second = await (await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL'))).json();
-    expect(first.meta.selected_sources.AAPL).toBe('public-fallback');
+    expect(first.meta.selected_sources.AAPL).toBe('eastmoney');
     expect(second.meta.selected_sources.AAPL).toBe('cache');
     expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledOnce();
     expect(mocks.fallbackFetch).toHaveBeenCalledOnce();
@@ -323,7 +330,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     mocks.fallbackFetch.mockImplementation(async (ticker: string) => {
       clock.mockReturnValue(6000);
       wall.mockReturnValue(6000);
-      return quote(ticker, 'public-fallback');
+      return quote(ticker, 'eastmoney');
     });
     const body = await (await GET(new Request('https://example.test/api/quote/batch?tickers=AAPL,MSFT&_=1'))).json();
     expect(body.meta.sources['datagateway-wind'].duration_ms).toBe(250);
@@ -358,7 +365,7 @@ describe('GET /api/quote/batch DataGateway routing', () => {
     const pending = GET(new Request('https://example.test/api/quote/batch?tickers=AAPL&_=1'));
     await vi.advanceTimersByTimeAsync(5000);
     const body = await (await pending).json();
-    expect(body.meta.selected_sources.AAPL).toBe('public-fallback');
+    expect(body.meta.selected_sources.AAPL).toBe('eastmoney');
     expect(mocks.fetchDatagatewayRealtimeQuotes).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledExactlyOnceWith('quote datagateway miss', expect.objectContaining({ failure_kind: 'timeout', http_status: null }));
   });

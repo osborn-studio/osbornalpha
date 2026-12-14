@@ -23,3 +23,14 @@ it('keeps clock display rows missing without time, then loads them at the overvi
  expect(calls).toHaveLength(3);
  for(const [url] of calls)expect(new URL(url,'http://localhost').searchParams.get('asOf')).toBe(createdAt);
 });
+
+it.each([false,true])('renders the public record link inside the judgment card when enabled=%s',async enabled=>{
+ vi.stubGlobal('window',{setInterval:vi.fn(),clearInterval:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn()});
+ vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({cards:[]})})));
+ const {TrackRecordProvider}=await import('../track-record/TrackRecordProvider');
+ await act(async()=>{tree=create(React.createElement(TrackRecordProvider,{enabled},React.createElement(MacroJudgmentSlot,{region:'CN'})));});
+ const card=tree.root.findByProps({'data-mark':'judgment'});
+ const links=card.findAllByType('a').filter(link=>link.props.href==='/track-record');
+ expect(links).toHaveLength(enabled?1:0);
+ if(enabled)expect(links[0].children).toContain('recordLink');
+});

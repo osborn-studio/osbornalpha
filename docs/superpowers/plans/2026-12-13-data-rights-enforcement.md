@@ -24,18 +24,20 @@
 |---|---|---|---|
 | 1 | 目录加 `audience`（来源级必填，能力级可覆盖），按规格 3.2 填初值 | `src/lib/sources/catalog.ts` 及其测试 | 类型检查；新测试：每个来源都有取值，取值与规格表一致 |
 | 2 | 判定函数 `viewerLevel`、`mayServe`，以及给路由用的两个小助手（单一来源、级联过滤）| 新建 `src/lib/sources/audience.ts` | 单元测试覆盖三种访问者 × 三种受众 |
-| 3 | 删除 `/api/diag/tushare` | `src/app/api/diag/tushare/`，文档与技能说明里的引用 | 路由测试删除；全仓检索无残留引用 |
+| 3 | 删除 Tushare 诊断路由 | 路由及其测试、文档与技能说明 | 路由和测试已移除；审计与研究记录保留 |
 | 4 | 报价与 K 线：按访问者过滤级联 | `src/app/api/quote/*`、`src/app/api/kline/*` 与它们调用的级联入口 | 路由测试：匿名与普通用户 403，管理员照常 |
 | 5 | 单一来源接口加判定 | `src/app/api/flows`、`holders`、`consensus`、`calendar/*`、`financials/[ticker]` | 路由测试同上 |
-| 6 | 检索与校验：上游名称检索只对有权访问者调用；主表检索按来源过滤 | `src/app/api/search`、`src/app/api/securities/validate` | 路由测试：匿名只得到 `public` 来源的证券 |
+| 6 | 检索与校验：上游名称检索只对有权访问者调用。主表的按来源过滤挪到第 4 期（见下方说明）| `src/app/api/search`、`src/app/api/securities/validate` | 路由测试：匿名与普通用户不触发上游检索 |
 | 7 | 事实接口按行来源过滤，响应带被扣数量与原因 | `src/app/api/facts/*`、`src/lib/facts/public-route.ts` | 路由测试：A 股代码匿名无数值，美股照常 |
-| 8 | 迁移：新表 `source_audience`（来源 id、受众），内容从目录生成；`financial_facts`、`financial_metrics`、`company_fact_evidence`、`filings`、`issuer_events`、`stocks_universe`、`security_universe_memberships`、`security_aliases` 以及五张宏观表的匿名与登录读取策略追加来源条件 | `supabase/migrations/<新时间戳>_source_audience.sql`；手写类型放 `src/lib/sources/audience-db.ts` | 集成测试（本机数据库）：匿名与登录角色按来源计数；一致性测试：表内容与目录一致 |
+| 8 | 迁移：新表 `source_audience`（来源 id、受众），内容从目录生成；`financial_facts`、`financial_metrics`、`company_fact_evidence`、`filings`、`issuer_events` 以及五张宏观表的匿名与登录读取策略追加来源条件 | `supabase/migrations/<新时间戳>_source_audience.sql`；手写类型放 `src/lib/sources/audience-db.ts` | 集成测试（本机数据库）：匿名与登录角色按来源计数；一致性测试：表内容与目录一致 |
 | 9 | 宏观接口：受限序列标 `restricted` 不带数值；证据原件只对允许的来源签发 | `src/app/api/macro/*`、`src/lib/macro/*` | 路由测试 |
 | 10 | 行业接口追加来源受众判定；`/api/companies/snapshot` 改走统一判定 | `src/app/api/industries*`、`src/app/api/companies/snapshot` | 现有测试不退化；新增受众测试 |
 | 11 | 判断接口：输入快照里受限来源的条目对无权访问者省略 | `src/app/api/judgments*` | 路由测试 |
 | 12 | 落地页读取只取 `public` 来源的观测 | `src/lib/public-landing/read.ts` | 单元测试：当前来源下返回“暂不可用”|
 | 13 | 助理：工具声明来源；工具清单按访问者过滤；工具请求带用户会话 | `src/lib/agent/*` | 单元测试：普通用户的清单不含受限工具 |
 | 14 | 评分与推荐新记录带价格来源字段；非管理员不显示历史价格 | 相关写入与读取处；需要新列时并入任务 8 的迁移 | 单元测试 |
+
+第 6 项的说明：证券主表现在的行全部来自受限来源。如果在第 1 期就按来源过滤，普通用户会检索不到任何公司。所以主表（`stocks_universe`、`security_universe_memberships`、`security_aliases`）的接口过滤和行级策略与第 4 期的新清单一起上线，中间不留空档。
 
 第 8 项的注意点：
 
@@ -64,6 +66,9 @@
 | 2 | 平台模型清单按地域：大陆为 DeepSeek、豆包、MiniMax；其他为 DeepSeek。OpenAI、Kimi 移出平台顺序 | `src/lib/llm/providers.ts`、平台密钥选择处 | 单元测试：两种地域的可用清单 |
 | 3 | 自带密钥失败后的回退只落到该地域允许的平台模型；全局覆盖变量指向不允许的模型时不生效并记日志 | 路由层与旧的 `chat()` 路由器 | 单元测试 |
 | 4 | 设置页里平台模型的可选项随地域变化（如有界面变化，先补画布）| 设置页 | 组件测试 |
+| 5 | 自带密钥失败后默认不回退到平台模型。只有用户事先在设置里明确同意才回退，同意可随时改；回退目标必须是该用户地域允许的平台模型（任务 3）。不回退时返回清楚的错误说明，指出是用户自己的密钥调用失败以及可以怎么做 | `src/app/api/copilot/route.ts` 的回退段；设置页新增一个开关（先补画布）；用户设置的存储 | 路由测试：未同意时不向平台模型发任何内容；同意后只落到允许的模型；组件测试 |
+
+第 5 项来自安全审查（2026-12-13 分派到本期）：现在回退时内容会发往用户没有选择的供应商，用户关不掉。存量用户的默认值是“不同意”。
 
 注意：模型登记快照的存量规则和旧编号兼容见 `src/lib/llm/registry` 的既有约定，不改登记内容，只改“平台可用”的判定。
 
@@ -91,6 +96,7 @@
 | 2 | 新名单 `us_sec_revenue_top500`（最近完整财年营收，季度重算）与 `us_china` 的新口径 | 单元测试；用生产只读数据比较新旧名单的重合度，结果给 owner |
 | 3 | 依赖旧名单的地方（事实同步范围等）切到新名单 | 集成测试 |
 | 4 | 旧来源停止采集；旧行保留，受众为 `admin` | 生产只读核对 |
+| 5 | 主表的检索接口与行级策略按来源过滤（从第 1 期挪来）| 路由测试；集成测试 |
 
 ## 第 5 期：合成夹具
 

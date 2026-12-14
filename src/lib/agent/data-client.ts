@@ -1,9 +1,11 @@
-export async function callApi(origin: string, path: string, init?: RequestInit): Promise<any> {
+import type {ToolCtx} from './tools';
+export async function callApi({origin,cookie}: ToolCtx, path: string, init?: RequestInit): Promise<any> {
   try {
     const res = await fetch(`${origin}${path}`, {
-      cache: 'no-store',
       ...init,
-      headers: { 'content-type': 'application/json', ...(init?.headers || {}) },
+      redirect: 'error',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json', ...(cookie ? {cookie} : {}) },
     });
     if (!res.ok) return { available: false, status: res.status, note: '暂无数据' };
     return await res.json();

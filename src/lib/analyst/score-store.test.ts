@@ -62,10 +62,10 @@ describe('buildScoreWrites', () => {
     expect(w.skipped).toBe(0);
     expect(w.reasons).toEqual({ price_unavailable: 0, before_window: 0, too_recent: 0 });
     expect(w.scoreUpserts).toHaveLength(1);
-    expect(Object.keys(w.scoreUpserts[0])).toHaveLength(13);
+    expect(Object.keys(w.scoreUpserts[0])).toHaveLength(14);
     // Every refresh re-states the fill on the current price basis next to last_close.
     expect(w.scoreUpserts[0]).toMatchObject({ base_close: 100, base_date: '2026-06-01' });
-    expect(w.fills).toEqual([{ id: 'r1', fill_price: 100, fill_date: '2026-06-01' }]);
+    expect(w.fills).toEqual([{ id: 'r1', fill_price: 100, fill_date: '2026-06-01', price_source:null }]);
   });
   it('skips a call dated before a full window', () => {
     const bars = makeBars('2026-06-15', KLINE_BARS);
@@ -156,15 +156,18 @@ describe('analyst score refresh', () => {
     vi.spyOn(store, 'requireUser').mockResolvedValue({ userId: 'u', supabase: supabase as any });
     vi.spyOn(store, 'readAllRecommendations').mockResolvedValue([call]);
     vi.spyOn(store, 'readAllScores').mockResolvedValue([]);
-    vi.spyOn(daily, 'fetchScoringBars').mockResolvedValue(new Map([[call.ticker, bars]]));
+    vi.spyOn(daily, 'fetchScoringBars').mockImplementation(async (_tickers,_resolve,sources)=>{
+      sources?.set(call.ticker,'tencent');
+      return new Map([[call.ticker,bars]]);
+    });
 
     const response = await POST(new Request('http://localhost/api/analyst/scores', { method: 'POST' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ scored: won ? 1 : 0, skipped: 0 });
-    expect(upsert).toHaveBeenCalledWith([expect.objectContaining({ recommendation_id: call.id, base_date: callDate,
+    expect(upsert).toHaveBeenCalledWith([expect.objectContaining({ recommendation_id: call.id, price_source:'tencent', base_date: callDate,
       hit: true, score: -2, forward_5d_pct: 5, forward_20d_pct: -2 })], { onConflict: 'recommendation_id', ignoreDuplicates: true });
     if (won) {
-      expect(update).toHaveBeenCalledWith({ fill_price: 100, fill_date: callDate });
+      expect(update).toHaveBeenCalledWith({ fill_price: 100, fill_date: callDate, price_source:'tencent' });
       expect(fillQuery.is).toHaveBeenCalledWith('fill_price', null);
     } else {
       expect(update).not.toHaveBeenCalled();
@@ -184,7 +187,7 @@ describe('analyst score refresh', () => {
     const result = await refreshRecommendationScores();
     expect(result.reasons.price_unavailable).toBe(1);
     expect(from.mock.calls.flat()).toEqual(['recommendations']);
-    expect(update).toHaveBeenCalledWith({ fill_price: 92, fill_date: '2026-01-05' });
+    expect(update).toHaveBeenCalledWith({ fill_price: 92, fill_date: '2026-01-05', price_source:null });
     expect(fillQuery.is).toHaveBeenCalledWith('fill_price', null);
   });
 

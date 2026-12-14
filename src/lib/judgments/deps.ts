@@ -2,7 +2,7 @@
 // Production wiring of the judgment layer (plan F4 Task 14) shared by /api/cron/judgments-settle,
 // scripts/judgments/settle.ts and the /api/admin/dq/quarantine judgments branch: the anon client for public reads
 // (RLS on: public RPCs and the inputs db), the service-role client for RPC writes and the dq tables, the inputs db
-// over anon reads + the frozen-source K-line reader. MacroReadApi uses the real macro workbench when
+// with service reads for facts and macro inputs + the frozen-source K-line reader. MacroReadApi uses the real macro workbench when
 // MACRO_JUDGMENTS_ENABLED is '1' only, otherwise unavailableMacroReadApi (info macro_unavailable). code_version = VERCEL_GIT_COMMIT_SHA (40 hex); scripts may fall back to
 // `git rev-parse HEAD` (+ "-dirty"); null means "refuse to apply".
 import {execFileSync} from 'node:child_process';
@@ -45,10 +45,10 @@ export interface ProductionJudgmentDepsOptions{codeVersion:string;actor:'cron'|'
 export function productionJudgmentDeps(o:ProductionJudgmentDepsOptions):SettleDeps{
  const admin=o.admin??getAdminSupabase(),anon=getAnonSupabase();
  const enabled=macroJudgmentsEnabled();
- const macro=enabled?adaptMacroApi(macroReadApi(supabaseMacroDb({admin,anon}),{judgments:true})):unavailableMacroReadApi();
+ const macro=enabled?adaptMacroApi(macroReadApi(supabaseMacroDb({admin,anon:admin}),{judgments:true})):unavailableMacroReadApi();
  return {
   db:supabaseJudgmentsDb({anon,admin}),
-  inputsDb:anonJudgmentInputsDb({anon,macro,industry:supabaseIndustryDb(anon)}),
+  inputsDb:anonJudgmentInputsDb({anon,factReader:admin,macro,industry:supabaseIndustryDb(anon)}),
   tables:supabaseTableClient(admin),
   codeVersion:o.codeVersion,actor:o.actor,triggeredBy:o.triggeredBy,
   ...(o.signal?{signal:o.signal}:{}),

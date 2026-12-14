@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {visibleInputs} from '@/lib/judgments/input-audience';
 // src/app/api/judgments/[id]/route.ts
 // GET /api/judgments/[id] (spec §10): {card, judgment, settlements, calibration}. The envelope comes from
 // envelopeById (RPC judgment_envelope_by_id through anon: RLS publishes published methods only; the
@@ -7,7 +9,7 @@
 // at the same cutoff.
 import {judgmentDetailPayload} from '@/lib/judgments/detail-payload';
 import {publicReads} from '@/lib/judgments/public-reads';
-import {UUID_RE,errorResponse,internalErrorResponse,okResponse,paramErrorResponse,readParams,viewParams} from '@/lib/judgments/route-utils';
+import {UUID_RE,errorResponse,internalErrorResponse,privateResponse,paramErrorResponse,readParams,viewParams} from '@/lib/judgments/route-utils';
 
 export const dynamic='force-dynamic';
 const PARAMS=['view','asOf'] as const;
@@ -22,6 +24,7 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   const r=publicReads();
   const payload=await judgmentDetailPayload(r,id,v,now.toISOString());
   if(!payload)return errorResponse('unknown_judgment','no such judgment at this view',404);
-  return okResponse(payload,{empty:false});
+  const viewer=await viewerLevel();
+  return privateResponse({...payload,card:visibleInputs(payload.card,viewer),judgment:visibleInputs(payload.judgment,viewer)});
  }catch(e){return internalErrorResponse(e,'judgments/id');}
 }

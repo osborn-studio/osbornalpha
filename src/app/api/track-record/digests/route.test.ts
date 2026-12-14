@@ -8,12 +8,20 @@ const req=(q='')=>new Request('https://alpha.example/api/track-record/digests'+q
 const day='2026-01-01',one=()=>detail(req('/'+day),{params:Promise.resolve({day})});
 
 describe('public digests',()=>{
- beforeEach(()=>{vi.stubEnv('TRACK_RECORD_ENABLED','1');vi.clearAllMocks();});
+ beforeEach(()=>{vi.stubEnv('TRACK_RECORD_ENABLED','1');vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED',undefined);vi.clearAllMocks();});
  afterEach(()=>{vi.unstubAllEnvs();});
  it('hides both routes while disabled',async()=>{
   vi.stubEnv('TRACK_RECORD_ENABLED','0');
   expect((await GET(req())).status).toBe(404);expect((await one()).status).toBe(404);
   expect(db.digests).not.toHaveBeenCalled();expect(db.digestWithLeaves).not.toHaveBeenCalled();
+ });
+ it('serves both routes with only the ledger enabled',async()=>{
+  vi.stubEnv('TRACK_RECORD_ENABLED','0');
+  vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED','1');
+  db.digests.mockResolvedValue([{day}]);
+  db.digestWithLeaves.mockResolvedValue({digest:{day},leaves:[]});
+  expect((await GET(req())).status).toBe(200);
+  expect((await one()).status).toBe(200);
  });
  it('checks actual calendar dates and limits',async()=>{
   for(const q of ['?after=x','?after=2026-02-29','?limit=0','?limit=401','?limit=2.5'])expect((await GET(req(q))).status).toBe(400);

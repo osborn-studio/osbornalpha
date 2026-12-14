@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // GET /api/macro/series/[id]/versions: session, catalog whitelist, ISO period, provenance per version (+ derived inputs).
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({auth:vi.fn(),versionsOf:vi.fn(),retrieval:vi.fn(),evidenceObject:vi.fn(),observationsByIds:vi.fn()}));
@@ -18,6 +20,10 @@ describe('GET versions',()=>{
   m.observationsByIds.mockResolvedValue([{...base,series_id:'US_CPI_INDEX',observation_id:'i1',version:1,value_text:'336.298',available_at:'2026-10-15T12:30:00Z',retrieval_id:'r1',locator:{kind:'csv_row',line:310,column:1},derived_from:null,transform:null}]);
   m.retrieval.mockResolvedValue({retrieval_id:'r1',sha256:'c'.repeat(64),fetch_url:'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',fetch_host:'fred.stlouisfed.org',http_status:200,fetched_at:'2026-10-15T12:30:00Z',batch_id:'b',tool_versions:{parser:'fred-csv@1'}});
   m.evidenceObject.mockResolvedValue({sha256:'c'.repeat(64),object_path:'fred_csv/x.csv',adapter:'fred_csv',content_type:'text/csv',byte_length:9999,created_at:'2026-10-15T12:30:00Z'});
+ });
+ it('withholds restricted inputs before computation for a member',async()=>{
+  audienceViewer.mockResolvedValueOnce('signed_in');
+  expect(await (await get('US_CPI_YOY','period_end=2026-09-30')).json()).toMatchObject({restricted:true});expect(m.versionsOf).not.toHaveBeenCalled();
  });
  it('401 without session; 404 unknown series; 400 bad period',async()=>{
   expect((await get('US_CPI_YOY','period_end=2026-09-30')).status).toBe(200);

@@ -21,7 +21,7 @@ const publicReceipt=(r:ReviewReceipt):Omit<ReviewReceipt,'error'>&{code?:string}
 export async function GET(req:Request){
  if(!authorizedCronRequest(req.headers.get('authorization'),process.env.CRON_SECRET))return errorResponse('unauthorized','Unauthorized',401);
  if(!strategyEnabled())return errorResponse('strategy_disabled','macro strategy is not enabled',404);
- const port=strategyPort();
+ const port=strategyPort('server');
  if(!port)return errorResponse('macro_foundation_unavailable','macro data foundation is not wired',503);
  const now=new Date();
  let month:string,regions:Region[],preview:boolean;

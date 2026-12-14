@@ -37,7 +37,7 @@ export async function POST(req:Request){
  let body:unknown;
  try{body=await req.json();}catch{return errorResponse('invalid_body','body must be JSON',400);}
  try{
-  const r=await handleExplainRequest({db:strategyDb(g.session),port:strategyPort(),llm:productionLlmDeps(g.userId),now:()=>new Date(),codeVersion:codeVersionOrNull()},g.userId,canonicalExplainBody(body));
+  const r=await handleExplainRequest({db:strategyDb(g.session),port:strategyPort(g.session),llm:productionLlmDeps(g.userId),now:()=>new Date(),codeVersion:codeVersionOrNull()},g.userId,canonicalExplainBody(body));
   return NextResponse.json(r.body,{status:r.status,headers:NO_STORE});
  }catch(e){
   if(e instanceof Error&&e.message==='not authenticated')return errorResponse('unauthorized','sign in required',401);

@@ -46,3 +46,25 @@ describe('tool registry', () => {
   for (const name of ['flows', 'holders', 'calendar']) expect(TOOLS_BY_NAME[name].aShareOnly).toBe(true);
  });
 });
+
+it.each(['anon','signed_in','admin'] as const)('selects tools by their declared sources for %s',async viewer=>{
+ const {toolsForViewer}=await import('./selection');
+ const {allowed,dropped}=toolsForViewer(TOOLS,viewer);
+ for(const t of TOOLS)expect(Array.isArray(t.sources)).toBe(true);
+ expect(allowed.has('financials')).toBe(true);
+ expect(allowed.has('search')).toBe(viewer==='admin');
+ expect(allowed.has('get_portfolio')).toBe(true);
+ expect(dropped.sort()).toEqual(viewer==='admin'?[]:['calendar','flows','holders','kline','quote','search']);
+});
+
+it('forwards only the session of this tool invocation and rejects redirects',async()=>{
+ const spy=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({}));
+ try{
+  for(const cookie of ['session=one',undefined]){
+   await TOOLS_BY_NAME.quote.handler({ticker:'NVDA'},{origin:'https://alpha.example',cookie});
+   const init=spy.mock.calls.at(-1)![1]!;
+   expect(new Headers(init.headers).get('cookie')).toBe(cookie??null);
+   expect(init.redirect).toBe('error');
+  }
+ }finally{spy.mockRestore();}
+});

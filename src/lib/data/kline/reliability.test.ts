@@ -44,6 +44,25 @@ function minuteProvider(name: KlineProvider['name'], times: string[]): KlineProv
 }
 
 describe('KlineReliabilityEngine', () => {
+  it('isolates in-flight and last-known-good data by allowed providers', async () => {
+    const primary = vi.fn().mockResolvedValue({ source: 'eastmoney', adjustment: 'none', volumeUnit: 'shares', bars: completeBars() });
+    const fallback = vi.fn().mockResolvedValue(null);
+    const engine = new KlineReliabilityEngine({
+      providersFor: () => [provider('eastmoney', primary), provider('sina', fallback)],
+      now: () => NOW,
+    });
+    const request = { ticker: 'NVDA', range: '1m' } as const;
+    const full = engine.resolve(request, ['eastmoney', 'sina']);
+    const limited = engine.resolve(request, ['sina']);
+    await Promise.all([
+      expect(full).resolves.toMatchObject({ source: 'eastmoney' }),
+      expect(limited).rejects.toBeInstanceOf(KlineResolutionError),
+    ]);
+    await expect(engine.resolve(request, ['sina'])).rejects.toBeInstanceOf(KlineResolutionError);
+    expect(primary).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledTimes(2);
+  });
+
   it('retries transient failures and records jittered backoff', async () => {
     const fetch = vi.fn()
       .mockRejectedValueOnce(new KlineProviderError('transient', 'timeout', true))

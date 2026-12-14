@@ -71,6 +71,9 @@ export interface KlineResolution {
   staleAgeSeconds?: number;
 }
 
+const ALL_PROVIDERS = 'all' as const;
+type ProviderSelection = readonly KlineSourceName[] | typeof ALL_PROVIDERS;
+
 export interface KlineRequest {
   ticker: string;
   range: KlineRange;
@@ -428,11 +431,11 @@ export class KlineReliabilityEngine {
     this.requireVisibleBars = options.requireVisibleBars ?? false;
   }
 
-  resolve(request: KlineRequest): Promise<KlineResolution> {
-    const key = `${request.ticker.toUpperCase()}|${request.range}|${request.adjustment ?? ''}`;
+  resolve(request: KlineRequest, allowed: ProviderSelection = ALL_PROVIDERS): Promise<KlineResolution> {
+    const key = JSON.stringify([request.ticker.toUpperCase(), request.range, request.adjustment, allowed]);
     const existing = this.inflight.get(key);
     if (existing) return existing;
-    const promise = this.resolveInternal(request, key).finally(() => this.inflight.delete(key));
+    const promise = this.resolveInternal(request, key, allowed).finally(() => this.inflight.delete(key));
     this.inflight.set(key, promise);
     return promise;
   }
@@ -506,9 +509,9 @@ export class KlineReliabilityEngine {
     }
   }
 
-  private async resolveInternal(request: KlineRequest, key: string): Promise<KlineResolution> {
+  private async resolveInternal(request: KlineRequest, key: string, allowed: ProviderSelection): Promise<KlineResolution> {
     const startedAt = Date.now();
-    const providers = this.providersFor(request);
+    const providers = this.providersFor(request).filter(p => allowed === ALL_PROVIDERS || allowed.includes(p.name));
     const market = classifyMarket(request.ticker);
     const config = KLINE_RANGE_CONFIG[request.range];
     const expected = expectedAdjustment(market, request.range, request.adjustment);
@@ -698,9 +701,10 @@ class StaleKlineResolution extends Error {
 async function resolveCacheable(
   ticker: string,
   range: KlineRange,
-  adjustment?: KlineAdjustmentSelection,
+  adjustment: KlineAdjustmentSelection | undefined,
+  allowed: ProviderSelection,
 ): Promise<KlineResolution> {
-  const result = await productionEngine.resolve({ ticker, range, adjustment });
+  const result = await productionEngine.resolve({ ticker, range, adjustment }, allowed);
   if (result.freshness === 'stale') throw new StaleKlineResolution(result);
   return result;
 }
@@ -741,14 +745,14 @@ export function decorateCachedResolution(
 
 /** Daily scoring reads bypass the chart cache and maintain their own provider health. */
 export function resolveScoringKline(request: { ticker: string; range: '1y' }): Promise<KlineResolution> {
-  return scoringEngine.resolve({ ...request, ticker: request.ticker.toUpperCase() });
+  return scoringEngine.resolve({ ...request, ticker: request.ticker.toUpperCase() }, ALL_PROVIDERS);
 }
 
-export async function resolveKline(request: KlineRequest): Promise<KlineResolution> {
+export async function resolveKline(request: KlineRequest, allowed: ProviderSelection = ALL_PROVIDERS): Promise<KlineResolution> {
   const requestStartedAt = Date.now();
   const cached = KLINE_RANGE_CONFIG[request.range].interval === 'minute' ? cachedIntraday : cachedDaily;
   try {
-    const result = await cached(request.ticker.toUpperCase(), request.range, request.adjustment);
+    const result = await cached(request.ticker.toUpperCase(), request.range, request.adjustment, allowed);
     const ttlMs = KLINE_RANGE_CONFIG[request.range].interval === 'minute' ? 60_000 : 300_000;
     return decorateCachedResolution(result, requestStartedAt, ttlMs);
   } catch (error) {

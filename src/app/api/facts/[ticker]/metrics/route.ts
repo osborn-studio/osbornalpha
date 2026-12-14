@@ -9,13 +9,15 @@
 // validated per market; tickerAsOf picks the ticker's owner at that date. `conflicts` = the cross-issuer
 // conflicts withheld from current values (same shape as the facts route), read from a
 // read_facts_lineage call inside the same before/after bracket (live branch: the envelope itself).
+import {getServerSupabase} from '@/lib/supabase/server';
+import {metricsPage} from '@/lib/facts/public-query';
+import {restrictedCount} from '@/lib/facts/restricted-count';
+import {viewerLevel} from '@/lib/sources/audience';
 import {NextResponse} from 'next/server';
 import {MAPPING_GEN} from '@/lib/facts/concepts';
-import {lineageRevsEqual} from '@/lib/facts/db';
-import {DERIVE_CONCEPTS,FORMULA_VERSION,deriveLineageMetrics,metricNames} from '@/lib/facts/derive';
-import {FRESH_METRICS_CACHE_CONTROL,STALE_CACHE_CONTROL,QueryError,TICKER_RE,dateParam,decodeTicker,errorResponse,failureResponse,intParam,listParam,paramErrorResponse,publicClients,publicConflict,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
-import {FactsDbError} from '@/lib/facts/types';
-import type {LineageConflict,MetricRow} from '@/lib/facts/types';
+import {FORMULA_VERSION,metricNames} from '@/lib/facts/derive';
+import {FRESH_METRICS_CACHE_CONTROL,STALE_CACHE_CONTROL,QueryError,TICKER_RE,dateParam,decodeTicker,errorResponse,failureResponse,filterByFiling,intParam,listParam,paramErrorResponse,publicClients,publicConflict,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
+import type {MetricRow} from '@/lib/facts/types';
 
 export const dynamic='force-dynamic';
 const PARAMS=['metrics','from','to','asOf','limit','tickerAsOf'] as const;
@@ -35,7 +37,8 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   listParam(p,'metrics',ALL_METRICS,ALL_METRICS.size);   // syntax and vocabulary of either market first: a bad value is 400 even for an unknown ticker
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const {tables,db}=publicClients();
+  const viewer=await viewerLevel();
+  const {tables,db}=publicClients(viewer==='anon'?undefined:await getServerSupabase());
   const issuer=await resolvePublicIssuer(tables,ticker,today,tickerAsOf);
   if(!issuer)return errorResponse('unknown_ticker','no issuer for ticker',404);
   let metrics:string[]|undefined;
@@ -43,29 +46,11 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
   const target=issuer.issuerId;
   const lineage=await db.lineageOf(target);
-  let rows:MetricRow[],truncated=false,stale=false,conflicts:LineageConflict[]=[];
-  if(asOf===undefined){
-   const before=await db.stateRevs(lineage,issuer.market);
-   try{
-    rows=await db.metricsOfIssuer(target,issuer.market,FORMULA_VERSION);
-    // conflicts withheld from current values, read inside the same before/after bracket
-    // limit:1 — the clash CTE ignores p_limit, so conflicts are complete; this read's `truncated` is not the response's (rows come from the metrics table)
-    const env=await db.readFactsLineage(lineage,issuer.market,{concepts:[...DERIVE_CONCEPTS[issuer.market]],asOf:today,limit:1});
-    conflicts=env.conflicts;
-   }catch(e){if(e instanceof FactsDbError&&e.message==='metrics_unstable'){rows=[];stale=true;}else throw e;}
-   if(!stale){   // the guard runs for an empty read too: a lineage or rev that moved during it is stale, never an empty answer
-    const lineageAfter=await db.lineageOf(target);
-    const after=await db.stateRevs(lineageAfter,issuer.market);
-    if(lineageAfter.join(',')!==lineage.join(',')||!lineageRevsEqual(before,after)||rows.some(m=>!lineageRevsEqual(m.based_on_lineage,before))){rows=[];conflicts=[];stale=true;}
-   }
-  }else{
-   const env=await db.readFactsLineage(lineage,issuer.market,{concepts:[...DERIVE_CONCEPTS[issuer.market]],asOf,history:true});
-   truncated=env.truncated;conflicts=env.conflicts;
-   rows=truncated?[]:deriveLineageMetrics(env.rows,target,lineage,{market:issuer.market,asOf,basedOn:env.stateRevs});
-  }
-  const wanted=metrics?new Set(metrics):null;
-  rows=rows.filter(m=>(!wanted||wanted.has(m.metric))&&(from===undefined||m.period_end>=from)&&(to===undefined||m.period_end<=to)).slice(0,limit);
-  const body={issuerId:target,ticker:issuer.ticker,market:issuer.market,asOf:asOf??null,mappingGen:MAPPING_GEN,formulaVersion:FORMULA_VERSION,truncated,stale,lineage,resolution:publicResolution(issuer),conflicts:conflicts.map(publicConflict),metrics:rows.map(publicMetric)};
-  return NextResponse.json(body,{headers:stale?{'Cache-Control':STALE_CACHE_CONTROL}:asOf===undefined&&rows.length>0?{'Cache-Control':FRESH_METRICS_CACHE_CONTROL}:successHeaders(now,asOf,rows.length===0||truncated)});
+  const query={kind:'metrics',target,lineage,market:issuer.market,today,asOf,metrics,from,to,limit} as const;
+  const {rows,filings,truncated,stale,conflicts}=await metricsPage(db,query);
+  const restricted=viewer==='admin'||stale?0:await restrictedCount(viewer,query);
+  const {visible,withheld,responseHeaders}=filterByFiling(rows,filings,viewer,m=>m.inputs,restricted);
+  const body={withheld,issuerId:target,ticker:issuer.ticker,market:issuer.market,asOf:asOf??null,mappingGen:MAPPING_GEN,formulaVersion:FORMULA_VERSION,truncated,stale,lineage,resolution:publicResolution(issuer),conflicts:conflicts.map(publicConflict),metrics:visible.map(publicMetric)};
+  return NextResponse.json(body,{headers:responseHeaders(stale?{'Cache-Control':STALE_CACHE_CONTROL}:asOf===undefined&&rows.length>0?{'Cache-Control':FRESH_METRICS_CACHE_CONTROL}:successHeaders(now,asOf,rows.length===0||truncated))});
  }catch(e){return failureResponse(e,'facts/metrics','metrics read failed');}
 }

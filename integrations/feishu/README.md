@@ -57,19 +57,17 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 ## Excel 模拟组合报告
 
-报表按基金 summary 表的版式汇总群内已绑定分析师的建议与模拟成交：summary（全组与各分析师的持仓、Exp、盈亏、命中率）、Trade（逐笔成交与正式系统同口径的移动平均成本）、建议台账与说明页。表内数字都是公式；生成后先缓存公式结果，再逐格独立重算，并与正式系统持仓核对，任何不一致都不发送。
+报表按模拟组合汇总群内已绑定分析师的建议与模拟成交：summary（全组与各分析师的持仓、Exp、盈亏、命中率）、Trade（逐笔成交与正式系统同口径的移动平均成本）、建议台账与说明页。敞口由表内公式计算；生成后先缓存公式结果，再逐格独立重算，并与正式系统持仓核对，任何不一致都不发送。
 
 - **评分。** 正式站的评分只在有人刷新时计算。生成报表前，连接器先通过 `POST /api/integrations/feishu/scores/refresh` 替群里的模拟账户执行一次「刷新评分」（与页面按钮同一套计算），再读取数据；刷新失败时照常生成，说明页注明沿用上次保存的评分。建议提出后满五个交易日才有首个评分。
-- **数据。** 建议、PM 决策、成交和评分来自正式站 `/api/integrations/feishu/export`；收盘价和汇率来自本机 DataGateway（缺价时用正式站日线，缺汇率时用 `FEISHU_REPORT_FX`）；分母是运行时指定的基金规模（缺失时用 `FEISHU_REPORT_NAV`）。所用来源写在说明页。
+- **数据。** 建议、PM 决策、成交和评分来自正式站 `/api/integrations/feishu/export`；收盘价和汇率来自本机 DataGateway（缺价时用正式站日线，缺汇率时用 `FEISHU_REPORT_FX`）；全组与各分析师的敞口均以固定名义本金 1 亿元人民币为分母（`summary!K4`）。所用来源写在说明页。
 - **发送。** 报表存到正式站，群自定义机器人发一张卡片，带「下载 Excel」和「打开正式站」两个按钮，不占用应用接口额度。设置 `FEISHU_SHARED_LOGIN_URL` 后按钮经共享登录入口打开，群成员无需登录。
 - **正式站链接一律以模拟账户打开。** 设置 `FEISHU_SHARED_LOGIN_URL` 后，助手发出的每条消息里的 osbornalpha.com 页面链接（正式站、分析建议、我的投资等）都会改写成共享登录链接：打开时浏览器若登着别的账户，会切换为模拟账户再进入原页面。再设 `FEISHU_OPEN_LINKS_IN_FEISHU=true`，链接通过飞书 AppLink 在飞书独立窗口中打开（桌面端 7.5 及以上），不影响成员自己浏览器里的个人登录；手机端行为未经官方文档说明，启用前请实测。
 - **多维表格。** 设置 `FEISHU_REPORT_BITABLE_URL`（云空间中的多维表格链接，`…/base/<app_token>`）后，每份核对通过的报表同时写入该多维表格：每日汇总（按日期与范围累积）、当前持仓（每次覆盖）、模拟成交与建议台账（按编号更新）。数据从已核对的 Excel 中读出；首次运行自动建表建字段，之后只写有变化的记录，卡片增加「查看多维表格」按钮。应用需开通多维表格权限并被加为该多维表格的可编辑协作者；写入失败时卡片照常发送并注明以 Excel 为准。占比类字段以百分点保存四位小数（0.0125 即 0.0125%）。
 - **触发。** 已绑定的分析师或 PM 在群里 @助手「导出报表」，或每个交易日北京时间 16:30 后自动发送一次。@助手「生成报告」「出一份全组报告」，或模型判断为索取全组报告的其他说法，也都生成 Excel 报表。手动执行 `npm run feishu:xlsx-report`。
 - **安装。** `sh integrations/feishu/xlsx-report/install.sh --schedule` 建立 Python 环境并安装定时任务。连接器环境中设置 `FEISHU_XLSX_REPORT_ENABLED=true` 后群内指令生效。
 
-升级前请在仓库外保存净值服务配置，按 `xlsx-report/nav.env.example` 更新连接器和定时任务环境。远程读取需要显式指定基金、带 `{fund}` 和 `{date}` 的完整 URL 模板及令牌。请求使用 GET，读取响应中 `data` 对象的金额和日期，字段名可配置。若未配置或读取失败，仅使用操作员明确提供的 `FEISHU_REPORT_NAV`，两者均不可用时停止生成报表。示例数字只供离线测试。
-
-`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_FUND`、`FEISHU_REPORT_NAV_URL`、`FEISHU_REPORT_NAV_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。
+`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。
 
 正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）和 `FEISHU_SHARED_LOGIN_EXPIRES_AT`（带时区偏移或 Z 的 ISO 8601 时间，须在未来 30 天内），且绑定的模拟账户必须是专用普通账户（非管理员），否则共享登录链接不开放。更换链接时同时更新令牌和到期时间。如需让已登录的浏览器全部下线，调用 `POST /api/integrations/feishu/shared-login/revoke`。
 

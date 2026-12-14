@@ -1,6 +1,7 @@
+import { viewerLevel } from '@/lib/sources/audience';
+import { privateResponse, sourceRestricted } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
-import { quoteSourcesFor } from '@/lib/data/sources/registry';
-import { classifyMarket } from '@/lib/utils';
+import { quoteProviders } from '@/lib/quotes/providers';
 import {
   isTushareConfigured,
   fetchTushareDaily,
@@ -10,7 +11,6 @@ import {
 import { MOCK_UNIVERSE } from '@/lib/data/mock';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 30;
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
@@ -49,7 +49,9 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { ticker: raw } = await params;
   const ticker = decodeURIComponent(raw);
   const isAShare = /\.(SH|SZ|BJ)$/i.test(ticker);
-  const sources = quoteSourcesFor(classifyMarket(ticker));
+  const viewer = await viewerLevel();
+  const { sources, restricted, tushare } = quoteProviders(ticker, viewer);
+  if (restricted) return sourceRestricted();
 
   // ── Headline cascade (registry-routed) ──
   let headline: any = null;
@@ -68,7 +70,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   let tushareInd = null;
   const supplemented: string[] = [];
 
-  if (isAShare && isTushareConfigured()) {
+  if (tushare) {
     const [dailyArr, basic, ind] = await Promise.all([
       fetchTushareDaily(ticker, 1).catch(() => []),
       fetchTushareDailyBasic(ticker).catch(() => null),
@@ -90,11 +92,11 @@ export async function GET(_req: Request, { params }: Ctx) {
         ticker,
         error: 'No data source returned a quote',
         tushare_configured: isTushareConfigured(),
-        chain_tried: [...sources.map((s) => s.name), isAShare ? 'tushare' : null].filter(Boolean),
+        chain_tried: [...sources.map((s) => s.name), tushare ? 'tushare' : null].filter(Boolean),
         // JP/KR with no configured source → let the frontend show "source pending"
         pending: sources.length === 0,
       },
-      { status: 404 }
+      { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
     );
   }
 
@@ -149,5 +151,5 @@ export async function GET(_req: Request, { params }: Ctx) {
     supplemented,
   };
 
-  return NextResponse.json(result);
+  return privateResponse(NextResponse.json(result));
 }

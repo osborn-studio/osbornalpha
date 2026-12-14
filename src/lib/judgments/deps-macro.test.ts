@@ -13,13 +13,14 @@ it.each([undefined,'','0','false','true'])('flag %s keeps the unavailable API',a
  await expect(deps().inputsDb.macro.snapshotsSince(null,1)).rejects.toBeInstanceOf(MacroUnavailable);
  expect(m.db).not.toHaveBeenCalled();
 });
-it.each(['1'])('flag %s enables stored regimes using the real API and admin/anon clients',async flag=>{
+it.each(['1'])('flag %s enables stored regimes using the real API and service reads for the settlement job',async flag=>{
  vi.stubEnv('MACRO_JUDGMENTS_ENABLED',flag);
  const regime={primary_state:'recovery'};
  m.db.mockReturnValue({snapshot:async()=>({snapshot_id:'s1',observation_ids:[]}),regimeOf:async()=>({regime})});
  const d=deps();
  expect(await d.inputsDb.macro.snapshot('s1')).toMatchObject({regime});
- expect(m.db).toHaveBeenCalledWith({admin:m.admin,anon:m.anon});
+ expect(m.db.mock.calls[0][0].anon).toBe(m.admin);
+ expect(m.db.mock.calls[0][0].admin).toBe(m.admin);
  // Upstream has its own error class; consumers must receive F4's unavailable signal.
  await expect(d.inputsDb.macro.classifyAsOf('US','2026-09','2027-01-31T00:00:00.000Z','unknown')).rejects.toBeInstanceOf(MacroUnavailable);
 });

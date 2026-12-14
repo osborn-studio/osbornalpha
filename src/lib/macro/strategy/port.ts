@@ -10,6 +10,7 @@ import type {EventInput,MacroSeriesDef,ObservationRow,PolicyEvent,Region,RulesVi
 import {macroRouteDeps} from '../route-helpers';
 import type {StrategyFixture} from './testing/fixture';
 import {macroDbStrategyPort} from './wiring';
+import {getAdminSupabase} from '@/lib/supabase/admin';
 import {getAnonSupabase} from '@/lib/supabase/anon';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {strategyHistoriesReader} from './history-rpc';
@@ -37,8 +38,12 @@ export interface StrategyReadPort{
 /** Production port over P1's MacroDb (server-only: macroRouteDeps builds the service-role and anon clients, as every P1 route does).
  *  Null when the Supabase environment is missing, so the capability matrix answers 503 macro_foundation_unavailable (spec §9.1)
  *  instead of a 500. Callers invoke it after the session gate (middleware does not cover /api/*), or behind CRON_SECRET. */
-export function strategyPort():StrategyReadPort|null{
- try{return macroDbStrategyPort(macroRouteDeps().db,{historiesReader:strategyHistoriesReader(getAnonSupabase() as unknown as SupabaseClient)});}
+export function strategyPort(selection?:SupabaseClient|'server'):StrategyReadPort|null{
+ try{
+  const reader=selection==='server'?getAdminSupabase():selection??getAnonSupabase();
+  const client=reader as unknown as SupabaseClient;
+  return macroDbStrategyPort(macroRouteDeps(client).db,{historiesReader:strategyHistoriesReader(client)});
+ }
  catch{return null;}
 }
 

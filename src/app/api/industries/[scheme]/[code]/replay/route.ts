@@ -1,3 +1,4 @@
+import {industryGate} from '@/lib/industry/audience';
 // src/app/api/industries/[scheme]/[code]/replay/route.ts
 // GET …/replay (spec §5.5, §9). Rate limit first (10 per IP per minute, in-memory, best effort), then
 // the authorization order dataset public → run visible → cell exists and is ok/published (else 404
@@ -16,7 +17,7 @@ import type {ValuationMetric} from '@/lib/industry/read';
 
 export const dynamic='force-dynamic';
 const PARAMS=['runId','metric','duration','periodEnd','tradeDate','mode'] as const;
-const CACHE={'Cache-Control':'public, max-age=3600'};
+const CACHE={'Cache-Control':'private, no-store'};
 // mode=recompute reads current evidence: never cached
 const NO_STORE={'Cache-Control':'no-store'};
 type Parsed={scheme:Scheme;code:string;runId:string;mode:'original'|'recompute'}&({kind:'aggregate';metric:AggMetric;duration:AggDuration|null;periodEnd:string}|{kind:'valuation';metric:ValuationMetric;tradeDate:string});
@@ -40,6 +41,7 @@ export async function GET(req:Request,{params}:{params:Promise<{scheme:string;co
    q={scheme,code,runId,mode,kind:'aggregate',metric,duration:optionalDurationOf(p,metric,scheme),periodEnd:periodEnd!};
   }
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
+ const denied=await industryGate(q.scheme);if(denied)return denied;
  try{
   const version=SCHEME_VERSION[q.scheme];
   if(q.kind==='valuation'){

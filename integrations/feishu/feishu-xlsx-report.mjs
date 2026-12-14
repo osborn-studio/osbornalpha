@@ -38,9 +38,10 @@ const pct = (value, digits) => typeof value === 'number' ? (value * 100).toFixed
 const count = value => typeof value === 'number' ? String(Math.round(value)) : '—';
 const plain = text => String(text).replace(/[*_~`<>[\]]/gu, ' ');
 
-export function reportCard({tradeDate, groups}, {downloadUrl, siteUrl, bitableUrl, bitableNote}) {
+export function reportCard({tradeDate, groups, notionalCapitalRmb}, {downloadUrl, siteUrl, bitableUrl, bitableNote}) {
   const [pooled, ...analysts] = groups;
   const lines = [
+    `固定名义本金 ${money(notionalCapitalRmb)}（人民币）`,
     `**全组**　Long ${pct(pooled.long, 4)}｜持仓 ${count(pooled.held)} 只｜名义 ${money(pooled.notional)}`,
     `未实现 ${money(pooled.unrealized)}｜已实现 ${money(pooled.realized)}`,
     `建议：有效 ${count(pooled.valid)}｜已采纳 ${count(pooled.adopted)}｜已撤回 ${count(pooled.withdrawn)}｜模拟成交 ${count(pooled.trades)} 笔`,

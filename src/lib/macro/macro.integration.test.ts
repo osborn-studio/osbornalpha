@@ -109,6 +109,15 @@ describe.skipIf(!enabled)('macro workbench migration on real PostgreSQL',()=>{
    c.release();
   }
  };
+ // Exercise status and batch eligibility independently of the production adapter audience.
+ const asPublicAdapter=async<T>(role:string,body:(c:PoolClient)=>Promise<T>)=>{
+  const c=await admin.connect();
+  try{
+   await c.query("begin; update public.source_audience set audience='public' where source='fred_csv'");
+   await c.query(`set local role ${role}`);
+   return await body(c);
+  }finally{await c.query('rollback');c.release();}
+ };
  const user=async(plan='free',role='user')=>{
   const id=randomUUID();
   await q('insert into auth.users(id,email) values($1,$2)',[id,`${id}@example.test`]);
@@ -197,7 +206,7 @@ describe.skipIf(!enabled)('macro workbench migration on real PostgreSQL',()=>{
   const res=await write(b,[native(s,'2026-09-30','4.3',r,T3,false)]);
   expect(res.quarantined).toBe(1);
   expect((await rows(s,'2026-09-30')).map(x=>x.status)).toEqual(['ok','quarantined']);
-  await asRole('anon',async c=>{
+  await asPublicAdapter('anon',async c=>{
    expect((await c.query(`select value_text,status from public.macro_observations where series_id=$1`,[s])).rows).toEqual([{value_text:'4.1',status:'ok'}]);
    expect((await c.query(`select value_text,version from public.macro_latest_observations($1::text[],null,null)`,[[s]])).rows).toEqual([{value_text:'4.1',version:1}]);
    expect((await c.query(`select count(*)::int n from public.macro_series where id=$1`,[s])).rows[0].n).toBe(1);
@@ -374,7 +383,7 @@ describe.skipIf(!enabled)('macro workbench migration on real PostgreSQL',()=>{
   expect(await q(`select user_id,action,object_type,object_id,detail->>'decision' decision,detail->>'observation_id' obs from public.research_audit_log where object_id=$1`,[qa])).toEqual([{user_id:resolver,action:'dq.quarantine_resolve',object_type:'dq',object_id:qa,decision:'accept',obs:rb}]);
   expect((await fails(resolve(qa,'accept',rb))).message).toBe('already_resolved');
   expect(await link(qa,[ra])).toBe(0);                                                              // closed, but its exact member was disposed by this item: complete (第 6 稿 P2-3)
-  await asRole('anon',async c=>{expect((await c.query(`select value_text from public.macro_observations where series_id=$1 order by version`,[s])).rows).toEqual([{value_text:'4.1'},{value_text:'4.6'}]);});
+  await asPublicAdapter('anon',async c=>{expect((await c.query(`select value_text from public.macro_observations where series_id=$1 order by version`,[s])).rows).toEqual([{value_text:'4.1'},{value_text:'4.6'}]);});
   // the rejected value re-delivered is not inserted again: previously_rejected (counted as a duplicate, 第 5 稿 P1-2) points at the
   // rejected row; even a hand-made item binding it can only reject it
   const w2=await batch();
@@ -781,7 +790,7 @@ describe.skipIf(!enabled)('macro workbench migration on real PostgreSQL',()=>{
 
  it('anon eligibility RLS (review A1): ok rows of running / failed batches are service-only; they appear once the batch is success or partial',async()=>{
   const s=sid();await catalog([def(s)]);
-  const anonCount=(role:string)=>asRole(role,async c=>{
+  const anonCount=(role:string)=>asPublicAdapter(role,async c=>{
    const t=(await c.query(`select count(*)::int n from public.macro_observations where series_id=$1`,[s])).rows[0].n as number;
    const l=(await c.query(`select count(*)::int n from public.macro_latest_observations($1::text[],null,null)`,[[s]])).rows[0].n as number;
    return [t,l];

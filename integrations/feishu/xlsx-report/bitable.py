@@ -4,7 +4,7 @@ The 多维表格 mirrors the Excel report in record form: 每日汇总 (one row 
 appended), 当前持仓 (replaced on every run), 模拟成交 and 建议台账 (one row per formal id, updated in
 place). The schema travels with the rows, so the connector can create or extend the tables itself.
 Field types follow the Bitable API: 1 text, 2 number, 3 single select, 5 date, 15 URL.
-Percent-of-NAV figures are stored in percentage points with four decimals (0.0125 = 0.0125%),
+Exposures relative to fixed notional capital are stored in percentage points with four decimals (0.0125 = 0.0125%),
 because the API's percent formats stop at two decimals.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import datetime as dt
 import openpyxl
 
 import build
+import model
 
 BJ = dt.timezone(dt.timedelta(hours=8))
 TEXT, NUMBER, SELECT, DATE, URL = 1, 2, 3, 5, 15
@@ -33,7 +34,7 @@ SCHEMA = {
         ('Long（%）', NUMBER, PP4), ('Short（%）', NUMBER, PP4), ('Gross（%）', NUMBER, PP4), ('Net（%）', NUMBER, PP4),
         ('持仓只数', NUMBER, INT), ('持仓名义（元）', NUMBER, MONEY), ('未实现盈亏（元）', NUMBER, MONEY),
         ('已实现盈亏（元）', NUMBER, MONEY), ('有效建议', NUMBER, INT), ('已采纳', NUMBER, INT), ('已撤回', NUMBER, INT),
-        ('模拟成交笔数', NUMBER, INT), ('命中率', NUMBER, PCT), ('平均评分', NUMBER, ONE), ('NAV（元）', NUMBER, MONEY),
+        ('模拟成交笔数', NUMBER, INT), ('命中率', NUMBER, PCT), ('平均评分', NUMBER, ONE), ('固定名义本金（元）', NUMBER, MONEY),
         ('Excel', URL, None),
     ]),
     '当前持仓': ('持仓键', True, [
@@ -103,7 +104,7 @@ def export(X, path):
 
     summary = []
     for label, _key, _a, _q, _n, e in groups:
-        row = {'汇总键': f'{X.TRADE_DATE.isoformat()} {label}', '报告日期': day, '范围': label, 'NAV（元）': X.NAV}
+        row = {'汇总键': f'{X.TRADE_DATE.isoformat()} {label}', '报告日期': day, '范围': label, '固定名义本金（元）': model.NOTIONAL_CAPITAL_RMB}
         for r, field in SUMMARY_ROWS.items():
             v = s[f'{e}{r}'].value
             row[field] = v * 100 if field in POINTS and isinstance(v, (int, float)) else v

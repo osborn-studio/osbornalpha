@@ -1,3 +1,4 @@
+import { singleSourceRoute } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import {
   isTushareConfigured,
@@ -6,11 +7,10 @@ import {
 } from '@/lib/data/sources/tushare-cached';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 86400;  // 24h cache (quarterly disclosure)
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
-export async function GET(_req: Request, { params }: Ctx) {
+async function handle(_req: Request, { params }: Ctx) {
   const { ticker: raw } = await params;
   const ticker = decodeURIComponent(raw);
 
@@ -48,3 +48,5 @@ export async function GET(_req: Request, { params }: Ctx) {
     );
   }
 }
+
+export const GET = singleSourceRoute('tushare', undefined, handle);

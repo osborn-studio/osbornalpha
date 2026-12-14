@@ -21,7 +21,7 @@ import {applyGate,gateCell as gateCellByEligibility} from './evidence-gate';
 import type {Eligibility} from './evidence-gate';
 import {inGateScope} from './fact-scope';
 import {filingSummaryOf} from './snapshot-read';
-import type {Cell,EvidenceDto,EvidenceRecord,FilingSummary,PdfLocator,WithheldCell,WithheldCounts,WithheldReason} from './types';
+import type {Cell,EvidenceDto,EvidenceRecord,FilingSummary,PdfLocator,WithheldCell,WithheldReason} from './types';
 
 export type Mode='public'|'admin';
 export const PRIVATE_NO_STORE='private, no-store';
@@ -54,7 +54,7 @@ export function companyRoute(spec:{tag:string;mode:Mode;params:readonly string[]
   catch(e){const r=paramErrorResponse(e);if(r)return finish(r);throw e;}
   if(inferCoreMarket(ticker.trim())==='HK')return finish(errorResponse('market_not_served','HK disclosure facts await the document pipeline (F3)',404));
   try{
-   const deps=productionReadDeps();
+   const deps=spec.mode==='admin'?await productionReadDeps('admin'):productionReadDeps();
    const issuer=await resolvePublicIssuer(deps.tables,ticker,today,tickerAsOf);
    if(!issuer)return finish(errorResponse('unknown_ticker','no issuer for ticker',404));
    const out=await spec.handler({mode:spec.mode,admin:spec.mode==='admin',now,today,asOf,asOfGiven,issuer,params:p,deps,userId},req);
@@ -125,8 +125,4 @@ export async function buildGated(ctx:{deps:ReadDeps;admin:boolean;issuer:PublicI
 export const cellFactIds=(c:Cell):string[]=>!c||c.kind==='withheld'?[]:c.kind==='fact'?[c.factId]:c.inputs.map(i=>i.factId);
 /** A fact cell is withheld when its fact fails; a derived cell when ANY input fails or it has none (Task 6 gateCell; evidence_incomplete wins). */
 export const gateCell=(cell:Cell,g:Gated):Cell=>gateCellByEligibility(cell,g.eligibility);
-export function countWithheld(cells:Iterable<Cell|WithheldCell|{kind:string;reason?:string}|null>):WithheldCounts{
- const n={evidenceIncomplete:0,citationPending:0};
- for(const c of cells)if(c&&c.kind==='withheld'){if((c as WithheldCell).reason==='evidence_incomplete')n.evidenceIncomplete++;else n.citationPending++;}
- return n;
-}
+export {countWithheld} from './withheld';

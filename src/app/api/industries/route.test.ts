@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/industries/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
@@ -17,14 +19,18 @@ describe('GET /api/industries',()=>{
   vi.clearAllMocks();
   mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({tree:TREE,runs:[runRow()],cells:[cellRow(),missingCell({code:'801080.SI'})],freshness:[{dataset:'industry.agg.sw2021',status:'fresh',last_ok_at:now.toISOString()}]}),{now}));
  });
- it('returns the run header at the top level, cells with missing reasons, and a midnight-bounded shared cache',async()=>{
+ it.each(['anon','signed_in'])('denies SW even with a public dataset for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  expect((await get('scheme=sw2021')).status).toBe(403);
+ });
+ it('returns the run header at the top level, cells with missing reasons, and a private response',async()=>{
   const res=await get('scheme=sw2021&metric=gross_margin&periods=10');
   expect(res.status).toBe(200);
   const body=await res.json();
   expect(body).toMatchObject({methodVersion:'industry-agg/1.0',runId:RUN_ID,factsAsOf:'2026-11-03',historyClass:'reconstruction',freshness:'fresh',state:'ok',kind:'aggregate',scheme:'sw2021',version:'2021',level:1,metric:'gross_margin',duration:'12M'});
   expect(body.cells.map((c:{code:string;status:string;missingReason:string|null;value:string|null})=>[c.code,c.status,c.missingReason,c.value])).toEqual([['801120.SI','ok',null,'0.478'],['801080.SI','missing','financial_excluded',null]]);
   expect(body.valuation).toEqual({state:'not_enabled'});
-  expect(res.headers.get('cache-control')).toMatch(/^public, s-maxage=\d+, stale-while-revalidate=600$/);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
  it('defaults an omitted scheme to SIC with its version, level, metric and duration',async()=>{
   mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({tree:[classRow({scheme:'sic',version:'sec-current',code:'3674'})],runs:[runRow({scheme:'sic',version:'sec-current'})]}),{now}));
@@ -80,4 +86,13 @@ it('validates SIC catalogue separately and retains raw ok values below display t
  const res=await get('scheme=sic&metric=net_margin');expect(res.status).toBe(200);
  expect(await res.json()).toMatchObject({kind:'aggregate',metric:'net_margin',duration:'12M',header:{membershipOn:'2026-11-03'},cells:[{status:'ok',value:'0.478',nMembers:2,nWithData:2,display:'members'}]});
  for(const qs of ['scheme=sic&metric=roe','scheme=sw2021&metric=net_margin','scheme=sic&metric=revenue_sum&duration=3M'])expect((await get(qs)).status).toBe(400);
+});
+
+it('checks every public default against its source domain',async()=>{
+ const {DEFAULT_LICENSES,DATASET_KEYS}=await import('@/lib/industry/licenses');
+ const {datasetAllowed}=await import('@/lib/industry/audience');
+ for(const key of DATASET_KEYS){
+  expect(datasetAllowed(key,'admin'),key).toBe(true);
+  if(DEFAULT_LICENSES[key]==='public')expect(datasetAllowed(key,'anon'),key).toBe(true);
+ }
 });

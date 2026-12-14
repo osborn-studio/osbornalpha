@@ -1,4 +1,5 @@
 "use client";
+import { useTrackRecordEnabled } from "@/components/track-record/TrackRecordProvider";
 import { displaySeriesRows } from "./display-series";
 import { useDisplaySeries } from "./use-display-series";
 import { MarkCard } from '@/components/research-ui/MarkCard';
@@ -50,6 +51,7 @@ function BoundClock({
   loading: boolean;
   onRefresh: () => void;
 }) {
+  const showRecord = useTrackRecordEnabled();
   const displayLoads = useDisplaySeries(region === "US", createdAt);
   const displayRows = displaySeriesRows(region, displayLoads, locale);
   const snapshotId = clock.card?.input_snapshot_id;
@@ -128,6 +130,11 @@ function BoundClock({
         onRefresh={onRefresh}
         onEvidence={evidence}
       />
+      {showRecord && (
+        <a href="/track-record" className="inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4">
+          {t("recordLink")}
+        </a>
+      )}
       </MarkCard>
       <AllocationTemplateCard current={clock.selected} />
       <SourceDrawer

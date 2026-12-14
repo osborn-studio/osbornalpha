@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 import {expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({single:vi.fn()}));
 vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:async()=>({data:{user:{id:'me'}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:m.single})})})})}));

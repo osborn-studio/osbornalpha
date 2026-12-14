@@ -1,8 +1,8 @@
+import { singleSourceRoute } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import { buildCalendar, type CalendarEvent } from '@/lib/brief/calendar';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600;
 export const maxDuration = 60;
 
 /**
@@ -14,7 +14,7 @@ export const maxDuration = 60;
  * Cap: 25 tickers. Calendar fetchers are cached at DAY TTL so warm
  * responses are sub-second.
  */
-export async function GET(req: Request) {
+async function handle(req: Request) {
   const url = new URL(req.url);
   const tickers = (url.searchParams.get('tickers') || '')
     .split(',')
@@ -63,3 +63,5 @@ export async function GET(req: Request) {
     },
   });
 }
+
+export const GET = singleSourceRoute('tushare', 'filing_calendar', handle);

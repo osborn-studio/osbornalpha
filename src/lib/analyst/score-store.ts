@@ -1,3 +1,4 @@
+import type {PriceSource} from './price-audience';
 // On-demand scoring of analyst recommendations (POST /api/analyst/scores).
 // Same shape as src/lib/portfolio/review-store.ts: no cron, no service role;
 // the signed-in user refreshes their own rows. One exception, same code: the Feishu
@@ -35,8 +36,8 @@ export interface SkipReasons {
 }
 
 export interface ScoreWrites {
-  scoreUpserts: RecommendationScore[];
-  fills: Array<{ id: string; fill_price: number; fill_date: string }>;
+  scoreUpserts: (RecommendationScore & PriceSource)[];
+  fills: Array<PriceSource & { id: string; fill_price: number; fill_date: string }>;
   skipped: number;
   reasons: SkipReasons;
 }
@@ -66,6 +67,7 @@ export function buildScoreWrites(
   now: string,
   priorScores: ReadonlyMap<string, RecommendationScore> = new Map(),
   listingDates: ReadonlyMap<string, string> = new Map(),
+  sources: ReadonlyMap<string,string> = new Map(),
 ): ScoreWrites {
   const scoreUpserts: ScoreWrites['scoreUpserts'] = [];
   const fills: ScoreWrites['fills'] = [];
@@ -92,7 +94,9 @@ export function buildScoreWrites(
       reasons.price_unavailable += 1;
       continue;
     }
+    const price_source = sources.get(r.ticker) ?? null;
     scoreUpserts.push({
+      price_source,
       recommendation_id: r.id, user_id: userId, scored_at: now,
       forward_5d_pct: s.forward_5d_pct, forward_20d_pct: s.forward_20d_pct, forward_60d_pct: s.forward_60d_pct,
       hit: s.hit, score: s.score, calibration_bucket: s.calibration_bucket,
@@ -100,7 +104,7 @@ export function buildScoreWrites(
       base_close: s.base_close, base_date: s.base_date,
     });
     // Fill = close of the call's exchange-local day (an intraday look-ahead of a few hours, accepted by design).
-    if (r.fill_price === null) fills.push({ id: r.id, fill_price: s.base_close, fill_date: s.base_date });
+    if (r.fill_price === null) fills.push({ price_source, id: r.id, fill_price: s.base_close, fill_date: s.base_date });
   }
   const skipped = reasons.price_unavailable + reasons.before_window + reasons.too_recent;
   return { scoreUpserts, fills, skipped, reasons };
@@ -133,7 +137,8 @@ export async function refreshScoresFor(supabase: ScoreClient, userId: string, af
   }
   if (candidates.length === 0) return { scored: 0, skipped: 0, reasons: noSkips() };
 
-  const barsByTicker = await fetchScoringBars(candidates.map((r) => r.ticker));
+  const sources = new Map<string,string>();
+  const barsByTicker = await fetchScoringBars(candidates.map((r) => r.ticker), undefined, sources);
   // Only a verified listing date can distinguish a new IPO from a provider's truncated history.
   const possibleIpos = candidates.filter((r) => {
     const first = barsByTicker.get(r.ticker)?.[0]?.time;
@@ -146,7 +151,7 @@ export async function refreshScoresFor(supabase: ScoreClient, userId: string, af
       .returns<Array<{ ticker: string; list_date: string | null }>>();
     for (const row of data ?? []) if (row.list_date) listingDates.set(row.ticker, row.list_date);
   }
-  const { scoreUpserts, fills, skipped, reasons } = buildScoreWrites(candidates, barsByTicker, userId, new Date().toISOString(), scores, listingDates);
+  const { scoreUpserts, fills, skipped, reasons } = buildScoreWrites(candidates, barsByTicker, userId, new Date().toISOString(), scores, listingDates, sources);
 
   // An older refresh must not replace a row committed by a concurrent refresh. Insert new
   // scores only if absent and compare the observed version before updating an existing score.
@@ -176,14 +181,15 @@ export async function refreshScoresFor(supabase: ScoreClient, userId: string, af
   for (const r of candidates) {
     const previous = scores.get(r.id);
     if (r.fill_price === null && previous?.base_date && previous.base_close != null) {
-      pendingFills.set(r.id, { id: r.id, fill_price: previous.base_close, fill_date: previous.base_date });
+      const price_source = (previous as RecommendationScore & Partial<PriceSource>).price_source ?? null;
+      pendingFills.set(r.id, { price_source, id: r.id, fill_price: previous.base_close, fill_date: previous.base_date });
     }
   }
   const fillRows = [...pendingFills.values()];
   for (let i = 0; i < fillRows.length; i += 8) {
     await Promise.all(fillRows.slice(i, i + 8).map(async (f) => {
       const { error } = await (supabase as any).from('recommendations')
-        .update({ fill_price: f.fill_price, fill_date: f.fill_date })
+        .update({ price_source: f.price_source, fill_price: f.fill_price, fill_date: f.fill_date })
         .eq('id', f.id).eq('user_id', userId).is('fill_price', null);
       if (error) throw new Error(error.message);
     }));

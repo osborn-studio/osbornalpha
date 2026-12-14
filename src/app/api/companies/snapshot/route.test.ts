@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'anon'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/companies/snapshot/route.test.ts
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {KitDeps} from '@/lib/company/route-test-kit';
@@ -18,6 +20,10 @@ describe('snapshot download (§0.1 item 2\'\', §6.4)',()=>{
   (mocks.deps.company.evidenceOf as ReturnType<typeof vi.fn>).mockImplementation(async(ids:string[])=>new Map(ids.filter(i=>i!==NONE).map(i=>[i,record(i,i===TS?{source:'tushare',snapshot_path:`tushare/x/${'t'.repeat(64)}.json`,api:'income',url:null}:{})])));
  });
  afterEach(()=>vi.useRealTimers());
+ it.each(['anon','signed_in','admin'])('uses the catalog for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  expect((await req(GET,TS)).status).toBe(viewer==='admin'?302:403);
+ });
  it('EDGAR: 302 to a freshly minted 60 s signed URL with no-store; a download link older than 60 s still works (re-minted each call)',async()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date('2026-11-06T00:00:00Z'));
   const a=await req(GET,EDGAR);
@@ -26,6 +32,7 @@ describe('snapshot download (§0.1 item 2\'\', §6.4)',()=>{
   vi.setSystemTime(new Date('2026-11-06T00:05:00Z'));
   const b=await req(GET,EDGAR);
   expect(b.status).toBe(302);
+  expect(audienceViewer).not.toHaveBeenCalled();
   expect(mocks.deps.signSnapshot).toHaveBeenCalledTimes(2);
   expect(mocks.deps.signSnapshot).toHaveBeenCalledWith(record(EDGAR).snapshot_path,60);
  });

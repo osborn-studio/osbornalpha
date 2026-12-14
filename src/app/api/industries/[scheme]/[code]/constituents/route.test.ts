@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/industries/[scheme]/[code]/constituents/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
@@ -18,13 +20,17 @@ describe('GET /api/industries/[scheme]/[code]/constituents',()=>{
   mocks.deps.mockImplementation((now:Date)=>readDepsOf(stubIndustryDb({tree:[classRow()],memberships:[membershipRow()]}),{now,unresolved:{unresolvedCount:async()=>3},
    issuers:async ids=>new Map(ids.map(id=>[id,{issuerId:id,nameZh:'贵州茅台',nameEn:null,ticker:'600519.SH'}]))}));
  });
- it('members on `on` with the membership evidence and unresolvedCount; a past `on` gets the long cache',async()=>{
+ it.each(['anon','signed_in'])('denies SW even with a public dataset for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  expect((await get('')).status).toBe(403);
+ });
+ it('members on `on` with the membership evidence and unresolvedCount; restricted data stays private',async()=>{
   const res=await get('on=2024-06-30&pageSize=20');
   expect(res.status).toBe(200);
   const body=await res.json();
   expect(body).toMatchObject({on:'2024-06-30',total:1,page:1,pageSize:20,unresolvedCount:3,currentOnly:false});
   expect(body.rows[0]).toMatchObject({issuerId:ISSUER_A,ticker:'600519.SH',membership:{availability:'effective_date_assumed',validFrom:'2021-07-30'}});
-  expect(res.headers.get('cache-control')).toBe('public, max-age=600, s-maxage=3600');
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
  });
  it('defaults on to today; no members is no-store',async()=>{
   const res=await get('on=2020-01-01');

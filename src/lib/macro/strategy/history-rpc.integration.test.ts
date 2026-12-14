@@ -50,6 +50,7 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
   if(!['localhost','127.0.0.1','[::1]'].includes(new URL(state.adminUrl).hostname))throw new Error('local database required');
   fresh=await freshMigratedDatabase(state.adminUrl);c=await fresh.pool.connect();
   await c.query("begin; set local statement_timeout='10s'");
+  await c.query("update public.source_audience set audience='public' where source='fred_csv'");
   const catalogVersion=`macro-catalog/${randomBytes(6).toString('hex')}`;
   const upsert=await c.query('select public.macro_upsert_catalog($1,$2,$3::jsonb) n',[catalogVersion,'test-rules',JSON.stringify(MACRO_CATALOG)]);
   expect(upsert.rows[0].n).toBe(MACRO_CATALOG.length);
@@ -70,6 +71,7 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
   await c.query(`insert into public.macro_retrievals(retrieval_id,sha256,fetch_url,fetch_host,http_status,fetched_at,batch_id)
    values($1,$2,'https://fred.stlouisfed.org/test','fred.stlouisfed.org',200,now(),$3)`,[retrieval,hash,batches.success]);
   for(const id of fixtureSeries){
+   const ancestor=randomUUID();
    for(const [period,version,status,batch,available] of [
     ['1901-08-31',1,'ok','success','1901-09-01T02:00:00+02:00'],
     ['1901-08-31',2,'ok','partial','1901-09-02T00:00:00Z'],
@@ -84,7 +86,7 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
     const native=version===1;
     await c.query(`insert into public.macro_observations(observation_id,series_id,period_end,value,value_text,version,available_at,ingested_at,status,retrieval_id,locator,derived_from,transform,code_version,batch_id)
      values($1,$2,$3,$4::text::numeric,$4::text,$5,$6,'1901-11-01T00:00:00.123456Z',$7,$8,$9,$10,$11,'test',$12)`,
-    [randomUUID(),id,period,String(version),version,available,status,native?retrieval:null,native?{kind:'csv_row'}:null,native?null:[randomUUID()],native?null:'test_transform',batches[batch]]);
+    [native&&period==='1901-08-31'?ancestor:randomUUID(),id,period,String(version),version,available,status,native?retrieval:null,native?{kind:'csv_row'}:null,native?null:[ancestor],native?null:'test_transform',batches[batch]]);
    }
   }
   // One period with enough vintages to cross the final 16x cap (maxRows=1).
@@ -186,28 +188,31 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
    order by p.polname`)).rows;
   expect(policies).toEqual([{
    polname:'macro_observations public read',polcmd:'r',polpermissive:true,roles:['anon','authenticated'],
-   qual:"((status = 'ok'::text) AND macro_batch_eligible(batch_id))",
+   qual:"((status = 'ok'::text) AND (batch_id IN ( SELECT source_policy.eligible_batches() AS eligible_batches)) AND (( SELECT source_is_admin() AS source_is_admin) OR (observation_id IN ( SELECT source_policy.visible_observations() AS visible_observations))))",
   }]);
+  const batches=(await c.query("select prosrc from pg_proc where oid='source_policy.eligible_batches()'::regprocedure")).rows[0].prosrc;
+  expect(batches.trim().replace(/\s+/g,' ')).toBe("select batch_id from public.ingest_batches where status in ('success','partial')");
   const source=(await c.query("select prosrc from pg_proc where oid='public.macro_batch_eligible(uuid)'::regprocedure")).rows[0].prosrc;
   expect(source.trim().replace(/\s+/g,' ')).toBe("select exists (select 1 from public.ingest_batches b where b.batch_id = p_batch_id and b.status in ('success','partial'))");
  });
- it('is stable, SECURITY DEFINER, has a fixed search_path and preserves execute privileges',async()=>{
+ it('is stable, SECURITY INVOKER, has a fixed search_path and preserves execute privileges',async()=>{
   const info=(await c.query("select l.lanname,p.provolatile,p.prosecdef,p.proconfig from pg_proc p join pg_language l on l.oid=p.prolang where p.oid='public.macro_strategy_histories(text[],timestamptz,date,date)'::regprocedure")).rows[0];
-  expect(info).toMatchObject({lanname:'plpgsql',provolatile:'s',prosecdef:true,proconfig:['search_path=pg_catalog, public']});
+  expect(info).toMatchObject({lanname:'plpgsql',provolatile:'s',prosecdef:false,proconfig:['search_path=pg_catalog, public']});
   expect((await c.query("select exists(select 1 from pg_proc p, lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where p.oid='public.macro_strategy_histories(text[],timestamptz,date,date)'::regprocedure and a.grantee=0 and a.privilege_type='EXECUTE') v")).rows[0].v).toBe(false);
   for(const role of ['anon','authenticated','service_role']){
    expect((await c.query("select has_function_privilege($1,'public.macro_strategy_histories(text[],timestamptz,date,date)','EXECUTE') v",[role])).rows[0].v).toBe(true);
   }
  });
- it('replays the definer migration idempotently without changing the definition, grants or results',async()=>{
+ it('replays the audience migration idempotently without changing the definition, grants or results',async()=>{
   const definition=async()=>(await c.query("select pg_get_functiondef(oid) definition,proacl from pg_proc where oid='public.macro_strategy_histories(text[],timestamptz,date,date)'::regprocedure")).rows;
   const before=await definition(),ids=[...fixtureSeries,capSeries,emptySeries];
   const expected=await read(ids,{...fixtureBounds,asOf});
-  const migration=readFileSync('supabase/migrations/20261126120000_macro_strategy_histories_definer.sql','utf8');
+  const migration=readFileSync('supabase/migrations/20261222090000_source_audience.sql','utf8');
   for(let replay=0;replay<2;replay++){
    try{
     await c.query('reset role');
     await c.query(migration);
+    await c.query("update public.source_audience set audience='public' where source='fred_csv'");
     expect(await definition()).toEqual(before);
    }finally{await c.query('set local role anon');}
    expect(await read(ids,{...fixtureBounds,asOf})).toEqual(expected);

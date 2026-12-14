@@ -382,6 +382,10 @@
       "sha256": "4eb57133be4349e05c50000f8238c9ce7bfe2d29c6b82b877343fe1532d3a975"
     },
     {
+      "file": "20261222090000_source_audience.sql",
+      "sha256": "a2bd94855af05ef8b1c0b55761ee6489c3430b9ec0f042a429f09164ff910477"
+    },
+    {
       "file": "20261223090000_ai_run_trace.sql",
       "sha256": "270e06dbf3573d50610338a0673cdde5fbf6c8a023548136fc815c4864ccb32f"
     },
@@ -420,6 +424,10 @@
     {
       "file": "20261227096000_dq_reconcile_coverage.sql",
       "sha256": "ce730031f6397a229cf7f4db8a7ba51b706a8badfe7c0b5db8d0db819f312f5b"
+    },
+    {
+      "file": "20261227100000_company_fact_evidence_audience.sql",
+      "sha256": "82aa884e754f487a5b4e8ab38a1fd57b5a31a30803ec56e4fc17c85a90a6a824"
     }
   ]
 }

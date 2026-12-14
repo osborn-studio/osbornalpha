@@ -1,3 +1,5 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {requiresStrategyAdmin} from '../audience';
 // src/lib/macro/strategy/route-helpers.ts
 // HTTP glue for /api/macro/strategy/** and /api/cron/macro-review (spec §8, §9.1). Decision order of every read route:
 // session (401 unauthorized) → MACRO_STRATEGY_ENABLED (404 strategy_disabled) → foundation (503
@@ -97,11 +99,13 @@ export async function sessionGate():Promise<SessionGate>{
  const s=await sessionOf();
  if(!s)return {ok:false,res:errorResponse('unauthorized','sign in required',401)};
  if(!strategyEnabled())return {ok:false,res:errorResponse('strategy_disabled','macro strategy is not enabled',404)};
+ if(requiresStrategyAdmin() && await viewerLevel(s)!=='admin')
+  return {ok:false,res:NextResponse.json({restricted:true},{headers:NO_STORE})};
  return {ok:true,...s};
 }
 export async function readGate():Promise<ReadGate>{
  const g=await sessionGate();if(!g.ok)return g;
- const port=strategyPort();
+ const port=strategyPort(g.session);
  if(!port)return {ok:false,res:errorResponse('macro_foundation_unavailable','macro data foundation is not wired',503)};
  return {...g,port};
 }

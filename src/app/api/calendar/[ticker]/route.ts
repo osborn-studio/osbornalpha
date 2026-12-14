@@ -1,8 +1,8 @@
+import { singleSourceRoute } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import { buildCalendar } from '@/lib/brief/calendar';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600;
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
@@ -13,7 +13,7 @@ interface Ctx { params: Promise<{ ticker: string }> }
  * (disclosure_date + forecast + dividend + share_float). A-share only;
  * non-A-share returns an empty events array.
  */
-export async function GET(req: Request, { params }: Ctx) {
+async function handle(req: Request, { params }: Ctx) {
   const { ticker: raw } = await params;
   const ticker = decodeURIComponent(raw);
   const url = new URL(req.url);
@@ -32,3 +32,5 @@ export async function GET(req: Request, { params }: Ctx) {
     );
   }
 }
+
+export const GET = singleSourceRoute('tushare', 'filing_calendar', handle);

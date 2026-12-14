@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/macro/routes.test.ts
 import {DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
@@ -228,4 +230,20 @@ it('reads display definitions under their own catalog version and still rejects 
   if(id==='US_WALCL_W')expect(body.def.nativeFrequency).toBe('weekly');
  }
  expect((await series(req('/series/UNKNOWN'),{params:Promise.resolve({id:'UNKNOWN'})})).status).toBe(404);
+});
+
+it('returns catalog metadata and receipts without reading values or signing for a member',async()=>{
+ const deps=state.deps as MacroRouteDeps;
+ const sign=vi.spyOn(deps,'signedUrl');
+ const reads=[vi.spyOn(db,'seriesHistory'),vi.spyOn(db,'activeSnapshot'),vi.spyOn(db,'snapshot')];
+ audienceViewer.mockResolvedValueOnce('signed_in');
+ const overviewBody=await (await overview(req('/overview?region=US'))).json();
+ expect(overviewBody.regions.US.indicators).toContainEqual({id:'US_DGS10',restricted:true,name:expect.any(Object),publisher:expect.any(Object)});
+ audienceViewer.mockResolvedValueOnce('signed_in');
+ expect(await (await series(req('/series/US_DGS10'),{params:Promise.resolve({id:'US_DGS10'})})).json()).toEqual({id:'US_DGS10',restricted:true,name:expect.any(Object),publisher:expect.any(Object)});
+ audienceViewer.mockResolvedValueOnce('signed_in');
+ expect(await (await snapshot(req('/snapshots'),{params:Promise.resolve({id:snapshotId})})).json()).toMatchObject({restricted:true});
+ audienceViewer.mockResolvedValueOnce('signed_in');
+ expect(await (await evidence(req('/evidence'),{params:Promise.resolve({sha256:seed.sha256})})).json()).toEqual({restricted:true,source:'fred_csv',fetched_at:expect.any(String)});
+ for(const read of [...reads,sign])expect(read).not.toHaveBeenCalled();
 });

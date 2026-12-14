@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // POST /api/macro/analyses: session, validation, truncation, quota, frozen inputs, failed runs (spec §7, §8, N1).
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({auth:vi.fn(),rpc:vi.fn(),history:vi.fn(),codeVersion:vi.fn(),find:vi.fn()}));
@@ -27,6 +29,10 @@ describe('POST /api/macro/analyses',()=>{
   m.rpc.mockResolvedValue({data:'9d0c1a8e-1f2b-4c3d-8e4f-5a6b7c8d9e0f',error:null});
   m.codeVersion.mockReturnValue('c'.repeat(40));
   m.find.mockResolvedValue({data:null,error:null});
+ });
+ it('withholds restricted inputs before computation for a member',async()=>{
+  audienceViewer.mockResolvedValueOnce('signed_in');
+  expect(await (await post(body)).json()).toMatchObject({restricted:true});expect(m.history).not.toHaveBeenCalled();
  });
  it('503 code_version_unavailable when no verifiable code version exists: nothing read, computed or stored (第 4 稿 P1-10)',async()=>{
   for(const impl of [()=>null,()=>{throw new Error('git_not_allowed');}]){

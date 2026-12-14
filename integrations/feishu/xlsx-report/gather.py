@@ -8,8 +8,6 @@ Sources, all read-only:
             fallback      GET  {FEISHU_SIMULATION_ORIGIN}/api/kline/<ticker>             (public daily bars)
   names     DataGateway   POST .../security-master/query, fallback GET {origin}/api/search
   FX        DataGateway   POST .../fx/query (CNY per unit), fallback FEISHU_REPORT_FX="HKD=0.85,USD=6.66"
-  NAV       optional    FEISHU_REPORT_NAV_URL with {fund} and {date} placeholders
-            fallback    FEISHU_REPORT_NAV="10000000@2026-01-01" (example only)
 Every fallback that is used is written into the workbook's 说明 sheet.
 
 Exit codes: 0 written, 3 nothing to report (scheduled run on a day without closes or records), 1 error.
@@ -81,10 +79,9 @@ def codes(ticker, market):
 class Sources:
     """The HTTP sources, each optional except the formal site."""
 
-    def __init__(self, origin, ingest_token, gateway_url=None, gateway_token=None, nav_url=None, nav_token=None, nav_fields=('value', 'date')):
+    def __init__(self, origin, ingest_token, gateway_url=None, gateway_token=None):
         self.origin, self.ingest_token = origin.rstrip('/'), ingest_token
         self.gateway_url, self.gateway_token = (gateway_url or '').rstrip('/'), gateway_token
-        self.nav_url, self.nav_token, self.nav_fields = nav_url, nav_token, nav_fields
         self._kline = {}
 
     # formal site
@@ -152,17 +149,6 @@ class Sources:
                             {'currencies': currencies, 'date': day.isoformat(), 'mode': 'cache_then_fetch', 'max_wait_seconds': 20})
         return {i['symbol'].upper(): (float(i['value']), i['date'], i.get('source')) for i in (out or {}).get('data', [])}
 
-    def fund_size(self, fund, day):
-        if not (self.nav_url and self.nav_token and fund and '{fund}' in self.nav_url and '{date}' in self.nav_url):
-            return None
-        try:
-            url = self.nav_url.format(fund=urllib.parse.quote(fund, safe=''), date=day.isoformat())
-            data = http_json('GET', url, self.nav_token)['data']
-            value, as_of = self.nav_fields
-            return {'value': float(data[value]), 'date': data[as_of]}
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, IndexError):
-            return None
-
 
 def analyst_labels(bindings, export):
     names, aliases = bindings.get('analystNamesByRole', {}), bindings.get('analystAliasesByRole', {})
@@ -183,7 +169,7 @@ def parse_fx_override(text):
     return rates
 
 
-def gather(sources, bindings, day, *, scheduled=False, fund=None, approver='PM', fx_override=None, nav_override=None):
+def gather(sources, bindings, day, *, scheduled=False, approver='PM', fx_override=None):
     owner = (bindings.get('simulationAccount') or {}).get('id')
     if not owner or (bindings.get('simulationAccount') or {}).get('confirmed') is not True:
         raise GatherError('正式模拟账户未绑定')
@@ -284,18 +270,6 @@ def gather(sources, bindings, day, *, scheduled=False, fund=None, approver='PM',
         fx_note += ('；' if fx_note else '') + '手工输入（FEISHU_REPORT_FX）：' + '、'.join(f'{c} {r}' for c, r in manual.items())
     fx_note = (fx_note or '只涉及人民币标的') + '。'
 
-    # NAV: the fund's size in RMB from the configured provider
-    size = sources.fund_size(fund, day)
-    if size:
-        nav, nav_note = float(size['value']), f"基金规模 {float(size['value']):,.2f} 元，取自净值服务（{size['date']}）。"
-    elif nav_override:
-        value, _, as_of = nav_override.partition('@')
-        nav, nav_note = float(value), f'基金规模 {float(value):,.2f} 元，手工输入（FEISHU_REPORT_NAV，{as_of or "日期未注明"}）。'
-        notes.append(('NAV 来源', '未能从净值服务读取基金规模，使用手工输入值。'))
-    else:
-        raise GatherError('缺少基金规模（净值服务与 FEISHU_REPORT_NAV 都不可用）')
-    nav_note += ' summary!K4 是唯一输入格。'
-
     trades_of = {}
     for t in export['trades']:
         trades_of.setdefault(t['recommendationId'], []).append(t)
@@ -337,7 +311,7 @@ def gather(sources, bindings, day, *, scheduled=False, fund=None, approver='PM',
     return {
         'banner': f'正式系统记录：群内已绑定分析师的建议与模拟成交（截至 {day.isoformat()}）',
         'notes': [list(n) for n in notes],
-        'tradeDate': day.isoformat(), 'nav': nav, 'navNote': nav_note,
+        'tradeDate': day.isoformat(),
         'fx': [[c, fx[c]] for c in ['CNY'] + needed], 'fxNote': fx_note,
         'priceNote': f'Price 为 {day.isoformat()} 收盘价，取自 ' + ' / '.join(used or ['—']) + '。',
         'analysts': [labels[a['key']] for a in export['analysts']],
@@ -358,13 +332,10 @@ def main(argv=None):
     origin, token = env('FEISHU_SIMULATION_ORIGIN'), env('FEISHU_SIMULATION_INGEST_TOKEN')
     if not origin or not token:
         raise GatherError('FEISHU_SIMULATION_ORIGIN / FEISHU_SIMULATION_INGEST_TOKEN 未配置')
-    sources = Sources(origin, token, env('DATAGATEWAY_URL', 'http://127.0.0.1:8800'), env('DATAGATEWAY_TOKEN'),
-                      env('FEISHU_REPORT_NAV_URL'), env('FEISHU_REPORT_NAV_TOKEN'),
-                      (env('FEISHU_REPORT_NAV_VALUE_FIELD', 'value'), env('FEISHU_REPORT_NAV_DATE_FIELD', 'date')))
+    sources = Sources(origin, token, env('DATAGATEWAY_URL', 'http://127.0.0.1:8800'), env('DATAGATEWAY_TOKEN'))
     day = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(BJ).date()
-    data = gather(sources, bindings, day, scheduled=args.scheduled, fund=env('FEISHU_REPORT_FUND'),
-                  approver=env('FEISHU_REPORT_APPROVER_LABEL', 'PM'), fx_override=env('FEISHU_REPORT_FX'),
-                  nav_override=env('FEISHU_REPORT_NAV'))
+    data = gather(sources, bindings, day, scheduled=args.scheduled,
+                  approver=env('FEISHU_REPORT_APPROVER_LABEL', 'PM'), fx_override=env('FEISHU_REPORT_FX'))
     if data is None:
         return EXIT_NOTHING
     Path(args.out).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')

@@ -37,6 +37,7 @@ const MESSAGE_DOMAINS = [
   // F4
   // Judgment framework (spec 2026-11-04 §9.5):
   'judgments',
+  'trackRecord',
   // /F4
   // Research shared foundation (unified canvas 2026-11-17)
   'research',

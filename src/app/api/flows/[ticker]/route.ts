@@ -1,3 +1,4 @@
+import { singleSourceRoute } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
 import {
   isTushareConfigured,
@@ -30,7 +31,6 @@ const FLOWS_STRINGS = {
 } satisfies Record<AppLocale, unknown>;
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600;
 
 interface Ctx { params: Promise<{ ticker: string }> }
 
@@ -52,7 +52,7 @@ interface Ctx { params: Promise<{ ticker: string }> }
  * A-share only. Other markets return a clean "unsupported" payload so the
  * front-end can render a graceful "not available" state.
  */
-export async function GET(req: Request, { params }: Ctx) {
+async function handle(req: Request, { params }: Ctx) {
   const { ticker: raw } = await params;
   const ticker = decodeURIComponent(raw);
   const url = new URL(req.url);
@@ -216,3 +216,5 @@ export async function GET(req: Request, { params }: Ctx) {
     );
   }
 }
+
+export const GET = singleSourceRoute('tushare', undefined, handle);

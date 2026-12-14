@@ -3,6 +3,7 @@
 // /intel/methods — methodology registry (spec §9.5, canvas board 4a). Lists every synced method with its latest valid
 // scope='all' calibration (Task 18 GET /api/methodologies) plus the read-only private adapter recommendation_call@v1, which
 // is not a registry row (spec §11.2). Filters are real buttons with aria-pressed; brass only on the selected filter.
+import { useTrackRecordEnabled } from '@/components/track-record/TrackRecordProvider';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -13,6 +14,7 @@ import { DOMAINS, KINDS, LINK, fmt, methodRows, segmentClass, type Domain } from
 
 export default function MethodsPage() {
   const t = useTranslations('judgments');
+  const showRecord = useTrackRecordEnabled();
   const locale = useLocale() === 'en' ? 'en' : 'zh';
   const [data, setData] = useState<MethodologiesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export default function MethodsPage() {
       <header>
         <h1 className="text-xl font-semibold">{t('ui.methods.title')}</h1>
         <p className="mt-1 max-w-3xl text-sm text-[var(--text-dim)]">{t('ui.methods.subtitle')}</p>
+        {showRecord && <Link href="/track-record" className={`${LINK} inline-flex min-h-11 items-center text-sm`}>{t('recordLink')}</Link>}
       </header>
       <div className="flex flex-wrap gap-3">
         <div role="group" aria-label={t('ui.methods.filterDomain')} className="flex overflow-hidden rounded border border-[var(--border)] text-xs">

@@ -1,9 +1,9 @@
-"""Build the Feishu simulated-fund workbook.
+"""Build the Feishu simulated-portfolio workbook.
 
 Usage: build.py <data.json> <out.xlsx>
 Cost basis follows the formal system (ingest_feishu_simulation): moving average including fees on buys;
 a sell realizes (price - average cost) x quantity - fee and leaves the average unchanged.
-Every number in summary is a formula over the Trade and 建议台账 sheets; evaluate.py caches the values.
+evaluate.py caches the summary formulas over the Trade and 建议台账 sheets.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ WARN = Font(name='Calibri', size=11, bold=True, color='FFFF0000')
 QTY = '_ * #,##0_ ;_ * \\-#,##0_ ;_ * "-"??_ ;_ @_ '
 PX = '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)'
 PCT = '0.00%;\\-0.00%;"-"'
-EXP = '0.0000%;\\-0.0000%;"-"'  # small simulated positions against a fund NAV need four decimals
+EXP = '0.0000%;\\-0.0000%;"-"'  # small simulated positions need four decimals
 FXF, DATE, DTM = '0.0000', 'yyyy-mm-dd', 'yyyy-mm-dd hh:mm'
 LINE = Border(bottom=Side(style='thin', color='FF000000'))
 RIGHT = Alignment(horizontal='right')
@@ -56,7 +56,7 @@ def build(X, out):
     nfx = len(X.FX)
     FXR = f'$B$2:$B${1 + nfx}', f'$D$2:$D${1 + nfx}'
     wb = Workbook()
-    # ------------------------------------------------------------------ Trade: A–N follow Trade1; O onward link the recommendation and carry the cost basis
+    # ------------------------------------------------------------------ Trade: columns O onward link the recommendation and carry the cost basis
     t = wb.active; t.title = TR
     header(t, 1, ['Date', 'Ticker', 'Wind', 'Direction', 'Quantity', 'Lcl Notional', 'RMB Notional', 'Fill Price', 'Closing Price',
                   'Currency', 'FX', 'Broker', '存量计算', '当天收盘偏离度', 'Analyst', '建议编号', '审批人', '审批时间', '成交编号',
@@ -134,12 +134,13 @@ def build(X, out):
     LONG1 = LONG0 + max(20, len(order)) - 1
     SHORT_LABEL, SHORT0 = LONG1 + 1, LONG1 + 2
     SHORT1 = SHORT0 + 9
-    LABELS = {4: 'NAV', 5: 'Long', 6: 'Short', 7: 'Gross', 8: 'Net', 9: '持仓只数', 10: '持仓名义（RMB）',
+    LABELS = {4: '固定名义本金（元）', 5: 'Long', 6: 'Short', 7: 'Gross', 8: 'Net', 9: '持仓只数', 10: '持仓名义（RMB）',
               11: '未实现盈亏（RMB）', 12: '已实现盈亏（RMB）', 13: '有效建议', 14: '已采纳', 15: '已撤回',
               16: '模拟成交笔数', 17: '命中率', 18: '平均评分'}
     for r, lab in LABELS.items(): s[f'H{r}'] = lab; s[f'H{r}'].font = BOLD if r <= 8 else FONT
-    s['K4'] = X.NAV; s['K4'].number_format = QTY
-    s['K4'].comment = Comment(X.NAV_NOTE, AUTHOR)
+    capital_note = f'全组与各分析师的敞口均按固定名义本金 {model.NOTIONAL_CAPITAL_RMB:,} 元人民币计算。'
+    s['K4'] = model.NOTIONAL_CAPITAL_RMB; s['K4'].number_format = QTY
+    s['K4'].comment = Comment(capital_note, AUTHOR)
     for lab, key, a, q, n, e in GROUPS:
         s[f'{e}5'] = f'=SUM({e}{LONG0}:{e}{LONG1})'
         s[f'{e}6'] = f'=SUM({e}{SHORT0}:{e}{SHORT1})'
@@ -202,7 +203,7 @@ def build(X, out):
             elif L == 'F' or L in [x[2] for x in GROUPS]: c.number_format = PX
             elif L in [x[5] for x in GROUPS]: c.number_format = EXP
             elif L == 'H': c.number_format = FXF
-    w = {'A': 11, 'B': 12, 'C': 11, 'D': 12, 'E': 15, 'F': 10, 'G': 9, 'H': 17, SPACER: 3, CHECK: 12}
+    w = {'A': 11, 'B': 12, 'C': 11, 'D': 12, 'E': 15, 'F': 10, 'G': 9, 'H': 21, SPACER: 3, CHECK: 12}
     for lab, key, a, q, n, e in GROUPS: w.update({a: 10, q: 10, n: 13, e: 10})
     widths(s, w)
     s.column_dimensions['C'].hidden = True; s.column_dimensions['C'].outlineLevel = 1
@@ -213,10 +214,9 @@ def build(X, out):
     # ------------------------------------------------------------------ 说明
     d = wb.create_sheet('说明')
     notes = [('数据', X.BANNER)] + X.NOTES + [
-        ('前提', '所有分析师在同一只基金内做模拟交易；各分析师与全组的 Exp 都以该基金 NAV 为分母，可直接相加。'),
-        ('NAV', X.NAV_NOTE),
+        ('固定名义本金', capital_note),
         ('价格与汇率', X.PRICE_NOTE + ' ' + X.FX_NOTE),
-        ('持仓', 'Quantity = Trade 表「存量计算」按 Ticker 与分析师汇总；RMB Notional = Quantity × Price × FX；Exp = RMB Notional ÷ NAV。'),
+        ('持仓', 'Quantity = Trade 表「存量计算」按 Ticker 与分析师汇总；RMB Notional = Quantity × Price × FX；Exp = RMB Notional ÷ 固定名义本金。'),
         ('均价与盈亏', '与正式系统一致：买入按移动平均计成本并计入手续费，卖出不改均价、清仓归零；已实现 =（卖出价 − 当时均价）× 股数 − 手续费，再按 FX 折人民币；未实现 =（Price − Avg Cost）× Quantity × FX。全组按账户合并，分析师按本人成交。'),
         ('排序', '多头按全组 Exp 从大到小排列；已清仓的标的留在最后，Quantity 显示「-」。'),
         ('业绩', '有效 / 已撤回取自「建议台账」状态；已采纳 = 正式系统中已有 PM 决策（未取消）的建议，含之后撤回的；命中率 = 命中 ÷（命中 + 未命中），只算已判定的；平均评分只统计已有评分。'),
@@ -227,7 +227,7 @@ def build(X, out):
     for r, (k, v) in enumerate(notes, 1):
         d.cell(r, 1, k).font = BOLD
         c = d.cell(r, 2, v); c.font = WARN if r == 1 else FONT; c.alignment = Alignment(wrap_text=True, vertical='top')
-    widths(d, {'A': 12, 'B': 110})
+    widths(d, {'A': 15, 'B': 110})
 
     wb.calculation.fullCalcOnLoad = True
     wb.save(out)

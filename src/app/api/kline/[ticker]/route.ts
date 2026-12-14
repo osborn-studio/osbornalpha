@@ -1,5 +1,7 @@
+import { filterAllowedSources, viewerLevel } from '@/lib/sources/audience';
+import { sourceRestricted } from '@/lib/sources/route';
 import { NextResponse } from 'next/server';
-import { KlineResolutionError, resolveKline } from '@/lib/data/kline/reliability';
+import { KlineResolutionError, klineProviderRoute, resolveKline } from '@/lib/data/kline/reliability';
 import {
   KLINE_RANGE_CONFIG,
   KLINE_RANGES,
@@ -43,8 +45,12 @@ export async function GET(req: Request, { params }: Ctx) {
 
   const market = classifyMarket(ticker);
   const config = KLINE_RANGE_CONFIG[range];
+  const domain = config.interval === 'minute' ? 'kline_intraday'
+    : config.interval === 'day' ? 'kline_daily' : 'kline_weekly_monthly';
+  const allowed = filterAllowedSources(klineProviderRoute(ticker, range, adjustment), domain, await viewerLevel());
+  if (!allowed.length) return sourceRestricted();
   try {
-    const result = await resolveKline({ ticker, range, adjustment });
+    const result = await resolveKline({ ticker, range, adjustment }, allowed);
 
     const sourceBars = result.bars;
     let previousClose = result.previousClose;
@@ -109,7 +115,7 @@ export async function GET(req: Request, { params }: Ctx) {
       ...(result.staleAgeSeconds === undefined ? {} : { staleAgeSeconds: result.staleAgeSeconds }),
     };
     return NextResponse.json({ source: result.source, ticker, bars, meta }, {
-      headers: { 'Cache-Control': `private, max-age=${meta.cacheTtlSeconds}` },
+      headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (error: unknown) {
     if (error instanceof KlineResolutionError) {

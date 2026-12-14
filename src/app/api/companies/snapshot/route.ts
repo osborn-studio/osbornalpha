@@ -1,8 +1,4 @@
-// src/app/api/companies/snapshot/route.ts
-// Stable public download of an EDGAR snapshot by fact id (spec §0.1 item 2'', §0 #62, §6.4): the evidence
-// index gives the exact Storage path; only source 'edgar' (US public data) is served, by a 60 s signed URL
-// minted on EVERY call and a 302 with no-store, so cacheable JSON only ever embeds this stable URL.
-// Tushare → 403 not_redistributable; no index row → 404.
+import {mayServe,viewerLevel} from '@/lib/sources/audience';
 import {productionReadDeps} from '@/lib/company/deps';
 import {UUID_RE,errorResponse,failureResponse,paramErrorResponse,readParams} from '@/lib/facts/public-route';
 
@@ -17,7 +13,7 @@ export async function GET(req:Request){
   const deps=productionReadDeps();
   const rec=(await deps.company.evidenceOf([fact])).get(fact);
   if(!rec)return errorResponse('not_found','no verified snapshot for fact',404);
-  if(rec.source!=='edgar')return errorResponse('not_redistributable','source terms forbid redistribution',403);
+  if(!mayServe(rec.source,'company_snapshot','anon')&&!mayServe(rec.source,'company_snapshot',await viewerLevel()))return errorResponse('not_redistributable','snapshot unavailable',403);
   const url=await deps.signSnapshot(rec.snapshot_path,SIGNED_URL_SECONDS);
   return new Response(null,{status:302,headers:{Location:url,'Cache-Control':'no-store'}});
  }catch(e){return failureResponse(e,'companies/snapshot','snapshot download failed');}

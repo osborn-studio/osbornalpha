@@ -1,6 +1,6 @@
 // src/lib/judgments/inputs-db.ts
 // JudgmentInputsDb implementations (spec §5.7, §3.5): the read-only path every input builder,
-// replay reconciliation and resolver uses. anonJudgmentInputsDb reads ONLY through the anon client
+// replay reconciliation and resolver uses. anonJudgmentInputsDb defaults to anonymous reads
 // (RLS on): read_facts is security invoker with EXECUTE for anon and the financial_facts policy
 // shows anon status='ok' rows only; filings, issuers, issuer_securities, industry_classifications,
 // issuer_industry_memberships and stocks_universe are anon-selectable; judgments are visible to
@@ -148,9 +148,9 @@ export function inputsDbOf(p:{facts:FactsDb;tables:TableClient;paged:PagedRead;m
   issuerPrimarySecurity:(issuer,on)=>primarySecurityFrom(p.tables,p.paged,issuer,on),
  };
 }
-export interface AnonInputsDeps{anon:SupabaseClient;macro?:MacroReadApi;kline?:KlineFn;industry?:Pick<IndustryDb,'metricRun'|'metricRowsOfRun'>}
+export interface AnonInputsDeps{anon:SupabaseClient;factReader?:SupabaseClient;macro?:MacroReadApi;kline?:KlineFn;industry?:Pick<IndustryDb,'metricRun'|'metricRowsOfRun'>}
 export function anonJudgmentInputsDb(d:AnonInputsDeps):JudgmentInputsDb{
- return {...inputsDbOf({facts:supabaseFactsDb(d.anon),tables:supabaseTableClient(d.anon),paged:supabasePaged(d.anon),macro:d.macro??unavailableMacroReadApi(),kline:d.kline??(req=>readKlineRange(req)),industry:d.industry}),industry:d.industry};
+ return {...inputsDbOf({facts:supabaseFactsDb(d.factReader??d.anon),tables:supabaseTableClient(d.anon),paged:supabasePaged(d.anon),macro:d.macro??unavailableMacroReadApi(),kline:d.kline??(req=>readKlineRange(req)),industry:d.industry}),industry:d.industry};
 }
 export interface MemoryInputsFixture{facts?:FactsDb;tables?:TableClient;macro?:MacroReadApi;judgments?:JudgmentRow[];kline?:KlineFn;industry?:Pick<IndustryDb,'metricRun'|'metricRowsOfRun'>}
 /** Test double over memory stores; `judgments` are treated as publishable public rows. */

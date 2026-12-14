@@ -8,7 +8,9 @@ import {basename,dirname,join,resolve,sep} from 'node:path';
 import {afterEach,expect,it,vi} from 'vitest';
 vi.hoisted(()=>{Object.assign(globalThis,{AsyncLocalStorage:require('node:async_hooks').AsyncLocalStorage});});
 const deps=vi.hoisted(()=>({port:null as unknown,db:null as unknown}));
-vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:async()=>({data:{user:{id:'fixture-user'}},error:null})}})}));
+vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({
+ from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{return {data:{role:'admin'},error:null};}})})}),
+ auth:{getUser:async()=>({data:{user:{id:'fixture-user'}},error:null})}})}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({})}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({})}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:()=> 'fixture-full-path-v1'}));

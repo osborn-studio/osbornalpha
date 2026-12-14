@@ -5,11 +5,13 @@
 // tickerAsOf picks the ticker's owner at that date. The body names the lineage target (issuerId),
 // its lineage, the cross-issuer conflicts withheld from current values, and every row's
 // recordedIssuerId; filings returned are exactly those referenced by the returned facts.
-import {standardPeriod} from '@/lib/facts/period-class';
+import {getServerSupabase} from '@/lib/supabase/server';
+import {factsPage} from '@/lib/facts/public-query';
+import {restrictedCount} from '@/lib/facts/restricted-count';
+import {viewerLevel} from '@/lib/sources/audience';
 import {NextResponse} from 'next/server';
 import {CONCEPT_IDS as CONCEPT_ID_LIST,MAPPING_GEN,MAX_READ_CONCEPTS} from '@/lib/facts/concepts';
-import {QueryError,TICKER_RE,UUID_RE,asOfParam,dateParam,decodeTicker,errorResponse,failureResponse,flagParam,intParam,lineageFilings,listParam,paramErrorResponse,publicClients,publicConflict,publicFact,publicFiling,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
-import type {Duration,FactRow,LineageConflict} from '@/lib/facts/types';
+import {QueryError,TICKER_RE,UUID_RE,asOfParam,dateParam,decodeTicker,errorResponse,failureResponse,filterByFiling,flagParam,intParam,listParam,paramErrorResponse,publicClients,publicConflict,publicFact,publicFiling,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
 
 export const dynamic='force-dynamic';
 const PARAMS=['concepts','factIds','from','to','asOf','durations','history','limit','tickerAsOf'] as const;
@@ -32,35 +34,19 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   q={concepts,factIds,from:dateParam(p,'from'),to:dateParam(p,'to'),asOf:asOfParam(p,today),durations:durations?new Set(durations):undefined,history:flagParam(p,'history'),limit:intParam(p,'limit',DEFAULT_LIMIT,MAX_LIMIT),tickerAsOf:tickerAsOfParam(p,today)};
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const {tables,db}=publicClients();
+  const viewer=await viewerLevel();
+  const {tables,db}=publicClients(viewer==='anon'?undefined:await getServerSupabase());
   const issuer=await resolvePublicIssuer(tables,ticker,today,q.tickerAsOf);
   if(!issuer)return errorResponse('unknown_ticker','no issuer for ticker',404);
   const lineage=await db.lineageOf(issuer.issuerId);
-  const members=new Set(lineage);
-  let rows:FactRow[],truncated=false,conflicts:LineageConflict[]=[];
-  const filingsAll=await lineageFilings(db,lineage,issuer.market);   // published only, before any use
-  const publishedIds=new Set(filingsAll.map(f=>f.filing_id));
-  if(q.factIds){
-   rows=(await db.factsByIds(q.factIds)).filter(r=>standardPeriod(r)&&members.has(r.issuer_id)&&r.market===issuer.market&&publishedIds.has(r.filing_id));
-  }else{
-   // durations are applied BEFORE the natural-key limit: read without the limit (the 10,000-row cap still
-   // applies → truncated), filter, then keep the first `limit` natural keys (rows arrive grouped by key in rank order).
-   const env=await db.readFactsLineage(lineage,issuer.market,{concepts:q.concepts!,asOf:q.asOf,from:q.from,to:q.to,history:q.history,limit:q.durations?undefined:q.limit});
-   truncated=env.truncated;rows=env.rows;conflicts=env.conflicts;
-   if(q.durations){
-    const kept=new Set<string>();
-    rows=rows.filter(r=>{
-     if(!q.durations!.has(r.duration as Duration))return false;
-     const k=[r.concept,r.period_start??'',r.period_end,r.consolidation,r.unit].join('|');
-     if(!kept.has(k)){if(kept.size>=q.limit)return false;kept.add(k);}
-     return true;
-    });
-   }
-  }
-  const wanted=new Set(rows.map(r=>r.filing_id));
+  const query={...q,kind:'facts',market:issuer.market,lineage} as const;
+  const {rows,filings:filingsAll,truncated,conflicts}=await factsPage(db,query);
+  const restricted=viewer==='admin'?0:await restrictedCount(viewer,query);
+  const {visible,withheld,responseHeaders}=filterByFiling(rows,filingsAll,viewer,r=>[r],restricted);
+  const wanted=new Set(visible.map(r=>r.filing_id));
   const filings=filingsAll.filter(f=>wanted.has(f.filing_id));
-  const body={issuerId:issuer.issuerId,ticker:issuer.ticker,market:issuer.market,asOf:q.factIds?null:q.asOf,mappingGen:MAPPING_GEN,truncated,lineage,resolution:publicResolution(issuer),
-   conflicts:conflicts.map(publicConflict),facts:rows.map(publicFact),filings:filings.map(publicFiling)};
-  return NextResponse.json(body,{headers:successHeaders(now,q.factIds?undefined:q.asOf,rows.length===0||truncated)});
+  const body={withheld,issuerId:issuer.issuerId,ticker:issuer.ticker,market:issuer.market,asOf:q.factIds?null:q.asOf,mappingGen:MAPPING_GEN,truncated,lineage,resolution:publicResolution(issuer),
+   conflicts:conflicts.map(publicConflict),facts:visible.map(publicFact),filings:filings.map(publicFiling)};
+  return NextResponse.json(body,{headers:responseHeaders(successHeaders(now,q.factIds?undefined:q.asOf,rows.length===0||truncated))});
  }catch(e){return failureResponse(e,'facts','facts read failed');}
 }

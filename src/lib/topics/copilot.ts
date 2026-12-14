@@ -33,19 +33,19 @@ export async function toToolOutput(dto:DossierDto,sections?:string[],locale:Loca
 }
 
 export const topicDossierTool:AgentTool={
- name:'topic_dossier',category:'研究',
+ name:'topic_dossier',sources:[{source:'sec',domain:'financial_facts'},{source:'fred',domain:'macro_series'},{source:'akshare',domain:'macro_series'}],category:'研究',
  description:'读取已发布的公开专题。逐字引用返回的数字，并标注证据序号 ordinal 和版本号。证据缺失、受限或已遮蔽时须明确说明，不得从记忆或其他工具补数。',
  inputSchema:{type:'object',additionalProperties:false,properties:{slug:{type:'string'},version:{type:'integer',minimum:1,maximum:9999},
   asOf:{type:'string',format:'date'},locale:{type:'string',enum:['zh','en']},sections:{type:'array',items:{type:'string'}}},required:['slug','locale']},
- handler:async({slug,version,asOf,locale,sections},{origin})=>{
+ handler:async({slug,version,asOf,locale,sections},{origin,cookie:sessionCookie})=>{
   if(typeof slug!=='string'||slug.length<3||slug.length>64||!(/^[a-z0-9]+(-[a-z0-9]+)*$/).test(slug)||
    (locale!=='zh'&&locale!=='en')||(version!==undefined&&(!Number.isInteger(version)||version<1||version>9999||asOf!==undefined))||
    (asOf!==undefined&&typeof asOf!=='string')||(sections!==undefined&&(!Array.isArray(sections)||!sections.every(s=>typeof s==='string')))){
    return {unavailable:true,code:'invalid_parameter'};
   }
   const path='/api/topics/'+encodeURIComponent(slug)+(version!==undefined?'/versions/'+version:asOf!==undefined?'?asOf='+encodeURIComponent(asOf):'');
-  const cookie=(await headers()).get('cookie');
-  const result=await callApi(origin,path,{headers:cookie?{cookie}:{},redirect:'error'});
+  const cookie=sessionCookie??(await headers()).get('cookie');
+  const result=await callApi({origin,cookie},path);
   if(result.available===false)return {unavailable:true,code:result.status===404?'not_found':result.status?`http_${result.status}`:'unavailable'};
   return toToolOutput(result,sections,locale);
  },

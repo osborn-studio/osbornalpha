@@ -1,3 +1,5 @@
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 // src/app/api/judgments/route.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {calibrationRow,envelope,methodologyRow} from '@/lib/judgments/testing/envelopes';
@@ -18,10 +20,25 @@ describe('GET /api/judgments',()=>{
   mocks.latestCards.mockResolvedValue([envelope()]);
   mocks.listMethodologies.mockResolvedValue([methodologyRow()]);
  });
- it('returns cards with codeVersion and the public cache; an uncalibrated probability has NO percent key (D2, spec §1.1)',async()=>{
+ it.each(['anon','signed_in','admin'])('filters snapshots and references for %s',async viewer=>{
+  audienceViewer.mockResolvedValueOnce(viewer);
+  const e=envelope();
+  const i=e.judgment.inputs[0];
+  e.judgment.inputs=[i,{...i,origin:{...i.origin,adapter:'tushare'}},{...i,origin:{...i.origin,adapter:''}}];
+  mocks.latestCards.mockResolvedValueOnce([e]);
+  const res=await get(`subject_type=issuer&subject_key=${ISSUER}`);
+  const body=await res.json();
+  for(const row of body.cards??[body.card,body.judgment]){
+   expect(row.inputs).toHaveLength(viewer==='admin'?3:1);
+   expect(row).not.toHaveProperty('omitted_inputs');
+   expect(row.inputs.map((input:typeof i)=>input.origin.adapter))
+    .toEqual(viewer==='admin'?[i.origin.adapter,'tushare','']:[i.origin.adapter]);
+  }
+ });
+ it('returns cards with codeVersion and no shared cache; an uncalibrated probability has NO percent key (D2, spec §1.1)',async()=>{
   const res=await get(`subject_type=issuer&subject_key=${ISSUER}`);
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=600');
+  expect(res.headers.get('cache-control')).toBe('no-store');
   const body=await res.json();
   expect(body).toMatchObject({codeVersion:'abc1234',subject:{type:'issuer',key:ISSUER},asOf:null,view:'latest'});
   expect(body.cards).toHaveLength(1);

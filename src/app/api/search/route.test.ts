@@ -1,3 +1,7 @@
+const viewer = vi.hoisted(() => vi.fn(async () => 'admin'));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: viewer,
+}));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -35,6 +39,14 @@ describe('GET /api/search', () => {
     expect(await response.json()).toMatchObject({ source: 'security-master' });
     expect(searchSecurities).toHaveBeenCalled();
     expect(providerFetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['anon', 'signed_in'])('uses the master even in legacy mode for %s', async level => {
+    viewer.mockResolvedValueOnce(level);
+    process.env.SECURITY_MASTER_SEARCH_ENABLED = 'false';
+    const res = await GET(new Request('https://example.com/api/search?q=002463'));
+    expect(await res.json()).toMatchObject({ source: 'security-master', results: [{ t: '002463.SZ' }] });
+    expect(legacySearchGET).not.toHaveBeenCalled();
   });
 
   it('uses the isolated legacy path only when explicitly disabled', async () => {
