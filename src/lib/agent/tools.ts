@@ -1,3 +1,5 @@
+import type {HandleRegistry} from '@/lib/copilot/evidence-pack';
+import {factsPack} from './packs/facts';
 import type {DataDomain,SourceId} from '@/lib/sources/catalog';
 import { callApi } from './data-client';
 import { createDecision, getPortfolio, listDecisions } from '@/lib/portfolio/store';
@@ -11,7 +13,7 @@ import { topicsEnabled } from '@/lib/topics/flags';
 import { topicDossierTool } from '@/lib/topics/copilot';
 // TOPICS ↑
 
-export interface ToolCtx { origin: string; cookie?: string | null; }
+export interface ToolCtx { handles?:HandleRegistry; origin: string; cookie?: string | null; }
 export interface AgentTool {
   name: string;
   sources: readonly {source:SourceId;domain?:DataDomain}[];
@@ -45,9 +47,9 @@ export const TOOLS: AgentTool[] = [
     inputSchema: tickerSchema,
     handler: (a, c) => callApi(c, `/api/quote/${enc(a.ticker)}`) },
   { name: 'financials', sources: using('financial_facts','sec','tushare'), category: '研究',
-    description: '最近 5 个财年三张报表 + 最近 4 个披露期 + 六个派生指标，每值带 fact id 与可得日期；A/US；港股暂无；被裁期数见 clipped。',
+    description: '最近 5 个财年三张报表 + 最近 4 个披露期，仅提供可引用的原始事实；A/US；港股暂无；被裁期数见 clipped。',
     inputSchema: tickerSchema,
-    handler: (a, c) => callApi(c, `/api/companies/${enc(a.ticker)}/packet`) },
+    handler: async (a, c) => factsPack('financials',await callApi(c, `/api/companies/${enc(a.ticker)}/packet`),c.handles) },
   { name: 'flows', sources: using(undefined,'tushare'), category: '资金', aShareOnly: true,
     description: '资金流：北向持股、涨跌停。仅 A 股。',
     inputSchema: tickerSchema,
@@ -65,14 +67,14 @@ export const TOOLS: AgentTool[] = [
     inputSchema: tickerSchema,
     handler: (a, c) => callApi(c, `/api/kline/${enc(a.ticker)}`) },
   { name: 'dcf', sources: using('financial_facts','sec','tushare'), category: '估值',
-    description: '组合式 DCF 估值：4 个现金流变体 + 每股区间 + 敏感性。可传 overrides 调假设。status 为 unavailable 时无估值结果，如实说明缺口（见 code/missing），并引用 warnings。',
+    description: 'DCF 估值的原始披露事实输入，不提供估值结果。',
     inputSchema: {
       type: 'object',
       properties: { ticker: { type: 'string' }, overrides: { type: 'object', description: '可选假设覆盖：wacc/terminalG/forecastYears…' } },
       required: ['ticker'],
     },
-    handler: (a, c) => callApi(c, `/api/dcf/${enc(a.ticker)}`, {
-      method: 'POST', body: JSON.stringify({ overrides: a.overrides ?? {} }) }) },
+    handler: async (a, c) => factsPack('dcf',await callApi(c, `/api/dcf/${enc(a.ticker)}`, {
+      method: 'POST', body: JSON.stringify({ overrides: a.overrides ?? {} }) }),c.handles) },
   { name: 'record_decision', sources: [], category: '研究',
     description: '把一次买卖判断写入决策记录，用于归因复盘。须先向用户口头确认再调用——不要在用户未明确同意前记录。',
     inputSchema: {
