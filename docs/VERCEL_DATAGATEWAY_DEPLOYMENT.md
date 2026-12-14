@@ -52,13 +52,18 @@ Mac Studio（`evas-mac-studio.tail4042ba.ts.net`）的 Funnel 端口分配（202
 | Framework Preset | Next.js |
 | Node.js Version | `22.x` |
 
-因为没有 Git 集成，合并 PR 之后如果没人执行第 5 节的部署，生产会停留在旧版本：“接口还能跑，但 `main` 的新功能没有部署”。判断方法：
+合并 PR 后，生产环境可能仍在运行旧版本。本站没有公开的部署版本接口。登录 Vercel CLI 后，核对生产域名当前指向的部署：
 
 ```bash
-# 生产应包含 main 的新功能
-curl -sS https://osbornalpha.com/api/financials/AAPL
+git fetch origin main
+git rev-parse origin/main
+vercel inspect https://www.osbornalpha.com
+```
 
-# 强制刷新行情，必须选择 datagateway-wind
+用 `inspect` 输出的部署 ID 查该次部署的元数据，将 `gitCommitSha` 与上面的 `origin/main` 完整提交 SHA 比较。两者一致才说明生产已跟上 `main`。缺少 SHA 时无法确认。
+
+```bash
+# 强制刷新行情，仅检查数据源是否为 datagateway-wind
 curl -sS "https://osbornalpha.com/api/quote/batch?tickers=600519.SH,AAPL&_=$(date +%s)"
 ```
 

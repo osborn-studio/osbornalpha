@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>来源抽屉 两级</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:1920px;min-height:1260px;padding:28px;display:flex;flex-direction:column;gap:16px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">来源抽屉 · 两级 Drawer grades</span><h1 class="h1">值级与文件级</h1><span class="sub">沿用统一来源抽屉的六段顺序，只加一个级别标记；文件级多一条固定说明，“文件内定位”写明未核对，不留空。</span></div></div>
+<div style="display:grid;grid-template-columns:520px 520px minmax(0,1fr);gap:24px;align-items:start"><aside class="drw" aria-label="来源抽屉 · 值级" style="border:1px solid var(--bd);border-radius:6px">
+<div style="padding:14px 16px" class="row"><div class="col" style="gap:2px;min-width:0"><span class="cap">来源 Source · 披露事实 financial_fact</span>
+<h2 class="h2" style="font-size:16px">[公司 01] · 营收 <span class="m">12,840 百万美元</span> <span class="m dim" style="font-size:12px;font-weight:400">2026 Q3</span></h2><span class="row" style="gap:6px"><span class="tag fact">事实</span><span class="chip"><span class="dot"></span>值级 · 七项齐全</span></span></div><span class="sp"></span>
+<button type="button" class="ibtn" aria-label="关闭抽屉"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="sec"><span class="cap">1 · 身份 Identity</span><dl class="kv"><dt>对象</dt><dd>[公司 01] · 营收</dd><dt>证据 id</dt><dd class="m">[fact_id]</dd><dt>截至 as_of</dt><dd class="m">[UTC 时刻]</dd></dl></div>
+<div class="sec"><span class="cap">2 · 来源 Source</span><dl class="kv"><dt>发布机构</dt><dd>SEC EDGAR</dd><dt>文件</dt><dd>10-Q · <span class="m">[accession no.]</span></dd><dt>文件地址</dt><dd class="m" style="font-size:11px">https://www.sec.gov/Archives/edgar/data/[…]</dd><dt>文件内定位</dt><dd class="m">XBRL fact [id] · context [ref]</dd><dt>存档哈希</dt><dd class="m" style="font-size:11px">[64 位十六进制] <button type="button" class="btn" style="min-height:24px;padding:0 8px">复制</button></dd></dl></div>
+<div class="sec"><span class="cap">3 · 时间 Times</span><dl class="kv"><dt>数据期</dt><dd class="m">2026 Q3</dd><dt>可得时间</dt><dd class="m">[UTC 时刻]</dd><dt>取数时间</dt><dd class="m">[UTC 时刻]</dd></dl></div>
+<div class="sec"><span class="cap">4 · 怎么算的 Transform</span><dl class="kv"><dt>变换</dt><dd>原值</dd><dt>映射版本</dt><dd class="m">concept-map v[n]</dd><dt>代码版本</dt><dd class="m">[git sha]</dd></dl></div>
+<div class="sec"><span class="cap">5 · 许可 Licence</span><dl class="kv"><dt>状态</dt><dd>公有领域</dd><dt>署名</dt><dd>Source: SEC EDGAR</dd></dl></div>
+<div class="sec"><span class="cap">6 · 链接 Links</span><div class="row"><a href="#company" class="btn">在公司页中查看</a><a href="#raw" class="btn">存档的原始响应</a></div></div>
+</aside><aside class="drw" aria-label="来源抽屉 · 文件级" style="border:1px solid var(--bd);border-radius:6px">
+<div style="padding:14px 16px" class="row"><div class="col" style="gap:2px;min-width:0"><span class="cap">来源 Source · 披露事实 financial_fact</span>
+<h2 class="h2" style="font-size:16px">[公司 02] · 营业收入 <span class="m">9,620 百万元</span> <span class="m dim" style="font-size:12px;font-weight:400">2026 Q3</span></h2><span class="row" style="gap:6px"><span class="tag fact">事实</span><span class="chip"><span class="dot o"></span>文件级 · 缺文件内定位</span></span></div><span class="sp"></span>
+<button type="button" class="ibtn" aria-label="关闭抽屉"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div class="sec"><div class="note"><b>来自数据商接口存档，未与原始公告逐值核对。</b></div></div>
+<div class="sec"><span class="cap">1 · 身份 Identity</span><dl class="kv"><dt>对象</dt><dd>[公司 02] · 营业收入</dd><dt>证据 id</dt><dd class="m">[fact_id]</dd><dt>截至 as_of</dt><dd class="m">[UTC 时刻]</dd></dl></div>
+<div class="sec"><span class="cap">2 · 来源 Source</span><dl class="kv"><dt>发布机构</dt><dd>[上市公司] · 定期报告</dd><dt>转发方 via</dt><dd>[数据商名] 接口</dd><dt>接口地址</dt><dd class="m" style="font-size:11px">[接口名] · 参数 [证券代码, 报告期]</dd><dt>文件内定位</dt><dd><span class="st miss">未核对到原始公告</span></dd><dt>存档哈希</dt><dd class="m" style="font-size:11px">[64 位十六进制] <button type="button" class="btn" style="min-height:24px;padding:0 8px">复制</button></dd></dl></div>
+<div class="sec"><span class="cap">3 · 时间 Times</span><dl class="kv"><dt>数据期</dt><dd class="m">2026 Q3</dd><dt>可得时间</dt><dd class="m">[UTC 时刻]</dd><dt>取数时间</dt><dd class="m">[UTC 时刻]</dd></dl></div>
+<div class="sec"><span class="cap">4 · 怎么算的 Transform</span><dl class="kv"><dt>变换</dt><dd>原值</dd><dt>映射版本</dt><dd class="m">concept-map v[n]</dd><dt>代码版本</dt><dd class="m">[git sha]</dd></dl></div>
+<div class="sec"><span class="cap">5 · 许可 Licence</span><dl class="kv"><dt>状态</dt><dd>[展示许可状态]</dd><dt>署名</dt><dd>数据来源：[数据商名]</dd></dl></div>
+<div class="sec"><span class="cap">6 · 链接 Links</span><div class="row"><a href="#company" class="btn">在公司页中查看</a><a href="#raw" class="btn">存档的原始响应</a></div></div>
+</aside>
+<div class="col" style="gap:12px;min-width:0">
+<section class="card"><h2 class="h2">七项落在哪一段 <span class="en">Where the seven items sit</span></h2>
+<table class="t"><thead><tr><th>项</th><th>抽屉里的位置</th></tr></thead><tbody>
+<tr><td>发布机构</td><td class="dim">2 · 来源</td></tr><tr><td>文件或接口地址</td><td class="dim">2 · 来源</td></tr><tr><td>文件内定位</td><td class="dim">2 · 来源（文件级写“未核对到原始公告”）</td></tr>
+<tr><td>可得时间</td><td class="dim">3 · 时间</td></tr><tr><td>取数时间</td><td class="dim">3 · 时间（原“入库时间”改名）</td></tr><tr><td>存档哈希</td><td class="dim">2 · 来源</td></tr><tr><td>怎么算的</td><td class="dim">4 · 怎么算的（原“变换”改名）</td></tr></tbody></table></section>
+<section class="card"><h2 class="h2">七项不齐时 <span class="en">Incomplete</span></h2>
+<span class="sub">某条证据既不够值级、也不够文件级（例如缺存档哈希）：数字不带可打开的下划线，按“不展示”处理并进入缺陷清单；抽屉不会带着空栏打开。</span>
+<div class="row"><span class="st held">受限</span><span class="tiny">原因：出处不完整 <span class="m">provenance_incomplete</span></span></div></section>
+<section class="card"><h2 class="h2">其余五种证据 <span class="en">Other kinds</span></h2>
+<span class="sub">宏观观测、行业聚合、文档引用、外资研报元数据、判断：抽屉内容不变，只在标题下加同一个级别标记。判断没有级别，继续用铜色“判断”标签。</span></section>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
