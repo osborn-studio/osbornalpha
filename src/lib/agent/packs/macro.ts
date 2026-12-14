@@ -6,7 +6,7 @@ import {seriesById} from '@/lib/macro/series-registry';
 import {macroRouteDeps,requireSessionUser} from '@/lib/macro/route-helpers';
 import type {ToolCtx} from '../tools';
 
-type Entry=ObservationRow & {archive?:{fetch_url:string;sha256:string}};
+type Entry=ObservationRow & {archive?:{fetch_url:string|null;sha256:string|null}};
 async function readSeries(id:string,daily:boolean,asOf:string,limit:number):Promise<Entry[]>{
   const auth=await requireSessionUser();
   if(!auth.ok)return [];
