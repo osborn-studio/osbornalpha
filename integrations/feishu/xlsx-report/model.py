@@ -1,7 +1,7 @@
 """Report data: the JSON that gather.py writes and build.py / verify.py read.
 
 Times are Beijing wall-clock strings ("YYYY-MM-DD HH:MM:SS"); amounts are in the security's
-own currency except NAV (RMB). See fixtures/example.json for a complete instance.
+own currency. See fixtures/example.json for a complete instance.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import datetime as dt
 import json
 from types import SimpleNamespace
 
+NOTIONAL_CAPITAL_RMB = 100_000_000
 DIRECTIONS = ('Buy', 'Sell')
 
 
@@ -41,7 +42,7 @@ def from_dict(d):
             raise ValueError('missing security ' + tk)
     return SimpleNamespace(
         BANNER=d['banner'], NOTES=[tuple(n) for n in d.get('notes', [])],
-        TRADE_DATE=dt.date.fromisoformat(d['tradeDate']), NAV=float(d['nav']), NAV_NOTE=d['navNote'],
+        TRADE_DATE=dt.date.fromisoformat(d['tradeDate']),
         FX=[(c, float(r)) for c, r in d['fx']], FX_NOTE=d['fxNote'], PRICE_NOTE=d['priceNote'],
         ANALYSTS=list(d['analysts']), SEC=sec, RECS=recs, TRADES=trades,
         POSITIONS=[dict(p) for p in d.get('positions', [])],

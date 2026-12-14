@@ -7,10 +7,10 @@ import {beijingClock, createXlsxReporter, isExportCommand, isReportRequest, repo
 
 const hook = {mode: 'webhook', chatId: 'oc_bound', url: 'https://open.feishu.cn/open-apis/bot/v2/hook/fixture-123456'};
 const groups = [
-  {label: '全组', long: 0.000042, held: 1, notional: 8729.91, unrealized: -8.5, realized: 0, valid: 3, adopted: 1, withdrawn: 0, trades: 1, hitRate: null, score: null},
-  {label: '示例分析师甲（lina）', long: 0.000042, held: 1, notional: 8729.91, unrealized: -8.5, realized: 0, valid: 3, adopted: 1, withdrawn: 0, trades: 1, hitRate: 0.5, score: 14.7},
+  {label: '全组', long: 0.0000872991, held: 1, notional: 8729.91, unrealized: -8.5, realized: 0, valid: 3, adopted: 1, withdrawn: 0, trades: 1, hitRate: null, score: null},
+  {label: '示例分析师甲（lina）', long: 0.0000872991, held: 1, notional: 8729.91, unrealized: -8.5, realized: 0, valid: 3, adopted: 1, withdrawn: 0, trades: 1, hitRate: 0.5, score: 14.7},
 ];
-const ok = file => ({code: 0, result: {status: 'ok', name: '2026-11-27.xlsx', file, tradeDate: '2026-11-27', groups}});
+const ok = file => ({code: 0, result: {status: 'ok', name: '2026-11-27.xlsx', file, tradeDate: '2026-11-27', notionalCapitalRmb: 100_000_000, groups}});
 
 function harness(t, {result, env = {}, at = '2026-11-27T08:40:00Z', delivery = hook, bitableCall} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'xlsx-report-'));
@@ -47,11 +47,12 @@ test('Beijing clock crosses the date line from Pacific time', () => {
 });
 
 test('the card carries the key figures and two links within the custom bot limit', () => {
-  const card = reportCard({tradeDate: '2026-11-27', groups}, {downloadUrl: 'https://x/d', siteUrl: 'https://x/s'});
+  const card = reportCard({tradeDate: '2026-11-27', notionalCapitalRmb: 100_000_000, groups}, {downloadUrl: 'https://x/d', siteUrl: 'https://x/s'});
   const text = JSON.stringify(card);
   assert.equal(card.msg_type, 'interactive');
-  assert.match(card.card.body.elements[0].content, /Long 0\.0042%｜持仓 1 只｜名义 ¥8,730/u);
-  assert.match(card.card.body.elements[0].content, /示例分析师甲（lina）\*\*　Long 0\.0042%.*命中率 50\.0%/u);
+  assert.match(card.card.body.elements[0].content, /固定名义本金 ¥100,000,000（人民币）/u);
+  assert.match(card.card.body.elements[0].content, /Long 0\.0087%｜持仓 1 只｜名义 ¥8,730/u);
+  assert.match(card.card.body.elements[0].content, /示例分析师甲（lina）\*\*　Long 0\.0087%.*命中率 50\.0%/u);
   assert.match(text, /正式系统/u); // the group bot's keyword
   assert.deepEqual(card.card.body.elements.slice(1).map(b => b.behaviors[0].default_url), ['https://x/d', 'https://x/s']);
   assert.ok(Buffer.byteLength(text) < 18000);

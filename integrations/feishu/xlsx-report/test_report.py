@@ -9,6 +9,8 @@ import urllib.error
 from unittest import mock
 from pathlib import Path
 
+import openpyxl
+
 import bitable
 import build
 import evaluate
@@ -51,10 +53,10 @@ def export(trades=True):
 
 
 class FakeSources:
-    """No DataGateway and no DaoPlatform by default: exercises the fallbacks."""
+    """No DataGateway by default: exercises the fallbacks."""
 
-    def __init__(self, gateway=None, fx=None, size=None, bars=None, refresh_error=None):
-        self.gateway, self.fx, self.size = gateway or {}, fx or {}, size
+    def __init__(self, gateway=None, fx=None, bars=None, refresh_error=None):
+        self.gateway, self.fx = gateway or {}, fx or {}
         self.bars = bars if bars is not None else {
             '00300.HK': {dt.date(2026, 11, 26): 102.7, dt.date(2026, 11, 27): 103.4},
             '01810.HK': {dt.date(2026, 11, 26): 26.6},
@@ -89,9 +91,6 @@ class FakeSources:
     def gateway_fx(self, currencies, day):
         return {c: v for c, v in self.fx.items() if c in currencies}
 
-    def fund_size(self, fund, day):
-        return self.size
-
 
 class CodesTest(unittest.TestCase):
     def test_formal_tickers_map_to_display_and_wind_codes(self):
@@ -117,13 +116,12 @@ class DefaultDayTest(unittest.TestCase):
 class GatherTest(unittest.TestCase):
     day = dt.date(2026, 11, 27)
 
-    def test_maps_formal_records_with_fallback_prices_manual_fx_and_daoplatform_nav(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 203817593.7}
-        d = gather.gather(FakeSources(size=size), BINDINGS, self.day, fx_override='HKD=0.85004,USD=6.6643', approver='示例 PM（PM）')
+    def test_maps_formal_records_with_fallback_prices_and_manual_fx(self):
+        d = gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=0.85,USD=7.0', approver='示例 PM（PM）')
         self.assertEqual(d['analysts'], ['示例分析师甲（analyst-a）', '示例分析师乙（analyst-b）'])
-        self.assertEqual(d['nav'], 203817593.7)
-        self.assertIn('DaoPlatform（2026-11-27）', d['navNote'])
-        self.assertEqual(d['fx'], [['CNY', 1.0], ['HKD', 0.85004], ['USD', 6.6643]])
+        self.assertNotIn('nav', d)
+        self.assertNotIn('navNote', d)
+        self.assertEqual(d['fx'], [['CNY', 1.0], ['HKD', 0.85], ['USD', 7.0]])
         self.assertIn('手工输入', d['fxNote'])
         self.assertEqual(d['securities']['300 HK'], {'wind': '0300.HK', 'name': '美的集团', 'currency': 'HKD', 'close': 103.4})
         self.assertEqual(d['securities']['1810 HK']['close'], 26.6)  # last close before the report date
@@ -143,8 +141,7 @@ class GatherTest(unittest.TestCase):
 
     def test_prefers_datagateway(self):
         sources = FakeSources(gateway={'0300.HK': (104.0, '2026-11-27', 'wind'), 'NVDA.N': (190.0, '2026-11-27', 'wind')},
-                              fx={'HKD': (0.9, '2026-11-27', 'wind'), 'USD': (7.1, '2026-11-27', 'wind')},
-                              size={'fund': '1', 'report_date': '2026-11-26', 'fund_size_rmb': 1e8})
+                              fx={'HKD': (0.9, '2026-11-27', 'wind'), 'USD': (7.1, '2026-11-27', 'wind')})
         d = gather.gather(sources, BINDINGS, self.day)
         self.assertEqual(d['securities']['300 HK']['close'], 104.0)
         self.assertEqual(d['securities']['NVDA US']['wind'], 'NVDA.N')
@@ -152,22 +149,19 @@ class GatherTest(unittest.TestCase):
         self.assertIn('DataGateway', d['priceNote'])
 
     def test_refuses_missing_or_absurd_inputs(self):
-        with self.assertRaisesRegex(gather.GatherError, '缺少基金规模'):
-            gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
         with self.assertRaisesRegex(gather.GatherError, '缺少汇率'):
-            gather.gather(FakeSources(), BINDINGS, self.day, nav_override='1e8@2026-11-23')
+            gather.gather(FakeSources(), BINDINGS, self.day)
         with self.assertRaisesRegex(gather.GatherError, '超出合理范围'):
-            gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=85,USD=6.66', nav_override='1e8')
+            gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=85,USD=6.66')
         with self.assertRaisesRegex(gather.GatherError, '持仓标的缺少收盘价'):
-            gather.gather(FakeSources(bars={}), BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66', nav_override='1e8')
+            gather.gather(FakeSources(bars={}), BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
 
     def test_refreshes_scores_before_reading_and_survives_a_failed_refresh(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 1e8}
-        sources = FakeSources(size=size)
+        sources = FakeSources()
         d = gather.gather(sources, BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
         self.assertEqual(sources.calls, ['refresh', 'export'])
         self.assertFalse(any(k == '评分刷新' for k, _ in d['notes']))
-        down = FakeSources(size=size, refresh_error=urllib.error.HTTPError('u', 503, 'Service Unavailable', {}, None))
+        down = FakeSources(refresh_error=urllib.error.HTTPError('u', 503, 'Service Unavailable', {}, None))
         d = gather.gather(down, BINDINGS, self.day, fx_override='HKD=0.85,USD=6.66')
         self.assertEqual(down.calls, ['refresh', 'export'])
         self.assertTrue(any(k == '评分刷新' and '503' in v for k, v in d['notes']))
@@ -195,7 +189,7 @@ class GatherTest(unittest.TestCase):
 
     def test_scheduled_run_skips_a_day_without_closes(self):
         self.assertIsNone(gather.gather(FakeSources(), BINDINGS, dt.date(2026, 11, 28), scheduled=True,
-                                        fx_override='HKD=0.85,USD=6.66', nav_override='1e8'))
+                                        fx_override='HKD=0.85,USD=6.66'))
 
 
 class WorkbookTest(unittest.TestCase):
@@ -206,6 +200,21 @@ class WorkbookTest(unittest.TestCase):
             _, errors = evaluate.evaluate(str(built), str(final))
             return errors, verify.verify(data, str(final)), run.figures(str(final), data.ANALYSTS)
 
+    def test_fixed_capital_is_independent_of_input(self):
+        raw = json.loads((HERE / 'fixtures' / 'example.json').read_text(encoding='utf-8'))
+        raw.update(nav=42, navNote='unused sample note')
+        data = model.from_dict(raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            built = Path(tmp) / 'b.xlsx'
+            build.build(data, str(built))
+            wb = openpyxl.load_workbook(built)
+            self.assertEqual(wb['summary']['H4'].value, '固定名义本金（元）')
+            self.assertEqual(wb['summary']['K4'].value, 100_000_000)
+            self.assertIn('固定名义本金', wb['summary']['K4'].comment.text)
+            self.assertIn('固定名义本金', [row[0] for row in wb['说明'].values])
+            for _, _, _, _, n, e in build.layout(data.ANALYSTS)[0]:
+                self.assertEqual(wb['summary'][f'{e}21'].value, f'=IFERROR({n}21/$K$4,0)')
+
     def test_example_fixture_has_no_formula_errors_or_mismatches(self):
         errors, problems, groups = self.pipeline(model.load(HERE / 'fixtures' / 'example.json'))
         self.assertEqual((errors, problems), ([], []))
@@ -215,10 +224,11 @@ class WorkbookTest(unittest.TestCase):
         self.assertAlmostEqual(pooled['hitRate'], 2 / 3)
 
     def test_gathered_data_reconciles_with_the_formal_position(self):
-        size = {'fund': '1', 'report_date': '2026-11-27', 'fund_size_rmb': 203817593.7}
-        raw = gather.gather(FakeSources(size=size), BINDINGS, dt.date(2026, 11, 27), fx_override='HKD=0.85004,USD=6.6643')
+        raw = gather.gather(FakeSources(), BINDINGS, dt.date(2026, 11, 27), fx_override='HKD=0.85,USD=7.0')
         errors, problems, groups = self.pipeline(model.from_dict(raw))
         self.assertEqual((errors, problems), ([], []))
+        for group in groups[:2]:
+            self.assertAlmostEqual(group['long'], 100 * 103.4 * 0.85 / 100_000_000)
         self.assertEqual((groups[1]['held'], groups[1]['adopted'], groups[2]['withdrawn']), (1, 1, 1))
 
     def test_verify_reports_a_formal_position_that_disagrees(self):
@@ -226,7 +236,7 @@ class WorkbookTest(unittest.TestCase):
         raw['positions'] = [{'ticker': '300 HK', 'shares': 20000, 'avgCost': 99.0, 'realizedPnl': 0, 'attributedOnly': True},
                             {'ticker': '700 HK', 'shares': 1, 'avgCost': 1, 'realizedPnl': 0, 'attributedOnly': False}]
         _, problems, _ = self.pipeline(model.from_dict(raw))
-        self.assertEqual(problems, ['formal position 300 HK avg cost: want 99.0, got 102.804'])
+        self.assertEqual(problems, ['formal position 300 HK avg cost: want 99.0, got 103.004'])
 
 
 class BitableTest(unittest.TestCase):
@@ -249,12 +259,16 @@ class BitableTest(unittest.TestCase):
             for r in t['rows']:
                 for field, value in r.items():
                     self.assertIsInstance(value, types[declared[field]], (t['name'], field))
+        for row in tables['每日汇总']['rows']:
+            self.assertEqual(row['固定名义本金（元）'], model.NOTIONAL_CAPITAL_RMB)
         pooled = tables['每日汇总']['rows'][0]
         self.assertEqual(pooled['汇总键'], '2026-11-26 全组')
         self.assertAlmostEqual(pooled['Long（%）'], groups[0]['long'] * 100)
         self.assertEqual((pooled['持仓只数'], pooled['已采纳'], pooled['模拟成交笔数']), (5, 9, 9))
         self.assertEqual(len(tables['每日汇总']['rows']), 4)
         held = {r['持仓键']: r for r in tables['当前持仓']['rows']}
+        for row in held.values():
+            self.assertAlmostEqual(row['Exp（%）'], row['人民币市值（元）'] / model.NOTIONAL_CAPITAL_RMB * 100)
         self.assertNotIn('全组 NVDA US', held)  # closed positions are not current holdings
         self.assertEqual((held['全组 1810 HK']['股数'], held['分析师A 1810 HK']['股数'], held['分析师C 1810 HK']['股数']), (30000, 20000, 10000))
         self.assertEqual(len(tables['模拟成交']['rows']), 9)

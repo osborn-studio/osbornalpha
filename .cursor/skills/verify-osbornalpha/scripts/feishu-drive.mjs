@@ -135,7 +135,7 @@ function setup(site, {delivery = true, enabled = true, bindings = {}} = {}) {
   if (delivery) writeFileSync(join(dir, 'feishu-report-delivery.json'), JSON.stringify({mode: 'webhook', chatId: CHAT, url: HOOK}), {mode: 0o600});
   const env = {PATH: process.env.PATH, FEISHU_DATA_DIR: dir, FEISHU_RUNTIME_DIR: dir, FEISHU_SIMULATION_ORIGIN: site.origin,
     FEISHU_SIMULATION_INGEST_TOKEN: TOKEN, FEISHU_REPORT_PYTHON: PY, FEISHU_REPORT_OUT_DIR: join(dir, 'out'),
-    FEISHU_REPORT_FX: 'HKD=0.85,USD=6.66', FEISHU_REPORT_NAV: '200000000@fixture', ...(enabled && {FEISHU_XLSX_REPORT_ENABLED: 'true'})};
+    FEISHU_REPORT_FX: 'HKD=0.85,USD=6.66', ...(enabled && {FEISHU_XLSX_REPORT_ENABLED: 'true'})};
   const messages = [];
   return {dir, env, messages, site,
     sendMessage: async message => { messages.push(message); return {messageId: 'om_sent_' + messages.length}; }};

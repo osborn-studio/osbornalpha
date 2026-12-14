@@ -3,12 +3,10 @@
  "notes": [
   [
    "说明",
-   "分析师A/B/C、成交、手续费与评分均为编造的示例；标的与汇率仅为使样例接近真实。"
+   "分析师、建议、成交、手续费与评分均为虚构示例。"
   ]
  ],
  "tradeDate": "2026-11-26",
- "nav": 207630245.9,
- "navNote": "暂用 Fund 1 NAV 207,630,245.90（report(9).xlsm summary!K4，2026-11-23）。summary!K4 是唯一输入格。",
  "fx": [
   [
    "CNY",
@@ -16,15 +14,15 @@
   ],
   [
    "HKD",
-   0.85004
+   0.85
   ],
   [
    "USD",
-   6.6643
+   7.0
   ]
  ],
- "fxNote": "汇率取自 report(9).xlsm「汇率情况」2026-11-23。",
- "priceNote": "Price 为虚构的最新收盘价。",
+ "fxNote": "汇率为虚构示例，仅用于演示货币换算。",
+ "priceNote": "成交价与收盘价均为虚构示例，仅用于演示。",
  "analysts": [
   "分析师A",
   "分析师B",
@@ -35,43 +33,43 @@
    "wind": "0300.HK",
    "name": "美的集团",
    "currency": "HKD",
-   "close": 103.4
+   "close": 104
   },
   "700 HK": {
    "wind": "0700.HK",
    "name": "腾讯控股",
    "currency": "HKD",
-   "close": 628.5
+   "close": 630
   },
   "600519 CH": {
    "wind": "600519.SH",
    "name": "贵州茅台",
    "currency": "CNY",
-   "close": 1438.0
+   "close": 1440
   },
   "1810 HK": {
    "wind": "1810.HK",
    "name": "小米集团-W",
    "currency": "HKD",
-   "close": 47.1
+   "close": 47
   },
   "002594 CH": {
    "wind": "002594.SZ",
    "name": "比亚迪",
    "currency": "CNY",
-   "close": 101.2
+   "close": 100
   },
   "NVDA US": {
    "wind": "NVDA.O",
    "name": "英伟达",
    "currency": "USD",
-   "close": 188.3
+   "close": 190
   },
   "3690 HK": {
    "wind": "3690.HK",
    "name": "美团-W",
    "currency": "HKD",
-   "close": 131.6
+   "close": 130
   }
  },
  "recommendations": [
@@ -82,7 +80,7 @@
    "ticker": "1810 HK",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 45.0,
+   "ref": 45,
    "target": 58,
    "stop": 40,
    "confidence": 75,
@@ -106,7 +104,7 @@
    "ticker": "NVDA US",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 182.0,
+   "ref": 182,
    "target": 220,
    "stop": 160,
    "confidence": 70,
@@ -130,7 +128,7 @@
    "ticker": "600519 CH",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 1450.0,
+   "ref": 1450,
    "target": 1800,
    "stop": null,
    "confidence": 65,
@@ -154,7 +152,7 @@
    "ticker": "700 HK",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 610.0,
+   "ref": 610,
    "target": 700,
    "stop": 560,
    "confidence": 70,
@@ -178,7 +176,7 @@
    "ticker": "1810 HK",
    "action": "减仓",
    "mode": "模拟成交",
-   "ref": 49.5,
+   "ref": 50,
    "target": null,
    "stop": null,
    "confidence": 70,
@@ -202,7 +200,7 @@
    "ticker": "3690 HK",
    "action": "买入",
    "mode": "仅登记建议",
-   "ref": 135.0,
+   "ref": 135,
    "target": 150,
    "stop": null,
    "confidence": 60,
@@ -226,7 +224,7 @@
    "ticker": "002594 CH",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 98.5,
+   "ref": 98,
    "target": 120,
    "stop": 90,
    "confidence": 70,
@@ -250,7 +248,7 @@
    "ticker": "NVDA US",
    "action": "卖出",
    "mode": "模拟成交",
-   "ref": 191.0,
+   "ref": 191,
    "target": null,
    "stop": null,
    "confidence": 70,
@@ -274,7 +272,7 @@
    "ticker": "1810 HK",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 46.0,
+   "ref": 46,
    "target": 55,
    "stop": 42,
    "confidence": 65,
@@ -298,7 +296,7 @@
    "ticker": "1810 HK",
    "action": "卖出",
    "mode": "仅登记建议",
-   "ref": 48.0,
+   "ref": 48,
    "target": null,
    "stop": null,
    "confidence": 60,
@@ -322,7 +320,7 @@
    "ticker": "300 HK",
    "action": "买入",
    "mode": "模拟成交",
-   "ref": 102.8,
+   "ref": 103,
    "target": 120,
    "stop": 95,
    "confidence": 70,
@@ -347,8 +345,8 @@
    "ticker": "1810 HK",
    "direction": "Buy",
    "quantity": 40000,
-   "price": 45.2,
-   "close": 45.6,
+   "price": 45,
+   "close": 46,
    "fee": 50,
    "analyst": "分析师A",
    "recommendationId": "r01",
@@ -360,8 +358,8 @@
    "ticker": "NVDA US",
    "direction": "Buy",
    "quantity": 1500,
-   "price": 182.5,
-   "close": 183.1,
+   "price": 182,
+   "close": 183,
    "fee": 15,
    "analyst": "分析师B",
    "recommendationId": "r02",
@@ -373,8 +371,8 @@
    "ticker": "600519 CH",
    "direction": "Buy",
    "quantity": 1000,
-   "price": 1452.0,
-   "close": 1449.0,
+   "price": 1452,
+   "close": 1449,
    "fee": 100,
    "analyst": "分析师C",
    "recommendationId": "r03",
@@ -386,8 +384,8 @@
    "ticker": "700 HK",
    "direction": "Buy",
    "quantity": 3000,
-   "price": 612.0,
-   "close": 615.0,
+   "price": 612,
+   "close": 615,
    "fee": 60,
    "analyst": "分析师A",
    "recommendationId": "r04",
@@ -399,8 +397,8 @@
    "ticker": "1810 HK",
    "direction": "Sell",
    "quantity": 20000,
-   "price": 49.8,
-   "close": 49.5,
+   "price": 50,
+   "close": 50,
    "fee": 40,
    "analyst": "分析师A",
    "recommendationId": "r05",
@@ -412,8 +410,8 @@
    "ticker": "002594 CH",
    "direction": "Buy",
    "quantity": 5000,
-   "price": 98.6,
-   "close": 99.1,
+   "price": 99,
+   "close": 99,
    "fee": 50,
    "analyst": "分析师C",
    "recommendationId": "r07",
@@ -425,8 +423,8 @@
    "ticker": "NVDA US",
    "direction": "Sell",
    "quantity": 1500,
-   "price": 191.2,
-   "close": 190.4,
+   "price": 191,
+   "close": 190,
    "fee": 15,
    "analyst": "分析师B",
    "recommendationId": "r08",
@@ -438,8 +436,8 @@
    "ticker": "1810 HK",
    "direction": "Buy",
    "quantity": 10000,
-   "price": 46.0,
-   "close": 46.4,
+   "price": 46,
+   "close": 46,
    "fee": 30,
    "analyst": "分析师C",
    "recommendationId": "r09",
@@ -451,8 +449,8 @@
    "ticker": "300 HK",
    "direction": "Buy",
    "quantity": 20000,
-   "price": 102.8,
-   "close": 103.4,
+   "price": 103,
+   "close": 103,
    "fee": 80,
    "analyst": "分析师A",
    "recommendationId": "r11",
