@@ -9,19 +9,20 @@
 import type {RuleResult} from '../dq/rules';
 import type {BatchError} from '../dq/batches';
 import type {FactInsert,FactRow,Market} from './types';
+import {sameGrossProfitBasis} from './concepts';
 import {identityKey} from './keys';
 import {daysBetween} from './classify';
 import {canonicalDecimal} from './json-numbers';
 
 export type AnyFactRow=FactInsert|FactRow;
-export interface FactRulesInput{newRows:FactInsert[];okRows:FactRow[];sourceRefOf:Map<string,string>;issuerId:string;market:Market;mappingGen:number}
+export interface FactRulesInput{passedKeys?:Set<string>;newRows:FactInsert[];okRows:FactRow[];filings?:ReadonlyMap<string,{period_end:string|null}>;sourceRefOf:Map<string,string>;issuerId:string;market:Market;mappingGen:number}
 export interface RuleQuarantine{reason:'identity_bs'|'identity_gp';naturalKey:string;key:Record<string,string|null>;factIds:string[];rule:string;detail:Record<string,unknown>}
 export interface FactRulesResult{quarantine:RuleQuarantine[];warnings:Map<string,string[]>}
 /** Documentation-only double forms; the checks use the exact rational IDENTITY_TOL_RATIO (5/1000) and the integer REVENUE_MAX_JUMP, never these doubles for arithmetic on values. */
 export const IDENTITY_TOLERANCE=0.005;
 export const GROSS_MARGIN_RANGE:[number,number]=[-1,1];
 export const REVENUE_MAX_JUMP=10;
-export const WARNING_RULES=['gross_margin_range','revenue_jump'] as const;
+export const WARNING_RULES=['gross_margin_range','revenue_jump','identity_gp_basis_mismatch'] as const;
 export const MAX_WARNING_KEYS=20;
 const IDENTITY_TOL_RATIO:[bigint,bigint]=[5n,1000n];
 
@@ -72,6 +73,8 @@ const text=(d:Dec):string=>{
 
 const cell=(r:AnyFactRow)=>`${r.filing_id}|${r.period_start??''}|${r.period_end}|${r.unit}`;
 
+export const currentGrossProfitPeriod=(market:Market,reportDate:string|null|undefined,end:string)=>market!=='US'||reportDate===end;
+
 export function evaluateFactRules(input:FactRulesInput):FactRulesResult{
  const {issuerId,market,mappingGen,sourceRefOf}=input;
  const out:FactRulesResult={quarantine:[],warnings:new Map(WARNING_RULES.map(r=>[r,[]]))};
@@ -99,22 +102,30 @@ export function evaluateFactRules(input:FactRulesInput):FactRulesResult{
    if(leV!==undefined){
     const le=dec(leV);
     const res=le===null?{ruleId:'identity_bs',passed:false,detail:{left:assetsV,right:leV,reason:'not_a_number'}}:identity('identity_bs',assetsV,le);
-    if(!res.passed)park('identity_bs','BS',res,['total_assets','liabilities_and_equity']);
+    if(res.passed)input.passedKeys?.add(identityKey(issuerId,market,'BS',s.period_start,s.period_end,s.unit,sourceRef,mappingGen));
+    else park('identity_bs','BS',res,['total_assets','liabilities_and_equity']);
    }else if(liab!==undefined&&eq!==undefined){
     const sum=liab!==null&&eq!==null?add(liab,eq):null;
     const res=sum===null?{ruleId:'identity_bs',passed:false,detail:{left:assetsV,reason:'not_a_number'}}:identity('identity_bs',assetsV,sum);
-    if(!res.passed)park('identity_bs','BS',res,['total_assets','total_liabilities','equity_total']);
+    if(res.passed)input.passedKeys?.add(identityKey(issuerId,market,'BS',s.period_start,s.period_end,s.unit,sourceRef,mappingGen));
+    else park('identity_bs','BS',res,['total_assets','total_liabilities','equity_total']);
    }
   }
   // identity_gp: gross_profit = revenue − cost_of_revenue, only when gross_profit is disclosed
   const gpV=val('gross_profit');const gp=d('gross_profit');const rev=d('revenue');const margin=market==='CN'?d('revenue_operating'):rev;const cost=d('cost_of_revenue');
-  if(gpV!==undefined&&rev!==undefined&&cost!==undefined){
-   const net=rev!==null&&cost!==null?sub(rev,cost):null;
-   const res=net===null?{ruleId:'identity_gp',passed:false,detail:{left:gpV,reason:'not_a_number'}}:identity('identity_gp',gpV,net);
-   if(!res.passed)park('identity_gp','IS',res,['gross_profit','revenue','cost_of_revenue']);
+  const warnKey=identityKey(issuerId,market,'IS',s.period_start,s.period_end,s.unit,sourceRef,mappingGen);
+  const current=currentGrossProfitPeriod(market,input.filings?.get(s.filing_id)?.period_end,s.period_end);
+  if(current&&gpV!==undefined&&rev!==undefined&&cost!==undefined){
+   if(market==='US'&&!sameGrossProfitBasis(get('revenue')!.source_concept,get('cost_of_revenue')!.source_concept)){
+    out.warnings.get('identity_gp_basis_mismatch')!.push(warnKey);
+   }else{
+    const net=rev!==null&&cost!==null?sub(rev,cost):null;
+    const res=net===null?{ruleId:'identity_gp',passed:false,detail:{left:gpV,reason:'not_a_number'}}:identity('identity_gp',gpV,net);
+    if(res.passed)input.passedKeys?.add(warnKey);
+    else park('identity_gp','IS',res,['gross_profit','revenue','cost_of_revenue']);
+   }
   }
   // warnings (never quarantine)
-  const warnKey=identityKey(issuerId,market,'IS',s.period_start,s.period_end,s.unit,sourceRef,mappingGen);
   // CN: cost_of_revenue is Tushare oper_cost, which pairs with revenue_operating (营业收入), not total revenue; skipped when absent
   if(margin!==undefined&&margin!==null&&margin.n!==0n&&(gp!==undefined||cost!==undefined)){
    // |margin| ≤ 1 ⇔ |numerator| ≤ |denominator| (GROSS_MARGIN_RANGE is [-1,1]); an invalid numerator input (null) is skipped

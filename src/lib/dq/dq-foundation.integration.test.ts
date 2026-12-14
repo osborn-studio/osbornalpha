@@ -3,6 +3,8 @@
 import {freshMigratedDatabase,replayFiles} from '../documents/fresh-db';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {recordAttempt} from './freshness';
+import {pgTableClient} from '../db/pg-table-client';
 import {Pool} from 'pg';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 
@@ -34,6 +36,18 @@ describe.skipIf(!enabled)('WP-F0 dq foundation on real PostgreSQL',()=>{
    await admin.query(`delete from public.dq_freshness where dataset=any($1)`,[datasets]);
    await admin.end();
   }
+ });
+
+ it('adds the nullable last_checked_at timestamp',async()=>{
+  const result=await admin.query(`select data_type,is_nullable from information_schema.columns where table_schema='public' and table_name='dq_freshness' and column_name='last_checked_at'`);
+  expect(result.rows).toEqual([{data_type:'timestamp with time zone',is_nullable:'YES'}]);
+ });
+ it('checked leaves last_ok_at unchanged',async()=>{
+  const client=pgTableClient(admin),dataset=newDs(),ok=new Date('2026-12-01'),checked=new Date('2026-12-02');
+  await recordAttempt(client,dataset,{kind:'ok',cadence:'daily',now:ok});
+  await recordAttempt(client,dataset,{kind:'checked',cadence:'daily',now:checked});
+  const result=await admin.query('select last_ok_at,last_checked_at,last_attempt_at from public.dq_freshness where dataset=$1',[dataset]);
+  expect(result.rows).toEqual([{last_ok_at:ok,last_checked_at:checked,last_attempt_at:checked}]);
  });
 
  it('creates the four tables with RLS enabled and no policies, and replays without error',async()=>{

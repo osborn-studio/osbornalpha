@@ -1,3 +1,4 @@
+import {createHandleRegistry} from '@/lib/copilot/evidence-pack';
 import { viewerLevel } from '@/lib/sources/audience';
 import { availabilityLine, toolsForViewer } from '@/lib/agent/selection';
 import {
@@ -158,7 +159,10 @@ export async function POST(req: Request) {
     + (resolvedMethod.id === HIPHON_PM_DEEPDIVE.id
       ? ''
       : ' Write the final verdict summary in English. Keep the verdict JSON schema keys unchanged.');
-  const {allowed,dropped} = toolsForViewer(Object.values(TOOLS_BY_NAME), await viewerLevel());
+  const viewer = await viewerLevel();
+  const handles = createHandleRegistry();
+  const asOf = new Date().toISOString();
+  const {allowed,dropped} = toolsForViewer(Object.values(TOOLS_BY_NAME), viewer);
   // Keep the request's model and trace inputs scoped to the same audience.
   const OPENAI_TOOL_DEFS = ALL_TOOL_DEFS.filter(t => allowed.has(t.name));
   const cookie = req.headers.get('cookie');
@@ -587,7 +591,7 @@ export async function POST(req: Request) {
           runTool: (name, args) => {
             const tool = allowed.get(name);
             if (!tool) return Promise.resolve({ error: `unknown tool ${name}` });
-            return tool.handler(args, { origin, cookie });
+            return tool.handler(args, { origin, cookie, handles, viewer, asOf });
           },
         });
 

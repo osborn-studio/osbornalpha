@@ -31,7 +31,7 @@ export function SourcesView({ view, t, locale }: { view:AdminView; t:T; locale:'
   const dash = t('dash');
   const mono = (value:ReactNode) => <span className="break-words font-mono tabular-nums">{value}</span>;
   const name = (id:string) => sourceByName(id)?.name[locale] ?? (t.has(id) ? t(id) : id);
-  const status = (key:string) => <Pill value={t('status.' + key)} tone={({
+  const status = (key:string) => <Pill value={t.has('status.' + key) ? t('status.' + key) : key} tone={({
     unreadable:STATUS_TONE.error, unverified:STATUS_TONE.stale, pending:STATUS_TONE.stale,
     public:'text-text', confirmed:'text-text',
   })[key] ?? STATUS_TONE[key]} />;

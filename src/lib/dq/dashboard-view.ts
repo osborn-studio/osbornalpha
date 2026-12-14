@@ -1,3 +1,7 @@
+import type {TrendPoint} from './rulers/snapshot';
+import type {FreshRow} from './freshness';
+import {DAY} from './rulers/types';
+
 // src/lib/dq/dashboard-view.ts
 // Pure view rules for the /admin/dq panels (spec §7.2), kept out of the client component so they are
 // unit-tested (the repo has no component-test setup: vitest runs src/**/*.test.ts in node). Tones are
@@ -86,4 +90,22 @@ export function conflictCode(body:unknown):string|null{
  const b=(body??{}) as {detail?:{restore_note?:unknown};restore_note?:unknown;error?:unknown;outcome?:unknown};
  for(const v of [b.detail?.restore_note,b.restore_note,b.error,b.outcome])if(typeof v==='string'&&v!=='')return v;
  return null;
+}
+
+export function trendSegments(points:TrendPoint[]){
+ const week=(date:string)=>Math.floor((Date.parse(date)/DAY+3)/7);
+ const segments:string[][]=[];
+ let previous:number|undefined;
+ const end=points.length?week(points[points.length-1].date):0;
+ for(const p of points){
+  if(p.value===null||p.status==='unmeasured')continue;
+  const w=week(p.date);
+  if(previous===undefined||w!==previous+1)segments.push([]);
+  segments[segments.length-1].push(`${158-(end-w)*22},${4+22*(1-p.value)}`);
+  previous=w;
+ }
+ return segments;
+}
+export function needsReview(r:FreshRow){
+ return r.status!=='disabled'&&r.status!=='not_started'&&(r.status!=='fresh'&&r.status!=='one_off'||r.unscheduled||!!r.lastErrorNote);
 }

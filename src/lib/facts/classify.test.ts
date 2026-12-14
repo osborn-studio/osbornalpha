@@ -1,6 +1,7 @@
 // src/lib/facts/classify.test.ts
 import {describe,it,expect} from 'vitest';
 import {classifyDuration,daysBetween,dateMs,isDate} from './classify';
+import {classifyPeriod} from './period-class';
 
 describe('classifyDuration',()=>{
  it('maps day counts to the four bands and instants to INSTANT',()=>{
@@ -29,4 +30,14 @@ describe('classifyDuration',()=>{
   expect(classifyDuration('2023-01-01','2023-04-17')).toBe('odd');
   expect(dateMs('2023-02-30')).toBeNull();expect(isDate('2024-02-29')).toBe(true);expect(isDate('2023-02-29')).toBe(false);
  });
+});
+
+describe('classifyPeriod',()=>{
+ it.each<[string|null,string,string]>([
+  ['2025-09-01','2025-12-21','NONSTANDARD'],['2025-01-01','2025-09-08','NONSTANDARD'],['2020-05-21','2020-06-30','NONSTANDARD'],
+  ['2025-01-01','2025-01-02','NONSTANDARD'],['2025-01-01','2026-02-05','NONSTANDARD'],
+  ['2025-01-01','2025-12-31','12M'],['2025-01-01','2026-01-07','12M'],[null,'2025-01-01','INSTANT'],
+  ['2025-01-01','2026-06-01','odd'],['2025-01-01','2025-01-01','odd'],['2025-02-30','2025-03-01','odd'],
+  ['2025-01-02','2025-01-01','odd'],['2025-01-01','2026-02-06','odd'],
+ ])('%s → %s is %s',(start,end,expected)=>expect(classifyPeriod(start,end)).toBe(expected));
 });

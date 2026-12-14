@@ -40,7 +40,7 @@ order by category, key;
 
 ## 回滚 SQL
 
-回滚版本 `20261225090000` 前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version = '20261225090000'` 的迁移历史行，以便重新应用该版本。
+回滚版本 `20261228090000` 前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version = '20261228090000'` 的迁移历史行，以便重新应用该版本。
 
 <!-- entity-master-rollback:start -->
 ```sql

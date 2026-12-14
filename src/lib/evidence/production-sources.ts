@@ -1,4 +1,5 @@
 // Topic spec §4.1 production readers: service role throughout; public gates live in resolvers.
+import {standardPeriod} from '@/lib/facts/period-class';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {selectAll,supabaseTableClient} from '@/lib/db/table-client';
 import {observationFromRow,supabaseMacroDb} from '@/lib/macro/db';
@@ -52,7 +53,7 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
     const node=(await industry.classificationTree(run.scheme,run.version)).find(n=>n.code===key.code&&n.level===run.level);
     return {run:{run_id:run.run_id,scheme:run.scheme,version:run.version,level:run.level,generation:header.generation,status:run.status,
      history_class:header.historyClass,activated_at:header.activatedAt,method_version:header.methodVersion,code_version:header.codeVersion},
-     row:row?{status:row.status,missing_reason:row.missingReason,value_text:row.value,unit:row.unit,duration:row.duration,n_members:row.nMembers,n_with_data:row.nWithData}:null,
+     row:row?{manifestHash:row.manifestHash,updatedAt:row.updatedAt,status:row.status,missing_reason:row.missingReason,value_text:row.value,unit:row.unit,duration:row.duration,n_members:row.nMembers,n_with_data:row.nWithData}:null,
      label:{zh:node?.name_zh??key.code,en:node?.name_en??node?.name_zh??key.code}};
    },
    datasetPublic:(scheme,version)=>industry.isDatasetPublic(schemeReadKey(scheme,version as SchemeVersion)),
@@ -68,7 +69,7 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
   },
   facts:{
    async facts(ids){
-    const rows=(await Promise.all([...new Set(ids)].map(id=>tables.select('financial_facts',{fact_id:id})))).flat().map(factRowFromTable);
+    const rows=(await Promise.all([...new Set(ids)].map(id=>tables.select('financial_facts',{fact_id:id})))).flat().map(factRowFromTable).filter(standardPeriod);
     const filings=new Map((await filingRows(rows.map(r=>r.filing_id))).map(f=>[f.filing_id,f]));
     const issuers=new Map(await Promise.all([...new Set(rows.map(r=>r.issuer_id))].map(async id=>{
      const [issuer]=await tables.select('issuers',{issuer_id:id});
@@ -89,7 +90,12 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
      const filingMap=new Map(filings.map(f=>[f.filing_id,filingSummaryOf(f,0)]));
      const eligibleRows=group.filter(r=>filingMap.has(r.filing_id));
      const gated=await gateFacts(gateDeps,{issuerId,market,admin:opts.admin,factIds:group.map(r=>r.fact_id),facts:new Map(eligibleRows.map(r=>[r.fact_id,r])),filings:filingMap});
-     for(const [id,eligibility] of gated.eligibility)result.set(id,eligibility);
+     for(const [id,eligibility] of gated.eligibility){
+      const dto=gated.evidence[id];
+      if(!eligibility.ok||!dto){result.set(id,eligibility);continue;}
+      const locator=market==='US'?dto.locator.jsonPointer:dto.locator.pdf?JSON.stringify(dto.locator.pdf):null;
+      result.set(id,{ok:true,archive:{sha256:dto.snapshot.sha256,locator}});
+     }
     }
     return result;
    },

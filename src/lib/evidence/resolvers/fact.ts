@@ -6,6 +6,7 @@ export function factResolver(sources:EvidenceSources):EvidenceResolver<'financia
  return {kind:'financial_fact',code_version:'evidence-fact/1',
   async resolve(refs,ctx){
    const infos=await sources.facts.facts(refs.map(r=>r.id));
+   const freshness=new Map<string,ReturnType<typeof sources.freshness>>();
    const rows=infos.map(i=>i.row).filter(r=>String(r.market)!=='HK');
    const publicGate=await sources.facts.eligibility(rows,{admin:false});
    const gate=ctx.audience==='admin'?await sources.facts.eligibility(rows,{admin:true}):publicGate;
@@ -19,12 +20,15 @@ export function factResolver(sources:EvidenceSources):EvidenceResolver<'financia
     if(row.available_date>new Date(ref.as_of).toISOString().slice(0,10))return missing(ref,'not_yet_available');
     const eligible=gate.get(row.fact_id);
     if(!eligible?.ok)return blocked('withheld',eligible?.reason??'evidence_incomplete');
+    const archive=eligible.archive??info.archive;
     const fact={template:'topic.fact_value',slots:{company:label[ctx.locale],concept:row.concept,period:row.period_end,duration:row.duration,value:{value_text:row.value_text,unit:row.unit}}};
+    const dataset=DATASETS.facts(row.market);
+    if(!freshness.has(dataset))freshness.set(dataset,sources.freshness(dataset,ctx.now));
     return {...missing(ref,''),state:'ok',reason:null,display:{label,fact,period:row.period_end,available_at:row.available_date},
-     drawer:{kind:'financial_fact',identity,source:{publisher:info.publisher,adapter:filing?.form_type??'',url:filing?.url??null,locator:`${row.concept} · ${row.source_concept}`,evidence_sha256:null},
+     drawer:{kind:'financial_fact',identity,source:{publisher:info.publisher,adapter:filing?.form_type??'',url:filing?.url??null,locator:archive?archive.locator:`${row.concept} · ${row.source_concept}`,evidence_sha256:archive?.sha256??null},
       times:{period:row.period_end,available_at:row.available_date,ingested_at:row.created_at},transform:{code_version:null,mapping_version:row.mapping_version,method_version:null},
       licence:{status:'public',note_key:row.market==='US'?'facts:sec':'facts:cninfo'},attribution_key:row.market==='US'?'facts:sec':'facts:cninfo',links:{module_href:issuer.ticker?`/stock/${issuer.ticker}`:'/intel/companies'}},
-     digest:digestOf(fact,identity),freshness:await sources.freshness(DATASETS.facts(row.market),ctx.now),
+     digest:digestOf(fact,identity),freshness:await freshness.get(dataset)!,
      ...(ctx.audience==='admin'&&!publicGate.get(row.fact_id)?.ok?{admin_only:true as const}:{})} satisfies Resolved;
    }));
   },

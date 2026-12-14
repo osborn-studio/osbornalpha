@@ -5,6 +5,7 @@
 // facts layer's resultFromEnvelope (value = value_text, sequences normalised). memorySnapshotReader
 // reproduces the function over memoryFactsDb for unit tests. Callers check `truncated` themselves.
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {standardPeriod} from '../facts/period-class';
 import {resultFromEnvelope} from '../facts/db';
 import type {ReadFactsEnvelope} from '../facts/db';
 import type {MemoryFactsDb} from '../facts/memory-facts-db';
@@ -26,7 +27,7 @@ export function snapshotArgs(issuer:string,market:Market,o:ReadSnapshotOptions):
 export const citationOfFiling=(g:Pick<FilingRow,'market'|'document_ref'>):FilingSummary['citation']=>g.market==='US'?'edgar':g.document_ref?'linked':'pending';
 export function filingSummaryFromJson(r:Record<string,unknown>):FilingSummary{
  const s=(v:unknown)=>v===null||v===undefined?null:String(v);
- return {filingId:String(r.filingId),formType:String(r.formType),fiscalYear:r.fiscalYear===null||r.fiscalYear===undefined?null:Number(r.fiscalYear),fiscalPeriod:s(r.fiscalPeriod),
+ return {...(Array.isArray(r.nonstandard)?{nonstandard:r.nonstandard}:{}),filingId:String(r.filingId),formType:String(r.formType),fiscalYear:r.fiscalYear===null||r.fiscalYear===undefined?null:Number(r.fiscalYear),fiscalPeriod:s(r.fiscalPeriod),
   periodEnd:s(r.periodEnd),availableDate:String(r.availableDate),sourceRef:String(r.sourceRef),source:r.source as FilingSummary['source'],url:s(r.url),documentUrl:s(r.documentUrl),
   citation:r.citation as FilingSummary['citation'],linkAttempts:Number(r.linkAttempts),factCount:Number(r.factCount),mappingGen:Number(r.mappingGen)};
 }
@@ -39,7 +40,7 @@ export function snapshotFromEnvelope(env:SnapshotEnvelope):ReadSnapshotResult{
 }
 export async function readSnapshot(client:SupabaseClient|RpcClient,issuer:string,market:Market,opts:ReadSnapshotOptions):Promise<ReadSnapshotResult>{
  const c=client as unknown as RpcClient;
- const {data,error}=await c.rpc('company_read_snapshot',snapshotArgs(issuer,market,opts));
+ const {data,error}=await c.rpc(opts.includeNonstandard?'company_filing_snapshot':'company_read_snapshot',snapshotArgs(issuer,market,opts));
  if(error)throw toCompanyDbError(error);
  return snapshotFromEnvelope(data as SnapshotEnvelope);
 }
@@ -66,7 +67,13 @@ export function memorySnapshotReader(facts:MemoryFactsDb):SnapshotReader{
    const filings=facts.filings().filter(g=>g.issuer_id===issuer&&g.market===market&&g.mapping_gen>0&&g.available_date<=o.asOf)
     .sort((a,b)=>a.available_date<b.available_date?1:a.available_date>b.available_date?-1:a.filing_id<b.filing_id?-1:a.filing_id>b.filing_id?1:0);
    if(start!==env.stateRev||revOf(issuer,market)!==start)continue;
-   return {...env,filings:filings.map(g=>filingSummaryOf(g,mine.filter(f=>f.filing_id===g.filing_id&&f.status==='ok'&&f.mapping_gen===g.mapping_gen&&f.available_date<=o.asOf).length))};
+   return {...env,filings:filings.map(g=>{
+    const visible=mine.filter(f=>f.filing_id===g.filing_id&&f.status==='ok'&&f.mapping_gen===g.mapping_gen&&f.available_date<=o.asOf);
+    const summary=filingSummaryOf(g,o.includeNonstandard?visible.length:visible.filter(standardPeriod).length);
+    const extra=o.includeNonstandard?visible.filter(f=>!standardPeriod(f)):[];
+    if(extra.length)summary.nonstandard=extra.map(f=>({concept:f.concept,duration:'NONSTANDARD',start:f.period_start!,end:f.period_end,value:f.value_text,unit:f.unit}));
+    return summary;
+   })};
   }
   throw new CompanyDbError('internal','snapshot_unstable');
  };

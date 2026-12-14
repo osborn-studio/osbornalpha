@@ -1,5 +1,6 @@
 // Mutable in-memory evidence sources (topic spec 2026-11-16 §4.1; plan T2.3–T2.7).
 import {storedSchemeReadKey} from '@/lib/industry/licenses';
+import {standardPeriod} from '@/lib/facts/period-class';
 import type {FactRow} from '@/lib/facts/types';
 import type {ObservationRow} from '@/lib/macro/types';
 import type {CitationInfo,EvidenceSources,FactEligibility,FactInfo,IndustryCell,IndustryCellKey,JudgmentSource,MacroRetrieval,MacroSeriesInfo} from './sources';
@@ -59,7 +60,7 @@ export function memorySources(input:MemorySourcesInput={}):EvidenceSources&{seed
    },
   },
   facts:{
-   async facts(ids){return seed.facts.infos.filter(i=>ids.includes(i.row.fact_id));},
+   async facts(ids){return seed.facts.infos.filter(i=>standardPeriod(i.row)&&ids.includes(i.row.fact_id));},
    async eligibility(rows,opts){
     return new Map(rows.map(row=>{
      const reason=seed.facts.ineligible.get(row.fact_id);
@@ -68,10 +69,10 @@ export function memorySources(input:MemorySourcesInput={}):EvidenceSources&{seed
     }));
    },
    async current(row){
-    return seed.facts.infos.map(i=>i.row).filter(r=>r.status==='ok'&&sameFact(r,row)&&r.period_start===row.period_start&&r.period_end===row.period_end)
+    return seed.facts.infos.map(i=>i.row).filter(r=>standardPeriod(r)&&r.status==='ok'&&sameFact(r,row)&&r.period_start===row.period_start&&r.period_end===row.period_end)
      .sort((a,b)=>b.available_date.localeCompare(a.available_date)||(b.disclosure_seq??0)-(a.disclosure_seq??0)||b.mapping_gen-a.mapping_gen||b.created_at.localeCompare(a.created_at))[0]??null;
    },
-   async newerPeriodEnd(row){return latest(seed.facts.infos.map(i=>i.row).filter(r=>r.status==='ok'&&sameFact(r,row)&&r.period_end>row.period_end).map(r=>r.period_end));},
+   async newerPeriodEnd(row){return latest(seed.facts.infos.map(i=>i.row).filter(r=>standardPeriod(r)&&r.status==='ok'&&sameFact(r,row)&&r.period_end>row.period_end).map(r=>r.period_end));},
   },
   documents:{async citation(id){return seed.documents.citations.find(c=>c.citation_id===id)??null;}},
   judgments:{async judgment(id){return seed.judgments.items.find(i=>i.envelope.judgment.judgment_id===id)??null;}},

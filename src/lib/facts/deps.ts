@@ -72,7 +72,7 @@ export function productionSyncDeps(opts:ProductionDepsOptions):SyncDeps{
   db,tables,storage:supabaseSnapshotStore(sb),
   fetchUs:(cik10,b)=>fetchCompanyFacts(cik10,b),
   fetchCn:(tsCode,sinceYear,b)=>fetchTushareStatements(tsCode,sinceYear,b),
-  parseUs:(snapshot,o)=>parseCompanyFacts(snapshot,{sinceYear:o.sinceYear}),
+  parseUs:parseCompanyFacts,
   parseCn:(snapshots,o)=>parseTushareStatements(snapshots,{sinceYear:o.sinceYear}),
   coverageCn:coverageSummary,   // → coverage_summary in the batch receipt
   linkCn:cninfoLinker(tables,db),

@@ -50,7 +50,7 @@ describe('factsReader.readDocumentBound (spec §5.1.2, §4.2)',()=>{
   const res=await r.readDocumentBound(REF,{...revenue,unit:{kind:'currency',currency:'EUR'}},accn(A1),TODAY);
   expect(res.error).toBeUndefined();expect(res.truncated).toBe(false);expect(res.stateRev).toBeGreaterThan(0);
   expect(res.rows).toHaveLength(1);
-  expect(res.rows[0]).toMatchObject({value_text:'1000',unit:'USD',period_start:'2023-01-01',period_end:'2023-12-31',duration:'12M',consolidation:'consolidated',available_date:'2024-02-15',source_ref:A1,mapping_gen:1,mapping_version:'facts-map/1',status:'ok'});
+  expect(res.rows[0]).toMatchObject({value_text:'1000',unit:'USD',period_start:'2023-01-01',period_end:'2023-12-31',duration:'12M',consolidation:'consolidated',available_date:'2024-02-15',source_ref:A1,mapping_gen:2,mapping_version:'facts-map/2',status:'ok'});
   for(const k of ['fact_id','filing_id','raw_hash','run_id'] as const)expect(res.rows[0][k]).toMatch(/\S/);
  });
  it('matches instants on period_start null, and a legacy target without period_start on the other key parts',async()=>{

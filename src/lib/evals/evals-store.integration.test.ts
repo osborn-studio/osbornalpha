@@ -5,11 +5,12 @@
 // through pgTableClient. Every row this file writes uses run ids it created and removes them afterwards.
 // Migration replays take DDL locks, so they run in a private database (see fresh-db.ts).
 import {freshMigratedDatabase,replayFiles} from '../documents/fresh-db';
-import {readFileSync} from 'node:fs';
+import {readdirSync,readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {pgTableClient} from '../db/pg-table-client';
+import {reconciliationCounts} from '../dq/dashboard-blocks';
 import {canonicalJson,sha256Hex} from './canonical-json';
 import {EvalError} from './errors';
 import {evalStore,persistRun} from './store';
@@ -54,6 +55,21 @@ describe.skipIf(!enabled)('F6 dq_eval_runs / dq_eval_case_results on real Postgr
   }
  });
 
+ it('splits latest results into matched, failed, unlinked and not compared',async()=>{
+  const c=await admin.connect(),pair='fixture.'+randomUUID();
+  try{
+   await c.query('begin');
+   await c.query(`insert into public.dq_reconciliations(id,dataset,left_source,right_source,natural_key,tolerance,passed,pair,kind,outcome)
+    select gen_random_uuid(),'fixture','a','b',i::text,0,i<=3,$1,'text',case when i<=4 then 'compared' else 'left_unlinked' end from generate_series(1,6) i`,[pair]);
+   expect((await c.query('select matched::int,failed::int,unlinked::int,not_compared::int from public.dq_reconcile_failed_counts() where pair=$1',[pair])).rows)
+    .toEqual([{matched:3,failed:1,unlinked:2,not_compared:0}]);
+   await c.query(`update public.dq_reconciliations set detail='{"unlinked_reason":"period_mismatch"}' where pair=$1 and natural_key='5'`,[pair]);
+   await c.query(`insert into public.dq_reconciliations(id,dataset,left_source,right_source,natural_key,tolerance,passed,pair,kind,outcome,created_at)
+    values(gen_random_uuid(),'fixture','a','b','6',0,true,$1,'text','compared',now()+interval '1 minute')`,[pair]);
+   expect((await c.query('select reason,n from jsonb_to_recordset(public.dq_unlinked_reasons()) as r(pair text,reason text,n int) where pair=$1',[pair])).rows)
+    .toEqual([{reason:'period_mismatch',n:1}]);
+  }finally{await c.query('rollback');c.release();}
+ });
  it('creates both tables with RLS enabled and no policies, and replays twice without error',async()=>{
   const rows=(await admin.query(`select c.relname,c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname=any($1)`,[TABLES])).rows;
   expect(rows.map((r:{relname:string})=>r.relname).sort()).toEqual([...TABLES].sort());
@@ -62,7 +78,19 @@ describe.skipIf(!enabled)('F6 dq_eval_runs / dq_eval_case_results on real Postgr
   const sql=readFileSync(MIGRATION,'utf8');
   const fresh=await freshMigratedDatabase(JSON.parse(readFileSync(process.env.S4_TEST_STATE!,'utf8')).adminUrl);
   try{
-   await expect(replayFiles(fresh.pool,[MIGRATION,MIGRATION])).resolves.toBeUndefined();
+   const countFunctions=async()=> (await fresh.pool.query(`
+    select pg_get_functiondef(oid) as definition,proacl::text as acl from pg_proc
+    where pronamespace='public'::regnamespace and proname='dq_reconcile_failed_counts' order by pronargs
+   `)).rows;
+   const original=await countFunctions();
+   expect(original).toHaveLength(2);
+   const branch=readdirSync('supabase/migrations').filter(f=>f.startsWith('20261227')&&f.endsWith('.sql')).sort();
+   await replayFiles(fresh.pool,branch.map(f=>'supabase/migrations/'+f));
+   expect(await countFunctions()).toEqual(original);
+
+   const counts='supabase/migrations/20261227091500_dq_reconcile_unlinked.sql';
+   await expect(replayFiles(fresh.pool,[MIGRATION,MIGRATION,counts,counts])).resolves.toBeUndefined();
+   expect(await reconciliationCounts(pgTableClient(fresh.pool),'empty-cycle')).toEqual(new Map());
   }finally{await fresh.drop();}
   expect(sql.replace(/--.*$/gm,'')).not.toMatch(/dq_reconciliations/);   // the header comment names it; no statement may
  },60000);

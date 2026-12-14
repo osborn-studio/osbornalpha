@@ -56,7 +56,22 @@ export function FilingsView({ ticker, market, asOf }: { ticker: string; market: 
                           {badge.kind === 'pending' && <span className={`${chip} border-[var(--border)] text-[var(--text-dim)]`}>{t('citePending')}</span>}
                           {badge.kind === 'failed' && <span className={`${chip} border-[var(--warn)] text-[var(--warn)]`}>{t('citeFailed', { n: badge.attempts })}</span>}
                         </td>
-                        <td className="num text-right">{f.factCount}</td>
+                        <td className="num text-right">
+                          {f.factCount}
+                          {f.nonstandard?.length ? (
+                            <details className="text-xs">
+                              <summary className="min-h-[44px] cursor-pointer py-3.5 text-[var(--warn)] sm:min-h-0 sm:py-1">
+                                {t('nonstandardSummary', { n: f.nonstandard.length })}
+                              </summary>
+                              <p className="max-w-sm text-left font-sans text-[var(--text-dim)]">{t('nonstandardNote')}</p>
+                              {f.nonstandard.map((r) => (
+                                <div key={[r.concept,r.start,r.end,r.unit].join(':')} className="whitespace-nowrap py-1">
+                                  {r.concept} · {r.start} – {r.end} · {r.value} {r.unit}
+                                </div>
+                              ))}
+                            </details>
+                          ) : null}
+                        </td>
                         <td className="px-4">
                           <div className="flex gap-1.5">
                             <Link href={companyHref(ticker, { view: 'statements', asOf, extra: { highlight: f.filingId } }) as never} className={buttonClasses('ghost', 'sm', 'no-underline')}>{t('highlight')}</Link>

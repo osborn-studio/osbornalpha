@@ -9,7 +9,7 @@ describe('concepts',()=>{
   expect(CONCEPT_IDS).toEqual(EXPECTED_IDS);
   expect(FACT_CONCEPTS).toHaveLength(EXPECTED_IDS.length);
   expect(MAX_READ_CONCEPTS).toBe(FACT_CONCEPTS.length);
-  expect(MAPPING_GEN).toBe(1);expect(MAPPING_VERSION).toBe('facts-map/1');
+  expect(MAPPING_GEN).toBe(2);expect(MAPPING_VERSION).toBe('facts-map/2');
  });
  it('matches the spec table row by row (snapshot)',()=>{
   expect(FACT_CONCEPTS.map(c=>[c.id,c.statement,c.nature,c.unitKind,c.usGaap.join('>'),c.ifrs.join('>'),c.tushare===null?'-':'sum' in c.tushare?`${c.tushare.api}.sum(${c.tushare.sum.join(',')})`:`${c.tushare.api}.${c.tushare.field}`])).toMatchInlineSnapshot(`

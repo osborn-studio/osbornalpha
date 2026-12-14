@@ -101,7 +101,7 @@ export function buildAdminView(routing:ReturnType<typeof readRouting>, reads:Rea
     partial:[freshness,industry,judgments,hasBatches].includes(null),
     tiles:{
       sources:routing.catalogue.length, domains:new Set(routing.catalogue.flatMap(s => s.domains)).size,
-      stale:freshness && datasets.filter(d => d.freshness === 'stale' || d.freshness === 'missing').length,
+      stale:freshness && datasets.filter(d => d.freshness === 'stale' || d.freshness === 'missing' || d.freshness === 'never_ok').length,
       unconfirmed:industry && judgments && !industryRows.some(r => r.status === 'unreadable')
         ? industryRows.filter(r => r.status === 'internal').length + frozen.filter(r => r.status === 'unverified').length
           + macro.filter(r => r.status === 'pending').reduce((sum,r) => sum+r.count,0)

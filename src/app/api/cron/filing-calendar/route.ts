@@ -9,6 +9,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextResponse} from 'next/server';
 import {productionCalendarDeps} from '@/lib/dq/calendar-deps';
+import {diagnosticMessage} from '@/lib/dq/error-message';
 import {runCalendarSync} from '@/lib/dq/calendar-sync';
 import type {CalendarReceipt} from '@/lib/dq/calendar-sync';
 import {resolveCodeVersion} from '@/lib/facts/deps';
@@ -45,8 +46,8 @@ async function run(request:Request):Promise<NextResponse>{
   const deps=productionCalendarDeps({deadline:new Date(started.getTime()+DEADLINE_MS),codeVersion});
   const receipt=await runCalendarSync(deps,{market:market as Market,limit,triggeredBy:'cron'});
   return NextResponse.json({ok:receipt.status==='success',market,limit,started_at:started.toISOString(),receipt:publicReceipt(receipt)},{status:200,headers:{'Cache-Control':'no-store'}});
- }catch{
-  return err('calendar_failed','Filing calendar failed',500);   // code only: no message leaves the server
+ }catch(e){
+  return err('calendar_failed',diagnosticMessage(e)||'Filing calendar failed',500);
  }
 }
 

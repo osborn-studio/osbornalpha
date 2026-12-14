@@ -152,6 +152,8 @@ describe.skipIf(!enabled)('us.companyfacts_vs_ixbrl on real PostgreSQL (§9.3)',
   expect(r1.members.every(m=>m.outcome==='done')).toBe(true);
   const rows=await q(`select natural_key,outcome,passed,issuer_id from public.dq_reconciliations where pair=$1 and cycle_id=$2`,[PAIR,firstCycle]) as {natural_key:string;outcome:string;passed:boolean;issuer_id:string}[];
   expect(rows.length).toBe(r1.cycle!.expectedTotal);
+  expect(await q('select covered_issuers::int from public.dq_reconcile_failed_counts($1) where pair=$2',[firstCycle,PAIR]))
+   .toEqual([{covered_issuers:new Set(rows.map(r=>r.issuer_id)).size}]);
   // independent derivation: the complete (natural key → owning issuer) set from the injected, re-keyed manifest
   const injected=JSON.parse(new TextDecoder().decode(sampleBytes)) as UsSample;
   const ownerOf=(cik:string)=>cik===ZZ.cik?ids.ZZ:ids[REAL.find(r=>rekeyCik(r.cik)===cik)!.ticker];

@@ -32,9 +32,9 @@
   "CIK0009990603.json"
  ],
  "today": "2026-11-20",
- "mapping_gen": 1,
+ "mapping_gen": 2,
  "formula_version": "facts-derive/1.0",
  "quarantine_resolutions": [],
- "config_sha256": "ad477c8edf90ae4e34eba0cb699f0535da8cb81438a81b2a71fdde74f2d70c51",
- "setup_sha256": "49d6b5845a453fbb4df147014da4a3fed0f5e93e6f989994e6fb08fa4f8dcc56"
+ "config_sha256": "cc188d6f5fc48dfe8ec0acca6961841d0b32b292c708860c95ad344a50ec4384",
+ "setup_sha256": "89737004fb355e77a899d9cdc864ea53cbab2eaad43fa7901dcc0b0224adea31"
 }

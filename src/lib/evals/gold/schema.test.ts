@@ -254,3 +254,28 @@ describe('provenance admission boundaries',()=>{
   expect(errorsOf(s=>{s.module_implementers=[id];})).not.toEqual([]);
  });
 });
+
+describe('independent readings',()=>{
+ const ids=['method:ixbrl-display/1','method:llm-table/1'];
+ const registry:RecordersFile={...RECORDERS,recorders:[...RECORDERS.recorders,...ids.map(id=>({...RECORDERS.recorders[1],role:'method',id}))]};
+ const sample=()=>({...goodCase(),case_id:'ZZFOG/revenue',subject:{market:'US',ticker:'ZZFOG'},
+  source:{document_type:'10-K',document_id:{kind:'edgar_accession',value:'0009999876-23-000004'},url:'https://www.sec.gov/Archives/fog.htm',sha256:'a'.repeat(64),locator:{row:2}},
+  recorded_by:ids[0],reviewed_by:ids[1],printed:{text:'1,234',scale:'1000000',unit_label:'millions'},canonical:{value:'1234000000'},
+  readings:{a:{method:ids[0],text:'1,234',scale:6,unit_label:'millions',locator:{element:'f1'}},
+   b:{method:ids[1],text:'1.234',scale:9,unit_label:'billions',locator:{row:2},model:'fake',prompt_version:'v1'}},
+  spot_check:{by:'owner',at:'2026-12-16',result:'match'}});
+ it('retains matching method evidence and still admits human review',()=>{
+  const c=sample(),s=parseGoldSetF6({...goodSet(),cases:[c,goodCase()]},META,registry);
+  expect(s.cases[0]).toMatchObject({readings:c.readings,spot_check:c.spot_check});
+  expect(s.cases[1].reviewed_by).toBe('reviewer2');
+ });
+ it.each<[string,(c:J)=>void]>([
+  ['different',(c:J)=>c.readings.b.text='1.243'],['missing',(c:J)=>delete c.readings],
+  ['unknown',(c:J)=>c.reviewed_by='stranger'],['same',(c:J)=>c.reviewed_by=c.recorded_by],
+  ['wrong method',(c:J)=>c.readings.a.method=c.reviewed_by],['no model',(c:J)=>delete c.readings.b.model],
+  ['wrong canonical',(c:J)=>{c.readings.a.text='2,234';c.readings.b.text='2.234';}],
+  ['bad check',(c:J)=>c.spot_check.result='maybe'],
+ ])('refuses %s',(_,mutate)=>{
+  expect(errorsOf(s=>{const c=sample();mutate(c);s.cases=[c];},registry)).not.toEqual([]);
+ });
+});

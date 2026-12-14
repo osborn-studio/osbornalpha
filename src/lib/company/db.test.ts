@@ -282,6 +282,13 @@ describe('snapshot readers',()=>{
   const moving={...facts,scope:()=>facts.scope().map(q=>({...q,state_rev:q.state_rev+(++n)})),facts:()=>facts.facts(),filings:()=>facts.filings(),readFacts:facts.readFacts} as typeof facts;
   await expect(memorySnapshotReader(moving)(iss,'US',{concepts:null,asOf:'2030-01-01',history:true})).rejects.toMatchObject({code:'internal',message:'snapshot_unstable'});
  });
+ it('requests labelled filing details separately from the standard facts envelope',async()=>{
+  const nonstandard=[{concept:'revenue',duration:'NONSTANDARD',start:'2025-09-01',end:'2025-12-21',value:'71',unit:'USD'}];
+  const s=stub({rpc:()=>({data:{facts:{state_rev:3,rows:[],truncated:false},filings:[{filingId:'stub',nonstandard}]},error:null})});
+  const out=await readSnapshot(s.client,'i','US',{concepts:null,asOf:'2026-03-01',history:true,includeNonstandard:true});
+  expect(s.calls[0].fn).toBe('company_filing_snapshot');
+  expect(out).toMatchObject({rows:[],filings:[{filingId:'stub',nonstandard}]});
+ });
  it('readSnapshot calls company_read_snapshot and converts the envelope with resultFromEnvelope',async()=>{
   const fact={fact_id:'f1',issuer_id:'i',market:'US',filing_id:'g1',run_id:'r',concept:'revenue',source_concept:'Revenues',statement:'IS',period_start:'2023-01-01',period_end:'2023-12-31',duration:'12M',value:'100.50',value_text:'100.50',unit:'USD',consolidation:'consolidated',available_date:'2024-02-01',mapping_gen:1,mapping_version:'facts-map/1',status:'ok',raw_hash:'h',created_at:'2024-02-01T00:00:00+00:00',disclosure_seq:1,is_current:true,is_revision:false};
   const filing={filingId:'g1',formType:'10-K',fiscalYear:2023,fiscalPeriod:'FY',periodEnd:'2023-12-31',availableDate:'2024-02-01',sourceRef:'0000320193-24-000001',source:'edgar',url:'https://www.sec.gov/x',documentUrl:null,citation:'edgar',linkAttempts:0,factCount:1,mappingGen:1};

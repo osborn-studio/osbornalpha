@@ -18,7 +18,7 @@ import {DATASETS} from '../dq/datasets';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from '../dq/batches';
 import {emptyCounts,finishBatch,startBatch} from '../dq/batches';
 import {recordAttempt} from '../dq/freshness';
-import {errorMessage,loaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
+import {errorMessage,partialLoaderOutcome,parkConflict,summarizeSkips,withSkippedSummary} from '../entities/load-sec';
 import type {ClassificationRow,IndustryDeps} from './types-us';
 import type {IndexClassifyRow,RowLocator,SnapshotCapture,TusharePage} from './providers/tushare-industry';
 import {defaultTushareCall,fetchIndexClassify,locatorOf} from './providers/tushare-industry';
@@ -154,7 +154,7 @@ export async function runClassificationsSw(deps:IndustryDeps,opts:RunClassificat
   return {status,batchId,counts:emptyCounts(),errors,exitCode:1};
  }
  const status=await finishBatch(deps.tables,batchId,{counts:result.counts,errors:result.errors},deps.now());
- const outcome=loaderOutcome(status,result.counts,result.rejectedSummary);
+ const outcome=partialLoaderOutcome(status,result.counts,result.rejectedSummary);
  await recordAttempt(deps.tables,SW_CLASSIFY_DATASET,{ok:outcome.ok,cadence:'weekly',now:deps.now()});
  return {status,batchId,counts:result.counts,errors:result.errors,exitCode:outcome.exitCode};
 }

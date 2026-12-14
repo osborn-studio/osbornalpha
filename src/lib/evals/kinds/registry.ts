@@ -9,11 +9,11 @@ export interface KindRegistryEntry{kind:EvalKind;enabled:boolean;reason?:string}
 export const KIND_REGISTRY:readonly KindRegistryEntry[]=[
  {kind:'official_reconciliation',enabled:true},
  {kind:'replay_consistency',enabled:true},
- {kind:'dual_source',enabled:false,reason:'prerequisite: plan 3 merged'},
- {kind:'reference_regression',enabled:false,reason:'prerequisite: macro migrations'},
+ {kind:'dual_source',enabled:true},
+ {kind:'reference_regression',enabled:false,reason:'missing sample file, value reader and runner'},
  // Task 15
- {kind:'extraction_gold',enabled:false,reason:'D8: license decision pending'},
- {kind:'judgment_calibration',enabled:false,reason:'prerequisite: F4 settledForecasts and thresholds'},
+ {kind:'extraction_gold',enabled:false,reason:'missing owner licensing and retention decisions and restricted annotations'},
+ {kind:'judgment_calibration',enabled:false,reason:'missing F4 probability method registration, settled forecast export and owner-approved thresholds'},
 ];
 export const kindEntry=(kind:string):KindRegistryEntry|undefined=>KIND_REGISTRY.find(e=>e.kind===kind);
 export function assertKindEnabled(kind:string):void{

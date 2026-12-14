@@ -17,6 +17,8 @@ export const criticalSuites = [
  .concat('src/lib/evals/evals-store.integration.test.ts', 'src/lib/evals/evals-facts.integration.test.ts', 'src/lib/evals/gold/registration-lifecycle.test.ts')
  // F6 end
 ;
+criticalSuites.push('src/lib/dq/disposition/disposition.integration.test.ts');
+criticalSuites.push('src/lib/dq/rulers/rulers.integration.test.ts');
 criticalSuites.push('src/lib/evals/f3-hook.integration.test.ts');
 // INDUSTRY:BEGIN — appended without touching the list above (parallel plans edit that line)
 criticalSuites.push('src/lib/industry/industry.integration.test.ts', 'src/lib/industry/functions.integration.test.ts', 'src/lib/industry/sync.integration.test.ts', 'src/lib/industry/index-memberships.integration.test.ts', 'src/lib/industry/judgments-bridge.integration.test.ts');
@@ -96,10 +98,13 @@ export function verifyDatabaseReport(report: Report, root = process.cwd()) {
   return { criticalSuites: criticalSuites.length, criticalPassed: passed, criticalSkipped: 0 };
 }
 
+// State-gated benchmarks are inventoried, but may be skipped in the default DB report.
+const benchmarks = ['src/lib/industry/sic-scale.integration.test.ts'];
+
 export function verifyCriticalSuiteInventory(root = process.cwd()) {
   const source = join(root, 'src');
   const discovered = readdirSync(source, { recursive: true }).filter((p): p is string => typeof p === 'string' && p.endsWith('.test.ts'))
     .filter(p => readFileSync(join(source, p), 'utf8').includes('S4_TEST_STATE'))
     .map(p => 'src/' + p.replaceAll('\\', '/')).sort();
-  if (JSON.stringify(discovered) !== JSON.stringify([...criticalSuites].sort())) throw new Error('Database suite inventory drift');
+  if (JSON.stringify(discovered) !== JSON.stringify([...criticalSuites, ...benchmarks].sort())) throw new Error('Database suite inventory drift');
 }

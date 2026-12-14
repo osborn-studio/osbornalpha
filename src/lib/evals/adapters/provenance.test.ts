@@ -1,3 +1,4 @@
+import {MAPPING_GEN} from '../../facts/concepts';
 // src/lib/evals/adapters/provenance.test.ts
 import {describe,expect,it} from 'vitest';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -109,7 +110,7 @@ describe('resolveProvenance — metric rows (spec §0 R5-6)',()=>{
  it('an input on a superseded generation is input_not_eligible',async()=>{
   const w=await world();
   const [row]=(await priv(w).readCurrent(REF,margin,TODAY)).rows;
-  expect((await w.sync(doc(BASE),{mappingGen:2})).detail.published).toBe(1);
+  expect((await w.sync(doc(BASE),{mappingGen:MAPPING_GEN+1})).detail.published).toBe(1);
   expect(await priv(w).resolveProvenance(REF,row,{artifacts:true})).toMatchObject({ok:false,reason:'input_not_eligible'});
  });
  it('an unknown input id is input_missing',async()=>{
@@ -132,7 +133,7 @@ describe('readNonVisible (spec §5.1.1)',()=>{
  });
  it('a key the new generation no longer carries → superseded_generation',async()=>{
   const w=await world();
-  expect((await w.sync(doc(BASE.filter(e=>e.tag!=='NetIncomeLoss')),{mappingGen:2})).detail.published).toBe(1);
+  expect((await w.sync(doc(BASE.filter(e=>e.tag!=='NetIncomeLoss')),{mappingGen:MAPPING_GEN+1})).detail.published).toBe(1);
   const r=priv(w);
   expect((await r.readDocumentBound(REF,netIncome,accn(A1),TODAY)).rows).toEqual([]);
   expect(await r.readNonVisible(REF,netIncome,accn(A1),TODAY)).toBe('superseded_generation');
@@ -152,7 +153,7 @@ describe('hints (spec §5.3.2)',()=>{
   w.db.setNow('2026-03-02T00:00:00.000Z');
   const members=await w.db.factsByIds(item.fact_ids);
   await w.db.resolveFactsQuarantine(item.id,[members.find(m=>m.value_text==='100')!.fact_id],'00000000-0000-4000-8000-0000000000dd');
-  await w.sync(doc([...BASE,AMEND]),{at:'2026-04-01T00:00:00.000Z',mappingGen:2});
+  await w.sync(doc([...BASE,AMEND]),{at:'2026-04-01T00:00:00.000Z',mappingGen:MAPPING_GEN+1});
   const request={issuer:{market:'US' as const,cik:'9990611'},concepts:['net_income_parent'],asOf:TODAY};
   const hints=await priv(w).hints(request,since);
   const late=hints.filter(h=>h.kind==='late_fact');
@@ -205,9 +206,9 @@ describe('resolveProvenance — eligibility (spec §0 R5-6)',()=>{
   await w.sync(doc([...BASE,GP_CONFLICT]));
   expect(await priv(w).resolveProvenance(REF,row,{artifacts:true})).toMatchObject({ok:false,reason:'input_not_eligible'});
  });
- it('a top-level row left behind by a gen-2 sync is not_active_generation',async()=>{
+ it('a top-level row left behind by a newer sync is not_active_generation',async()=>{
   const w=await world();const row=await revenueRow(w);
-  expect((await w.sync(doc(BASE),{mappingGen:2})).detail.published).toBe(1);
+  expect((await w.sync(doc(BASE),{mappingGen:MAPPING_GEN+1})).detail.published).toBe(1);
   expect(await priv(w).resolveProvenance(REF,row,{artifacts:true})).toMatchObject({ok:false,reason:'not_active_generation'});
  });
  it('a market other than the stored fact’s is fact_not_eligible',async()=>{
@@ -297,13 +298,13 @@ describe('resolveProvenance — Tushare rows (one statement row feeds many conce
 });
 
 describe('readNonVisible — superseded only counts ok rows below the active generation',()=>{
- it('a staged (then abandoned) gen-2 run is not a superseded generation',async()=>{
+ it('a staged (then abandoned) newer run is not a superseded generation',async()=>{
   const w=await world();
   const batch='00000000-0000-4000-8000-0000000000ee';
   expect(await w.db.claimLease(UNIT_ISSUER,'US',batch,60)).toBe(true);
-  const run=await w.db.beginRun(UNIT_ISSUER,'US',batch,2);
+  const run=await w.db.beginRun(UNIT_ISSUER,'US',batch,MAPPING_GEN+1);
   const ni=w.db.facts().find(f=>f.concept==='net_income_parent')!;
-  expect(await w.db.stageFacts(run,[{fact_id:'00000000-0000-4000-8000-0000000000e1',issuer_id:UNIT_ISSUER,market:'US',filing_id:ni.filing_id,concept:ni.concept,source_concept:ni.source_concept,statement:ni.statement,period_start:ni.period_start,period_end:ni.period_end,duration:ni.duration,value:ni.value_text,unit:ni.unit,consolidation:'consolidated',available_date:ni.available_date,mapping_gen:2,mapping_version:ni.mapping_version,raw_hash:ni.raw_hash}])).toBe(1);
+  expect(await w.db.stageFacts(run,[{fact_id:'00000000-0000-4000-8000-0000000000e1',issuer_id:UNIT_ISSUER,market:'US',filing_id:ni.filing_id,concept:ni.concept,source_concept:ni.source_concept,statement:ni.statement,period_start:ni.period_start,period_end:ni.period_end,duration:ni.duration,value:ni.value_text,unit:ni.unit,consolidation:'consolidated',available_date:ni.available_date,mapping_gen:MAPPING_GEN+1,mapping_version:ni.mapping_version,raw_hash:ni.raw_hash}])).toBe(1);
   expect(await priv(w).readNonVisible(REF,netIncome,accn(A1),TODAY)).toBeNull();
   await w.db.abandonRun(run);
   expect(await priv(w).readNonVisible(REF,netIncome,accn(A1),TODAY)).toBeNull();

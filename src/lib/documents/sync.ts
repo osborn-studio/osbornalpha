@@ -23,7 +23,7 @@
 // version of the same source_ref exists) is available from the fetch instant, never back-dated
 // (§5.2). Lease release: done → now+1 d; success but unfinished (item cap, deadline) → now;
 // failed → now+6 h; lease_lost → no further database call for that issuer. Batch status always
-// comes from batchStatusFromCounts; freshness ok = idle or at least one issuer success. Dry run:
+// comes from batchStatusFromCounts; freshness requires a successful batch with a successful issuer. Dry run:
 // no batch, lease, cursor, object, quarantine or document write; fetches the bytes of the items it
 // would process and plans their outcome against documentVersions.
 import {DATASETS} from '../dq/datasets';
@@ -31,7 +31,7 @@ import {createHash} from 'node:crypto';
 import type {TableClient} from '../db/table-client';
 import {emptyCounts,finishBatch,startBatch} from '../dq/batches';
 import type {BatchCounts,BatchError,BatchStatus,TriggeredBy} from '../dq/batches';
-import {recordAttempt} from '../dq/freshness';
+import {recordAttempt,type RunOutcome} from '../dq/freshness';
 import {quarantine} from '../dq/quarantine';
 import {localDate} from '../research/ingest/collectors/shared';
 import {classify} from './classify';
@@ -414,13 +414,15 @@ export async function runDocumentsSync(deps:SyncDeps,opts:SyncOptions):Promise<D
   if(opts.issuerIds===undefined)await reconcileDocumentScope({tables:deps.tables,db:deps.db},source,{today:deps.now().toISOString().slice(0,10)});
   await loop(batchId);
   const status=await finishBatch(deps.tables,batchId,{counts,errors},deps.now());
-  await recordAttempt(deps.tables,dataset,{ok:idle||succeeded>0,cadence:'daily',now:deps.now(),detail:{attempted:issuers.length,succeeded,idle}});
+  const outcome:RunOutcome=idle?{kind:'checked'}:status==='success'&&succeeded>0?{kind:'ok'}
+   :{kind:'error',note:status==='success'?'no_successful_issuers':status};
+  await recordAttempt(deps.tables,dataset,{...outcome,cadence:'daily',now:deps.now(),detail:{attempted:issuers.length,succeeded,idle}});
   return {batchId,status,counts,errors,issuers,idle};
  }catch(e){
   if(inflight.o){issuers.push(inflight.o);for(const k of COUNTERS)counts[k]+=inflight.o.counts[k];errors.push(...inflight.o.errors);}
   errors.push({code:'unknown',message:errMsg(e)});
   try{await finishBatch(deps.tables,batchId,{counts,errors},deps.now());}catch{/* left running; runbook SQL closes it */}
-  try{await recordAttempt(deps.tables,dataset,{ok:false,cadence:'daily',now:deps.now(),detail:{error:errMsg(e)}});}catch{/* same */}
+  try{await recordAttempt(deps.tables,dataset,{kind:'error',note:errMsg(e),cadence:'daily',now:deps.now(),detail:{error:errMsg(e)}});}catch{/* same */}
   throw e;
  }
 }

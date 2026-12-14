@@ -9,7 +9,7 @@ import { migrationInventory, recoveredMigration } from './research-checks';
 const onboardingMigration = '20261220090000_profiles_onboarding.sql';
 
 async function rehearseEntityMasterRollback(db: ReturnType<typeof ownedPool>) {
-  const migration = readFileSync(join('supabase/migrations', '20261225090000_entity_master.sql'), 'utf8');
+  const migration = readFileSync(join('supabase/migrations', '20261228090000_entity_master.sql'), 'utf8');
   const runbook = readFileSync('docs/runbooks/entity-master.md', 'utf8');
   const rollback = /<!-- entity-master-rollback:start -->\s*```sql\r?\n([\s\S]+?)\r?\n```\s*<!-- entity-master-rollback:end -->/.exec(runbook)?.[1];
   if (!rollback) throw new Error('Entity master rollback SQL missing from runbook');

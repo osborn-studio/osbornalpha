@@ -2,12 +2,12 @@ import { sendEmail } from '@/lib/data/sources/resend';
 import { isTelegramConfigured, sendTelegram } from '@/lib/data/sources/telegram';
 import type { AlertViolation, AlertWindow } from './evaluators';
 
-interface AlertMessageInput {
+type AlertMessageInput = { checkName: 'dq_daily'; subject: string; body: string } | {
   checkName: 'ai_daily' | 'quote_15m' | 'auth_email_daily';
   window: AlertWindow;
   metrics: Record<string, unknown>;
   violations: AlertViolation[];
-}
+};
 
 function escapeHtml(value: string): string {
   return value
@@ -38,6 +38,7 @@ export function parseAlertRecipients(raw: string | undefined): string[] {
 }
 
 export function formatOperationalAlert(input: AlertMessageInput) {
+  if (input.checkName === 'dq_daily') return alertMessage(input.subject, input.body);
   const label = input.checkName === 'ai_daily'
     ? 'AI daily'
     : input.checkName === 'quote_15m'
@@ -56,8 +57,12 @@ export function formatOperationalAlert(input: AlertMessageInput) {
     'metrics:',
     ...flattenMetrics(input.metrics),
   ].join('\n');
+  return alertMessage(`[osbornALPHA][ALERT] ${label}`, text);
+}
+
+function alertMessage(subject: string, text: string) {
   return {
-    subject: `[osbornALPHA][ALERT] ${label}`,
+    subject,
     text,
     html: `<pre style="font-family:ui-monospace,monospace;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
   };

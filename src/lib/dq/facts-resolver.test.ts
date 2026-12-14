@@ -5,7 +5,7 @@ vi.mock('../facts/derive',()=>({materialize:mocks.materialize,FORMULA_VERSION:'f
 
 import {memoryTableClient} from '../db/memory-table-client';
 import {quarantine} from './quarantine';
-import {markAudited,resolveFactsItem} from './facts-resolver';
+import {checkAdoptions,markAudited,resolveFactsItem} from './facts-resolver';
 import {FactsDbError} from '../facts/types';
 import type {FactRow,FactsDb,FilingRow} from '../facts/types';
 
@@ -200,6 +200,16 @@ describe('resolveFactsItem — plan 3 dispatch (spec §4.6, §5.6, T10)',()=>{
   return {tables,db:db as unknown as FactsDb&typeof db,item};
  }
  const ambiguousPayload=(cands=[cand(),cand({value:'111',rawHash:'h-111'})])=>({key:{issuer_id:'00000000-0000-4000-8000-0000000000ff',market:'US'},candidates:cands,run_id:'r'});
+
+ it('evaluates a bulk adoption together and fences on the issuer revision',async()=>{
+  const {db}=h3();
+  db.findFilingBySourceRef.mockResolvedValue(filingRow({source_ref:'moon-1'}));
+  const items=['total_assets','liabilities_and_equity'].map((concept,i)=>({id:String(i),dataset:'facts.us',
+   candidate:cand({concept,filingRef:'moon-1',statement:'BS',duration:'INSTANT',periodStart:null,value:String(71+i*30)})}));
+  await expect(checkAdoptions(db,items)).rejects.toMatchObject({name:'RuleFailed'});
+  expect(await checkAdoptions(db,items.slice(0,1))).toMatchObject({'0':{issuer:ISSUER,rev:4,candidate:items[0].candidate}});
+  expect(db.adoptCandidate).not.toHaveBeenCalled();
+ });
 
  it('ambiguous_value + chosenCandidateIndex: filing from the candidate (not the payload), rules on candidate ∪ ok rows, a dq-resolver batch, adoptCandidate under the read stateRev, materialize of the filing issuer',async()=>{
   const {tables,db,item}=h3();

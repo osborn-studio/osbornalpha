@@ -10,6 +10,7 @@ import type {AssetByCycle} from '@/lib/macro/series-extras';
 import type {Cycle,InsufficientSegment} from '@/lib/macro/cycles';
 import type {PolicyEvent} from '@/lib/macro/events';
 import type {CalendarEvent} from '@/lib/macro/fomc';
+import type {FreshnessStatus} from '@/lib/dq/freshness';
 import type {ChangeItem,Envelope,IndicatorRow} from '@/lib/macro/views';
 import type {Adapter,Bilingual,CatalogCounts,ChangeKind,Locator,Rights,SeriesStatus,Timeliness} from '@/lib/macro/types';
 import {MISSING,formatChange,formatInstant,formatPeriod,formatValueText,unitSuffix,type TypedChange} from './macro-format';
@@ -24,7 +25,7 @@ export type ChangeKindJson='new_release'|'revised'|'late'|'missing';
 export interface ChangeItemJson{series_id:string;kind:ChangeKindJson;period_end:string|null}
 export type CollectionStatus='fresh'|'stale'|'error'|'missing';
 export interface OverviewEnvelopeJson{snapshotId:string|null;asOf:string|null;catalogVersion:string;methodologyVersion:string|null;
- collection:{dataset:string;status:CollectionStatus;lastOkAt:string|null}[];indicators:IndicatorRowJson[];
+ collection:{dataset:string;status:FreshnessStatus;lastOkAt:string|null}[];indicators:IndicatorRowJson[];
  changes:{counts:Record<ChangeKindJson,number>;items:ChangeItemJson[]};catalogCounts:CatalogCounts|null}
 export interface OverviewJson{regions:{US?:OverviewEnvelopeJson;CN?:OverviewEnvelopeJson}}
 type Assert<T extends true>=T;
@@ -89,7 +90,7 @@ export function changeLines(env:OverviewEnvelopeJson,locale:Locale,t:MacroT,limi
 export interface CollectionView{dataset:string;status:CollectionStatus;lastOk:string}
 const SEVERITY:CollectionStatus[]=['error','stale','missing','fresh'];
 export function collectionOf(env:Pick<OverviewEnvelopeJson,'collection'>):{items:CollectionView[];overall:CollectionStatus}{
- const items=env.collection.map(c=>({dataset:c.dataset,status:c.status,lastOk:c.lastOkAt?formatInstant(c.lastOkAt):MISSING}));
+ const items=env.collection.map((c):CollectionView=>({dataset:c.dataset,status:c.status==='fresh'||c.status==='error'||c.status==='stale'?c.status:'missing',lastOk:c.lastOkAt?formatInstant(c.lastOkAt):MISSING}));
  return {items,overall:SEVERITY.find(s=>items.some(i=>i.status===s))??'missing'};
 }
 /** Today / /intel key indicators (spec §3.5) = Task 13's COMPACT_KEYS (asserted in view-model.test.ts). Only rows present

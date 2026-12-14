@@ -29,7 +29,7 @@ describe('GET /api/companies/[ticker]/statements',()=>{
   const res=await get(GET,'AAPL','statement=IS&basis=annual&asOf=2024-06-30');
   expect(res.status).toBe(200);
   const body=await res.json();
-  expect(body).toMatchObject({issuerId:US,ticker:'AAPL',market:'US',asOf:'2024-06-30',mappingGen:1,stateRev:7,truncated:false,statement:'IS',basis:'annual',withheld:{evidenceIncomplete:0,citationPending:0}});
+  expect(body).toMatchObject({issuerId:US,ticker:'AAPL',market:'US',asOf:'2024-06-30',mappingGen:2,stateRev:7,truncated:false,statement:'IS',basis:'annual',withheld:{evidenceIncomplete:0,citationPending:0}});
   expect(body.periods[0]).toMatchObject({key:KEY,periodStart:'2022-09-25',periodEnd:'2023-09-30',duration:'12M'});
   const row=body.rows.find((r:{concept:string})=>r.concept==='revenue');
   expect(row.cells[KEY]).toMatchObject({kind:'fact',factId:rev.fact_id,value:'383285000000',availableDate:'2023-11-03',disclosureSeq:1});

@@ -124,3 +124,11 @@ describe('sequencesOf',()=>{
   }
  });
 });
+
+it('includes the fourth revenue only for opted-in filing detail',()=>{
+ const quarters=['03-31','06-30','09-30'].map((end,i)=>row(F1,String(41+i),'2026-01-10',{period_start:['2025-01-01','2025-04-01','2025-07-01'][i],period_end:'2025-'+end,duration:'3M'}));
+ const rows=[...quarters,{...row(F1,'52','2026-01-10'),period_start:'2025-09-01',period_end:'2025-12-21',duration:'NONSTANDARD' as const}];
+ const opts={asOf:'2026-02-01',filings};
+ expect(sequencesOf(rows,opts).map(r=>r.duration)).toEqual(['3M','3M','3M']);
+ expect(sequencesOf(rows,{...opts,includeNonstandard:true}).map(r=>r.duration)).toEqual(['3M','3M','3M','NONSTANDARD']);
+});

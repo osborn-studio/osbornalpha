@@ -7,6 +7,7 @@
 // last row of a day is that day's point; commander decision: natural keys carry the to-date, so two
 // edges on one day would collide). INSTANT periods use period_end as their start in keys and payloads.
 // Values are value_text verbatim; relChange is the exact decimal of decimal.ts (omitted when from = 0).
+import {standardPeriod} from '@/lib/facts/period-class';
 import {decimalEquals} from '@/lib/facts/json-numbers';
 import type {FactRow} from '@/lib/facts/types';
 import {decimalRelChange} from './decimal';
@@ -31,7 +32,7 @@ export function deriveIssuerEvents(input:DeriveEventsInput):EventInput[]{
  if(!DAY.test(cutoff)||new Date(`${cutoff}T00:00:00Z`).toISOString().slice(0,10)!==cutoff)throw new RangeError(`cutoff must be YYYY-MM-DD, got ${cutoff}`);
  const filings=input.filings.filter(f=>f.mappingGen>0&&f.availableDate<=cutoff);
  const ids=new Set(filings.map(f=>f.filingId));
- const rows=input.rows.filter(r=>r.status==='ok'&&r.available_date<=cutoff&&ids.has(r.filing_id));
+ const rows=input.rows.filter(r=>standardPeriod(r)&&r.status==='ok'&&r.available_date<=cutoff&&ids.has(r.filing_id));
  const out:EventInput[]=[];
  for(const f of filings)out.push({kind:'filing_published',natural_key:f.filingId,occurred_on:f.availableDate,period_end:f.periodEnd,concept:null,filing_id:f.filingId,
   payload:{formType:f.formType,fiscalYear:f.fiscalYear,fiscalPeriod:f.fiscalPeriod,periodEnd:f.periodEnd,availableDate:f.availableDate,sourceRef:f.sourceRef,factCount:f.factCount},meta:{}});

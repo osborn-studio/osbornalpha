@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, cpSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criticalSuites, migrationInventory, recoveredMigration, verifyDatabaseReport, verifyCriticalSuiteInventory } from '../../../scripts/ci/research-checks';
@@ -18,6 +18,22 @@ describe('research database CI cannot silently skip', () => {
     expect(() => verifyDatabaseReport(r)).toThrow('missing/empty');
   });
   it('accepts executed critical tests', () => expect(verifyDatabaseReport(report()).criticalPassed).toBe(criticalSuites.length));
+  it('drops both reconciliation signatures before changing row types in either replay direction', () => {
+    for (const version of ['20261227091500', '20261227096000']) {
+      const migration = migrationInventory().find(m => m.file.startsWith(version));
+      if (!migration) throw new Error(`Missing migration ${version}`);
+      const sql = readFileSync(join('supabase/migrations', migration.file), 'utf8')
+        .replace(/--.*$/gm, '').toLowerCase().replace(/\s+/g, ' ');
+      const name = 'public.dq_reconcile_failed_counts';
+      const wrapper = sql.indexOf(`drop function if exists ${name}();`);
+      const cycle = sql.indexOf(`drop function if exists ${name}(text);`);
+      expect(wrapper).toBeGreaterThanOrEqual(0);
+      expect(cycle).toBeGreaterThan(wrapper);
+      for (const args of ['', 'p_cycle_id text']) {
+        expect(sql.indexOf(`create function ${name}(${args})`)).toBeGreaterThan(cycle);
+      }
+    }
+  });
   it('pins the recovered historical SQL and rejects deletion/duplicate versions/tampering', () => {
     expect(migrationInventory().some(m => m.file === recoveredMigration.file)).toBe(true);
     const root = mkdtempSync(join(tmpdir(), 'alpha-migration-contract-'));

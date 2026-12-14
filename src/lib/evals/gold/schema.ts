@@ -13,7 +13,7 @@ import type {Duration} from '../../facts/types';
 import {canonicalDecimal} from '../../facts/json-numbers';
 import {formatDecimal,parseDecimalParts} from '../compare';
 import {EvalError} from '../errors';
-import type {CaseSource,CaseTarget,DocumentId,EvalModule,GoldCase,GoldHistoryEntry,GoldSet,RecordersFile,Scale,UnitSpec} from '../types';
+import type {CaseSource,CaseTarget,DocumentId,EvalModule,GoldCase,GoldHistoryEntry,GoldSet,Reading,RecordersFile,Scale,UnitSpec} from '../types';
 
 export const SCALES:readonly Scale[]=['1','1000','1000000','1000000000'];
 export const EVAL_MODULES:readonly EvalModule[]=['facts','metrics','macro','industry','company','foreign_research'];
@@ -36,10 +36,10 @@ const TIMESTAMP={test:isProvenanceDate};
 const HEX64=/^[0-9a-f]{64}$/;
 const SET_ID=/^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_.-]*)+$/;
 const ACCESSION=/^\d{10}-\d{2}-\d{6}$/;
-const SET_KEYS=new Set(['schema_version','set_id','version','module','artifact_class','module_implementers','review_required','tolerance','thresholds','optional_cases','history','cases']);
+const SET_KEYS=new Set(['schema_version','set_id','version','module','artifact_class','module_implementers','review_required','tolerance','thresholds','optional_cases','history','omitted','cases']);
 /** §4.6: the 30-company set needs a second reviewer on every case (Codex plan round 1 P2-3). */
-export const REVIEW_REQUIRED_PREFIXES:readonly string[]=['facts/plan3'];
-const CASE_KEYS=new Set(['case_id','subject','target','expect','printed','canonical','binding','source','provenance_kind','recorded_by','recorded_at','reviewed_by','reviewed_at','retracted','notes']);
+export const REVIEW_REQUIRED_PREFIXES:readonly string[]=['facts/plan3','facts/us-annual-v1'];
+const CASE_KEYS=new Set(['case_id','subject','target','expect','printed','canonical','binding','source','provenance_kind','recorded_by','recorded_at','reviewed_by','reviewed_at','retracted','notes','spot_check','readings']);
 const FACT_KEYS=new Set(['type','concept','period_start','period_end','duration','consolidation','unit']);
 const METRIC_KEYS=new Set(['type','metric','period_start','period_end','duration','basis','input_unit','formula_version','unit']);
 const SOURCE_KEYS=new Set(['document_type','document_id','url','sha256','available_date','locator']);
@@ -145,13 +145,16 @@ export function parseGoldSetF6(raw:unknown,meta:{path:string;sha256:string},reco
  });
  if(raw.review_required===true)for(const [k,c] of cases.entries())if(c.reviewed_by===null||c.reviewed_by===c.recorded_by)err(`cases[${caseIdx[k]}].reviewed_by`,'required_by_review_required');
  for(const id of optional??[])if(!ids.has(id))err('optional_cases',`unknown_case:${id}`);
+ const omitted=raw.omitted as GoldSet['omitted'];
+ if(omitted!==undefined&&(!Array.isArray(omitted)||omitted.some(o=>!isObj(o)||Object.keys(o).length!==2||!isStr(o.case_id)||ids.has(o.case_id)||!isStr(o.reason)||!o.reason.trim())))err('omitted','expected_case_id_and_reason');
+ if(raw.set_id==='facts/us-annual-v1'&&!cases.length)err('cases','empty_population');
  if(kinds.size>1)err('cases','mixed_provenance_kind');
  if(errors.length>0)throw fail();
  return {
   schema_version:1,format:'f6',set_id:raw.set_id as string,version:raw.version as number,module:mod,artifact_class:raw.artifact_class as GoldSet['artifact_class'],
   module_implementers:implementers!,review_required:raw.review_required as boolean,tolerance:{rel:tolerance!.rel as string},
   thresholds:{max_fail:th!.max_fail as number,min_coverage_optional:th!.min_coverage_optional as string},
-  optional_cases:optional!,history,cases,ready:true,path:meta.path,sha256:meta.sha256,
+  optional_cases:optional!,history,...(omitted?{omitted}:{}),cases,ready:true,path:meta.path,sha256:meta.sha256,
  };
 }
 
@@ -174,6 +177,35 @@ function parseHistory(v:unknown,version:unknown,err:(at:string,code:string)=>voi
 
 interface CaseCtx{module:EvalModule;implementers:string[];byId:Map<string,RecordersFile['recorders'][number]>;err:(at:string,code:string)=>void}
 type ParsedCase=Omit<GoldCase,'required'>;
+
+// Reading.scale is a base-10 exponent. F6 printed.scale is a multiplier.
+export function readingScale(exponent:number):Scale|null{
+ return Number.isInteger(exponent)&&[0,3,6,9].includes(exponent)?String(10**exponent) as Scale:null;
+}
+// Preserve the actual display in Reading.text. Render it once for F6 and comparison.
+export function printedReading(r:Reading):string{
+ let text=r.text.trim().replace(/^−/,'-');
+ const format=String(r.locator.format??'').toLowerCase().replaceAll('-','');
+ if(/^[-–—]$/.test(text))return '0';
+ if(['fixedzero','zerodash','numdash'].includes(format))return /^0(?:\.0+)?$/.test(text)?'0':'';
+ if(format==='numcommadecimal'||format==='numdotcomma'||format==='numspacecomma'){
+  text=text.replace(/[.,]/g,c=>c===','?'.':',');
+ }
+ text=text.replace(/(\d) (?=\d{3}\b)/g,'$1');
+ return r.locator.sign==='-'&&!/^[-(]/.test(text)?'-'+text:text;
+}
+export function canonicalReading(r:Reading):string|null{
+ const scale=readingScale(r.scale),sign=r.locator.sign;
+ if(!scale||(sign!==undefined&&sign!=='-'&&sign!=='+'))return null;
+ return canonicalFromPrinted(printedReading(r),scale,{kind:'currency',currency:'USD'});
+}
+function validReading(v:unknown,method:unknown):v is Reading{
+ if(!isObj(v)||!isStr(v.method)||v.method!==method||!isStr(v.text)||!isStr(v.unit_label)||!v.unit_label.trim()||typeof v.scale!=='number'||!readingScale(v.scale))return false;
+ if(Object.keys(v).some(k=>!['method','text','unit_label','scale','locator','model','prompt_version'].includes(k)))return false;
+ if(!isObj(v.locator)||!Object.keys(v.locator).length||!Object.entries(v.locator).every(([k,t])=>k.trim()&&(Number.isFinite(t)||isStr(t)&&t.trim())))return false;
+ if(v.method==='method:llm-table/1'&&(!isStr(v.model)||!v.model.trim()||!isStr(v.prompt_version)||!v.prompt_version.trim()))return false;
+ return (v.model===undefined||isStr(v.model))&&(v.prompt_version===undefined||isStr(v.prompt_version));
+}
 
 function parseCase(c:unknown,at:string,x:CaseCtx):ParsedCase|null{
  const {err}=x;
@@ -253,6 +285,23 @@ function parseCase(c:unknown,at:string,x:CaseCtx):ParsedCase|null{
  const reviewed=c.reviewed_by!==null&&c.reviewed_by!==undefined;
  if(reviewed&&(typeof c.reviewed_at!=='string'||!TIMESTAMP.test(c.reviewed_at)))err(`${at}.reviewed_at`,'required_with_reviewed_by');
  if(!reviewed&&c.reviewed_at!==null&&c.reviewed_at!==undefined)err(`${at}.reviewed_at`,'forbidden_without_reviewed_by');
+ const method=(id:unknown)=>isStr(id)&&x.byId.get(id)?.role==='method';
+ const pair=method(c.recorded_by)&&method(c.reviewed_by);
+ if(method(c.recorded_by)&&!reviewed)err(`${at}.reviewed_by`,'required_for_method');
+ const readings=c.readings;
+ if(pair||readings!==undefined){
+  if(!pair||!isObj(readings)||Object.keys(readings).length!==2||!validReading(readings.a,c.recorded_by)||!validReading(readings.b,c.reviewed_by))
+   err(`${at}.readings`,'expected_two_method_readings');
+  else if(!canonical||canonicalReading(readings.a)!==canonical.value||canonicalReading(readings.b)!==canonical.value)
+   err(`${at}.readings`,'does_not_match_canonical');
+ }
+ const check=c.spot_check;
+ if(check!==undefined&&check!==null){
+  if(!isObj(check)||Object.keys(check).some(k=>!['by','at','result','note'].includes(k))||!isProvenanceDate(check.at)||
+   (check.result!=='match'&&check.result!=='mismatch')||(check.note!==undefined&&typeof check.note!=='string')||method(check.by))
+   err(`${at}.spot_check`,'invalid');
+  else person(check.by,'spot_check.by',true);
+ }
  // retraction / notes
  let retracted:GoldCase['retracted']=null;
  if(c.retracted!==null&&c.retracted!==undefined){
@@ -269,6 +318,7 @@ function parseCase(c:unknown,at:string,x:CaseCtx):ParsedCase|null{
   binding:c.binding as GoldCase['binding'],as_of:asOf,source,provenance_kind:kind as GoldCase['provenance_kind'],
   recorded_by:String(c.recorded_by),recorded_at:typeof c.recorded_at==='string'?c.recorded_at:null,
   reviewed_by:isStr(c.reviewed_by)?c.reviewed_by:null,reviewed_at:typeof c.reviewed_at==='string'?c.reviewed_at:null,
+  ...(readings?{readings:readings as GoldCase['readings']}:{}),...(check!==undefined?{spot_check:check as GoldCase['spot_check']}:{}),
   retracted,notes:typeof c.notes==='string'?c.notes:'',pending:false,provenance_gaps:[],
  };
 }
