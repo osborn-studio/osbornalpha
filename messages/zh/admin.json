@@ -359,6 +359,8 @@
         "hint": "美股金标 · A 股第二期"
       },
       "dual_source": {
+        "coverage": "覆盖 {n} 家公司",
+        "coverageOf": "覆盖 {n} 家公司（共 {total} 家）",
         "name": "② 两个来源一致",
         "line": "一致 100% · 未关联 0",
         "goal": "全部一致且均已关联",
@@ -378,6 +380,7 @@
         "hint": "尚无概率方法，暂不判定。第二期先列已结算判断的命中情况。"
       },
       "freshness": {
+        "notStarted": "另 {n} 个未启动",
         "name": "⑤ 按时更新",
         "goal": "启用中的全部新鲜",
         "line": "启用中的全部新鲜",
@@ -410,6 +413,8 @@
       }
     },
     "freshness": {
+      "not_started": "未启动",
+      "contradicted": "{dataset} 已有成功记录，请移除“未启动”标注。",
       "title": "⑤ 新鲜度",
       "all": "全部",
       "issues": "只看有问题的",

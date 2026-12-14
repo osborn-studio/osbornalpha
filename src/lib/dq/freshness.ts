@@ -10,7 +10,7 @@ export type RunOutcome=
  | {kind:'error';note:string;detail?:unknown};
 type AttemptInput={cadence:Cadence;now?:Date}&(RunOutcome|{ok:boolean;detail?:Record<string,unknown>});
 type StoredStatus='fresh'|'stale'|'error'|'missing';
-export type FreshStatus='fresh'|'stale'|'error'|'never_ok'|'review_due'|'one_off'|'disabled';
+export type FreshStatus='fresh'|'stale'|'error'|'never_ok'|'review_due'|'one_off'|'disabled'|'not_started';
 export type FreshnessStatus=FreshStatus|'missing';
 const DAY=86_400_000;
 const WINDOW_MS:Record<Cadence,number|null>={daily:1*DAY,weekly:7*DAY,monthly:31*DAY,quarterly:92*DAY,event:null};
@@ -70,6 +70,7 @@ interface Attempt{
 }
 export interface StoredRow extends Attempt{dataset:string;expected_cadence?:string;status?:string}
 export interface FreshRow{
+ notStartedReason?:string;notStartedContradicted?:boolean;
  dataset:string;status:FreshStatus;staleDays:number|null;
  lastOkAt:string|null;lastCheckedAt:string|null;lastAttemptAt:string|null;
  consecutiveErrors:number;lastErrorNote:string|null;
@@ -93,11 +94,14 @@ export function evaluateFreshness(policy:DatasetPolicy,row:Attempt|null,now:Date
  const {dataset,kind,reviewBy,maxAgeDays,singleHost,scheduled}=policy;
  const lastOkAt=row?.last_ok_at&&Number.isFinite(Date.parse(row.last_ok_at))?row.last_ok_at:null;
  const consecutiveErrors=row?.consecutive_errors??0;
+ const contradicted=!!policy.notStarted&&row?.last_ok_at!=null;
  const result=(status:FreshStatus,staleDays:number|null=null):FreshRow=>({
+  notStartedReason:policy.notStarted,notStartedContradicted:contradicted,
   dataset,status,staleDays,lastOkAt,lastCheckedAt:row?.last_checked_at??null,lastAttemptAt:row?.last_attempt_at??null,
   consecutiveErrors,lastErrorNote:consecutiveErrors>0?errorNote(row?.detail)??'last_attempt_failed':null,unscheduled:!scheduled,singleHost,policy,
  });
  if(!enabled(policy,flags))return result('disabled');
+ if(policy.notStarted&&!contradicted)return result('not_started');
  if(kind==='one_off')return result(reviewBy&&now.toISOString().slice(0,10)>reviewBy?'review_due':'one_off');
  if(!lastOkAt)return result('never_ok');
  const overdue=now.getTime()-Date.parse(lastOkAt)-(maxAgeDays??0)*DAY;

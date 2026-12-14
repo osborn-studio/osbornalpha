@@ -359,6 +359,8 @@
         "hint": "US gold set · China in phase two"
       },
       "dual_source": {
+        "coverage": "covers {n} {n, plural, one {company} other {companies}}",
+        "coverageOf": "covers {n} of {total} companies",
         "name": "② Sources agree",
         "line": "100% agreement · 0 unlinked",
         "goal": "All pairs linked and matching",
@@ -378,6 +380,7 @@
         "hint": "A probability method is pending. Phase two starts with outcomes for settled judgments."
       },
       "freshness": {
+        "notStarted": "{n} more not started",
         "name": "⑤ On-time updates",
         "goal": "All active datasets fresh",
         "line": "All active datasets fresh",
@@ -410,6 +413,8 @@
       }
     },
     "freshness": {
+      "not_started": "Not started",
+      "contradicted": "{dataset} has a recorded success. Remove the not started marker.",
       "title": "⑤ Freshness",
       "all": "All",
       "issues": "Issues only",

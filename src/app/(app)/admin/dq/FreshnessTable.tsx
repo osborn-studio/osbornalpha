@@ -6,13 +6,16 @@ import {Pill,Rows,btn,type T} from './primitives';
 
 export function FreshnessTable({t,rows,time}:{t:T;rows:FreshRow[];time:(v:unknown)=>string}){
  const [filter,setFilter]=useState('all');
- const visible=rows.filter(r=>filter==='all'||(filter==='disabled'?r.status==='disabled':needsReview(r)));
+ const notStarted=rows.filter(r=>r.status==='not_started');
+ const visible=rows.filter(r=>r.status!=='not_started'&&(filter==='all'||(filter==='disabled'?r.status==='disabled':needsReview(r))));
  return <Panel id="freshness" title={t('freshness.title')}>
   <div className="mb-2 flex flex-wrap gap-1 text-xs">
    {['all','issues','disabled'].map(key=><button key={key} type="button" aria-pressed={filter===key}
     onClick={()=>setFilter(key)} className={btn+' aria-pressed:border-accent aria-pressed:text-accent'}>{t('freshness.'+key)}</button>)}
   </div>
   <p className="mb-3 text-xs text-text-dim">{t('notes.freshness')}</p>
+  {rows.filter(r=>r.notStartedContradicted).map(r=>
+   <p key={r.dataset} role="alert" className="mb-2 break-all text-xs text-warn">{t('freshness.contradicted',{dataset:r.dataset})}</p>)}
   <Rows empty={t('empty')} head={['columns.dataset','columns.cadence','freshness.limit','columns.lastOk','freshness.checked','columns.status','freshness.note'].map(k=>t(k))}
    rows={visible.map(r=>{
     const {status,policy:p,lastErrorNote}=r;
@@ -28,5 +31,14 @@ export function FreshnessTable({t,rows,time}:{t:T;rows:FreshRow[];time:(v:unknow
       {r.singleHost?<Pill value={t('freshness.singleHost')}/>:null}
      </div>,note]};
    })}/>
+  {filter==='all'&&notStarted.length>0?<section className="mt-4 text-xs">
+   <h3 className="mb-2 font-medium">{t('freshness.not_started')}</h3>
+   <dl className="grid gap-2">
+    {notStarted.map(r=><div key={r.dataset}>
+     <dt className="break-all font-mono">{r.dataset}</dt>
+     <dd className="text-text-dim">{r.notStartedReason}</dd>
+    </div>)}
+   </dl>
+  </section>:null}
  </Panel>;
 }

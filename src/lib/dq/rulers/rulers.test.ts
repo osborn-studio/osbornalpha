@@ -12,6 +12,11 @@ describe('freshness',()=>{
   expect(fresh('fresh','fresh','fresh','fresh','fresh','fresh','fresh','stale','disabled','one_off')).toMatchObject({
    numerator:7,denominator:8,status:'fail',detail:{counts:{fresh:7,stale:1},by_dataset:{7:'stale'},unresolved_over_3d:1}});
  });
+ it('lists not-started reasons outside the denominator',()=>{
+  const pending=evaluateAll([],now,{}).find(r=>r.dataset==='industry.marks')!;
+  expect(freshnessRuler([pending,{...base,status:'fresh'}],now)).toMatchObject({
+   status:'pass',numerator:1,denominator:1,detail:{not_started:1,not_started_datasets:[{dataset:pending.dataset,reason:pending.policy.notStarted}]}});
+ });
  it('passes when fresh',()=>expect(fresh('fresh').status).toBe('pass'));
  it('has no rate without enabled rows',()=>expect(fresh('disabled')).toMatchObject({status:'unmeasured',value:null}));
  it.each(['error','never_ok'] as const)('fails on %s',status=>expect(fresh(status).status).toBe('fail'));
@@ -62,14 +67,25 @@ it('reads the latest completed report and US cycle, and counts individual overdu
   await c.insert('dq_eval_runs',{run_id,mode,finished_at,kind:'official_reconciliation',summary:{population:3,correctness:{pass:2},coverage:{evaluated:2}}});
  }
  await c.insert('dq_reconcile_cycles',{pair,cycle_id:'recent',finished_at:stamp});
+ for(const issuer_id of ['a','b','c'])await c.insert('fact_sync_scope',{issuer_id,market:'US'});
+ await c.insert('fact_sync_scope',{issuer_id:'d',market:'CN'});
+ await c.insert('dq_reconciliations',{id:'0',pair,cycle_id:'recent',issuer_id:'superseded',natural_key:'2',passed:false});
  for(const [id,cycle_id,outcome,passed] of [['1','old','compared',false],['2','recent','compared',true],['3','recent','left_unlinked',false],['4','recent','compared',false]]){
-  await c.insert('dq_reconciliations',{id,natural_key:id,pair,cycle_id,outcome,passed});
+  await c.insert('dq_reconciliations',{id,natural_key:id,pair,cycle_id,outcome,passed,issuer_id:id==='1'?'old':id==='3'?'b':'a'});
  }
  for(const created_at of ['2026-11-28','2026-11-29'])await c.insert('dq_quarantine',{id:created_at,dataset:'fixture',reason_code:'gap',status:'open',created_at});
  const readings=await readRulers(c,now);
  expect(readings.find(r=>r.ruler==='gold')).toMatchObject({value:2/3,measuredAt:'2026-12-12'});
- expect(readings.find(r=>r.ruler==='dual_source')).toMatchObject({value:0.5,detail:{unlinked:1}});
+ expect(readings.find(r=>r.ruler==='dual_source')).toMatchObject({value:0.5,detail:{unlinked:1,covered_issuers:2,us_universe:3}});
  expect(readings.find(r=>r.ruler==='quarantine')).toMatchObject({detail:{over_14d:1,reasons_without_rule:1}});
+});
+
+it('keeps issuer coverage when the US universe cannot be read',async()=>{
+ const client=memoryTableClient(),pair='us.companyfacts_vs_ixbrl';
+ await client.insert('dq_reconcile_cycles',{pair,cycle_id:'only',finished_at:stamp});
+ await client.insert('dq_reconciliations',{id:'1',pair,cycle_id:'only',issuer_id:'a',natural_key:'k',passed:true});
+ const readings=await readRulers({...client,count:async()=>{throw new Error('count_unavailable');}},now);
+ expect(readings.find(r=>r.ruler==='dual_source')).toMatchObject({value:1,detail:{covered_issuers:1,us_universe:null}});
 });
 
 it('counts continuous never-ok observations beyond three days but resets after a recovery',async()=>{

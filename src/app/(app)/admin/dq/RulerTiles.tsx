@@ -35,10 +35,16 @@ export function RulerTiles({t,readings,trend,now,time,retry}:Props){
     {name}
     <span className="flex flex-wrap items-center gap-2">
      <strong className={`font-mono text-xl tabular-nums sm:text-2xl ${empty||stale?'text-text-muted':'text-text'}`}>
-      {empty?t('rulers.unmeasured'):id==='freshness'?`${numerator} / ${denominator}`:`${Number((value*100).toFixed(2))}%`}
+      {id==='freshness'&&numerator!=null&&denominator!=null?`${numerator} / ${denominator}`:empty?t('rulers.unmeasured'):`${Number((value*100).toFixed(2))}%`}
      </strong>
      {!empty||phase?<Pill value={label} tone={status==='fail'?'text-warn':status==='pass'?'text-text':'text-text-muted'}/>:null}
     </span>
+    {id==='freshness'?<span>{t('rulers.freshness.notStarted',{n:Number(detail.not_started??0)})}</span>:null}
+    {id==='dual_source'&&typeof detail.covered_issuers==='number'?<span>
+     {typeof detail.us_universe==='number'
+      ?t('rulers.dual_source.coverageOf',{n:detail.covered_issuers,total:detail.us_universe})
+      :t('rulers.dual_source.coverage',{n:detail.covered_issuers})}
+    </span>:null}
     <span>{t('rulers.line')} {t(`rulers.${id}.${empty?'goal':'line'}`)}</span>
     {phase||empty?<span>{t(`rulers.${id}.hint`)}</span>:
      <span>{t(`rulers.${id}.detail`,{a:numerator??'—',b:denominator??'—',unlinked:Number(detail.unlinked??0),missing:Number(detail.not_compared??0),stale:counts?.stale??'—',error:counts?.error??'—',never_ok:counts?.never_ok??'—',review_due:counts?.review_due??'—'})}</span>}

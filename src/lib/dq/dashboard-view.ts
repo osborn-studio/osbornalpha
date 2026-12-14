@@ -107,5 +107,5 @@ export function trendSegments(points:TrendPoint[]){
  return segments;
 }
 export function needsReview(r:FreshRow){
- return r.status!=='disabled'&&(r.status!=='fresh'&&r.status!=='one_off'||r.unscheduled||!!r.lastErrorNote);
+ return r.status!=='disabled'&&r.status!=='not_started'&&(r.status!=='fresh'&&r.status!=='one_off'||r.unscheduled||!!r.lastErrorNote);
 }

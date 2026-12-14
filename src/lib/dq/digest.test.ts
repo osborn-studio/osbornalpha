@@ -45,3 +45,11 @@ it('includes last success, failure notes and consecutive errors',()=>{
  expect(d.body).toContain('· a 新鲜 → 过期（上次成功 2026-12-01；上次失败：timeout）');
  expect(d.body).toContain('· b 新鲜 → 失败 ×2（offline）');
 });
+
+it('shows the excluded count beside ruler five without raising an incident',()=>{
+ const d=buildDigest({...base,yesterday:null,today:{pending:'not_started'},
+  readings:[{...unmeasured('freshness',{not_started:10}),numerator:18,denominator:34}]});
+ expect(d.body).toContain('⑤ 18/34 · 另 10 个未启动');
+ expect(d.body).toContain('仍未解决 0 项');
+ expect(d.worsened).toEqual([]);
+});

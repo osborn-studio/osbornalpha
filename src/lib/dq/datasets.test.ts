@@ -141,3 +141,15 @@ it('assigns a read policy to every dataset while retaining writer cadence',()=>{
   else expect(policy).toMatchObject({kind:'event',cadence:null,reviewBy:null,maxAgeDays:35});
  }
 });
+
+it('requires a reason for each unlaunched dataset and excludes scheduled producers',()=>{
+ const marked=DQ_DATASET_INVENTORY.filter(e=>e.policy.notStarted!==undefined);
+ expect(marked.map(e=>e.dataset).sort()).toEqual([
+  'documents.upload','industry.agg.sw2021','industry.marks','industry.official','industry.sw2021.classifications',
+  'industry.sw2021.memberships','industry.sw2021.source','reconcile.cn.tushare_vs_cninfo_pdf_gold','reconcile.us.companyfacts_vs_gold',
+ ]);
+ for(const {policy,dataset} of marked){
+  expect(policy.notStarted,dataset).toMatch(/\S/);
+  expect(policy.scheduled,dataset).toBe(false);
+ }
+});

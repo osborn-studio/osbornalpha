@@ -9,12 +9,12 @@ export interface DigestInput{
  date:string;
  adminUrl:string;
  attempts?:Record<string,Pick<FreshRow,'lastOkAt'|'lastErrorNote'|'consecutiveErrors'>>;
- lastWeek?:Pick<RulerReading,'ruler'|'status'|'value'|'numerator'|'denominator'>[];
+ lastWeek?:(Pick<RulerReading,'ruler'|'status'|'value'|'numerator'|'denominator'>&Partial<Pick<RulerReading,'detail'>>)[];
 }
 export interface Digest{send:boolean;subject:string;body:string;worsened:string[];recovered:string[];reminders:string[]}
 
-const labels:Record<FreshStatus,string>={fresh:'新鲜',stale:'过期',error:'失败',never_ok:'从未成功',review_due:'待复查',one_off:'一次性',disabled:'已停用'};
-export const unresolved=(s:FreshStatus)=>s!=='fresh'&&s!=='disabled'&&s!=='one_off';
+const labels:Record<FreshStatus,string>={fresh:'新鲜',stale:'过期',error:'失败',never_ok:'从未成功',review_due:'待复查',one_off:'一次性',disabled:'已停用',not_started:'未启动'};
+export const unresolved=(s:FreshStatus)=>s!=='fresh'&&s!=='disabled'&&s!=='one_off'&&s!=='not_started';
 
 const numbers=['①','②','③','④','⑤'];
 function rulerValues(readings:NonNullable<DigestInput['lastWeek']>){
@@ -25,12 +25,13 @@ function rulerValues(readings:NonNullable<DigestInput['lastWeek']>){
  };
  const f=readings.find(r=>r.ruler==='freshness');
  const ratio=f?.numerator!=null&&f.denominator!=null?f.numerator+'/'+f.denominator:'未量';
- return [percent('gold'),percent('dual_source'),'未量','未量',ratio];
+ const count=f?.detail?.not_started;
+ return [percent('gold'),percent('dual_source'),'未量','未量',typeof count==='number'?ratio+' · 另 '+count+' 个未启动':ratio];
 }
 
 export function buildDigest({today,yesterday,unresolvedSince,readings,date,adminUrl,attempts,lastWeek}:DigestInput):Digest{
  const names=Object.keys(today),first=yesterday===null,monday=new Date(date).getUTCDay()===1;
- const worsened=names.filter(k=>yesterday?.[k]===undefined?unresolved(today[k]):yesterday[k]==='fresh'&&today[k]!=='fresh');
+ const worsened=names.filter(k=>today[k]!=='not_started'&&(yesterday?.[k]===undefined?unresolved(today[k]):yesterday[k]==='fresh'&&today[k]!=='fresh'));
  const recovered=names.filter(k=>yesterday?.[k]!==undefined&&yesterday[k]!=='fresh'&&today[k]==='fresh');
  const open=names.filter(k=>unresolved(today[k]));
  const age=(k:string)=>(Date.parse(date)-Date.parse(unresolvedSince[k]?.slice(0,10)??date))/DAY;
@@ -49,6 +50,7 @@ export function buildDigest({today,yesterday,unresolvedSince,readings,date,admin
  const lines=[subject,'变差 '+worsened.length+' 项',...worsened.map(line),'恢复 '+recovered.length+' 项',...recovered.map(line),
   '仍未解决 '+open.length+' 项（最久 '+Math.max(0,...open.map(age))+' 天）',...reminders.map(line)];
  if(first){
+  lines.push(...names.filter(k=>today[k]==='not_started').map(line));
   const inactive=names.filter(k=>today[k]==='disabled'||today[k]==='one_off');
   if(inactive.length)lines.push('已停用或一次性 '+inactive.length+' 项',...inactive.map(line));
  }

@@ -120,7 +120,7 @@ describe('registry freshness',()=>{
   ['entities.sec',row('2026-11-07'),{},{status:'fresh'}],
   ['documents.edgar',row('2026-11-07'),sync,{status:'stale',staleDays:29}],
   ['documents.edgar',row('2026-11-07'),{},{status:'disabled'}],
-  ['reconcile.cn.tushare_vs_cninfo_pdf_gold',null,{FACTS_CN_ENABLED:'1'},{status:'never_ok'}],
+  ['reconcile.cn.tushare_vs_cninfo_pdf_gold',null,{FACTS_CN_ENABLED:'1'},{status:'not_started'}],
   ['universe.csi300',row('2026-11-26',1),{},{status:'fresh',lastErrorNote:expect.stringMatching(/\S/)}],
   ['universe.csi300',row('2026-11-26',2),{},{status:'error'}],
   ['dq.calendar.us',row('2026-12-05'),{},{status:'fresh'}],
@@ -129,6 +129,13 @@ describe('registry freshness',()=>{
   ['entities.sec',row('2026-10-20',2),{},{status:'stale'}],
  ] as const)('%s %j with %j → %j',(dataset,stored,flags,expected)=>{
   expect(evaluateFreshness(inventoryEntry(dataset).policy,stored,now,flags)).toMatchObject({dataset,...expected});
+ });
+ it('never hides a stored success behind a not-started marker',()=>{
+  const policy=inventoryEntry('industry.marks').policy;
+  expect(evaluateFreshness(policy,null,now,{})).toMatchObject({status:'not_started',notStartedReason:policy.notStarted});
+  for(const [date,errors,status] of [['2026-12-08',0,'fresh'],['2026-12-08',2,'error'],['2026-11-01',0,'stale'],['invalid',0,'never_ok']] as const){
+   expect(evaluateFreshness(policy,row(date,errors),now,{})).toMatchObject({status,notStartedContradicted:true});
+  }
  });
  it('requires review only after the review day',()=>{
   const policy=inventoryEntry('entities.windows').policy;
@@ -161,5 +168,5 @@ it('matches the CN sync opt-out and reconciliation opt-in gates',()=>{
   evaluateFreshness(inventoryEntry(dataset).policy,null,new Date(),flags).status);
  expect(statuses({})).toEqual(['never_ok','disabled']);
  expect(statuses({FACTS_CN_ENABLED:'0'})).toEqual(['disabled','disabled']);
- expect(statuses({FACTS_CN_ENABLED:'1'})).toEqual(['never_ok','never_ok']);
+ expect(statuses({FACTS_CN_ENABLED:'1'})).toEqual(['never_ok','not_started']);
 });

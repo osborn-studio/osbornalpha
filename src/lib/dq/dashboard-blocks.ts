@@ -70,7 +70,8 @@ export async function loadClaimsBlock(client:TableClient):Promise<ClaimsBlock>{
 
 export async function reconciliationCounts(client:TableClient,cycleId?:string){
  const rows=await callRpc(client,'dq_reconcile_failed_counts',cycleId?{p_cycle_id:cycleId}:{}) as Row[];
- return new Map(rows.map(r=>[String(r.pair),{matched:Number(r.matched),failed:Number(r.failed),unlinked:Number(r.unlinked),notCompared:Number(r.not_compared)}]));
+ return new Map(rows.map(r=>[String(r.pair),{matched:Number(r.matched),failed:Number(r.failed),unlinked:Number(r.unlinked),notCompared:Number(r.not_compared),
+  ...(r.covered_issuers!=null?{coveredIssuers:Number(r.covered_issuers)}:{})}]));
 }
 
 /**

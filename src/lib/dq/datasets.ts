@@ -44,6 +44,7 @@ export function vendorFreshnessName(kind:keyof typeof DATASETS.gildata,level:SwL
 export type DatasetKind='periodic'|'event'|'one_off';
 type Periodic=Exclude<Cadence,'event'>;
 export interface DatasetPolicy{
+ notStarted?:string;
  dataset:string;
  kind:DatasetKind;
  cadence:Periodic|null;
@@ -64,11 +65,11 @@ export interface DatasetEntry{
 }
 
 const MARKETS:readonly Market[]=['US','CN'];
-/** The four cycle pairs run weekly from the reconcile runner; the other three are recorded inline by their producers. */
-const RECONCILE_PRODUCERS:Record<ReconcilePairId,Pick<DatasetEntry,'producer'|'cadence'|'derivedFrom'>>={
+/** The four cycle pairs use the weekly reconcile runner; the other three are recorded inline by their producers. */
+const RECONCILE_PRODUCERS:Record<ReconcilePairId,Pick<DatasetEntry,'producer'|'cadence'|'derivedFrom'>&Pick<DatasetPolicy,'notStarted'>>={
  'us.companyfacts_vs_ixbrl':{producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('US')]},
- 'cn.tushare_vs_cninfo_pdf_gold':{producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('CN')]},
- 'us.companyfacts_vs_gold':{producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('US')]},
+ 'cn.tushare_vs_cninfo_pdf_gold':{notStarted:'The CN Tushare comparison with CNInfo PDF gold data has no scheduled cycle.',producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('CN')]},
+ 'us.companyfacts_vs_gold':{notStarted:'The US Companyfacts comparison with gold data has no scheduled cycle.',producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('US')]},
  'facts.lineage_same_day':{producer:'reconcile',cadence:'weekly',derivedFrom:[DATASETS.facts('US'),DATASETS.facts('CN')]},
  'sec.filing_date_vs_submissions':{producer:'enrich-acceptance',cadence:'event',derivedFrom:[DATASETS.acceptance,DATASETS.entities.submissions]},
  'sec.filer_category':{producer:'filer-categories',cadence:'event',derivedFrom:[DATASETS.filerCategories]},
@@ -76,11 +77,11 @@ const RECONCILE_PRODUCERS:Record<ReconcilePairId,Pick<DatasetEntry,'producer'|'c
 };
 
 // Keep the producer-facing event cadence for the existing database contract.
-type Registration=Omit<DatasetEntry,'policy'>&{cron?:string;scheduled?:boolean;enabledBy?:string;oneOff?:boolean;singleHost?:boolean;maxAgeDays?:number};
+type Registration=Pick<DatasetPolicy,'notStarted'>&Omit<DatasetEntry,'policy'>&{cron?:string;scheduled?:boolean;enabledBy?:string;oneOff?:boolean;singleHost?:boolean;maxAgeDays?:number};
 const MAX_AGE:Record<Periodic,number>={daily:3,weekly:9,monthly:34,quarterly:95};
-function register({cron,scheduled=false,enabledBy,oneOff=false,singleHost=false,maxAgeDays,...entry}:Registration):DatasetEntry{
+function register({notStarted,cron,scheduled=false,enabledBy,oneOff=false,singleHost=false,maxAgeDays,...entry}:Registration):DatasetEntry{
  const cadence=entry.cadence==='event'?null:entry.cadence;
- return {...entry,policy:{dataset:entry.dataset,kind:cadence?'periodic':oneOff?'one_off':'event',cadence,
+ return {...entry,policy:{notStarted,dataset:entry.dataset,kind:cadence?'periodic':oneOff?'one_off':'event',cadence,
   maxAgeDays:cadence?maxAgeDays??MAX_AGE[cadence]:oneOff?null:35,reviewBy:oneOff?'2027-03-31':null,
   enabledBy:enabledBy??null,scheduled,cronPath:cron?'/api/cron/'+cron:null,singleHost}};
 }
@@ -119,23 +120,23 @@ const registrations:Registration[]=[
  {dataset:DATASETS.issuers.targeted,producer:'load-a-share',cadence:'event',source:['tushare','cninfo']},
  {dataset:DATASETS.hkFacts,cron:'documents-candidates',producer:'documents-candidates',cadence:'event',source:'derived',derivedFrom:[DATASETS.documents.candidates]},
  {dataset:DATASETS.brokerResearch,cron:'broker-research-verify',enabledBy:BROKER_PUBLIC_FLAG,producer:'broker-research-verify',cadence:'daily',source:'internal'},
- {dataset:DATASETS.industry.aggregate('sw2021'),cron:'industry-sync?job=aggregate',producer:'industry-agg',cadence:'weekly',source:'derived',derivedFrom:[DATASETS.facts('CN'),DATASETS.industry.memberships('sw2021')]},
- {dataset:DATASETS.industry.memberships('sw2021'),cron:'industry-sync?job=memberships-sw',producer:'industry-sw-resolve',cadence:'weekly',source:'derived',derivedFrom:[DATASETS.industry.swSource]},
- {dataset:DATASETS.industry.classifications('sw2021'),cron:'industry-sync?job=memberships-sw',producer:'industry-sw-classify',cadence:'weekly',source:'tushare'},
+ {dataset:DATASETS.industry.aggregate('sw2021'),notStarted:'The SW 2021 aggregation job has no production schedule.',cron:'industry-sync?job=aggregate',producer:'industry-agg',cadence:'weekly',source:'derived',derivedFrom:[DATASETS.facts('CN'),DATASETS.industry.memberships('sw2021')]},
+ {dataset:DATASETS.industry.memberships('sw2021'),notStarted:'SW 2021 membership resolution awaits the first scheduled memberships-sw run.',cron:'industry-sync?job=memberships-sw',producer:'industry-sw-resolve',cadence:'weekly',source:'derived',derivedFrom:[DATASETS.industry.swSource]},
+ {dataset:DATASETS.industry.classifications('sw2021'),notStarted:'SW 2021 classification awaits the first scheduled memberships-sw run.',cron:'industry-sync?job=memberships-sw',producer:'industry-sw-classify',cadence:'weekly',source:'tushare'},
  {dataset:DATASETS.industry.aggregate('sic'),cron:'industry-sync?job=aggregate-sic',scheduled:true,producer:'industry-agg',cadence:'weekly',source:'derived',derivedFrom:[DATASETS.facts('US'),DATASETS.industry.memberships('sic')]},
  {dataset:DATASETS.industry.memberships('sic'),cron:'industry-sync?job=memberships-sic&limit=200',scheduled:true,producer:'industry-sic',cadence:'weekly',source:'sec'},
  {dataset:DATASETS.industry.classifications('sic'),cron:'industry-sync?job=memberships-sic&limit=200',scheduled:true,producer:'industry-sic-classify',cadence:'weekly',source:'sec'},
- {dataset:DATASETS.industry.swSource,cron:'industry-sync?job=memberships-sw',producer:'industry-sw-members',cadence:'weekly',source:'tushare'},
- {dataset:DATASETS.industry.marks,cron:'industry-sync?job=marks',producer:'industry-marks',cadence:'weekly',source:'tushare'},
+ {dataset:DATASETS.industry.swSource,notStarted:'The Tushare SW 2021 membership import has no production schedule.',cron:'industry-sync?job=memberships-sw',producer:'industry-sw-members',cadence:'weekly',source:'tushare'},
+ {dataset:DATASETS.industry.marks,notStarted:'The industry marks job has no production schedule.',cron:'industry-sync?job=marks',producer:'industry-marks',cadence:'weekly',source:'tushare'},
  // Official revisions are quarantined by the RPC itself. There is no separate batch or freshness writer.
- {dataset:DATASETS.industry.official,cron:'industry-sync?job=official',producer:'apply_observations',cadence:'event',source:'tushare'},
+ {dataset:DATASETS.industry.official,notStarted:'The official industry valuation pipeline is deferred.',cron:'industry-sync?job=official',producer:'apply_observations',cadence:'event',source:'tushare'},
  ...(['memberships','financials'] as const).flatMap(kind=>([1,2,3] as const).map(level=>
   ({dataset:vendorFreshnessName(kind,level),cron:level===1?'industry-vendor-sync?job='+(kind==='memberships'?'gildata-memberships':'gildata-industry-financials'):undefined,
     producer:'industry-vendor-gildata',cadence:'weekly' as const,source:'gildata' as const}))),
  {dataset:DATASETS.documents.sync('edgar'),cron:'documents-sync?source=edgar',scheduled:true,enabledBy:'DOCUMENTS_SYNC_ENABLED',producer:'documents-sync',cadence:'daily',source:'sec'},
  {dataset:DATASETS.documents.sync('cninfo'),cron:'documents-sync?source=cninfo',scheduled:true,enabledBy:'DOCUMENTS_SYNC_ENABLED',producer:'documents-sync',cadence:'daily',source:'cninfo'},
  {dataset:DATASETS.documents.sync('hkexnews'),cron:'documents-sync?source=hkexnews',scheduled:true,enabledBy:'DOCUMENTS_SYNC_ENABLED',producer:'documents-sync',cadence:'daily',source:'hkexnews'},
- {dataset:DATASETS.documents.upload,producer:'documents-upload',cadence:'event',source:'internal'},
+ {dataset:DATASETS.documents.upload,notStarted:'Document ingestion from user uploads has no production caller.',producer:'documents-upload',cadence:'event',source:'internal'},
  {dataset:DATASETS.documents.extract,cron:'documents-extract',enabledBy:'DOCUMENTS_EXTRACT_ENABLED',producer:'documents-extract',cadence:'daily',source:'derived',derivedFrom:[DATASETS.documents.sync('edgar'),DATASETS.documents.sync('cninfo'),DATASETS.documents.sync('hkexnews'),DATASETS.documents.upload]},
  {dataset:DATASETS.documents.candidates,cron:'documents-candidates',enabledBy:'DOCUMENTS_CANDIDATES_ENABLED',producer:'documents-candidates',cadence:'daily',source:'derived',derivedFrom:[DATASETS.documents.extract]},
 ];

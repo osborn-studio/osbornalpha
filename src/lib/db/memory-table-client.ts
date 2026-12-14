@@ -68,15 +68,21 @@ const MEMORY_RPC:Record<string,(rowsOf:(t:string)=>Row[],a:Row)=>unknown>={
   const latest=new Map<string,Row>();
   const key=(r:Row)=>`${String(r.created_at??'')}\u0000${String(r.id)}`;
   for(const r of rowsOf('dq_reconciliations')){if(a.p_cycle_id!=null&&r.cycle_id!==a.p_cycle_id)continue;const k=`${String(r.pair)}\u0000${String(r.natural_key)}`;const cur=latest.get(k);if(!cur||key(r)>key(cur))latest.set(k,r);}
+  const issuers=new Map<string,Set<string>>();
   const out=new Map<string,{pair:string;matched:number;failed:number;unlinked:number;not_compared:number}>();
   for(const r of latest.values()){
    const pair=String(r.pair),c=out.get(pair)??{pair,matched:0,failed:0,unlinked:0,not_compared:0};
+   if(r.issuer_id!=null){
+    const ids=issuers.get(pair)??new Set<string>();
+    ids.add(String(r.issuer_id));
+    issuers.set(pair,ids);
+   }
    if((r.outcome??'compared')==='compared')r.passed?c.matched++:c.failed++;
    else if(r.outcome==='left_unlinked')c.unlinked++;
    else c.not_compared++;
    out.set(pair,c);
   }
-  return [...out.values()];
+  return [...out.values()].map(c=>'p_cycle_id' in a?{...c,covered_issuers:issuers.get(c.pair)?.size??0}:c);
  },
  // Task 14b review: twins of settle_reconcile_cycle / record_cycle_freshness (migration 20261107091000 section 14); detail is only ever
  // touched at the freshness key, so a pending_members entry registered meanwhile survives.

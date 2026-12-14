@@ -27,12 +27,16 @@ async function readGold(client:TableClient,now:Date){
 
 async function readDual(client:TableClient){
  const pair='us.companyfacts_vs_ixbrl';
- const [cycle]=await client.select('dq_reconcile_cycles',{pair},latest);
- if(!cycle)return dualSourceRuler([]);
+ // fact_sync_scope is keyed by (issuer_id, market). Coverage metadata is optional.
+ const [[cycle],universe]=await Promise.all([
+  client.select('dq_reconcile_cycles',{pair},latest),
+  client.count('fact_sync_scope',{market:'US'}).catch(()=>null),
+ ]);
+ if(!cycle)return dualSourceRuler([],0,universe);
  const counts=(await reconciliationCounts(client,String(cycle.cycle_id))).get(pair);
- if(!counts)return dualSourceRuler([]);
+ if(!counts)return dualSourceRuler([],0,universe);
  const {matched,failed:mismatched,unlinked,notCompared}=counts;
- return dualSourceRuler([{pair,market:'US',matched,mismatched,unlinked,notCompared,measuredAt:String(cycle.finished_at)}]);
+ return dualSourceRuler([{pair,market:'US',matched,mismatched,unlinked,notCompared,measuredAt:String(cycle.finished_at)}],counts.coveredIssuers??null,universe);
 }
 
 async function readQuarantine(client:TableClient,now:Date){

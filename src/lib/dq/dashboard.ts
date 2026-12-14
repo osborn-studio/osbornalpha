@@ -31,7 +31,7 @@ export function summarizeDq(input:DqSummaryInput):DqSummary{
  const notFreshByStatus={stale:0,missing:0,error:0};
  const notFresh:DqNotFresh[]=[];
  for(const f of input.freshness){
-  if(f.status==='fresh'||f.status==='disabled'||f.status==='one_off')continue;
+  if(f.status==='fresh'||f.status==='disabled'||f.status==='not_started'||f.status==='one_off')continue;
   notFresh.push({dataset:f.dataset,status:f.status,stored_status:f.stored_status,drifted:f.status!==f.stored_status});
   if(f.status==='never_ok')notFreshByStatus.missing++;
   if(f.status==='stale'||f.status==='missing'||f.status==='error')notFreshByStatus[f.status]++;

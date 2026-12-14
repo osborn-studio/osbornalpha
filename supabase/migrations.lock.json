@@ -408,6 +408,10 @@
     {
       "file": "20261227095000_dq_unlinked_reasons.sql",
       "sha256": "b14efd06fcf58d19916473d9271ab9d9907e5eebab0984d52c3dcba1e8d41d21"
+    },
+    {
+      "file": "20261227096000_dq_reconcile_coverage.sql",
+      "sha256": "5f00b192a5127a4b9c22e6d816fb1810964ff20b1fe3e2a37233fed5ed33e944"
     }
   ]
 }

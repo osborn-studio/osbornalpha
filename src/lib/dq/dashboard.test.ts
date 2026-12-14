@@ -197,7 +197,7 @@ it('includes missing registry entries and excludes disabled and one-off entries 
  const {summary,freshness}=await loadDqDashboard(client,{page:1,pageSize:50},new Date('2026-12-09'));
  expect(freshness).toHaveLength(DQ_DATASET_NAMES.length);
  expect(summary.notFresh).toContainEqual(expect.objectContaining({dataset:'broker_research',status:'never_ok'}));
- expect(summary.notFresh.some(r=>r.status==='disabled'||r.status==='one_off')).toBe(false);
+ expect(summary.notFresh.some(r=>r.status==='disabled'||r.status==='one_off'||r.status==='not_started')).toBe(false);
  expect(summary.notFreshByStatus.missing).toBe(summary.notFresh.length);
 });
 
