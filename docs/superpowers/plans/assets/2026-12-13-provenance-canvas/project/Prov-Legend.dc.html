@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>出处 状态词表</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:1920px;min-height:1160px;padding:28px;display:flex;flex-direction:column;gap:20px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">命题 4 · 出处即产品 Provenance as product · 规格 2026-12-10</span>
+<h1 class="h1">数字的状态词表 <span class="en">One vocabulary for every number</span></h1>
+<span class="sub">全站任何数字只能是下面几种之一。区分靠文字和线型，不只靠颜色。本块是规则汇总，不是产品界面。</span></div></div>
+<section class="card"><h2 class="h2">1 · 六种写法 <span class="en">Six renderings</span></h2>
+<div class="tw"><table class="t"><thead><tr><th style="width:20%">状态</th><th style="width:14%">样子</th><th style="width:14%">页面标记</th><th style="width:30%">点开后</th><th>出现在哪里</th></tr></thead><tbody><tr><td><b>有出处 · 值级</b> <span class="en">Sourced, value grade</span></td><td style="font-size:15px"><button type="button" class="pv v" aria-label="128.4，打开出处">128.4</button></td><td class="m">data-prov="value"</td><td>打开来源抽屉，七项齐全</td><td class="dim">事实库（美股）、宏观观测、行业聚合</td></tr><tr><td><b>有出处 · 文件级</b> <span class="en">Sourced, file grade</span></td><td style="font-size:15px"><button type="button" class="pv f" aria-label="96.2，文件级出处，打开">96.2</button><span class="pm">文件</span></td><td class="m">data-prov="file"</td><td>打开来源抽屉；缺“文件内定位”，抽屉顶部写固定一句</td><td class="dim">A 股事实（开关打开后）</td></tr><tr><td><b>推算</b> <span class="en">Derived</span></td><td style="font-size:15px"><button type="button" class="pv c" aria-label="7.6%，推算，打开算式">7.6%</button></td><td class="m">data-prov="derived"</td><td>打开推算面板：算式 + 每个输入，输入各自可再打开</td><td class="dim">助理回答里的比率、增速、差值；页面上的派生统计</td></tr><tr><td><b>实时 · 未存档</b> <span class="en">Live, not archived</span></td><td style="font-size:15px"><span class="pv l">52.31</span><span class="pm l">实时</span></td><td class="m">data-prov="live"</td><td>不可打开。悬停或点标记显示数据商名与读取时刻</td><td class="dim">自选、组合、K 线、分析师评分；助理的行情工具</td></tr><tr><td><b>无出处</b> <span class="en">Unsourced</span></td><td style="font-size:15px"><span class="pv n">约 30%</span><span class="pm n">无出处</span></td><td class="m">data-prov="none"</td><td>不可打开。只出现在助理回答里</td><td class="dim">模型写了数字但没有挂引用，或引用无法解析</td></tr><tr><td><b>与出处不符</b> <span class="en">Mismatch</span></td><td style="font-size:15px"><button type="button" class="pv x" aria-label="131.0，与出处不符，打开对照">131.0</button><span class="pm x">不符</span></td><td class="m">data-prov="none"</td><td>打开对照：回答里写的值、出处里的值、单位</td><td class="dim">助理挂了引用，但数值换算后对不上</td></tr>
+<tr><td><b>不展示</b> <span class="en">Withheld</span></td><td><span class="st held">受限</span></td><td class="m">—</td><td>只显示身份与原因，值不出服务器</td><td class="dim">许可或核对未完成的数据（沿用现有“受限”态）</td></tr>
+</tbody></table></div>
+<span class="tiny">“页面标记”是写在数字元素上的属性，覆盖率检查按它计数。没有标记的数字视为缺陷：研究链页面上必须为 0。</span></section>
+<div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start">
+<section class="card"><h2 class="h2">2 · 值级出处的七项 <span class="en">Seven items</span></h2>
+<table class="t"><thead><tr><th></th><th>项</th><th>含义</th><th>值级</th><th>文件级</th></tr></thead><tbody><tr><td class="m dim">1</td><td><b>发布机构</b></td><td class="dim">谁发布的</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr><tr><td class="m dim">2</td><td><b>文件或接口地址</b></td><td class="dim">哪个文件、哪次接口响应</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr><tr><td class="m dim">3</td><td><b>文件内定位</b></td><td class="dim">页码、标签、行列；文件级缺这一项</td><td><span class="ck">✓</span></td><td><span class="ck no">–</span></td></tr><tr><td class="m dim">4</td><td><b>可得时间</b></td><td class="dim">这个值最早什么时候能被看到</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr><tr><td class="m dim">5</td><td><b>取数时间</b></td><td class="dim">我们什么时候取回的</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr><tr><td class="m dim">6</td><td><b>存档哈希</b></td><td class="dim">存档原件的 SHA-256</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr><tr><td class="m dim">7</td><td><b>怎么算的</b></td><td class="dim">变换、方法版本、代码版本</td><td><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr></tbody></table>
+<div class="note">文件级抽屉顶部固定一句：<b>来自数据商接口存档，未与原始公告逐值核对。</b></div></section>
+<section class="card"><h2 class="h2">3 · 不算数字的 <span class="en">Not counted</span></h2>
+<table class="t"><tbody>
+<tr><td><b>界面自身的数</b></td><td class="dim">页码、条数、配额、排序序号。标记为界面范围，不进分母。</td></tr>
+<tr><td><b>你输入的数</b></td><td class="dim">DCF 假设、持仓数量、成本价。写明“你输入的”，不进分母。</td></tr>
+<tr><td><b>日期与期间</b></td><td class="dim">2026Q3、FY2025、日期。不进分母。</td></tr>
+<tr><td><b>结论卡</b></td><td class="dim">整体标“判断”，卡内数字不进分母。</td></tr>
+</tbody></table></section>
+<section class="card"><h2 class="h2">4 · 规则 <span class="en">Rules</span></h2>
+<table class="t"><tbody>
+<tr><td class="dim">由谁判定</td><td>程序逐个核对，不靠模型自觉。</td></tr>
+<tr><td class="dim">数值相等</td><td>先换算单位，再把出处值舍入到回答的小数位；没有其他容差。</td></tr>
+<tr><td class="dim">缺失</td><td>保持缺失，永不写 0。</td></tr>
+<tr><td class="dim">实时数据</td><td>能否对某类用户显示由“来源 → 受众”判定决定；本设计只规定显示时怎么标。</td></tr>
+<tr><td class="dim">公开页承诺</td><td>达到门槛并经 owner 确认前，首页文案不改。</td></tr>
+</tbody></table></section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
