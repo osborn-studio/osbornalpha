@@ -13,6 +13,7 @@ import type {Cadence} from './freshness';
 import {RECONCILE_PAIR_IDS,type ReconcilePairId} from './reconcile/types';
 
 export const DATASETS={
+ digest:'dq.digest',
  macro:{fred:'macro.fred',akshare:'macro.akshare'},
  judgments:{quarantine:'judgments',settle:'judgments.settle',calibrate:'judgments.calibrate',
   produce:<M extends string>(methodology:M)=>`judgments.produce.${methodology}` as const},
@@ -86,6 +87,7 @@ function register({cron,scheduled=false,enabledBy,oneOff=false,singleHost=false,
 // The foreign research switch is a database setting, not the LLM or F3 adapter flags.
 export const BROKER_PUBLIC_FLAG='broker_research_settings.public_enabled';
 const registrations:Registration[]=[
+ {dataset:DATASETS.digest,cron:'dq-digest',scheduled:true,producer:'dq-digest',cadence:'daily',source:'internal'},
  // TOPICS ↓
  {dataset:DATASETS.topics.replay,cron:'topic-verify',enabledBy:'TOPICS_ENABLED',producer:'topic-verify',cadence:'weekly',source:'derived'},
  // TOPICS ↑

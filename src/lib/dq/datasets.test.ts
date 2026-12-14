@@ -62,7 +62,7 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
  });
  it('pins the complete set of persisted dataset values',()=>{
   const expected=[
-   'topics.replay','company.events','entities.sec','entities.research-link','entities.identifiers','entities.cninfo',
+   'dq.digest','topics.replay','company.events','entities.sec','entities.research-link','entities.identifiers','entities.cninfo',
    'entities.ah-link','entities.windows','entities.sec-submissions','facts.us','facts.cn','facts.acceptance','dq.filer-categories',
    'reconcile.us.companyfacts_vs_ixbrl','reconcile.cn.tushare_vs_cninfo_pdf_gold','reconcile.us.companyfacts_vs_gold',
    'reconcile.facts.lineage_same_day','reconcile.sec.filing_date_vs_submissions','reconcile.sec.filer_category',
@@ -77,7 +77,7 @@ describe('DATASETS / DQ_DATASET_INVENTORY',()=>{
    'documents.upload','documents.extract','documents.candidates','broker_research',
   ];
   expect([...DQ_DATASET_NAMES].sort()).toEqual(expected.sort());
-  expect(DQ_DATASET_NAMES).toHaveLength(55);
+  expect(DQ_DATASET_NAMES).toHaveLength(56);
  });
  it('matches the Gildata owner datasets and their weekly batch producer',()=>{
   const entries=DQ_DATASET_INVENTORY.filter(e=>e.source==='gildata');
