@@ -13,10 +13,20 @@ import {fixtures as browserFixtures} from './fixtures';
 
 const boundary = vi.hoisted(() => ({
   auth: vi.fn(),
+  profile: vi.fn(),
   deps: vi.fn<() => MacroRouteDeps>(),
 }));
 vi.mock('@/lib/supabase/server', () => ({
-  getServerSupabase: async () => ({auth: {getUser: boundary.auth}}),
+  getServerSupabase: async () => ({
+    auth: {getUser: boundary.auth},
+    from: (table: string) => ({
+      select: () => ({
+        eq: (column: string, id: string) => ({
+          maybeSingle: () => boundary.profile(table, column, id),
+        }),
+      }),
+    }),
+  }),
 }));
 // Throwing clients make accidentally falling through to production wiring a test failure.
 vi.mock('@/lib/supabase/admin', () => ({getAdminSupabase: () => {throw new Error('production client forbidden');}}));
@@ -89,6 +99,7 @@ function withDb(overrides: Partial<MacroDb>) {
 beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(() => {throw new Error('network forbidden in audit fixtures');}));
   boundary.auth.mockResolvedValue({data: {user: {id: 'fixture-session-5'}}, error: null});
+  boundary.profile.mockResolvedValue({data: {role: 'admin'}, error: null});
   db = memoryMacroDb();
   db.setNow(OLD_AT);
   store = memoryEvidenceStore();
@@ -167,6 +178,29 @@ async function expectError(response: Response, status: number, errorCode: string
   };
   expect(await response.json()).toEqual({error: {code: errorCode, message: messages[errorCode]}});
 }
+
+describe('signed-in non-admin access to FRED data', () => {
+  beforeEach(() => {
+    boundary.profile.mockResolvedValue({data: {role: 'user'}, error: null});
+  });
+
+  it('returns only restricted series metadata without values or versions', async () => {
+    const response = await getVersions();
+    expect(response.status).toBe(200);
+    expect(boundary.profile).toHaveBeenCalledWith('profiles', 'id', 'fixture-session-5');
+    expect(await response.json()).toEqual({
+      id: 'US_CPI_YOY', name: expect.any(Object), publisher: expect.any(Object), restricted: true,
+    });
+  });
+
+  it('returns restricted evidence metadata without signing a download URL', async () => {
+    const response = await getEvidence(OLD_SHA);
+    expect(response.status).toBe(200);
+    expect(boundary.profile).toHaveBeenCalledWith('profiles', 'id', 'fixture-session-5');
+    expect(await response.json()).toEqual({restricted: true, source: 'fred_csv', fetched_at: OLD_AT});
+    expect(deps.signedUrl).not.toHaveBeenCalled();
+  });
+});
 
 describe('actual evidence GET with fixture memory dependencies', () => {
   it('accepts every registered browser evidence object through the real memory DB/store and GET contract', async () => {
