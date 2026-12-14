@@ -45,6 +45,14 @@ LLM_USD_CNY_MICROS=7200000
 LLM_RESERVATION_TTL_SECONDS=300
 ```
 
+### CN financial facts
+
+Leave `FACTS_CN_FILE_GRADE` unset or set to `0` in every environment.
+Only the exact string `1` enables file-grade disclosure for linked CN filings
+missing a per-value PDF locator. Base evidence checks and source audience
+rules still apply independently. Keep this disabled after merge until the
+owner approves display rights.
+
 Optional data-provider variables:
 
 ```text
