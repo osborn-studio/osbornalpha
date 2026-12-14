@@ -2,6 +2,7 @@
 name: hiphon-pm-pick
 description: John Cameron 的主动选股+择时引擎（Hermes 入口）。"今天买什么/选股/买入建议/current picks" → 宏观总闸 + 卡脖子四层漏斗 + 信号面 → 排序买入清单（每只带评级/仓位%/进场区间/止损/风险）。
 ---
+> **已冻结**，请勿安装或扩展。详见 [FROZEN.md](../../FROZEN.md)
 
 # Hiphon PM Pick（Hermes 薄壳）
 

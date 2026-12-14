@@ -66,7 +66,7 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 - **触发。** 已绑定的分析师或 PM 在群里 @助手「导出报表」，或每个交易日北京时间 16:30 后自动发送一次。@助手「生成报告」「出一份全组报告」，或模型判断为索取全组报告的其他说法，也都生成 Excel 报表。手动执行 `npm run feishu:xlsx-report`。
 - **安装。** `sh integrations/feishu/xlsx-report/install.sh --schedule` 建立 Python 环境并安装定时任务。连接器环境中设置 `FEISHU_XLSX_REPORT_ENABLED=true` 后群内指令生效。
 
-`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`DAOPLATFORM_FUND_SIZE_TOKEN`、`FEISHU_REPORT_FUND`（默认 `1`）、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）才开放共享登录；外泄时更换它，并调用 `POST /api/integrations/feishu/shared-login/revoke` 让已登录的浏览器全部下线。
+`build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`DAOPLATFORM_FUND_SIZE_TOKEN`、`FEISHU_REPORT_FUND`（默认 `1`）、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）和 `FEISHU_SHARED_LOGIN_EXPIRES_AT`（带时区偏移或 Z 的 ISO 8601 时间，须在未来 30 天内），且绑定的模拟账户必须是专用普通账户（非管理员），否则共享登录链接不开放。更换链接时同时更新令牌和到期时间。如需让已登录的浏览器全部下线，调用 `POST /api/integrations/feishu/shared-login/revoke`。
 
 ## 本机 OStag 群务
 

@@ -15,6 +15,8 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
+    "ontology:verify": "node --import tsx scripts/ontology/verify-lock.ts",
+    "ontology:update-lock": "node --import tsx scripts/ontology/update-lock.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

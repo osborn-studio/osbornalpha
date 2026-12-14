@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>推算面板</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.pv{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:inherit;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+.pv.v{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.f{border-bottom:1px solid var(--dim)}
+.pv.c{border-bottom:1px dotted rgba(202,138,4,.6)}
+.pv.c::before{content:"=";color:var(--ac);margin-right:2px}
+.pv.l{cursor:default}
+.pv.n{color:var(--fog);cursor:default}
+.pv.x{border-bottom:1px dotted #fb7185}
+.pm{display:inline-flex;align-items:center;height:16px;padding:0 4px;margin-left:3px;border-radius:3px;border:1px solid var(--bd2);font-family:Geist,-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--dim);white-space:nowrap;vertical-align:1px}
+.pm.l{border-style:dotted;border-color:var(--dim)}
+.pm.n{border-style:dashed;color:var(--fog)}
+.pm.x{border-color:rgba(225,29,72,.45);color:#fb7185}
+.hd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:var(--ac);margin-left:2px;vertical-align:super;line-height:0}
+.ans{font-size:14px;line-height:2;color:var(--tx);margin:0}
+.pbar{display:flex;gap:2px;height:8px;width:100%}
+.pbar i{display:block;border-radius:2px;min-width:6px}
+.pbar .s{background:var(--ac)}
+.pbar .c{background:rgba(202,138,4,.4)}
+.pbar .l{box-shadow:inset 0 0 0 1px var(--dim)}
+.pbar .n{border:1px dashed var(--fog)}
+.pbar .x{box-shadow:inset 0 0 0 1px #fb7185}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px}
+.lg .s{background:var(--ac)}.lg .c{background:rgba(202,138,4,.4)}.lg .l{box-shadow:inset 0 0 0 1px var(--dim)}.lg .n{border:1px dashed var(--fog)}.lg .x{box-shadow:inset 0 0 0 1px #fb7185}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--bda);color:var(--ac);font-size:10px;font-family:"Geist Mono",monospace}
+.ck.no{border:1px dashed var(--fog);color:var(--fog)}
+.oa details.fold>summary{min-height:44px;font-size:12px;color:var(--dim)}
+</style>
+</helmet>
+<div class="oa" style="width:1440px;min-height:820px;padding:28px;display:flex;flex-direction:column;gap:16px">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">推算面板 Calc panel</span><h1 class="h1">推算的数字怎么打开</h1><span class="sub">与来源抽屉同一位置、同一宽度（桌面右侧 520px，手机全屏）。输入只能是本次回答取回的编号。</span></div></div>
+<div class="row" style="align-items:flex-start;gap:24px"><aside class="drw" aria-label="推算面板" style="border:1px solid var(--bd);border-radius:6px;width:520px">
+<div style="padding:14px 16px" class="row"><div class="col" style="gap:2px;min-width:0"><span class="cap">推算 Derived</span>
+<h2 class="h2" style="font-size:16px">同比增长 <span class="m">7.6%</span></h2><span class="tiny">由程序按算式重算得出，不是模型口算。</span></div><span class="sp"></span>
+<button type="button" class="ibtn" aria-label="关闭面板"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="sec"><span class="cap">1 · 算式 Formula</span><div class="card in m" style="font-size:14px">( F1 − F2 ) ÷ F2 × 100</div></div>
+<div class="sec"><span class="cap">2 · 输入 Inputs</span><table class="t"><thead><tr><th>编号</th><th>内容</th><th class="r">值</th><th></th></tr></thead><tbody>
+<tr><td class="m" style="color:var(--ac)">F1</td><td>营收 · FY2026 Q3</td><td class="m r">12,840 百万美元</td><td class="r"><button type="button" class="btn">打开出处</button></td></tr>
+<tr><td class="m" style="color:var(--ac)">F2</td><td>营收 · FY2025 Q3</td><td class="m r">11,930 百万美元</td><td class="r"><button type="button" class="btn">打开出处</button></td></tr></tbody></table></div>
+<div class="sec"><span class="cap">3 · 结果 Result</span><dl class="kv"><dt>重算结果</dt><dd class="m">7.6278…</dd><dt>回答里写的</dt><dd class="m">7.6%</dd><dt>核对</dt><dd><span class="chip"><span class="dot"></span>一致（舍入到 1 位小数）</span></dd></dl></div>
+</aside><aside class="drw" aria-label="推算面板 · 不一致" style="border:1px solid rgba(225,29,72,.45);border-radius:6px;width:520px">
+<div style="padding:14px 16px" class="row"><div class="col" style="gap:2px;min-width:0"><span class="cap">推算 Derived</span>
+<h2 class="h2" style="font-size:16px">毛利率 <span class="m">43.0%</span> <span class="pm x">不符</span></h2></div><span class="sp"></span><button type="button" class="ibtn" aria-label="关闭面板"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="sec"><span class="cap">1 · 算式</span><div class="card in m" style="font-size:14px">F3 ÷ F1 × 100</div></div>
+<div class="sec"><span class="cap">3 · 结果</span><dl class="kv"><dt>重算结果</dt><dd class="m">41.1993…</dd><dt>回答里写的</dt><dd class="m">43.0%</dd><dt>核对</dt><dd><span class="chip err">不一致</span></dd></dl>
+<div class="note err">以重算结果为准。回答里的数字保留原样并标“不符”。</div></div>
+<div class="sec"><span class="cap">其他失败写法</span><table class="t"><tbody><tr><td><span class="chip err">算式无法计算</span></td><td class="dim">算式里有除以零或不认识的符号</td></tr><tr><td><span class="chip err">输入不存在</span></td><td class="dim">引用了本次没有取回的编号</td></tr><tr><td><span class="chip warn">输入含实时数据</span></td><td class="dim">结果标“实时”，不标“推算”</td></tr></tbody></table></div>
+</aside>
+<div class="col" style="flex:1;min-width:240px;gap:10px"><div class="note"><b>允许的运算</b><br>加、减、乘、除、括号、百分比换算。不支持函数。</div>
+<div class="note"><b>单位</b><br>输入按出处里的单位参与计算；结果的单位由回答上下文给出，面板只核对数值。</div>
+<div class="note"><b>页面上的派生统计</b><br>行业中位数、宏观变换等页面数字不走本面板，仍用来源抽屉的“变换”段。</div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

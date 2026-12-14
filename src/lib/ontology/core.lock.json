@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "model_version": "0.1.0",
+  "source_commit": "69130a985eb23fe6ccce1997c967eb30dab0f9a2",
+  "fibo_release": "master_2026Q3",
+  "files": [
+    {
+      "path": "VERSION.json",
+      "sha256": "a2a8d55663b3f2d97e6cdf8a0c9e19f90e53bfc80a69b60abb170346069a5d2e"
+    },
+    {
+      "path": "docs/buyside.md",
+      "sha256": "e904051206bd292a5c982e35eabb9e86303b089f2b755ab530d827f0aced32a3"
+    },
+    {
+      "path": "docs/common.md",
+      "sha256": "2b089113cbfba8e390b894493db61c3a489eaa43964282cd03a4e53427b8a471"
+    },
+    {
+      "path": "docs/disclosure.md",
+      "sha256": "3ec49570dae49172fa5fe98d0e50af70d8e90eaf3fd7f7649fa60ad89a109e7b"
+    },
+    {
+      "path": "docs/index.md",
+      "sha256": "3e0218798fba906337772327226b1d13fb7e5fcde21d4ffe2e6f8da0ce0d4df5"
+    },
+    {
+      "path": "docs/macro.md",
+      "sha256": "e60d19bbd95c9347a8175dde6f5bc9d70d2c9591418bef5ea71ae9682926f6b9"
+    },
+    {
+      "path": "docs/reference.md",
+      "sha256": "df0ae7b2f7a3d8c68c154473ca5b24f833ee46799d5aa8ebf6400670c77351dc"
+    },
+    {
+      "path": "docs/research.md",
+      "sha256": "18094b101d045da33fdeb94b8d8ac681f4363501ac890f82c8687e81dffb7ca6"
+    },
+    {
+      "path": "fin.d.ts",
+      "sha256": "6764a55b2968679103a0542b91815b452d764a8b88b7cf29345f8cf267781400"
+    },
+    {
+      "path": "fin.schema.json",
+      "sha256": "177638f257c212c5eab92ba32dac3ea2b1bc1b30a8fa4b5f644962340964c5e3"
+    },
+    {
+      "path": "vocab/classification_scheme.json",
+      "sha256": "0c44f5734ad9853e9ab3ba165f8e1ac969709ee18bb95a4c96ec69618ec38f50"
+    },
+    {
+      "path": "vocab/concept.json",
+      "sha256": "aee9528b247e478319208e07147a6856a14e6cd06c0d6883144a05335fcb00ba"
+    },
+    {
+      "path": "vocab/identifier_scheme.json",
+      "sha256": "2641784a432c3645e7eac0af5ac85590546e3bd89754367ad29b6dceec645f35"
+    },
+    {
+      "path": "vocab/market.json",
+      "sha256": "394b9c890cc8dada7b1f6f5e147e76f050d10928fc700937f3730e090e6a4681"
+    },
+    {
+      "path": "vocab/mic.json",
+      "sha256": "63225091ebbe729aaf70519d305fc0f1b53b8b5b575007b660ad13b348d9d264"
+    },
+    {
+      "path": "vocab/unit.json",
+      "sha256": "8a57c00a31d13189aa82083f0ed0c2ea8d03e3dc60dba2db30c2fa95a07d0db7"
+    }
+  ]
+}

@@ -1,0 +1,599 @@
+{
+  "items": [
+    {
+      "code": "bonds_payable",
+      "ifrs-full": [],
+      "name_en": "Bonds payable",
+      "name_zh": "应付债券",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "bond_payable"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "capex",
+      "ifrs-full": [
+        "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"
+      ],
+      "name_en": "Capex",
+      "name_zh": "资本开支",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "PaymentsToAcquirePropertyPlantAndEquipment"
+      ]
+    },
+    {
+      "code": "capex_incl_intangibles",
+      "ifrs-full": [],
+      "name_en": "Capex incl intangibles",
+      "name_zh": "含无形资产的资本开支",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "c_pay_acq_const_fiolta"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "cash",
+      "ifrs-full": [
+        "CashAndCashEquivalents"
+      ],
+      "name_en": "Cash",
+      "name_zh": "现金及现金等价物",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "CashAndCashEquivalentsAtCarryingValue"
+      ]
+    },
+    {
+      "code": "cash_and_restricted_cash",
+      "ifrs-full": [],
+      "name_en": "Cash and restricted cash",
+      "name_zh": "现金及受限现金",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      ]
+    },
+    {
+      "code": "cost_of_revenue",
+      "ifrs-full": [
+        "CostOfSales"
+      ],
+      "name_en": "Cost of revenue",
+      "name_zh": "营业成本",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "oper_cost"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "CostOfRevenue",
+        "CostOfGoodsAndServicesSold",
+        "CostOfGoodsSold"
+      ]
+    },
+    {
+      "code": "dividends_and_interest_paid",
+      "ifrs-full": [],
+      "name_en": "Dividends and interest paid",
+      "name_zh": "已付股利及利息",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "c_pay_dist_dpcp_int_exp"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "dividends_paid",
+      "ifrs-full": [
+        "DividendsPaidClassifiedAsFinancingActivities"
+      ],
+      "name_en": "Dividends paid",
+      "name_zh": "已付股利",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "PaymentsOfDividends"
+      ]
+    },
+    {
+      "code": "eps_basic",
+      "ifrs-full": [
+        "BasicEarningsLossPerShare"
+      ],
+      "name_en": "Basic earnings per share",
+      "name_zh": "基本每股收益",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "basic_eps"
+      },
+      "unit_kind": "per_share",
+      "us-gaap": [
+        "EarningsPerShareBasic"
+      ]
+    },
+    {
+      "code": "eps_diluted",
+      "ifrs-full": [
+        "DilutedEarningsLossPerShare"
+      ],
+      "name_en": "Diluted earnings per share",
+      "name_zh": "稀释每股收益",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "diluted_eps"
+      },
+      "unit_kind": "per_share",
+      "us-gaap": [
+        "EarningsPerShareDiluted"
+      ]
+    },
+    {
+      "code": "equity_parent",
+      "ifrs-full": [
+        "EquityAttributableToOwnersOfParent"
+      ],
+      "name_en": "Equity parent",
+      "name_zh": "归母权益",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "total_hldr_eqy_exc_min_int"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "StockholdersEquity"
+      ]
+    },
+    {
+      "code": "equity_total",
+      "ifrs-full": [
+        "Equity"
+      ],
+      "name_en": "Equity total",
+      "name_zh": "总权益",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "total_hldr_eqy_inc_min_int"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+      ]
+    },
+    {
+      "code": "financing_cash_flow",
+      "ifrs-full": [
+        "CashFlowsFromUsedInFinancingActivities"
+      ],
+      "name_en": "Financing cash flow",
+      "name_zh": "筹资活动现金流量净额",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "n_cash_flows_fnc_act"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "NetCashProvidedByUsedInFinancingActivities"
+      ]
+    },
+    {
+      "code": "gross_profit",
+      "ifrs-full": [
+        "GrossProfit"
+      ],
+      "name_en": "Gross profit",
+      "name_zh": "毛利润",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "GrossProfit"
+      ]
+    },
+    {
+      "code": "income_tax",
+      "ifrs-full": [
+        "IncomeTaxExpenseContinuingOperations"
+      ],
+      "name_en": "Income tax",
+      "name_zh": "所得税费用",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "income_tax"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "IncomeTaxExpenseBenefit"
+      ]
+    },
+    {
+      "code": "interest_expense",
+      "ifrs-full": [
+        "InterestExpense"
+      ],
+      "name_en": "Interest expense",
+      "name_zh": "利息费用",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "fin_exp_int_exp"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "InterestExpense"
+      ]
+    },
+    {
+      "code": "interest_expense_bank",
+      "ifrs-full": [],
+      "name_en": "Interest expense bank",
+      "name_zh": "利息支出（银行口径）",
+      "notes": "bank basis",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "int_exp"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "investing_cash_flow",
+      "ifrs-full": [
+        "CashFlowsFromUsedInInvestingActivities"
+      ],
+      "name_en": "Investing cash flow",
+      "name_zh": "投资活动现金流量净额",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "n_cashflow_inv_act"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "NetCashProvidedByUsedInInvestingActivities"
+      ]
+    },
+    {
+      "code": "liabilities_and_equity",
+      "ifrs-full": [
+        "EquityAndLiabilities"
+      ],
+      "name_en": "Liabilities and equity",
+      "name_zh": "负债及权益总计",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "LiabilitiesAndStockholdersEquity"
+      ]
+    },
+    {
+      "code": "long_term_borrowings",
+      "ifrs-full": [
+        "LongtermBorrowings"
+      ],
+      "name_en": "Long term borrowings",
+      "name_zh": "长期借款",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "lt_borr"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "LongTermDebtNoncurrent"
+      ]
+    },
+    {
+      "code": "monetary_funds",
+      "ifrs-full": [],
+      "name_en": "Monetary funds",
+      "name_zh": "货币资金",
+      "notes": "CN 货币资金 basis (includes restricted funds); not cash equivalents",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "money_cap"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "net_change_in_cash",
+      "ifrs-full": [
+        "IncreaseDecreaseInCashAndCashEquivalents"
+      ],
+      "name_en": "Net change in cash",
+      "name_zh": "现金和现金等价物净变动",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "n_incr_cash_cash_equ"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "CashAndCashEquivalentsPeriodIncreaseDecrease"
+      ]
+    },
+    {
+      "code": "net_change_in_cash_and_restricted",
+      "ifrs-full": [],
+      "name_en": "Net change in cash and restricted",
+      "name_zh": "含受限现金的现金净变动",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": null,
+      "unit_kind": "money",
+      "us-gaap": [
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
+      ]
+    },
+    {
+      "code": "net_income",
+      "ifrs-full": [
+        "ProfitLoss"
+      ],
+      "name_en": "Net income",
+      "name_zh": "净利润",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "n_income"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "ProfitLoss"
+      ]
+    },
+    {
+      "code": "net_income_parent",
+      "ifrs-full": [
+        "ProfitLossAttributableToOwnersOfParent"
+      ],
+      "name_en": "Net income parent",
+      "name_zh": "归母净利润",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "n_income_attr_p"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "NetIncomeLoss"
+      ]
+    },
+    {
+      "code": "operating_cash_flow",
+      "ifrs-full": [
+        "CashFlowsFromUsedInOperatingActivities"
+      ],
+      "name_en": "Operating cash flow",
+      "name_zh": "经营活动现金流量净额",
+      "period_type": "duration",
+      "statement": "CF",
+      "tushare": {
+        "api": "cashflow",
+        "field": "n_cashflow_act"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "NetCashProvidedByUsedInOperatingActivities"
+      ]
+    },
+    {
+      "code": "operating_income",
+      "ifrs-full": [
+        "ProfitLossFromOperatingActivities"
+      ],
+      "name_en": "Operating income",
+      "name_zh": "营业利润",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "operate_profit"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "OperatingIncomeLoss"
+      ]
+    },
+    {
+      "code": "rd_expense",
+      "ifrs-full": [
+        "ResearchAndDevelopmentExpense"
+      ],
+      "name_en": "Research and development expense",
+      "name_zh": "研发费用",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "rd_exp"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "ResearchAndDevelopmentExpense"
+      ]
+    },
+    {
+      "code": "revenue",
+      "ifrs-full": [
+        "Revenue"
+      ],
+      "name_en": "Revenue",
+      "name_zh": "营业总收入",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "total_revenue"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "SalesRevenueNet"
+      ]
+    },
+    {
+      "code": "revenue_operating",
+      "ifrs-full": [],
+      "name_en": "Revenue operating",
+      "name_zh": "营业收入",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "field": "revenue"
+      },
+      "unit_kind": "money",
+      "us-gaap": []
+    },
+    {
+      "code": "sga_expense",
+      "ifrs-full": [
+        "SellingGeneralAndAdministrativeExpense"
+      ],
+      "name_en": "Selling, general and administrative expense",
+      "name_zh": "销售及管理费用",
+      "period_type": "duration",
+      "statement": "IS",
+      "tushare": {
+        "api": "income",
+        "sum": [
+          "sell_exp",
+          "admin_exp"
+        ]
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "SellingGeneralAndAdministrativeExpense"
+      ]
+    },
+    {
+      "code": "shares_outstanding",
+      "ifrs-full": [
+        "NumberOfSharesOutstanding"
+      ],
+      "name_en": "Shares outstanding",
+      "name_zh": "发行在外股数",
+      "notes": "cover_date",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "total_share"
+      },
+      "unit_kind": "shares",
+      "us-gaap": [
+        "CommonStockSharesOutstanding",
+        "dei:EntityCommonStockSharesOutstanding"
+      ]
+    },
+    {
+      "code": "short_term_borrowings",
+      "ifrs-full": [
+        "ShorttermBorrowings"
+      ],
+      "name_en": "Short term borrowings",
+      "name_zh": "短期借款",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "st_borr"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "ShortTermBorrowings"
+      ]
+    },
+    {
+      "code": "total_assets",
+      "ifrs-full": [
+        "Assets"
+      ],
+      "name_en": "Total assets",
+      "name_zh": "总资产",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "total_assets"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "Assets"
+      ]
+    },
+    {
+      "code": "total_liabilities",
+      "ifrs-full": [
+        "Liabilities"
+      ],
+      "name_en": "Total liabilities",
+      "name_zh": "总负债",
+      "period_type": "instant",
+      "statement": "BS",
+      "tushare": {
+        "api": "balancesheet",
+        "field": "total_liab"
+      },
+      "unit_kind": "money",
+      "us-gaap": [
+        "Liabilities"
+      ]
+    }
+  ],
+  "mapping_version": "facts-map/1",
+  "version": 1,
+  "vocab": "concept"
+}

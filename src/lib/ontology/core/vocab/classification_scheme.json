@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "code": "CSRC",
+      "name_en": "China Securities Regulatory Commission Industry Classification",
+      "name_zh": "中国证监会行业分类"
+    },
+    {
+      "code": "GICS",
+      "name_en": "Global Industry Classification Standard",
+      "name_zh": "全球行业分类标准"
+    },
+    {
+      "code": "SIC",
+      "name_en": "Standard Industrial Classification",
+      "name_zh": "美国标准行业分类"
+    },
+    {
+      "code": "SW2014",
+      "name_en": "Shenwan Industry Classification (2014)",
+      "name_zh": "申万行业分类（2014）"
+    },
+    {
+      "code": "SW2021",
+      "name_en": "Shenwan Industry Classification (2021)",
+      "name_zh": "申万行业分类（2021）"
+    }
+  ],
+  "version": 1,
+  "vocab": "classification_scheme"
+}
