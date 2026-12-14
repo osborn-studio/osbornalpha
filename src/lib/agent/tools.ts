@@ -1,3 +1,5 @@
+import {industryPack} from './packs/industry';
+import {SIC_METRICS} from '@/lib/industry/read';
 import {SOURCE_CATALOG} from '@/lib/sources/catalog';
 import type {ViewerLevel} from '@/lib/sources/audience';
 import {macroPack} from './packs/macro';
@@ -49,6 +51,10 @@ export const TOOLS: AgentTool[] = [
     description: '实时行情：价格、涨跌幅、PE/PB。A/HK/US。',
     inputSchema: tickerSchema,
     handler: (a, c) => callApi(c, `/api/quote/${enc(a.ticker)}`) },
+  { name: 'industry_metrics', category: '研究', sources: using('industry_classification','sec'),
+    description: '读取当前生效的美股 SIC 行业聚合指标。',
+    inputSchema: {type:'object',properties:{scheme:{type:'string',enum:['sic']},code:{type:'string'},metric:{type:'string',enum:SIC_METRICS}},required:['scheme','code','metric']},
+    handler: (a,c)=>industryPack(a,c) },
   { name: 'macro_series', category: '研究',
     sources: using('macro_series',...SOURCE_CATALOG.filter(s=>s.capabilities.some(c=>c.domain==='macro_series')).map(s=>s.id)),
     description: '按序列编号读取最近的宏观观测，默认 8 期，最多 24 期。',
