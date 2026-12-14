@@ -1,7 +1,7 @@
 // Run A, B, then merge with the same <ticker> <accession> or --batch filings.json
 // and optional --cache /external/directory. Only A contacts SEC.
 import {createHash} from 'node:crypto';
-import {existsSync,mkdirSync,readFileSync,realpathSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,realpathSync,renameSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -11,18 +11,31 @@ import {admitSec,secGet,secPacer} from '../../src/lib/sources/sec-transport';
 import {readA,type Filing,type Results,type Source} from '../../src/lib/evals/gold/two-readings';
 
 export type Request=Pick<Filing,'ticker'|'accession'>&Partial<Filing>;
-export type Output={source:Source;results:Results};
+export type Output={source:Source;results:Results;absent?:string[];raw_answers?:Record<string,string>;prompt_version?:string;model?:string;needs_human_reasons?:Record<string,'model_unavailable'>};
 export const digest=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex');
 export const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'));
 export function save(path:string,data:Output){
- const needs_human=Object.keys(data.results).filter(k=>!data.results[k]);
- writeFileSync(path,JSON.stringify({...data,needs_human},null,1)+'\n');
+ const needs_human=Object.keys(data.results).filter(k=>!data.results[k]&&!data.absent?.includes(k));
+ const temp=path+'.'+process.pid+'.tmp';
+ writeFileSync(temp,JSON.stringify({...data,needs_human},null,1)+'\n');
+ renameSync(temp,path);
 }
 export const prefix=(cache:string,f:Request)=>join(cache,f.ticker+'-'+f.accession);
 export const main=(url:string)=>resolve(process.argv[1])===fileURLToPath(url);
 
-export function options(){
- const {values,positionals}=parseArgs({allowPositionals:true,options:{batch:{type:'string'},cache:{type:'string'},model:{type:'string'}}});
+export function options(side:'a'|'b'|'merge'='merge'){
+ const {values,positionals}=parseArgs({allowPositionals:true,options:{batch:{type:'string'},cache:{type:'string'},model:{type:'string'},
+  ...(side==='b'?{'dry-run':{type:'boolean' as const}}:{}),out:{type:'string'},help:{type:'boolean'},...(side!=='a'?{force:{type:'boolean' as const}}:{})}});
+ if(values.help){
+  const name=side==='merge'?'merge':'read-'+side;
+  console.log('Usage: tsx scripts/evals/gold-us-'+name+'.ts (<ticker> <accession> | --batch filings.json) [--cache DIR] [--out DIR] [--help]');
+  console.log('Batch JSON is an array of {ticker, accession, cik, fiscal_year_end}. Use directories outside the repository.');
+  console.log('--cache holds HTML. --out holds readings A and B (defaults to cache).');
+  if(side==='a')console.log('Fetch missing HTML from SEC and write .a.json readings.');
+  if(side==='b')console.log('Use --model ID or MMX_MODEL. Existing .b.json files are skipped unless --force.\n--dry-run writes prompts only (default cache/prompts). Positional mode requires .a.json in --out or --cache.');
+  if(side==='merge')console.log('Read both sidecars from --out and write gold and review lists. --force replaces existing gold.');
+  process.exit(0);
+ }
  const [ticker,accession]=positionals;
  if(positionals.length!==(values.batch?0:2))throw Error('Expected <ticker> <accession> or --batch filings.json');
  const list:Request[]=values.batch?json(values.batch):[{ticker,accession}];
@@ -39,12 +52,32 @@ export function options(){
  const outside=(path:string)=>{if(path===repo||path.startsWith(repo+sep))throw Error('Choose a cache outside the repository');};
  outside(dir);mkdirSync(dir,{recursive:true,mode:0o700});
  const cache=realpathSync(dir);outside(cache);
- return {filings,cache,model:values.model};
+ const dryRun=!!values['dry-run'];
+ const dirOut=resolve(typeof values.out==='string'?values.out:dryRun?join(cache,'prompts'):cache);
+ outside(dirOut);mkdirSync(dirOut,{recursive:true,mode:0o700});
+ const out=realpathSync(dirOut);outside(out);
+ return {filings,cache,out,dryRun,force:!!values.force,model:values.model};
 }
 export function cached(base:string,f:Request,side:'a'|'b'):Output{
  const output:Output=json(base+'.'+side+'.json');
  for(const [key,value] of Object.entries(f))if(output.source[key as keyof Filing]!==value)throw Error('Cached filing mismatch');
  return output;
+}
+
+// A raw cache has no SEC filename. Use the accession index for provenance
+// and bind both readings to the exact cached bytes by SHA-256.
+export function localDocument(base:string,f:Request,readingBase=base){
+ const bytes=readFileSync(base+'.htm');
+ const sidecar=existsSync(readingBase+'.a.json')?readingBase:base;
+ if(existsSync(sidecar+'.a.json')){
+  const {source}=cached(sidecar,f,'a');
+  if(digest(bytes)!==source.sha256)throw Error('Cached document mismatch');
+  return {source,bytes};
+ }
+ const {cik,fiscal_year_end,accession}=f;
+ if(!cik||!fiscal_year_end)throw Error('Supply the reading A .a.json in --out or --cache, or use --batch filings.json with cik and fiscal_year_end');
+ const url=`https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replaceAll('-','')}/${accession}-index.html`;
+ return {bytes,source:{...f,cik,fiscal_year_end,url,sha256:digest(bytes)}};
 }
 
 async function get(url:string){
@@ -71,19 +104,20 @@ async function primary(f:Request){
  return {bytes,source:{...f,cik,fiscal_year_end:end,url,sha256:digest(bytes)}};
 }
 async function run(){
- const {filings,cache}=options();
+ const {filings,cache,out}=options('a');
  for(const f of filings){
   const base=prefix(cache,f);
   let source:Source,bytes:Buffer;
-  if(existsSync(base+'.a.json')){
-   source=cached(base,f,'a').source;bytes=readFileSync(base+'.htm');
-   if(digest(bytes)!==source.sha256)throw Error('Cached document mismatch');
+  if(existsSync(base+'.htm')||existsSync(prefix(out,f)+'.a.json')||existsSync(base+'.a.json')){
+   ({source,bytes}=localDocument(base,f,prefix(out,f)));
   }else{
    ({source,bytes}=await primary(f));
    writeFileSync(base+'.htm',bytes);
   }
-  save(base+'.a.json',{source,results:readA(bytes.toString(),source)});
-  console.log(base+'.a.json');
+  const absent:string[]=[];
+  const results=readA(bytes.toString(),source,absent);
+  save(prefix(out,f)+'.a.json',{source,results,absent});
+  console.log(prefix(out,f)+'.a.json');
  }
 }
 if(main(import.meta.url))run().catch(e=>{console.error(e);process.exitCode=1;});

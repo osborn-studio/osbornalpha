@@ -182,10 +182,22 @@ type ParsedCase=Omit<GoldCase,'required'>;
 export function readingScale(exponent:number):Scale|null{
  return Number.isInteger(exponent)&&[0,3,6,9].includes(exponent)?String(10**exponent) as Scale:null;
 }
+// Preserve the actual display in Reading.text. Render it once for F6 and comparison.
+export function printedReading(r:Reading):string{
+ let text=r.text.trim().replace(/^−/,'-');
+ const format=String(r.locator.format??'').toLowerCase().replaceAll('-','');
+ if(/^[-–—]$/.test(text))return '0';
+ if(['fixedzero','zerodash','numdash'].includes(format))return /^0(?:\.0+)?$/.test(text)?'0':'';
+ if(format==='numcommadecimal'||format==='numdotcomma'||format==='numspacecomma'){
+  text=text.replace(/[.,]/g,c=>c===','?'.':',');
+ }
+ text=text.replace(/(\d) (?=\d{3}\b)/g,'$1');
+ return r.locator.sign==='-'&&!/^[-(]/.test(text)?'-'+text:text;
+}
 export function canonicalReading(r:Reading):string|null{
  const scale=readingScale(r.scale),sign=r.locator.sign;
  if(!scale||(sign!==undefined&&sign!=='-'&&sign!=='+'))return null;
- return canonicalFromPrinted((sign==='-'?'-':'')+r.text,scale,{kind:'currency',currency:'USD'});
+ return canonicalFromPrinted(printedReading(r),scale,{kind:'currency',currency:'USD'});
 }
 function validReading(v:unknown,method:unknown):v is Reading{
  if(!isObj(v)||!isStr(v.method)||v.method!==method||!isStr(v.text)||!isStr(v.unit_label)||!v.unit_label.trim()||typeof v.scale!=='number'||!readingScale(v.scale))return false;
