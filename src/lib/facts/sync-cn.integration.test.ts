@@ -164,12 +164,11 @@ describe.skipIf(!enabled)('F2-4 A-share offline replay on real PostgreSQL',()=>{
     expect(expected.filter(p=>!have.has(p)),`${code}/${concept}: fixture-backed annual periods missing from the published facts`).toEqual([]);
     for(const x of rows.filter(x=>x.duration==='12M'))expect(x).toMatchObject({period_start:`${x.period_end.slice(0,4)}-01-01`});
    }
-   // update_flag 0/1 rows of one filing with different values (17-tushare-verification.md): parked per key, never guessed.
+   // Mixed flags resolve to the updated row. Only conflicts among retained rows are parked.
+   if(code==='000333.SZ'||code==='600036.SH')expect(parsed.candidates.some(c=>c.superseded_rows?.length)).toBe(true);
    const parks=(await admin.query(`select count(*)::int as n from public.dq_quarantine where table_name='financial_facts' and reason_code='ambiguous_value' and status='open' and natural_key like $1`,[`${issuers[code]}:%`])).rows[0].n as number;
    expect(parks,`${code}: ambiguous_value parks`).toBe(parsed.ambiguous.length);
   }
-  expect((await admin.query(`select 1 from public.dq_quarantine where reason_code='ambiguous_value' and natural_key like $1`,[`${issuers['000333.SZ']}:%`])).rows.length).toBeGreaterThan(0);
-  expect((await admin.query(`select 1 from public.dq_quarantine where reason_code='ambiguous_value' and natural_key like $1`,[`${issuers['600036.SH']}:%`])).rows.length).toBeGreaterThan(0);
   expect(r.counts.quarantined).toBeGreaterThanOrEqual(ambiguousRows);
  });
 

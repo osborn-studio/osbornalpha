@@ -6,7 +6,7 @@
 // (TUSHARE_NUMBER_SCHEMA is built from the catalogue, the single source; an unlisted numeric column would
 // silently become a JS number), YTD period_start = Jan 1 of end_date's year, source_ref
 // '<ts_code>:<end_date>:<report_type>:<f_ann_date ?? ann_date>', form_type 1/5 by month and 4 → restatement,
-// same filing + same key + different values → ambiguous_value, is_calc = 1 skipped. coverageSummary feeds
+// prefer update_flag=1 per filing and key; remaining different values → ambiguous_value, is_calc = 1 skipped. coverageSummary feeds
 // the coverage_summary info code.
 // Fetch failures keep redacted API diagnostics, never transport exception text or response bodies.
 // (2) Parked rows (oddDuration, ambiguous candidates, missingAvailableDate) carry a
@@ -133,15 +133,20 @@ const formTypeOf=(rt:number,endDate:string):FormType=>rt===4?'restatement':FORM_
 const originOf=(tsCode:string):Origin=>tsCode.endsWith('.SH')?'sse':tsCode.endsWith('.SZ')?'szse':'bse';
 const unitOf=(c:ConceptDef)=>c.unitKind==='money'?'CNY':c.unitKind==='per_share'?'CNY/share':'shares';
 
+type TushareCandidate=FactCandidate&{locator:string;superseded_rows?:{locator:string;rawHash:string}[]};
+interface TushareParseResult extends ParseResult{
+ candidates:TushareCandidate[];
+ ambiguous:{key:string;candidates:TushareCandidate[]}[];
+}
 export interface ParseTushareOptions{concepts?:readonly ConceptDef[];sinceYear?:number;today?:Date}
-export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushareOptions={}):ParseResult{
+export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushareOptions={}):TushareParseResult{
  const concepts=opts.concepts??FACT_CONCEPTS;
  const sinceYear=opts.sinceYear??(opts.today??new Date()).getUTCFullYear()-10;
- const out:ParseResult={candidates:[],filings:[],skipped:[],ambiguous:[],oddDuration:[],missingAvailableDate:[]};
+ const out:TushareParseResult={candidates:[],filings:[],skipped:[],ambiguous:[],oddDuration:[],missingAvailableDate:[]};
  const skip=new Map<string,number>();const bump=(r:string)=>skip.set(r,(skip.get(r)??0)+1);
  let issuerCode:string|null=null;
  const filings=new Map<string,FilingCandidate>();
- const groups=new Map<string,{first:FactCandidate;values:Set<string>;all:FactCandidate[]}>();
+ const groups=new Map<string,{updated:TushareCandidate[];other:TushareCandidate[]}>();
  for(const s of snapshots){
   const d=decodeSnapshot(s);
   if(issuerCode===null)issuerCode=d.tsCode;else if(issuerCode!==d.tsCode)throw new ProviderError('parse_error','ts_code_mismatch');
@@ -178,15 +183,24 @@ export function parseTushareStatements(snapshots:RawSnapshot[],opts:ParseTushare
     const periodStart=c.nature==='instant'?null:`${endDate.slice(0,4)}-01-01`;
     const duration:Duration|'odd'=periodStart?classifyDuration(periodStart,periodEnd):'INSTANT';
     const days=periodStart?Math.round((Date.parse(periodEnd)-Date.parse(periodStart))/86_400_000):0;
-    const cand:FactCandidate&{locator:string}={concept:c.id,sourceConcept:`${d.api}.${'field' in t?t.field:t.sum.join('+')}`,statement:c.statement,periodStart,periodEnd,duration:duration==='odd'?nearestDuration(days):duration,value,unit:unitOf(c),consolidation:'consolidated',filingRef:sourceRef,rawHash:rawHashOf(d.sha256,locator),locator};
+    const cand:TushareCandidate={concept:c.id,sourceConcept:`${d.api}.${'field' in t?t.field:t.sum.join('+')}`,statement:c.statement,periodStart,periodEnd,duration:duration==='odd'?nearestDuration(days):duration,value,unit:unitOf(c),consolidation:'consolidated',filingRef:sourceRef,rawHash:rawHashOf(d.sha256,locator),locator};
     if(duration==='odd'){out.oddDuration.push(Object.assign(cand,{periodDays:days}));continue;}
     const key=`${sourceRef}|${c.id}|${periodStart??''}|${periodEnd}|${cand.unit}`;
-    const g=groups.get(key);
-    if(!g)groups.set(key,{first:cand,values:new Set([value]),all:[cand]});else{g.values.add(value);g.all.push(cand);}
+    let g=groups.get(key);
+    if(!g){g={updated:[],other:[]};groups.set(key,g);}
+    (updateFlag===1?g.updated:g.other).push(cand);
    }
   });
  }
- for(const [key,g] of groups){if(g.values.size>1)out.ambiguous.push({key,candidates:g.all});else out.candidates.push(g.first);}
+ for(const [key,{updated,other}] of groups){
+  const kept=updated.length?updated:other;
+  if(updated.length&&other.length){
+   const superseded_rows=other.map(({locator,rawHash})=>({locator,rawHash}));
+   for(const c of updated)c.superseded_rows=superseded_rows;
+  }
+  if(kept.some(c=>c.value!==kept[0].value))out.ambiguous.push({key,candidates:kept});
+  else out.candidates.push(kept[0]);
+ }
  out.filings=[...filings.values()].sort((a,b)=>a.availableDate.localeCompare(b.availableDate)||a.sourceRef.localeCompare(b.sourceRef));
  out.skipped=[...skip].map(([reason,n])=>({reason,n}));
  return out;

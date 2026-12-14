@@ -10,7 +10,7 @@ import {FACT_CONCEPTS,tushareFieldsFor} from '../concepts';
 import {decodeColumns,scanJsonNumbers} from '../json-numbers';
 import {TUSHARE_APIS,TUSHARE_MIN_INTERVAL_MS,TUSHARE_NUMBER_SCHEMA,addDecimals,coverageSummary,fetchTushareStatements,fieldsFor,isTushareQuotaMessage,parseTushareStatements,resetTusharePacing} from './tushare-statements';
 import {SYNTHETIC_DIR,commitRecording,loadTushareFixtures,manifestName,writeRecording} from './tushare-fixtures';
-import {snapshotOf} from './shared';
+import {rawHashOf,snapshotOf} from './shared';
 
 const budget=(ms=300_000):Budget=>({remainingMs:()=>ms,signal:new AbortController().signal});
 let seq=0;   // every response carries a unique request_id, like the real API
@@ -201,16 +201,18 @@ describe('parseTushareStatements (600519.SH fixtures)',()=>{
   expect(avail(a.filingRef)<avail(b!.filingRef)).toBe(true);
   {expect(a).toMatchObject({concept:'revenue',value:'127554000000'});expect(b).toMatchObject({value:'127554000001'});expect(avail(a.filingRef)).toBe('2023-03-31');expect(avail(b!.filingRef)).toBe('2024-04-03');}
  });
- it('same filing + same key with different values (update_flag 0/1) → ambiguous; equal values stay single; missing ann dates → missingAvailableDate',()=>{
-  expect(r.ambiguous).toHaveLength(1);
-  expect(r.ambiguous[0].key).toBe('600519.SH:20240630:1:20240803|revenue|2024-01-01|2024-06-30|CNY');
-  expect(r.ambiguous[0].candidates.map(c=>c.value)).toEqual(['83000000000','83400000000']);
-  expect(r.candidates.filter(c=>c.filingRef==='600519.SH:20240630:1:20240803'&&c.concept==='revenue')).toEqual([]);
-  expect(find('revenue_operating','600519.SH:20240630:1:20240803')).toMatchObject({value:'81900000000'});
+ it('prefers the updated row for both changed and equal values in one filing',()=>{
+  const ref='600519.SH:20240630:1:20240803';
+  expect(r.ambiguous).toEqual([]);
+  for(const [concept,value] of [['revenue','83400000000'],['revenue_operating','81900000000']]){
+   expect(r.candidates.filter(c=>c.filingRef===ref&&c.concept===concept)).toMatchObject([{
+    value,locator:'income:rt1:p1[end_date=20240630,ann=20240803,update_flag=1,row=2]',
+    superseded_rows:[{locator:'income:rt1:p1[end_date=20240630,ann=20240803,update_flag=0,row=1]'}],
+   }]);
+  }
   expect(r.missingAvailableDate).toEqual([expect.objectContaining({ts_code:'600519.SH',end_date:'20230331',report_type:4,api:'income'})]);
  });
- it('parked rows carry row-level evidence: locator on ambiguous candidates, lossless values + snapshot sha256 + locator on rows without a date',()=>{
-  for(const c of r.ambiguous[0].candidates)expect((c as {locator?:string}).locator).toMatch(/^income:rt1:p1\[end_date=20240630,ann=20240803,update_flag=[01],row=\d\]$/);
+ it('rows without a date carry lossless values, snapshot sha256 and locator',()=>{
   const m=r.missingAvailableDate[0];
   expect(m).toMatchObject({page:1,row:1,snapshot_sha256:expect.stringMatching(/^[0-9a-f]{64}$/),locator:'income:rt4:p1[end_date=20230331,ann=,update_flag=0,row=1]'});
   expect((m.values as Record<string,string>).total_revenue).toBe('39400000000');
@@ -240,6 +242,36 @@ describe('parseTushareStatements (600519.SH fixtures)',()=>{
   expect(bad.skipped).toContainEqual({reason:'row_shape',n:1});
   expect(bad.missingAvailableDate).toHaveLength(1);
   expect(bad.oddDuration.map(c=>c.periodEnd)).toEqual(['2023-05-20']);
+ });
+});
+
+describe('Tushare update_flag within one filing and concept',()=>{
+ const page=(...rows:[number,number][])=>snapshotOf(raw(rows.map(([flag,value])=>['777713.SH','20250411','20241231',1,flag,value]),false,'ts_code,ann_date,end_date,report_type,update_flag,total_share').bytes,{source:'tushare',api:'balancesheet',params:{ts_code:'777713.SH',report_type:'1'},page:1});
+ const parse=(s:ReturnType<typeof page>)=>parseTushareStatements([s],{sinceYear:2024});
+ const evidence=(s:ReturnType<typeof page>,flag:number,row:number)=>{
+  const locator=`balancesheet:rt1:p1[end_date=20241231,ann=20250411,update_flag=${flag},row=${row}]`;
+  return {locator,rawHash:rawHashOf(s.sha256,locator)};
+ };
+ it('keeps the updated shares and records the superseded row',()=>{
+  const s=page([1,9644444445],[0,9644444000]),r=parse(s);
+  expect(r.ambiguous).toEqual([]);
+  expect(r.candidates).toMatchObject([{concept:'shares_outstanding',value:'9644444445',...evidence(s,1,0),superseded_rows:[evidence(s,0,1)]}]);
+ });
+ it.each([1,0])('different values with two flags of %i remain ambiguous_value',flag=>{
+  const s=page([flag,711],[flag,722]),r=parse(s);
+  expect(r.candidates).toEqual([]);
+  expect(r.ambiguous).toMatchObject([{candidates:[{value:'711',...evidence(s,flag,0)},{value:'722',...evidence(s,flag,1)}]}]);
+ });
+ it('leaves a single row unchanged',()=>{
+  const s=page([0,733]),r=parse(s);
+  expect(r.ambiguous).toEqual([]);
+  expect(r.candidates).toMatchObject([{value:'733',...evidence(s,0,0)}]);
+  expect(r.candidates[0]).not.toHaveProperty('superseded_rows');
+ });
+ it('checks all updated values for ambiguity after removing older rows',()=>{
+  const s=page([0,744],[1,755],[1,766]),r=parse(s);
+  expect(r.candidates).toEqual([]);
+  expect(r.ambiguous).toMatchObject([{candidates:[{value:'755',superseded_rows:[evidence(s,0,0)]},{value:'766',superseded_rows:[evidence(s,0,0)]}]}]);
  });
 });
 
