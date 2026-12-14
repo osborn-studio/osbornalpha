@@ -17,7 +17,7 @@ vi.mock('./replay',()=>({
 
 import {replayCell,replayFromManifest} from './replay';
 import {ISSUER_A,ISSUER_B,RUN_ID,cellRow,classRow,factRow,manifestOf,membershipRow,missingCell,readDepsOf,runRow,stubIndustryDb,valuationRow,valuationRunRow} from './fixture-rows';
-import {adminReplayView,constituentsView,filterManifest,industryDetailView,industryListView,isEmptyDiff,issuerIndustriesView,manifestDiff,replayView,valuationReplayView} from './read';
+import {adminReplayView,constituentsView,effectiveFreshness,filterManifest,industryDetailView,industryListView,isEmptyDiff,issuerIndustriesView,manifestDiff,replayView,valuationReplayView} from './read';
 import type {ReplayDeps} from './read';
 
 const TREE=[classRow({code:'801120.SI',name_zh:'食品饮料'}),classRow({code:'801080.SI',name_zh:'电子'}),classRow({code:'801124.SI',level:2,name_zh:'食品加工',parent_code:'801120.SI'}),classRow({code:'850111.SI',level:3,name_zh:'白酒Ⅲ',parent_code:'801124.SI'}),
@@ -26,6 +26,17 @@ const FRESH:FreshnessRow[]=[{dataset:'industry.agg.sw2021',status:'fresh',last_o
 const listQ={scheme:'sw2021' as const,version:'2021' as const,level:1,metric:'gross_margin' as const,duration:'12M' as const,periods:2};
 
 beforeEach(()=>{vi.mocked(replayFromManifest).mockImplementation(m=>({cells:m.cells,reproduced:true,mismatches:[]}));});
+
+describe('effectiveFreshness',()=>{
+ const dataset='industry.agg.sw2021';
+ const now=new Date('2026-11-10T00:00:00.000Z');
+ it('marks a stored fresh row stale just beyond the nine-day registry deadline',()=>{
+  expect(effectiveFreshness([{dataset,status:'fresh',last_ok_at:'2026-10-31T23:59:59.999Z'}],dataset,now)).toBe('stale');
+ });
+ it('marks a stored stale row fresh just inside the nine-day registry deadline',()=>{
+  expect(effectiveFreshness([{dataset,status:'stale',last_ok_at:'2026-11-01T00:00:00.001Z'}],dataset,now)).toBe('fresh');
+ });
+});
 
 describe('industryListView',()=>{
  it('unlicensed: answers before reading anything else (RLS would return 0 rows anyway)',async()=>{

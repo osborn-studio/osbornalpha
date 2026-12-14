@@ -1,3 +1,4 @@
+import {memoryTableClient} from '../db/memory-table-client';
 import {describe,it,expect} from 'vitest';
 import {RESTORABLE_CHECK_MAX,RESTORABLE_CONCURRENCY,dashboardDatasets,loadDqDashboard,parseDqQuery,summarizeDq,restorableOf,withRestorable,within} from './dashboard';
 import {DQ_DATASET_NAMES} from './datasets';
@@ -187,4 +188,14 @@ describe('withRestorable (bounded restore checks)',()=>{
   expect(await restorableOf(failed,async()=>'h')).toBe(false);
   expect((await withRestorable([failed],async()=>'h'))[0].restorable).toBe(false);
  });
+});
+
+it('includes missing registry entries and excludes disabled and one-off entries from problems',async()=>{
+ const client=memoryTableClient();
+ await client.insert('broker_research_settings',{id:1,public_enabled:true});
+ const {summary,freshness}=await loadDqDashboard(client,{page:1,pageSize:50},new Date('2026-12-09'));
+ expect(freshness).toHaveLength(DQ_DATASET_NAMES.length);
+ expect(summary.notFresh).toContainEqual(expect.objectContaining({dataset:'broker_research',status:'never_ok'}));
+ expect(summary.notFresh.some(r=>r.status==='disabled'||r.status==='one_off')).toBe(false);
+ expect(summary.notFreshByStatus.missing).toBe(summary.notFresh.length);
 });

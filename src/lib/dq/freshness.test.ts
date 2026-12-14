@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {memoryTableClient} from '../db/memory-table-client';
-import {CADENCES,computeFreshness,recordAttempt,freshnessOf} from './freshness';
+import {DQ_DATASET_NAMES,inventoryEntry} from './datasets';
+import {evaluateFreshness,evaluateAll,CADENCES,computeFreshness,recordAttempt,freshnessOf} from './freshness';
 
 const T=(iso:string)=>new Date(iso);
 
@@ -92,4 +93,57 @@ describe('freshnessOf',()=>{
   for(let i=0;i<1005;i++)await c.insert('dq_freshness',{dataset:`d${String(i).padStart(4,'0')}`,expected_cadence:'event',last_ok_at:'2026-11-04T00:00:00Z',consecutive_errors:0,status:'fresh'});
   expect(await freshnessOf(c,T('2026-11-05T00:00:00Z'))).toHaveLength(1005);
  });
+});
+
+describe('registry freshness',()=>{
+ const now=T('2026-12-09T12:00:00Z');
+ const sync={DOCUMENTS_SYNC_ENABLED:'1'};
+ const row=(last_ok_at:string,consecutive_errors=0)=>({last_ok_at,last_attempt_at:null,consecutive_errors,detail:{}});
+ it.each([
+  ['entities.sec',row('2026-10-20'),{},{status:'stale',staleDays:15}],
+  ['entities.sec',row('2026-11-07'),{},{status:'fresh'}],
+  ['documents.edgar',row('2026-11-07'),sync,{status:'stale',staleDays:29}],
+  ['documents.edgar',row('2026-11-07'),{},{status:'disabled'}],
+  ['reconcile.cn.tushare_vs_cninfo_pdf_gold',null,{FACTS_CN_ENABLED:'1'},{status:'never_ok'}],
+  ['universe.csi300',row('2026-11-26',1),{},{status:'fresh',lastErrorNote:expect.stringMatching(/\S/)}],
+  ['universe.csi300',row('2026-11-26',2),{},{status:'error'}],
+  ['dq.calendar.us',row('2026-12-05'),{},{status:'fresh'}],
+  ['issuers.a_stock',row('2026-11-26'),{},{status:'stale',unscheduled:true}],
+  ['entities.windows',null,{},{status:'one_off'}],
+  ['entities.sec',row('2026-10-20',2),{},{status:'stale'}],
+ ] as const)('%s %j with %j → %j',(dataset,stored,flags,expected)=>{
+  expect(evaluateFreshness(inventoryEntry(dataset).policy,stored,now,flags)).toMatchObject({dataset,...expected});
+ });
+ it('requires review only after the review day',()=>{
+  const policy=inventoryEntry('entities.windows').policy;
+  expect(evaluateFreshness(policy,null,T('2027-03-31T23:59:59Z'),{}).status).toBe('one_off');
+  expect(evaluateFreshness(policy,null,T('2027-04-01'),{}).status).toBe('review_due');
+ });
+ it('includes every registered dataset even without stored rows',()=>{
+  expect(evaluateAll([],now,{}).map(r=>r.dataset)).toEqual(DQ_DATASET_NAMES);
+ });
+ it('ignores stored monthly cadence, frozen status and recent checks for a daily dataset',async()=>{
+  const stored={dataset:'facts.us',...row('2026-12-04'),expected_cadence:'monthly',status:'fresh',last_checked_at:now.toISOString()};
+  const c=memoryTableClient();
+  await c.insert('dq_freshness',stored);
+  expect(await freshnessOf(c,now,'facts.us')).toMatchObject([{status:'stale'}]);
+  expect(evaluateAll([stored],now,{}).find(r=>r.dataset===stored.dataset)).toMatchObject({status:'stale',lastCheckedAt:stored.last_checked_at});
+ });
+});
+
+it('uses the broker public switch for persisted reads too',async()=>{
+ const client=memoryTableClient();
+ const now=T('2026-12-09T12:00:00Z');
+ await recordAttempt(client,'broker_research',{ok:true,cadence:'daily',now});
+ expect(await freshnessOf(client,now,'broker_research')).toMatchObject([{status:'disabled'}]);
+ await client.insert('broker_research_settings',{id:1,public_enabled:true});
+ expect(await freshnessOf(client,now)).toMatchObject([{status:'fresh'}]);
+});
+
+it('matches the CN sync opt-out and reconciliation opt-in gates',()=>{
+ const statuses=(flags:Record<string,string>)=>['facts.cn','reconcile.cn.tushare_vs_cninfo_pdf_gold'].map(dataset=>
+  evaluateFreshness(inventoryEntry(dataset).policy,null,new Date(),flags).status);
+ expect(statuses({})).toEqual(['never_ok','disabled']);
+ expect(statuses({FACTS_CN_ENABLED:'0'})).toEqual(['disabled','disabled']);
+ expect(statuses({FACTS_CN_ENABLED:'1'})).toEqual(['never_ok','never_ok']);
 });

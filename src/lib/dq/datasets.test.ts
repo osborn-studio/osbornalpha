@@ -131,3 +131,13 @@ describe('ReconcilePairId ↔ pairs.ts (spec §6.3)',()=>{
   for(const id of RECONCILE_PAIR_IDS)expect(DQ_DATASET_INVENTORY.map(e=>e.dataset)).toContain(DATASETS.reconcile(id));
  });
 });
+
+it('assigns a read policy to every dataset while retaining writer cadence',()=>{
+ for(const {dataset,cadence,policy} of DQ_DATASET_INVENTORY){
+  expect(policy).toMatchObject({dataset,singleHost:dataset==='macro.akshare'});
+  if(cadence!=='event')expect(policy).toMatchObject({kind:'periodic',cadence,reviewBy:null,
+   maxAgeDays:dataset==='dq.calendar.us'?5:{daily:3,weekly:9,monthly:34,quarterly:95}[cadence]});
+  else if(policy.kind==='one_off')expect(policy).toMatchObject({cadence:null,reviewBy:'2027-03-31',maxAgeDays:null});
+  else expect(policy).toMatchObject({kind:'event',cadence:null,reviewBy:null,maxAgeDays:35});
+ }
+});

@@ -23,14 +23,14 @@
 // thresholds / gold / subset are never trusted. Common: evaluator_code_version = release_commit and dirty=false;
 // gold-set kinds: format 'f6', no synthetic case, review_required sets fully reviewed (P2-3); scope.markets = the set's
 // subject markets; scope.data_state_rev_min ≤ official environment.db_state_rev; dq_freshness '<module>.<market>'
-// recomputed AT prepared_at with dq/freshness.ts::computeFreshness from the stored cadence, last_ok_at and
+// recomputed AT prepared_at with dq/freshness.ts::evaluateFreshness from the registry, last_ok_at and
 // consecutive_errors (never the stored status; P1-4) must be 'fresh'. No DB access (getRun/freshness absent) fails the
 // manifest. Non-waivable: official, replay_frozen, model_audit, expert_sampling; waivable via not_applicable:
 // dual_source, reference_regression, replay_live; `waivers` may only waive gold_approval.
 import type {PairRegistration} from '../kinds/dual-source';
 import {F6_PAIRS,pairRegistration} from '../kinds/pairs';
-import {computeFreshness} from '../../dq/freshness';
-import type {Cadence} from '../../dq/freshness';
+import {evaluateFreshness} from '../../dq/freshness';
+import {DQ_DATASET_INVENTORY} from '../../dq/datasets';
 import {canonicalJson,sha256Hex} from '../canonical-json';
 import {parseReferenceSamples} from '../kinds/reference';
 import {reduceForKind} from '../reduce';
@@ -77,7 +77,7 @@ const ITEMS:Item[]=['official_reconciliation','replay_frozen','replay_live','dua
 const WAIVABLE=new Set<Item>(['dual_source','reference_regression','replay_live']);
 const RUN_KIND:Record<'official_reconciliation'|'replay_live'|'dual_source'|'reference_regression',EvalKind>={official_reconciliation:'official_reconciliation',replay_live:'replay_consistency',dual_source:'dual_source',reference_regression:'reference_regression'};
 export const CI_RUN=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/actions\/runs\/(\d+)(?:\/attempts\/\d+)?$/;
-const CADENCES:readonly string[]=['daily','monthly','quarterly','event'];
+
 /** ISO timestamp / date that is a real calendar instant (Date.parse alone rolls 02-30 over to 03-02). */
 const ts=(v:unknown)=>{
  if(typeof v!=='string'||!(ISO_TS.test(v)||ISO_DATE.test(v))||!Number.isFinite(Date.parse(v)))return false;
@@ -307,8 +307,8 @@ export async function validateManifest(raw:unknown,deps:ManifestDeps,where='mani
   const dataset=`${m.module}.${market.toLowerCase()}`;
   const f=await deps.freshness(dataset);
   if(f?.last_ok_at&&Date.parse(f.last_ok_at)>prepared){out.push(finding('manifest_freshness_unverifiable',`${where}#scope.markets.${market}`,`dq_freshness ${dataset} last_ok_at is after prepared_at: historical freshness cannot be established`));continue;}
-  const status=!f?'absent':!CADENCES.includes(f.expected_cadence)?'error'
-   :computeFreshness({cadence:f.expected_cadence as Cadence,lastOkAt:f.last_ok_at?new Date(f.last_ok_at):null,consecutiveErrors:Number(f.consecutive_errors??0),now:new Date(prepared)});
+  const policy=DQ_DATASET_INVENTORY.find(e=>e.dataset===dataset)?.policy;
+  const status=policy?evaluateFreshness(policy,f,new Date(prepared),process.env).status:'unknown_dataset';
   if(status!=='fresh')out.push(finding('manifest_stale',`${where}#scope.markets.${market}`,`dq_freshness ${dataset} recomputed at prepared_at is ${status}`));
  }
  return out;

@@ -1,13 +1,12 @@
-// Freshness registry (spec §5.1 dq_freshness). Status is a pure function of cadence window
-// and grace; writers store it, readers recompute it with `now` (freshnessOf) because a
-// producer that stops running never calls recordAttempt again. Fails closed, never fresh: an
-// unknown stored cadence reads as error, an unparseable lastOkAt as missing, and an invalid `now`
-// throws invalid_now (validated before the event-cadence shortcut).
+// Stored status is a write-time snapshot. Registered reads always use the current policy.
+import {BROKER_PUBLIC_FLAG,DATASETS,DQ_DATASET_INVENTORY,type DatasetPolicy} from './datasets';
 import {selectAll} from '../db/table-client';
 import type {Row,TableClient} from '../db/table-client';
 
 export type Cadence='daily'|'weekly'|'monthly'|'quarterly'|'event';
-export type FreshnessStatus='fresh'|'stale'|'error'|'missing';
+type StoredStatus='fresh'|'stale'|'error'|'missing';
+export type FreshStatus='fresh'|'stale'|'error'|'never_ok'|'review_due'|'one_off'|'disabled';
+export type FreshnessStatus=FreshStatus|'missing';
 const DAY=86_400_000;
 const WINDOW_MS:Record<Cadence,number|null>={daily:1*DAY,weekly:7*DAY,monthly:31*DAY,quarterly:92*DAY,event:null};
 // Daily grace of 2d lets a weekday-only feed survive a weekend (Fri ok -> Mon is 3d <= 1d+2d); weekly
@@ -17,7 +16,7 @@ export const CADENCES:readonly Cadence[]=['daily','weekly','monthly','quarterly'
 
 const validDate=(d:unknown):d is Date=>d instanceof Date&&Number.isFinite(d.getTime());
 
-export function computeFreshness(input:{cadence:Cadence;lastOkAt:Date|null;consecutiveErrors:number;now:Date}):FreshnessStatus{
+export function computeFreshness(input:{cadence:Cadence;lastOkAt:Date|null;consecutiveErrors:number;now:Date}):StoredStatus{
  if(!validDate(input.now))throw new Error('invalid_now');
  const lastOkAt=validDate(input.lastOkAt)?input.lastOkAt:null;
  if(input.consecutiveErrors>=2)return 'error';
@@ -32,7 +31,7 @@ export function computeFreshness(input:{cadence:Cadence;lastOkAt:Date|null;conse
  * Records one producer attempt as a read-then-upsert. Assumes a single producer per dataset:
  * concurrent attempts for the same dataset can lose a consecutive_errors increment.
  */
-export async function recordAttempt(client:TableClient,dataset:string,input:{ok:boolean;cadence:Cadence;now?:Date;detail?:Record<string,unknown>}):Promise<FreshnessStatus>{
+export async function recordAttempt(client:TableClient,dataset:string,input:{ok:boolean;cadence:Cadence;now?:Date;detail?:Record<string,unknown>}):Promise<StoredStatus>{
  if(typeof dataset!=='string'||dataset.length<1||dataset.length>64)throw new Error('invalid_dataset');
  if(!CADENCES.includes(input.cadence))throw new Error('invalid_cadence');
  const now=input.now??new Date();
@@ -51,10 +50,83 @@ export async function recordAttempt(client:TableClient,dataset:string,input:{ok:
  return status;
 }
 
-/** Freshness rows (optionally scoped to one dataset) with status recomputed at `now`; `stored_status` keeps what the writer last stored. */
+type Flags=Record<string,string|undefined>;
+interface Attempt{
+ last_ok_at:string|null;last_checked_at?:string|null;last_attempt_at?:string|null;
+ consecutive_errors:number;detail?:unknown;
+}
+export interface StoredRow extends Attempt{dataset:string;expected_cadence?:string;status?:string}
+export interface FreshRow{
+ dataset:string;status:FreshStatus;staleDays:number|null;
+ lastOkAt:string|null;lastCheckedAt:string|null;lastAttemptAt:string|null;
+ consecutiveErrors:number;lastErrorNote:string|null;
+ unscheduled:boolean;singleHost:boolean;policy:DatasetPolicy;
+}
+
+function enabled({dataset,enabledBy}:DatasetPolicy,flags:Flags){
+ if(!enabledBy)return true;
+ const value=flags[enabledBy];
+ // facts-sync opts out, whereas the CN reconcile route opts in.
+ if(dataset===DATASETS.facts('CN'))return value!=='0';
+ return value==='1'||(enabledBy.startsWith('DOCUMENTS_')&&value==='true');
+}
+function errorNote(detail:unknown):string{
+ const d=detail as Record<string,unknown>|null;
+ for(const v of [d?.error,d?.message,d?.code,d?.status,detail])if(typeof v==='string'&&v.trim())return v;
+ return 'last_attempt_failed';
+}
+export function evaluateFreshness(policy:DatasetPolicy,row:Attempt|null,now:Date,flags:Flags):FreshRow{
+ if(!validDate(now))throw new Error('invalid_now');
+ const {dataset,kind,reviewBy,maxAgeDays,singleHost,scheduled}=policy;
+ const lastOkAt=row?.last_ok_at&&Number.isFinite(Date.parse(row.last_ok_at))?row.last_ok_at:null;
+ const consecutiveErrors=row?.consecutive_errors??0;
+ const result=(status:FreshStatus,staleDays:number|null=null):FreshRow=>({
+  dataset,status,staleDays,lastOkAt,lastCheckedAt:row?.last_checked_at??null,lastAttemptAt:row?.last_attempt_at??null,
+  consecutiveErrors,lastErrorNote:consecutiveErrors>0?errorNote(row?.detail):null,unscheduled:!scheduled,singleHost,policy,
+ });
+ if(!enabled(policy,flags))return result('disabled');
+ if(kind==='one_off')return result(reviewBy&&now.toISOString().slice(0,10)>reviewBy?'review_due':'one_off');
+ if(!lastOkAt)return result('never_ok');
+ const overdue=now.getTime()-Date.parse(lastOkAt)-(maxAgeDays??0)*DAY;
+ if(overdue>0)return result('stale',Math.floor(overdue/DAY));
+ return result(consecutiveErrors>=2?'error':'fresh');
+}
+export function evaluateAll(rows:StoredRow[],now:Date,flags:Flags):FreshRow[]{
+ const byDataset=new Map(rows.map(r=>[r.dataset,r]));
+ return DQ_DATASET_INVENTORY.map(({policy})=>evaluateFreshness(policy,byDataset.get(policy.dataset)??null,now,flags));
+}
+
+const timestamp=(v:unknown)=>typeof v==='string'?v:null;
+function stored(r:Row):StoredRow{
+ return {dataset:String(r.dataset),last_ok_at:timestamp(r.last_ok_at),last_checked_at:timestamp(r.last_checked_at),
+  last_attempt_at:timestamp(r.last_attempt_at),consecutive_errors:Number(r.consecutive_errors??0),detail:r.detail};
+}
+
+async function readFlags(client:TableClient):Promise<Flags>{
+ const [settings]=await client.select('broker_research_settings',{id:1}).catch(()=>[]);
+ return {...process.env,[BROKER_PUBLIC_FLAG]:settings?.public_enabled===true?'1':'0'};
+}
+
+/** Admin lists include unattempted datasets. Keep the snapshot only for the dashboard's drift comparison. */
+export async function registryFreshness(client:TableClient,now=new Date()){
+ const [rows,flags]=await Promise.all([
+  selectAll(client,'dq_freshness',{},'dataset'),
+  readFlags(client),
+ ]);
+ const snapshots=new Map(rows.map(r=>[r.dataset,String(r.status)]));
+ return evaluateAll(rows.map(stored),now,flags).map(r=>({...r,stored_status:snapshots.get(r.dataset)??'—',
+  expected_cadence:r.policy.cadence??r.policy.kind,last_ok_at:r.lastOkAt,last_attempt_at:r.lastAttemptAt,consecutive_errors:r.consecutiveErrors}));
+}
+
+/** Existing scoped and non-admin callers only request persisted rows, including legacy unregistered datasets. */
 export async function freshnessOf(client:TableClient,now=new Date(),dataset?:string):Promise<(Row&{stored_status:string;status:FreshnessStatus})[]>{
  const rows=dataset===undefined?await selectAll(client,'dq_freshness',{},'dataset'):await client.select('dq_freshness',{dataset});
- return rows.map(r=>({...r,stored_status:String(r.status),status:CADENCES.includes(r.expected_cadence as Cadence)?computeFreshness({
-  cadence:r.expected_cadence as Cadence,lastOkAt:r.last_ok_at?new Date(r.last_ok_at as string):null,
-  consecutiveErrors:Number(r.consecutive_errors??0),now}):'error'}));
+ const flags=rows.some(r=>r.dataset===DATASETS.brokerResearch)?await readFlags(client):process.env;
+ return rows.map(r=>{
+  const policy=DQ_DATASET_INVENTORY.find(e=>e.dataset===r.dataset)?.policy;
+  const status=policy?evaluateFreshness(policy,stored(r),now,flags).status
+   :CADENCES.includes(r.expected_cadence as Cadence)?computeFreshness({cadence:r.expected_cadence as Cadence,
+    lastOkAt:r.last_ok_at?new Date(String(r.last_ok_at)):null,consecutiveErrors:Number(r.consecutive_errors??0),now}):'error';
+  return {...r,stored_status:String(r.status),status};
+ });
 }

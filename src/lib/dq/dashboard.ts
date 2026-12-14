@@ -3,7 +3,7 @@
 import type {Row,TableClient} from '../db/table-client';
 import {DQ_DATASET_INVENTORY} from './datasets';
 import type {Market} from '../facts/types';
-import {freshnessOf} from './freshness';
+import {registryFreshness} from './freshness';
 import {loadCalendarBlock,loadClaimsBlock,loadReconciliationsByPair} from './dashboard-blocks';
 import type {CalendarBlock,ClaimsBlock,ReconciliationsByPair} from './dashboard-blocks';
 import type {InputsHashNow} from './facts-resolver';
@@ -31,8 +31,9 @@ export function summarizeDq(input:DqSummaryInput):DqSummary{
  const notFreshByStatus={stale:0,missing:0,error:0};
  const notFresh:DqNotFresh[]=[];
  for(const f of input.freshness){
-  if(f.status==='fresh')continue;
+  if(f.status==='fresh'||f.status==='disabled'||f.status==='one_off')continue;
   notFresh.push({dataset:f.dataset,status:f.status,stored_status:f.stored_status,drifted:f.status!==f.stored_status});
+  if(f.status==='never_ok')notFreshByStatus.missing++;
   if(f.status==='stale'||f.status==='missing'||f.status==='error')notFreshByStatus[f.status]++;
  }
  return {
@@ -85,7 +86,7 @@ export interface DqDashboard{
  summary:DqSummary;
  batches24hTruncated:boolean;
  batches:Row[];
- freshness:Awaited<ReturnType<typeof freshnessOf>>;
+ freshness:Awaited<ReturnType<typeof registryFreshness>>;
  quarantine:{rows:Row[];page:number;pageSize:number;total:number};
  reconciliations:Row[];
  calendar:CalendarBlock;
@@ -155,7 +156,7 @@ export async function loadDqDashboard(client:TableClient,query:DqQuery,now:Date,
  const [batches,freshness,openQuarantineTotal,quarantineTotal,quarantineRows,failedReconciliationsTotal,reconciliations]=
   await Promise.all([
    client.select('ingest_batches',{},{orderBy:'started_at',desc:true,limit:DQ_RECENT_BATCHES}),
-   freshnessOf(client,now),
+   registryFreshness(client,now),
    client.count('dq_quarantine',openMatch),
    dataset?client.count('dq_quarantine',pageMatch):null,
    client.select('dq_quarantine',pageMatch,{orderBy:'created_at',desc:true,limit:pageSize,offset:(page-1)*pageSize}),
