@@ -24,7 +24,10 @@ export interface MetricTarget{type:'metric';metric:string;period_start:string;pe
 export type CaseTarget=FactTarget|MetricTarget;
 export interface Subject{market:Market;cik?:string;ticker?:string}
 export interface CaseSource{document_type:string;document_id?:DocumentId;url:string;sha256?:string;available_date?:string;locator?:Record<string,string|number>}
+export interface Reading{method:string;text:string;unit_label:string;scale:number;locator:Record<string,string|number>;model?:string;prompt_version?:string}
 export interface GoldCase{
+ spot_check?:{by:string;at:string;result:'match'|'mismatch';note?:string}|null;
+ readings?:{a:Reading;b:Reading};
  case_id:string;subject:Subject;target:CaseTarget;expect:'present'|'missing';
  printed?:{text:string;unit_label:string;scale:Scale};canonical?:{value:string};
  binding:'document'|'current';
@@ -42,6 +45,7 @@ export interface GoldCase{
 export interface Thresholds{max_fail:number;min_coverage_optional:string}
 export interface GoldHistoryEntry{version:number;changed_at:string;changed_by:string;reason:string;fields:string[]}
 export interface GoldSet{
+ omitted?:{case_id:string;reason:string}[];
  schema_version:1;format:GoldFormat;set_id:string;version:number;module:EvalModule;artifact_class:ArtifactClass;
  module_implementers:string[];tolerance:{rel:string};thresholds:Thresholds;optional_cases:string[];history:GoldHistoryEntry[];
  /** §4.6 second reviewer (Codex plan round 1 P2-3): f6 header field, required; true ⇒ every case has reviewed_by ≠ recorded_by;
@@ -53,7 +57,7 @@ export interface GoldSet{
  /** repo-relative path and sha256 of the file BYTES as loaded. */
  path:string;sha256:string;
 }
-export interface Recorder{id:string;role:string;modules:EvalModule[];added_at:string;approved_by:string}
+export interface Recorder{description?:string;id:string;role:string;modules:EvalModule[];added_at:string;approved_by:string}
 export interface RecordersFile{version:number;recorders:Recorder[]}
 export interface GoldLock{files:{path:string;sha256:string;version:number;format:GoldFormat}[]}
 

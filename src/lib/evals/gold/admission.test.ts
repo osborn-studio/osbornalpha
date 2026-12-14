@@ -63,3 +63,9 @@ describe('gold dataset contract admission',()=>{
   expect(assessGoldAdmission(s,{files:[]}).findings.map(f=>f.code)).toContain('gold_lock_mismatch');
  });
 });
+
+it('blocks a reported spot-check mismatch even on a locked candidate',()=>{
+ const s=candidate();
+ s.cases[0].spot_check={by:'owner',at:'2026-12-16',result:'mismatch'};
+ expect(assessGoldAdmission(s,lockOf(s)).findings.map(f=>f.code)).toContain('spot_check_mismatch');
+});

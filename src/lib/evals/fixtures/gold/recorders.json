@@ -1,6 +1,8 @@
 {
- "version": 1,
+ "version": 2,
  "recorders": [
-  {"id": "owner", "role": "owner", "modules": ["facts", "metrics", "macro"], "added_at": "2026-11-06", "approved_by": "owner"}
+  {"id": "owner", "role": "owner", "modules": ["facts", "metrics", "macro"], "added_at": "2026-11-06", "approved_by": "owner"},
+  {"id": "method:ixbrl-display/1", "role": "method", "modules": ["facts"], "added_at": "2026-12-15", "approved_by": "owner", "description": "Displayed text of inline tags in the primary 10-K document, with scale and sign attributes"},
+  {"id": "method:llm-table/1", "role": "method", "modules": ["facts"], "added_at": "2026-12-15", "approved_by": "owner", "description": "Row lookup by a language model over the tag-stripped statement table; model id and prompt version recorded per case"}
  ]
 }

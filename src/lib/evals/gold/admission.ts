@@ -16,6 +16,7 @@ export function assessGoldAdmission(set:GoldSet,lock:GoldLock){
  for(const c of live){
   const where=`${set.path}#${c.case_id}`;
   if(c.provenance_kind!=='transcribed')add('synthetic_case',where,'Synthetic cases test machinery and cannot supply gold evidence.');
+  if(c.spot_check?.result==='mismatch')add('spot_check_mismatch',where,'Resolve the spot-check mismatch before admission.');
   if(c.pending)add('pending_case',where,'Human transcription or recorder evidence is pending.');
   if(c.provenance_gaps.length)add('provenance_gaps',where,`Missing evidence: ${c.provenance_gaps.join(', ')}`);
  }
