@@ -3,6 +3,10 @@ import {DATASETS} from '../../dq/datasets';
 import {parseIndustryId} from '../ref';
 import {digestOf,missing,type EvidenceResolver,type Resolved} from '../resolve';
 import type {EvidenceSources} from '../sources';
+export function sicReplayUrl(code:string,runId:string,metric:string,duration:string,periodEnd:string){
+ const query=new URLSearchParams({runId,metric,duration,periodEnd,mode:'original'});
+ return `/api/industries/sic/${encodeURIComponent(code)}/replay?${query}`;
+}
 export function industryResolver(sources:EvidenceSources):EvidenceResolver<'industry_metric'>{
  return {kind:'industry_metric',code_version:'evidence-industry/1',
   async resolve(refs,ctx){return Promise.all(refs.map(async ref=>{
@@ -16,8 +20,8 @@ export function industryResolver(sources:EvidenceSources):EvidenceResolver<'indu
    if(row.status==='missing'||row.value_text===null)return missing(ref,row.missing_reason??'not_found');
    const fact={template:'topic.industry_value',slots:{industry:key.code,metric:key.metric,period:key.period_end,value:{value_text:row.value_text,unit:row.unit},n_with_data:String(row.n_with_data),n_members:String(row.n_members)}};
    return {...missing(ref,''),state:'ok',reason:null,basis:run.history_class,display:{label,fact,period:key.period_end,available_at:run.activated_at},
-    drawer:{kind:'industry_metric',identity,source:{publisher:'OsbornAlpha industry aggregates',adapter:`${run.scheme} · gen ${run.generation}`,url:null,locator:`${key.code} · ${key.metric} · ${key.period_end}`,evidence_sha256:null},
-     times:{period:key.period_end,available_at:run.activated_at,ingested_at:null},transform:{code_version:run.code_version,mapping_version:null,method_version:run.method_version},
+    drawer:{kind:'industry_metric',identity,source:{publisher:'OsbornAlpha industry aggregates',adapter:`${run.scheme} · gen ${run.generation}`,url:run.scheme==='sic'?sicReplayUrl(key.code,key.run_id,key.metric,row.duration,key.period_end):null,locator:`${key.code} · ${key.metric} · ${key.period_end}`,evidence_sha256:row.manifestHash??null},
+     times:{period:key.period_end,available_at:run.activated_at,ingested_at:row.updatedAt??null},transform:{code_version:run.code_version,mapping_version:null,method_version:run.method_version},
      licence:{status:'public',note_key:`industry:dataset:${run.scheme}`},attribution_key:`industry:${run.scheme}`,links:{module_href:`/intel/industries/${key.code}?scheme=${run.scheme}`}},
     digest:digestOf(fact,identity),freshness:await sources.freshness(DATASETS.industry.aggregate(run.scheme),ctx.now),...(!isPublic?{admin_only:true as const}:{})} satisfies Resolved;
   }));},
