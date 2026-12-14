@@ -384,6 +384,10 @@
     {
       "file": "20261227090500_fact_abandon_manifest.sql",
       "sha256": "dcaad9bf1f56b292af7b0db7dcc4c7903216aad69f422b18624574ff1e9a0b5c"
+    },
+    {
+      "file": "20261227091000_dq_ruler_snapshots.sql",
+      "sha256": "34544ef99f1e294335a258cb653d3463fdd2826f305c45429c160c5b401d177e"
     }
   ]
 }
