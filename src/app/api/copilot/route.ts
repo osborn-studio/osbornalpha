@@ -9,7 +9,7 @@ import {
 import { toolChat } from '@/lib/llm/openai-compat';
 import { anthropicToolChat } from '@/lib/llm/anthropic-compat';
 import { resolveLlm, resolvePlatformLlm, type ResolvedLlm } from '@/lib/llm/resolve';
-import { TOOLS_BY_NAME, OPENAI_TOOL_DEFS } from '@/lib/agent/tools';
+import { TOOLS_BY_NAME, OPENAI_TOOL_DEFS as ALL_TOOL_DEFS } from '@/lib/agent/tools';
 import { JOHN_CAMERON_5STEP } from '@/lib/agent/methods/john-cameron-5step';
 import { AGENT_METHODS } from '@/lib/agent/methods/registry';
 import { createArtifact } from '@/lib/portfolio/artifacts-store';
@@ -157,7 +157,8 @@ export async function POST(req: Request) {
       ? ''
       : ' Write the final verdict summary in English. Keep the verdict JSON schema keys unchanged.');
   const {allowed,dropped} = toolsForViewer(Object.values(TOOLS_BY_NAME), await viewerLevel());
-  const definitions = OPENAI_TOOL_DEFS.filter(t => allowed.has(t.name));
+  // Keep the request's model and trace inputs scoped to the same audience.
+  const OPENAI_TOOL_DEFS = ALL_TOOL_DEFS.filter(t => allowed.has(t.name));
   const cookie = req.headers.get('cookie');
   const systemPrompt = (locale === 'en'
     ? resolvedMethod.systemPrompt + EN_OUTPUT_DIRECTIVE
@@ -427,7 +428,7 @@ export async function POST(req: Request) {
         const common = {
           system: systemPrompt,
           messages,
-          tools: definitions,
+          tools: OPENAI_TOOL_DEFS,
           max_tokens: MAX_OUTPUT_TOKENS,
         };
         let reservation: Awaited<ReturnType<typeof reserveCostBudget>> | null = null;

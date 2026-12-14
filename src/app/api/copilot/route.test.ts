@@ -1,4 +1,4 @@
-const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'admin'));
+const audienceViewer=vi.hoisted(()=>vi.fn(async()=> 'signed_in'));
 vi.mock('@/lib/sources/audience',async original=>({...await original<typeof import('@/lib/sources/audience')>(),viewerLevel:audienceViewer}));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedUsage } from '@/lib/billing/llm-pricing';
@@ -211,12 +211,11 @@ describe('Copilot platform cost budget', () => {
   });
 
   it.each(['anon','signed_in','admin'])('selects model tools and prompt for %s',async viewer=>{
-    audienceViewer.mockResolvedValue(viewer);
+    audienceViewer.mockResolvedValueOnce(viewer);
     if(viewer==='anon')mocks.getServerSupabase.mockResolvedValue({auth:{getUser:async()=>({data:{user:null}})}});
     mocks.reserveCostBudget.mockResolvedValue(reservation(100));
     mocks.toolChat.mockResolvedValue({content:'answer',toolCalls:[],finishReason:'stop',usage:usage(20,0,4)});
     const {response}=await runRoute();
-    audienceViewer.mockResolvedValue('admin');
     if(viewer==='anon'){
       expect(response.status).toBe(401);
       expect(mocks.toolChat).not.toHaveBeenCalled();
