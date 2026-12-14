@@ -404,6 +404,10 @@
     {
       "file": "20261227094000_industry_activation_batches.sql",
       "sha256": "f97404d221a33e2e687b10de87589c11ac9fa6defe95f61999cd4985bdfaa1a5"
+    },
+    {
+      "file": "20261227095000_dq_unlinked_reasons.sql",
+      "sha256": "b14efd06fcf58d19916473d9271ab9d9907e5eebab0984d52c3dcba1e8d41d21"
     }
   ]
 }

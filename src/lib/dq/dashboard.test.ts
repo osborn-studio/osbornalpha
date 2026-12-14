@@ -200,3 +200,17 @@ it('includes missing registry entries and excludes disabled and one-off entries 
  expect(summary.notFresh.some(r=>r.status==='disabled'||r.status==='one_off')).toBe(false);
  expect(summary.notFreshByStatus.missing).toBe(summary.notFresh.length);
 });
+
+it('loads latest unlinked reasons and strips payloads from the global individual decision log',async()=>{
+ const client=memoryTableClient();
+ const pair='us.companyfacts_vs_ixbrl';
+ await client.insert('dq_quarantine',{dataset:'fixture',resolution_kind:'manual',status:'resolved_reject',payload:{private:true}});
+ await client.insert('dq_ruler_snapshots',{ruler:'freshness',snapshot_date:'2026-12-10',detail:{unresolved_since:{fixture:'2026-12-03'}}});
+ client.rpc=async fn=>fn==='dq_unlinked_reasons'?[{pair,reason:'filing_absent',n:'2',oldest_at:'2026-12-01'}]
+  :[{pair,matched:1,failed:0,unlinked:2,not_compared:0}];
+ const data=await loadDqDashboard(client,{page:1,pageSize:50},new Date('2026-12-11'));
+ expect(data.unlinkedGroups).toEqual([{pair,reason:'filing_absent',n:2,oldestAt:'2026-12-01'}]);
+ expect(data.unresolvedSince).toEqual({fixture:'2026-12-03'});
+ expect(data.manual[0]).toMatchObject({dataset:'fixture',status:'resolved_reject'});
+ expect(data.manual[0]).not.toHaveProperty('payload');
+});

@@ -88,3 +88,9 @@ export async function loadReconciliationsByPair(client:TableClient):Promise<Reco
  }));
  return Object.fromEntries(entries);
 }
+
+export interface UnlinkedGroup{pair:string;reason:string;n:number;oldestAt:string}
+export async function loadUnlinkedGroups(client:TableClient):Promise<UnlinkedGroup[]>{
+ const rows=await callRpc(client,'dq_unlinked_reasons',{}) as Row[];
+ return rows.map(r=>({pair:String(r.pair),reason:String(r.reason),n:Number(r.n),oldestAt:String(r.oldest_at)}));
+}

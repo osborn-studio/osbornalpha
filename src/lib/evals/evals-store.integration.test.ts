@@ -63,6 +63,11 @@ describe.skipIf(!enabled)('F6 dq_eval_runs / dq_eval_case_results on real Postgr
     select gen_random_uuid(),'fixture','a','b',i::text,0,i<=3,$1,'text',case when i<=4 then 'compared' else 'left_unlinked' end from generate_series(1,6) i`,[pair]);
    expect((await c.query('select matched::int,failed::int,unlinked::int,not_compared::int from public.dq_reconcile_failed_counts() where pair=$1',[pair])).rows)
     .toEqual([{matched:3,failed:1,unlinked:2,not_compared:0}]);
+   await c.query(`update public.dq_reconciliations set detail='{"unlinked_reason":"period_mismatch"}' where pair=$1 and natural_key='5'`,[pair]);
+   await c.query(`insert into public.dq_reconciliations(id,dataset,left_source,right_source,natural_key,tolerance,passed,pair,kind,outcome,created_at)
+    values(gen_random_uuid(),'fixture','a','b','6',0,true,$1,'text','compared',now()+interval '1 minute')`,[pair]);
+   expect((await c.query('select reason,n from jsonb_to_recordset(public.dq_unlinked_reasons()) as r(pair text,reason text,n int) where pair=$1',[pair])).rows)
+    .toEqual([{reason:'period_mismatch',n:1}]);
   }finally{await c.query('rollback');c.release();}
  });
  it('creates both tables with RLS enabled and no policies, and replays twice without error',async()=>{

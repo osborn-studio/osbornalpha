@@ -4,7 +4,7 @@ import type {Row,TableClient} from '../db/table-client';
 import {DQ_DATASET_INVENTORY} from './datasets';
 import type {Market} from '../facts/types';
 import {registryFreshness} from './freshness';
-import {loadCalendarBlock,loadClaimsBlock,loadReconciliationsByPair} from './dashboard-blocks';
+import {loadUnlinkedGroups,loadCalendarBlock,loadClaimsBlock,loadReconciliationsByPair} from './dashboard-blocks';
 import type {CalendarBlock,ClaimsBlock,ReconciliationsByPair} from './dashboard-blocks';
 import type {InputsHashNow} from './facts-resolver';
 
@@ -89,9 +89,12 @@ export interface DqDashboard{
  freshness:Awaited<ReturnType<typeof registryFreshness>>;
  quarantine:{rows:Row[];page:number;pageSize:number;total:number};
  reconciliations:Row[];
+ manual:Row[];
+ unresolvedSince:Record<string,string>;
  calendar:CalendarBlock;
  claims:ClaimsBlock;
  reconciliationsByPair:ReconciliationsByPair;
+ unlinkedGroups:Awaited<ReturnType<typeof loadUnlinkedGroups>>|null;
  /** Dataset filter options: the registry plus every dataset this response loaded (spec 3 §6.3, E9). */
  datasets:string[];
  refreshedAt:string;
@@ -163,7 +166,11 @@ export async function loadDqDashboard(client:TableClient,query:DqQuery,now:Date,
    client.count('dq_reconciliations',{passed:false,outcome:'compared'}),
    client.select('dq_reconciliations',{passed:false,outcome:'compared'},{orderBy:'created_at',desc:true,limit:DQ_RECENT_RECONCILIATIONS}),
   ]);
- const [calendar,claims,reconciliationsByPair]=await Promise.all([loadCalendarBlock(client,market,now),loadClaimsBlock(client),loadReconciliationsByPair(client)]);
+ const [calendar,claims,reconciliationsByPair,[snapshot],manual]=await Promise.all([
+  loadCalendarBlock(client,market,now),loadClaimsBlock(client),loadReconciliationsByPair(client),
+  client.select('dq_ruler_snapshots',{ruler:'freshness'},{orderBy:'snapshot_date',desc:true,limit:1}).catch(()=>[]),
+  client.select('dq_quarantine',{resolution_kind:'manual'},{orderBy:'resolved_at',desc:true,limit:50}),
+ ]);
  const batches24h=within(batches,'started_at',now,DAY_MS);
  const summary=summarizeDq({
   batches:batches24h.map(b=>({dataset:String(b.dataset),status:String(b.status)})),
@@ -181,6 +188,9 @@ export async function loadDqDashboard(client:TableClient,query:DqQuery,now:Date,
   quarantine:{rows:await withRestorable(quarantineRows,opts.inputsHashNow),page,pageSize,total:quarantineTotal??openQuarantineTotal},
   reconciliations,
   calendar,claims,reconciliationsByPair,
+  unresolvedSince:(snapshot?.detail as {unresolved_since?:Record<string,string>})?.unresolved_since??{},
+  manual:manual.map(({id,dataset,natural_key,reason_code,status,resolved_at,resolved_by})=>({id,dataset,natural_key,reason_code,status,resolved_at,resolved_by})),
+  unlinkedGroups:Object.values(reconciliationsByPair).some(p=>p.unlinked)?await loadUnlinkedGroups(client).catch(()=>null):[],
   datasets:dashboardDatasets([...batches,...freshness,...quarantineRows].map(r=>r.dataset),dataset),
   refreshedAt:now.toISOString(),
  };
