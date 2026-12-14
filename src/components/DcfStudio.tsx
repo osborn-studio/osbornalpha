@@ -1,4 +1,5 @@
 'use client';
+import {FileValue} from '@/components/company/FileGrade';
 // Valuation model (spec §5.4, §5.10, §9.1, §0 #65): never runs on mount. On mount it GETs the fact seed and
 // shows the equity-bridge panel (base revenue, shares outstanding, net debt — each with its source label,
 // basis note and fact links); "Run" appears only when all three are fact- or user-sourced (typing a number
@@ -98,7 +99,7 @@ export function DcfStudio({ ticker, asOf = null, onOpenFact }: { ticker: string;
               <div key={k} className="grid grid-cols-1 gap-1 sm:grid-cols-[12rem_1fr_12rem] sm:items-center">
                 <div className="text-xs">{t(`bridge.${k}`)}</div>
                 <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
-                  <span>{num(f.value)}</span>
+                  <span><FileValue grade={f.grade}>{num(f.value)}</FileValue></span>
                   <span className="rounded bg-bg-elevated px-1 text-[10px] text-text-dim">{t(`source.${f.source}`)}</span>
                   {f.source === 'missing' && f.reason && <span className="text-[11px] text-text-muted">{t(`missingReason.${f.reason}`)}</span>}
                   {f.basis && <span className="text-[11px] text-text-muted">{t(`basis.${f.basis}`)}</span>}
@@ -160,7 +161,7 @@ export function DcfStudio({ ticker, asOf = null, onOpenFact }: { ticker: string;
           {Object.entries(data.provenance).map(([leaf, src]) => (
             <div key={leaf} className="flex flex-wrap items-center gap-2 tabular-nums">
               <span className="min-w-[10rem]">{leaf}</span>
-              <span>{leafValue(data.assumptions ?? {}, leaf)}</span>
+              <span><FileValue grade={src==='fact'?data.factProvenance?.[leaf]?.grade:undefined}>{leafValue(data.assumptions ?? {}, leaf)}</FileValue></span>
               <span className="rounded bg-bg-elevated px-1 text-[10px] text-text-dim">{t(`provenance.${src}`)}</span>
               {src === 'fact' && data.factProvenance?.[leaf]?.factIds.map(factLink)}
             </div>

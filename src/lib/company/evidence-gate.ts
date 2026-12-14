@@ -50,7 +50,10 @@ export function evidenceEligible(dto:EvidenceDto|null,fact:GateFact,filing:Filin
  if(opts.admin)return {ok:true};
  const pdf=dto.locator.pdf;
  if(filing.citation!=='linked'||!httpsUrl(filing.documentUrl))return NO('citation_pending');
- if(market==='CN'&&!pdf&&(opts.cnFileGrade??cnFileGradeEnabled()))return {ok:true,grade:'file'};
+ if(market==='CN'&&!pdf&&(opts.cnFileGrade??cnFileGradeEnabled())){
+  if(!nonBlank(dto.snapshot.capturedAt)||!nonBlank(dto.snapshot.api))return NO('evidence_incomplete');
+  return {ok:true,grade:'file'};
+ }
  if(!pdf||pdf.documentUrl!==filing.documentUrl||!validPdfLocator(pdf))return NO('citation_pending');
  return {ok:true};
 }
@@ -71,7 +74,7 @@ export function applyGate(input:GateInput):GateResult{
    if(e.ok&&e.grade==='file'&&!mayServe('tushare','financial_facts','anon'))e=NO('citation_pending');
   }
   eligibility.set(id,e);
-  if(e.ok&&dto)evidence[id]=dto;
+  if(e.ok&&dto)evidence[id]=e.grade?{...dto,grade:e.grade}:dto;
   else if(!e.ok){if(e.reason==='evidence_incomplete')withheld.evidenceIncomplete++;else withheld.citationPending++;}
  }
  return {evidence,eligibility,withheld};
@@ -88,12 +91,16 @@ export async function gateFacts(deps:GateDeps,input:{issuerId:string;market:Mark
 // ---- consumer helpers ----
 const reasonOf=(e:Eligibility|undefined):WithheldReason|null=>e?.ok?null:e?e.reason:'evidence_incomplete';
 const worst=(rs:WithheldReason[])=>rs.includes('evidence_incomplete')?'evidence_incomplete' as const:'citation_pending' as const;
+function fileGrade(id:string,elig:Map<string,Eligibility>){
+ const e=elig.get(id);
+ return e?.ok&&e.grade==='file';
+}
 export function gateCell(cell:Cell,elig:Map<string,Eligibility>):Cell{
  if(cell===null||cell.kind==='withheld')return cell;
- if(cell.kind==='fact'){const r=reasonOf(elig.get(cell.factId));return r===null?cell:{kind:'withheld',reason:r,factId:cell.factId};}
+ if(cell.kind==='fact'){const r=reasonOf(elig.get(cell.factId));return r===null?(fileGrade(cell.factId,elig)?{...cell,grade:'file'}:cell):{kind:'withheld',reason:r,factId:cell.factId};}
  if(cell.inputs.length===0)return {kind:'withheld',reason:'evidence_incomplete',factId:''};
  const bad=cell.inputs.map(i=>({id:i.factId,r:reasonOf(elig.get(i.factId))})).filter((x):x is {id:string;r:WithheldReason}=>x.r!==null);
- if(bad.length===0)return cell;
+ if(bad.length===0)return cell.inputs.some(i=>fileGrade(i.factId,elig))?{...cell,grade:'file'}:cell;
  const reason=worst(bad.map(b=>b.r));
  return {kind:'withheld',reason,factId:bad.find(b=>b.r===reason)!.id};
 }
@@ -109,17 +116,18 @@ export function eventFactIds(ev:{kind:EventKind;payload:Record<string,unknown>})
  return [];
 }
 export function gateEventPayload(ev:{kind:EventKind;payload:Record<string,unknown>},elig:Map<string,Eligibility>):Record<string,unknown>{
+ const graded=(p:Point)=>fileGrade(p.factId,elig)?{...p,grade:'file'}:p;
  if(ev.kind==='period_first_seen'){
-  const headline=Object.fromEntries(Object.entries((ev.payload.headline??{}) as Record<string,Point>).map(([c,h])=>{const r=reasonOf(elig.get(h.factId));return [c,r===null?h:{...h,value:{kind:'withheld',reason:r,factId:h.factId}}];}));
+  const headline=Object.fromEntries(Object.entries((ev.payload.headline??{}) as Record<string,Point>).map(([c,h])=>{const r=reasonOf(elig.get(h.factId));return [c,r===null?graded(h):{...h,value:{kind:'withheld',reason:r,factId:h.factId}}];}));
   return {...ev.payload,headline};
  }
  if(ev.kind==='fact_revised'){
   const from=ev.payload.from as Point,to=ev.payload.to as Point;
   const rf=reasonOf(elig.get(from.factId)),rt=reasonOf(elig.get(to.factId));
-  if(rf===null&&rt===null)return ev.payload;
+  if(rf===null&&rt===null)return fileGrade(from.factId,elig)||fileGrade(to.factId,elig)?{...ev.payload,from:graded(from),to:graded(to),grade:'file'}:ev.payload;
   const out:Record<string,unknown>={...ev.payload,
-   from:rf===null?from:{...from,value:{kind:'withheld',reason:rf,factId:from.factId}},
-   to:rt===null?to:{...to,value:{kind:'withheld',reason:rt,factId:to.factId}}};
+   from:rf===null?graded(from):{...from,value:{kind:'withheld',reason:rf,factId:from.factId}},
+   to:rt===null?graded(to):{...to,value:{kind:'withheld',reason:rt,factId:to.factId}}};
   if('relChange' in ev.payload)out.relChange={kind:'withheld',reason:worst([rf,rt].filter((r):r is WithheldReason=>r!==null))};
   return out;
  }

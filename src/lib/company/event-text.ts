@@ -10,7 +10,7 @@ import {companyHref} from './client';
 
 export type WithheldView={kind:'withheld';reason:'evidence_incomplete'|'citation_pending'};
 export interface CaptionView{unit:string;scaleId:ScaleId|null}
-export type ValueView={kind:'value';text:string;caption:CaptionView|null}|WithheldView|{kind:'missing'};
+export type ValueView={kind:'value';grade?:'file';text:string;caption:CaptionView|null}|WithheldView|{kind:'missing'};
 export type EventSummary=
  |{kind:'filing_published';formType:string;fiscalYear:number|null;fiscalPeriod:string|null;factCount:number|null}
  |{kind:'period_first_seen';periodEnd:string;duration:string;conceptCount:number|null;headlineAsOf:string|null;headline:{concept:string;value:ValueView}[];ambiguousUnits:string[]}
@@ -63,6 +63,9 @@ export function revisionExp(from:unknown,to:unknown,unit:string|null,locale:Even
  for(const exp of exps)if(formatValue(a,'money',exp)!==formatValue(b,'money',exp))return exp;
  return 0;
 }
+function marked(v:ValueView,grade:unknown):ValueView{
+ return v.kind==='value'&&grade==='file'?{...v,grade}:v;
+}
 export function eventSummary(e:Pick<PublicEvent,'kind'|'payload'>&{meta?:Record<string,unknown>},locale:EventLocale):EventSummary{
  const p=e.payload;
  switch(e.kind){
@@ -71,7 +74,7 @@ export function eventSummary(e:Pick<PublicEvent,'kind'|'payload'>&{meta?:Record<
   case 'period_first_seen':{
    const h=obj(p.headline)??{};
    return {kind:'period_first_seen',periodEnd:str(p.periodEnd)??'',duration:str(p.duration)??'',conceptCount:num(p.conceptCount),headlineAsOf:str(e.meta?.headlineAsOf),
-    headline:HEADLINE_ORDER.filter(c=>obj(h[c])!==null).map(c=>{const x=obj(h[c])!;return {concept:c,value:valueView(x.value,str(x.unit),locale)};}),
+    headline:HEADLINE_ORDER.filter(c=>obj(h[c])!==null).map(c=>{const x=obj(h[c])!;return {concept:c,value:marked(valueView(x.value,str(x.unit),locale),x.grade)};}),
     ambiguousUnits:Array.isArray(p.ambiguousUnits)?p.ambiguousUnits.filter((x):x is string=>typeof x==='string'):[]};
   }
   case 'fact_revised':{
@@ -80,7 +83,7 @@ export function eventSummary(e:Pick<PublicEvent,'kind'|'payload'>&{meta?:Record<
    if(rel!==undefined){const w=withheldOf(rel);const pct=typeof rel==='string'?ratioToPercent(rel):null;relChange=w??(pct!==null?{kind:'value',text:pct,caption:null}:{kind:'missing'});}
    const fv=obj(p.from)?.value,tv=obj(p.to)?.value,exp=revisionExp(fv,tv,unit,locale);
    return {kind:'fact_revised',concept:str(p.concept)??'',periodEnd:str(p.periodEnd)??'',duration:str(p.duration)??'',
-    from:valueView(fv,unit,locale,exp),to:valueView(tv,unit,locale,exp),relChange};
+    from:marked(valueView(fv,unit,locale,exp),obj(p.from)?.grade),to:marked(valueView(tv,unit,locale,exp),obj(p.to)?.grade),relChange:relChange&&marked(relChange,p.grade)};
   }
  }
 }
