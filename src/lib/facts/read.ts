@@ -15,10 +15,12 @@
 // (issuer_id, market, K); asOf/from/to must be YYYY-MM-DD. Output is ascending by K, not the SQL's
 // period_end-desc key rank: callers that need the SQL order use readFacts.
 import type {FactRow} from './types';
+import {standardPeriod,type DisclosedFact} from './period-class';
 import {factKey} from './keys';
 import {decimalEquals} from './json-numbers';
 
 export interface SequenceOptions{
+ includeNonstandard?:boolean;   // filing detail only
  asOf:string;
  /** filing_id → activated mapping_gen (filings.mapping_gen); rows of unknown filings are dropped. */
  filings:Map<string,number>;
@@ -33,18 +35,20 @@ const cmpInstant=(a:string,b:string)=>{
 };
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
 const checkDay=(name:string,v:string|undefined)=>{if(v!==undefined&&(!DAY.test(v)||Number.isNaN(Date.parse(`${v}T00:00:00Z`))))throw new RangeError(`${name} must be YYYY-MM-DD, got ${v}`);};
-const scoped=(r:FactRow)=>`${r.issuer_id}\u0000${r.market}\u0000${factKey(r)}`;
-const order=(a:FactRow,b:FactRow)=>cmp(a.available_date,b.available_date)||cmpInstant(a.created_at,b.created_at)||cmp(a.fact_id,b.fact_id);
-const keyOrder=(a:FactRow,b:FactRow)=>cmp(a.concept,b.concept)||cmp(a.period_end,b.period_end)||cmp(a.period_start??'',b.period_start??'')||cmp(a.unit,b.unit)||cmp(a.consolidation,b.consolidation)||cmp(a.issuer_id,b.issuer_id)||cmp(a.market,b.market);
+const scoped=(r:DisclosedFact)=>`${r.issuer_id}\u0000${r.market}\u0000${factKey(r)}`;
+const order=(a:DisclosedFact,b:DisclosedFact)=>cmp(a.available_date,b.available_date)||cmpInstant(a.created_at,b.created_at)||cmp(a.fact_id,b.fact_id);
+const keyOrder=(a:DisclosedFact,b:DisclosedFact)=>cmp(a.concept,b.concept)||cmp(a.period_end,b.period_end)||cmp(a.period_start??'',b.period_start??'')||cmp(a.unit,b.unit)||cmp(a.consolidation,b.consolidation)||cmp(a.issuer_id,b.issuer_id)||cmp(a.market,b.market);
 
-export function sequencesOf(rows:FactRow[],opts:SequenceOptions):FactRow[]{
+export function sequencesOf(rows:DisclosedFact[],opts:SequenceOptions&{includeNonstandard?:false}):FactRow[];
+export function sequencesOf(rows:DisclosedFact[],opts:SequenceOptions):DisclosedFact[];
+export function sequencesOf(rows:DisclosedFact[],opts:SequenceOptions):DisclosedFact[]{
  checkDay('asOf',opts.asOf);checkDay('from',opts.from);checkDay('to',opts.to);
  const concepts=opts.concepts?new Set(opts.concepts):null;
- const visible=rows.filter(r=>opts.filings.get(r.filing_id)===r.mapping_gen&&r.available_date<=opts.asOf&&(opts.includeNonOk||r.status==='ok')
+ const visible=rows.filter(r=>(opts.includeNonstandard||standardPeriod(r))&&opts.filings.get(r.filing_id)===r.mapping_gen&&r.available_date<=opts.asOf&&(opts.includeNonOk||r.status==='ok')
   &&(concepts===null||concepts.has(r.concept))&&(opts.from===undefined||r.period_end>=opts.from)&&(opts.to===undefined||r.period_end<=opts.to));
- const byKey=new Map<string,FactRow[]>();
+ const byKey=new Map<string,DisclosedFact[]>();
  for(const r of visible)if(r.status==='ok'){const k=scoped(r);const g=byKey.get(k)??[];g.push(r);byKey.set(k,g);}
- const out:FactRow[]=[];
+ const out:DisclosedFact[]=[];
  for(const g of byKey.values()){
   g.sort(order);
   g.forEach((r,i)=>{
@@ -58,4 +62,4 @@ export function sequencesOf(rows:FactRow[],opts:SequenceOptions):FactRow[]{
 }
 
 /** Current ok row per K at asOf (history=false, ok only). */
-export const currentFacts=(rows:FactRow[],opts:Omit<SequenceOptions,'history'|'includeNonOk'>):FactRow[]=>sequencesOf(rows,{...opts,history:false,includeNonOk:false});
+export const currentFacts=(rows:DisclosedFact[],opts:Omit<SequenceOptions,'history'|'includeNonOk'|'includeNonstandard'>):FactRow[]=>sequencesOf(rows,{...opts,includeNonstandard:false,history:false,includeNonOk:false});

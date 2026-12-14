@@ -5,6 +5,7 @@
 // tickerAsOf picks the ticker's owner at that date. The body names the lineage target (issuerId),
 // its lineage, the cross-issuer conflicts withheld from current values, and every row's
 // recordedIssuerId; filings returned are exactly those referenced by the returned facts.
+import {standardPeriod} from '@/lib/facts/period-class';
 import {NextResponse} from 'next/server';
 import {CONCEPT_IDS as CONCEPT_ID_LIST,MAPPING_GEN,MAX_READ_CONCEPTS} from '@/lib/facts/concepts';
 import {QueryError,TICKER_RE,UUID_RE,asOfParam,dateParam,decodeTicker,errorResponse,failureResponse,flagParam,intParam,lineageFilings,listParam,paramErrorResponse,publicClients,publicConflict,publicFact,publicFiling,publicResolution,readParams,resolvePublicIssuer,successHeaders,tickerAsOfParam,utcDate} from '@/lib/facts/public-route';
@@ -40,7 +41,7 @@ export async function GET(req:Request,{params}:{params:Promise<{ticker:string}>}
   const filingsAll=await lineageFilings(db,lineage,issuer.market);   // published only, before any use
   const publishedIds=new Set(filingsAll.map(f=>f.filing_id));
   if(q.factIds){
-   rows=(await db.factsByIds(q.factIds)).filter(r=>members.has(r.issuer_id)&&r.market===issuer.market&&publishedIds.has(r.filing_id));
+   rows=(await db.factsByIds(q.factIds)).filter(r=>standardPeriod(r)&&members.has(r.issuer_id)&&r.market===issuer.market&&publishedIds.has(r.filing_id));
   }else{
    // durations are applied BEFORE the natural-key limit: read without the limit (the 10,000-row cap still
    // applies → truncated), filter, then keep the first `limit` natural keys (rows arrive grouped by key in rank order).

@@ -23,6 +23,7 @@ import {READ_FACTS_CAP,assertAllStaged,conflictFromItem,conflictPrefix,lineageRe
 import {factKey} from './keys';
 import {FactsDbError} from './types';
 import type {AbandonDetail,SyncFactsDb} from './abandon';
+import {classifyPeriod,standardPeriod,type DisclosedFact} from './period-class';
 import type {FactCandidate,FactRow,FactsDb,FilingRow,LineageConflict,LineageRev,Market,MetricRow,ReadFactsLineageResult,ReadFactsOptions,RunStatus,ScopeRow} from './types';
 import type {ApplyReconcileOutcome,Fence,PendingMember,ReconcileResultInput} from '../dq/reconcile/types';
 import {DATASETS} from '../dq/datasets';   // dataset strings only from the registry (datasets.test.ts literal scan)
@@ -34,7 +35,7 @@ export interface MemoryFactsDb extends SyncFactsDb{
  /** Fixes "now" for leases and timestamps; null returns to the wall clock. */
  setNow(iso:string|null):void;
  expireLease(issuer:string,market:Market):void;
- runs():MemoryRun[];filings():FilingRow[];facts():FactRow[];metrics():MetricRow[];scope():ScopeRow[];
+ runs():MemoryRun[];filings():FilingRow[];facts():DisclosedFact[];metrics():MetricRow[];scope():ScopeRow[];
  /** Test helper: issuer topology (memory has no issuers table). Unknown issuers are active with no merged_into. */
  setTopology(entries:Record<string,MemoryTopology>):void;
 }
@@ -69,7 +70,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
  const scopeConfirmed=new Map<string,string>();   // = fact_sync_scope.scope_confirmed_at: set only by reconcile (change or active confirmation)
  const runs=new Map<string,MemoryRun>();
  const filings=new Map<string,FilingRow>();
- const facts=new Map<string,FactRow>();
+ const facts=new Map<string,DisclosedFact>();
  let lastStamp='';
  let metrics:MetricRow[]=[];
  let fixedNow:string|null=null;
@@ -104,7 +105,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
  const chosenOf=(row:Row)=>{const d=row.detail as {chosen_fact_ids?:unknown}|undefined;return Array.isArray(d?.chosen_fact_ids)?d.chosen_fact_ids.filter((x):x is string=>typeof x==='string'):[];};
  const runIdOf=(row:Row)=>{const p=row.payload as {run_id?:unknown}|undefined;return typeof p?.run_id==='string'?p.run_id:null;};
  /** Does this same_day_conflict item dispute the row's (K, available_date)? Matched on payload.key like the SQL (round-1 #3). */
- const disputes=(item:Row,f:FactRow)=>{
+ const disputes=(item:Row,f:DisclosedFact)=>{
   const k=(item.payload as {key?:Record<string,string|null>}|undefined)?.key;
   return !!k&&k.issuer_id===f.issuer_id&&k.market===f.market&&k.concept===f.concept&&(k.period_start??'')===(f.period_start??'')&&k.period_end===f.period_end&&k.consolidation===f.consolidation&&k.unit===f.unit&&k.available_date===f.available_date;
  };
@@ -119,7 +120,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
   scope.set(k,{issuer_id:issuer,market,reasons:[],priority:0,fetch_key:'topology',next_due_at:now(),lease_until:null,lease_batch_id:null,state_rev:0,last_attempt_at:null,last_success_at:null,last_batch_id:null,last_status:null});
   scopeConfirmed.set(k,now());
  };
- const visible=(f:FactRow)=>filings.get(f.filing_id)?.mapping_gen===f.mapping_gen;
+ const visible=(f:DisclosedFact)=>filings.get(f.filing_id)?.mapping_gen===f.mapping_gen;
  const detailOf=(row:Row)=>(row.detail??{}) as Record<string,unknown>;
  const listOf=(v:unknown)=>Array.isArray(v)?v.filter((x):x is string=>typeof x==='string'):[];
  const batchRow=async(id:string)=>(await tables.select('ingest_batches',{batch_id:id},{limit:1}))[0];
@@ -216,7 +217,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
  const readLineage=(members:string[],market:Market,o:ReadFactsOptions):ReadFactsLineageResult=>{
   const set=[...new Set(members.map(m=>m.toLowerCase()))].sort(cmp);const inSet=new Set(set);
   const stateRevs:LineageRev[]=set.map(i=>({issuer_id:i,state_rev:scopeOf(i,market)?.state_rev??0}));
-  const base=[...facts.values()].filter(f=>inSet.has(f.issuer_id)&&f.market===market&&o.concepts.includes(f.concept)&&f.available_date<=o.asOf
+  const base=[...facts.values()].filter(standardPeriod).filter(f=>inSet.has(f.issuer_id)&&f.market===market&&o.concepts.includes(f.concept)&&f.available_date<=o.asOf
    &&(o.from===undefined||f.period_end>=o.from)&&(o.to===undefined||f.period_end<=o.to)&&(f.status==='ok'||o.includeNonOk===true)&&visible(f));
   const conflicts:LineageConflict[]=[];const excluded=new Set<string>();
   if(set.length>1){
@@ -305,7 +306,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
   async stageFacts(run,input){
    const r=runLock(run);const at=stamp();
    const existingKeys=new Set([...facts.values()].filter(f=>f.issuer_id===r.issuer_id).map(f=>`${keyOf(f)}|${f.filing_id}|${f.mapping_gen}`));
-   const fresh:FactRow[]=[];
+   const fresh:DisclosedFact[]=[];
    for(const row of input){
     if((row.period_start===null)!==(row.duration==='INSTANT'))throw unknown('financial_facts_instant');
     if(row.period_start!==null&&!(row.period_start<row.period_end))throw unknown('financial_facts_period');
@@ -368,7 +369,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    // migration two: these two reasons close only through restoreReconciled / resolveLineageConflict
    if(it.reason_code==='reconcile_mismatch'||it.reason_code==='lineage_conflict')throw new FactsDbError('use_dedicated_resolver');
    const ids=idsOf(it);
-   const existing=ids.map(id=>facts.get(id)).filter((f):f is FactRow=>!!f);
+   const existing=ids.map(id=>facts.get(id)).filter((f):f is DisclosedFact=>!!f);
    const runId=runIdOf(it);
    const anchor=existing[0]??(runId!==null?runs.get(runId):undefined);
    // run_pending: any member row's run still staged, or the anchor run itself (the only run an
@@ -378,7 +379,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    let picked:string[];
    if(it.reason_code==='same_day_conflict'){picked=[...chosen];if(picked.some(id=>!ids.includes(id)))throw new FactsDbError('invalid_chosen');
     // spec 7.3: the chosen rows (those still existing) must all carry the same numeric value
-    const chosenRows=picked.map(id=>facts.get(id)).filter((f):f is FactRow=>!!f);
+    const chosenRows=picked.map(id=>facts.get(id)).filter((f):f is DisclosedFact=>!!f);
     if(chosenRows.some(f=>!numericEquals(f.value,chosenRows[0].value)))throw new FactsDbError('invalid_chosen');}
    else picked=ids;
    await tables.update('dq_quarantine',{id:itemId,status:'open'},{status:'resolved_accept',resolved_by:resolvedBy,resolved_at:now(),detail:{...((it.detail as Record<string,unknown>|undefined)??{}),chosen_fact_ids:picked,...(FACT_ROW_REASONS.includes(String(it.reason_code))?{hook:{stage:'materialize',state:'pending',at:now()}}:{})}});
@@ -392,8 +393,14 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    if(!Number.isInteger(basedOnRev)||basedOnRev<0)throw new FactsDbError('stale_computation');
    return replaceLineage(issuer,market,[{issuer_id:issuer,state_rev:basedOnRev}],input);
   },
-  async readFacts(issuer,market,o){const r=readLineage([issuer],market,o);return {stateRev:r.stateRevs[0].state_rev,rows:r.rows,truncated:r.truncated};},
-  async factsByIds(ids){return [...new Set(ids)].sort().map(id=>facts.get(id)).filter((f):f is FactRow=>!!f).map(f=>clone(f));},   // deduped, ordered by fact_id
+  async readFacts(issuer,market,o){
+   const r=readLineage([issuer],market,o);
+   const writeKeys=o.forWrite?[...facts.values()].filter(f=>!standardPeriod(f)&&f.issuer_id===issuer&&f.market===market&&visible(f)
+    &&o.concepts.includes(f.concept)&&f.available_date<=o.asOf&&(o.includeNonOk||f.status==='ok')
+    &&(!o.from||f.period_end>=o.from)&&(!o.to||f.period_end<=o.to)).map(f=>clone(f)):undefined;
+   return {stateRev:r.stateRevs[0].state_rev,rows:r.rows,truncated:r.truncated,...(writeKeys?{writeKeys}:{})};
+  },
+  async factsByIds(ids){return [...new Set(ids)].sort().map(id=>facts.get(id)).filter((f):f is FactRow=>!!f&&standardPeriod(f)).map(f=>clone(f));},   // deduped, ordered by fact_id
   async openConflicts(issuer,market){
    const prefix=conflictPrefix(issuer,market);
    const rows=(await items({status:'open',reason_code:'same_day_conflict'})).filter(i=>String(i.natural_key).startsWith(prefix));
@@ -447,7 +454,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
   async stateRevs(issuers,market){return [...new Set(issuers.map(i=>i.toLowerCase()))].sort(cmp).map(i=>({issuer_id:i,state_rev:scopeOf(i,market)?.state_rev??0}));},
   async readFactsLineage(issuers,market,o){return readLineage(issuers,market,o);},
   async readFilingFacts(filingId,includeNonOk){
-   const rows=[...facts.values()].filter(f=>f.filing_id===filingId&&(f.status==='ok'||includeNonOk));
+   const rows=[...facts.values()].filter(standardPeriod).filter(f=>f.filing_id===filingId&&(f.status==='ok'||includeNonOk));
    rows.sort((a,b)=>(a.mapping_gen-b.mapping_gen)||cmp(a.concept,b.concept)||cmp(a.period_end,b.period_end)||cmp(a.period_start??'',b.period_start??'')||cmp(a.unit,b.unit)||cmp(a.created_at,b.created_at)||cmp(a.fact_id,b.fact_id));
    return rows.map(f=>({...clone(f),run_status:runs.get(f.run_id)?.status??'abandoned'}));
   },
@@ -477,6 +484,8 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    if(!Array.isArray(cands)||!Number.isInteger(index)||index<0||index>=cands.length)throw new FactsDbError('invalid_choice');
    const c=candidateOf(cands[index]);if(!c)throw new FactsDbError('invalid_candidate');
    const market:Market=it.dataset===DATASETS.facts('US')?'US':'CN';const source=market==='US'?'edgar':'tushare';
+   const period=market==='US'?classifyPeriod(c.periodStart,c.periodEnd):c.duration;
+   if(period==='odd')throw new FactsDbError('invalid_candidate');
    const g=[...filings.values()].find(x=>x.source===source&&x.source_ref===c.filingRef);
    if(!g||g.market!==market)throw new FactsDbError('filing_not_found');
    const anchor=runIdOf(it);const r=anchor!==null&&UUID.test(anchor)?runs.get(anchor):undefined;
@@ -502,7 +511,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    if(okClash||disputed)throw new FactsDbError('conflict_exists');
    const run_id=randomUUID(),fact_id=randomUUID(),t0=now();
    runs.set(run_id,{run_id,issuer_id:g.issuer_id,market:g.market,batch_id:batchId,mapping_gen:gen,status:'published',manifest:[],started_at:t0,published_at:t0});
-   facts.set(fact_id,{fact_id,issuer_id:g.issuer_id,market:g.market,filing_id:g.filing_id,run_id,concept:c.concept,source_concept:c.sourceConcept,statement:c.statement,period_start:c.periodStart,period_end:c.periodEnd,duration:c.duration,
+   facts.set(fact_id,{fact_id,issuer_id:g.issuer_id,market:g.market,filing_id:g.filing_id,run_id,concept:c.concept,source_concept:c.sourceConcept,statement:c.statement,period_start:c.periodStart,period_end:c.periodEnd,duration:period==='NONSTANDARD'?period:c.duration,
     value:c.value,value_text:c.value,unit:c.unit,consolidation:c.consolidation,available_date:g.available_date,mapping_gen:gen,mapping_version:[...versions][0],status:'ok',raw_hash:c.rawHash,created_at:stamp()});
    await tables.update('dq_quarantine',{id:itemId,status:'open'},{status:'resolved_accept',resolved_by:resolvedBy,resolved_at:t0,
     detail:{...detailOf(it),chosen_candidate_index:index,adopted_fact_id:fact_id,run_id,issuer_id:g.issuer_id,market:g.market,batch_id:batchId,hook:{stage:'materialize',state:'pending',at:t0}}});
@@ -517,7 +526,7 @@ export function memoryFactsDb(tables:TableClient=memoryTableClient({dq_quarantin
    const latest=(detailOf(it).latest_result??{}) as {passed?:unknown;inputs_hash?:unknown};
    if(latest.passed!==true||!hashNow||latest.inputs_hash!==hashNow)throw new FactsDbError('not_passing');
    const ids=idsOf(it);
-   const first=ids.map(id=>facts.get(id)).filter((f):f is FactRow=>!!f).sort((a,b)=>cmp(a.fact_id,b.fact_id))[0];
+   const first=ids.map(id=>facts.get(id)).filter((f):f is DisclosedFact=>!!f).sort((a,b)=>cmp(a.fact_id,b.fact_id))[0];
    const d=detailOf(it);
    const issuer=first?.issuer_id??(typeof d.issuer_id==='string'&&UUID.test(d.issuer_id)?d.issuer_id:null);
    const market=(first?.market??d.market) as Market;

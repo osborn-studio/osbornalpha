@@ -9,6 +9,7 @@
 // JSON first (what PostgREST would send). A call is validated completely before anything is written
 // (SQL: one transaction per step). Server steps run through one promise chain per instance.
 // registerBatch / registerIssuer stand in for ingest_batches / issuers.
+import {standardPeriod} from '@/lib/facts/period-class';
 import {numericEquals} from '../facts/memory-facts-db';
 import type {MemoryFactsDb} from '../facts/memory-facts-db';
 import type {FactRow,FilingRow,ScopeRow} from '../facts/types';
@@ -222,7 +223,7 @@ export function memoryCompanyDb(opts:{facts:MemoryFactsDb}):MemoryCompanyDb{
  let fixedNow:string|null=null;
  const now=()=>fixedNow??new Date().toISOString();
  const scopeOf=(i:string,m:Market):ScopeRow|undefined=>facts.scope().find(s=>s.issuer_id===i&&s.market===m);
- const ctx=(issuer:string,market:Market):Ctx=>({issuer,market,today:now().slice(0,10),facts:facts.facts(),filings:new Map(facts.filings().map(g=>[g.filing_id,g]))});
+ const ctx=(issuer:string,market:Market):Ctx=>({issuer,market,today:now().slice(0,10),facts:facts.facts().filter(standardPeriod),filings:new Map(facts.filings().map(g=>[g.filing_id,g]))});
  const streamEvents=(i:string,m:Market)=>[...events.values()].filter(e=>e.issuer_id===i&&e.market===m);
  const attemptOf=(i:string,m:Market,attemptId:number)=>{
   const st=states.get(sk(i,m));
@@ -341,7 +342,7 @@ export function memoryCompanyDb(opts:{facts:MemoryFactsDb}):MemoryCompanyDb{
   },
   async evidenceOf(ids){
    const out=new Map<string,EvidenceRecord>();
-   const runs=new Map(facts.runs().map(r=>[r.run_id,r]));const filings=new Map(facts.filings().map(g=>[g.filing_id,g]));const all=new Map(facts.facts().map(f=>[f.fact_id,f]));
+   const runs=new Map(facts.runs().map(r=>[r.run_id,r]));const filings=new Map(facts.filings().map(g=>[g.filing_id,g]));const all=new Map(facts.facts().filter(standardPeriod).map(f=>[f.fact_id,f]));
    for(const id of new Set(ids)){
     const e=evidence.get(id);const f=all.get(id);
     if(!e||!f||f.status!=='ok'||filings.get(f.filing_id)?.mapping_gen!==f.mapping_gen)continue;

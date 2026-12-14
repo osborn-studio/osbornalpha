@@ -17,7 +17,7 @@ export const filingsHandler:Handler=async(ctx)=>{
   if(!lineage.includes(issuer.issuerId))continue;
   // A single member needs only its atomic snapshot; membership and target checks catch a new merge.
   const before=lineage.length>1?await deps.facts.stateRevs(lineage,issuer.market):null;
-  const snapshots=await Promise.all(lineage.map(id=>deps.snapshot(id,issuer.market,{concepts:['revenue'],asOf,history:false,limit:1})));
+  const snapshots=await Promise.all(lineage.map(id=>deps.snapshot(id,issuer.market,{concepts:['revenue'],asOf,history:false,limit:1,includeNonstandard:issuer.market==='US'})));
   const stateRevs=lineage.map((issuer_id,i)=>({issuer_id,state_rev:snapshots[i].stateRev}));
   const afterLineage=[...new Set(await deps.facts.lineageOf(issuer.issuerId))].sort();
   if(lineage.join(',')!==afterLineage.join(','))continue;

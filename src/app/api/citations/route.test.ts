@@ -21,7 +21,7 @@ function fakeAnon(data:Rows,failOn?:string,cap=Infinity){
    return {data:out,error:null};
   };
   const q:Record<string,unknown>={};
-  Object.assign(q,{select:()=>q,eq:(k:string,v:unknown)=>{rows=rows.filter(r=>r[k]===v);return q;},order:(k:string)=>{sortBy.push(k);return q;},range:(lo:number,hi:number)=>{win=[lo,hi];return q;},
+  Object.assign(q,{select:()=>q,neq:(k:string,v:unknown)=>{rows=rows.filter(r=>r[k]!==v);return q;},eq:(k:string,v:unknown)=>{rows=rows.filter(r=>r[k]===v);return q;},order:(k:string)=>{sortBy.push(k);return q;},range:(lo:number,hi:number)=>{win=[lo,hi];return q;},
    maybeSingle:async()=>failOn===t?{data:null,error:{message:'boom'}}:{data:rows[0]??null,error:null},
    then:(ok:(v:unknown)=>unknown,ko:(e:unknown)=>unknown)=>Promise.resolve(result()).then(ok,ko)});
   return q;
@@ -75,6 +75,10 @@ describe('GET /api/citations?factId=',()=>{
   mocks.anon=fakeAnon({...BASE,financial_facts:[]});
   const a=await get(`factId=${FACT}`);expect(a.status).toBe(404);expect(a.headers.get('cache-control')).toBe('no-store');
   mocks.anon=fakeAnon({...BASE,filings:[{filing_id:FILING,mapping_gen:0}]});
+  expect((await get(`factId=${FACT}`)).status).toBe(404);
+ });
+ it('does not expose a nonstandard period via fact citations',async()=>{
+  mocks.anon=fakeAnon({...BASE,financial_facts:[{fact_id:FACT,status:'ok',duration:'NONSTANDARD',filing_id:FILING}]});
   expect((await get(`factId=${FACT}`)).status).toBe(404);
  });
  it('400 unless exactly one uuid factId is given',async()=>{

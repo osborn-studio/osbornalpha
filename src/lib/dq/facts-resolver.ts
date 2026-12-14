@@ -34,6 +34,7 @@ import type {Row,TableClient} from '../db/table-client';
 import {CONCEPT_IDS,MAPPING_VERSION} from '../facts/concepts';
 import {materialize} from '../facts/derive';
 import {decimalEquals} from '../facts/json-numbers';
+import {classifyPeriod} from '../facts/period-class';
 import {evaluateFactRules} from '../facts/rules';
 import {FactsDbError} from '../facts/types';
 import type {FactCandidate,FactInsert,FactRow,FactsDb,FilingRow,Market} from '../facts/types';
@@ -197,6 +198,8 @@ async function adopt(db:FactsDb,tables:TableClient,item:Row,input:ResolveFactsIn
  const cands=payloadOf(item).candidates;
  if(market===null||!Array.isArray(cands)||!Number.isInteger(index)||index<0||index>=cands.length)return {outcome:'invalid_choice',code:'invalid_choice'};
  const cand=candidateOf(cands[index]);if(!cand)return {outcome:'invalid_choice',code:'invalid_candidate'};
+ const period=market==='US'?classifyPeriod(cand.periodStart,cand.periodEnd):cand.duration;
+ if(period==='odd')return {outcome:'invalid_choice',code:'invalid_candidate'};
  const filing=await db.findFilingBySourceRef(market==='US'?'edgar':'tushare',cand.filingRef);
  if(!filing||filing.market!==market)return {outcome:'conflict',code:'filing_not_found'};
  const today=input.today??now().toISOString().slice(0,10);
@@ -204,7 +207,7 @@ async function adopt(db:FactsDb,tables:TableClient,item:Row,input:ResolveFactsIn
   // history:true — a later disclosure must not hide the candidate filing's own rows; a truncated read could (plan audit P1)
   const read=await db.readFacts(filing.issuer_id,filing.market,{concepts:[...CONCEPT_IDS],asOf:today,from:cand.periodEnd,to:cand.periodEnd,history:true});
   if(read.truncated)throw new FactsDbError('read_truncated');
-  return {stateRev:read.stateRev,failure:ruleFailure(cand,filing,read.rows)};
+  return {stateRev:read.stateRev,failure:period==='NONSTANDARD'?null:ruleFailure(cand,filing,read.rows)};
  };
  let ev:Awaited<ReturnType<typeof evaluate>>;
  try{ev=await evaluate();}catch(e){const m=mapRefusal(e);if(m)return m;throw e;}

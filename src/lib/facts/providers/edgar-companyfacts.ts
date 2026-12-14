@@ -20,7 +20,8 @@ import {FACT_CONCEPTS} from '../concepts';
 import {EDGAR_NUMBER_SCHEMA,canonicalDecimal,decodeWithSchema,scanJsonNumbers} from '../json-numbers';
 import type {NumberSchema} from '../json-numbers';
 import {normalizeUnit,unitKindOf} from '../units';
-import {classifyDuration,daysBetween as daysBetweenOrNull,isDate} from '../classify';
+import {classifyPeriod} from '../period-class';
+import {daysBetween as daysBetweenOrNull,isDate} from '../classify';
 import {DEFAULT_USER_AGENT} from '../../research/ingest/collectors/shared';
 import {nearestDuration,PacerError,ProviderError,rawHashOf,SEC_MIN_INTERVAL_MS,secPacer,sleep,snapshotOf} from './shared';
 
@@ -133,11 +134,11 @@ export function parseCompanyFacts(snapshot:RawSnapshot,opts:ParseOptions={}):Par
     const unit=normalized!==null&&unitKindOf(normalized)===concept.unitKind?normalized:null;
     if(unit===null){for(let n=0;n<entries.length;n++)bump(`unit_not_allowed:${qualified}:${rawUnit}`);continue;}
     entries.forEach((e,index)=>{
-     if(!isDate(e?.end)||typeof e.val!=='string'||typeof e.accn!=='string'||!validDecimal(e.val)||(e.start!==undefined&&!isDate(e.start))){bump('entry_shape');return;}
-     if(e.end<sinceDate){bump('before_since_year');return;}
-     const isDuration=isDate(e.start);
+     if(typeof e?.end!=='string'||typeof e.val!=='string'||typeof e.accn!=='string'||!validDecimal(e.val)||(e.start!==undefined&&typeof e.start!=='string')){bump('entry_shape');return;}
+     if(isDate(e.end)&&e.end<sinceDate){bump('before_since_year');return;}
+     const isDuration=e.start!==undefined;
      if(isDuration!==(concept.nature==='duration')){bump(`nature_mismatch:${qualified}`);return;}
-     if(isDate(e.filed))touchFiling(e,isDuration);
+     if(isDate(e.filed)&&isDate(e.end)&&(e.start===undefined||isDate(e.start)))touchFiling(e,isDuration);
      const key=`${e.accn}|${e.start??''}|${e.end}|${unit}`;
      if(taken.has(key))return;                         // a higher-priority tag already claimed this period (even if its row was parked)
      const list=groups.get(key)??[];list.push({e,index,rawUnit,unit,dated:isDate(e.filed),value:canonicalDecimal(e.val)});groups.set(key,list);
@@ -148,20 +149,24 @@ export function parseCompanyFacts(snapshot:RawSnapshot,opts:ParseOptions={}):Par
     const first=g[0].e,unit=g[0].unit;
     const locator=(x:Ent)=>`facts.${tax}.${tag}.units.${x.rawUnit}[${x.index}](accn=${x.e.accn},start=${x.e.start??''},end=${x.e.end})`;
     const build=(x:Ent,duration:Duration):FactCandidate&{locator:string}=>({concept:concept.id,sourceConcept:qualified,statement:tax==='dei'?'DEI':concept.statement,periodStart:x.e.start??null,periodEnd:x.e.end,duration,value:x.value,unit,consolidation:'consolidated',filingRef:x.e.accn,rawHash:rawHashOf(snapshot.sha256,locator(x)),locator:locator(x)});
-    const duration=first.start?classifyDuration(first.start,first.end):'INSTANT';
+    const duration=classifyPeriod(first.start??null,first.end);
     const days=first.start?daysBetween(first.start,first.end):0;
-    const asDuration:Duration=duration==='odd'?nearestDuration(days):duration;
+    const asDuration:Duration=duration==='odd'||duration==='NONSTANDARD'?nearestDuration(days):duration;
     if(new Set(g.map(x=>x.value)).size>1){
      out.ambiguous.push({key:`${concept.id}:${first.start??''}:${first.end}:${unit}:${first.accn}`,candidates:g.map(x=>Object.assign(build(x,asDuration),{frame:x.e.frame??null}))});
      continue;
     }
-    if(duration==='odd'){for(const x of g)out.oddDuration.push(Object.assign(build(x,asDuration),{periodDays:days}));continue;}
+    // Preserve the parser contract. Sync reclassifies out-of-band rows from their dates.
     const dated=g.find(x=>x.dated);
+    if(duration==='odd'||(duration==='NONSTANDARD'&&dated)){
+     for(const x of g)if(duration==='odd'||x.dated)out.oddDuration.push(Object.assign(build(x,asDuration),{periodDays:days}));
+     continue;
+    }
     if(!dated){
      for(const x of g)out.missingAvailableDate.push({accn:x.e.accn,tag:qualified,start:x.e.start??null,end:x.e.end,unit:x.rawUnit,form:x.e.form??null,value:x.value,frame:x.e.frame??null,snapshot_sha256:snapshot.sha256,locator:locator(x)});
      continue;
     }
-    out.candidates.push(build(dated,duration));
+    out.candidates.push(build(dated,asDuration));
    }
   }
  }

@@ -77,7 +77,7 @@ let zzRevised=false;   // flips on when the competing writer of the stale_comput
 const zzDoc=()=>{
  const e=(accn:string,val:number,form:string,filed='2024-02-15')=>({start:'2023-01-01',end:'2023-12-31',val,accn,fy:2023,fp:'FY',form,filed});
  return new TextEncoder().encode(JSON.stringify({cik:Number(ZZ.cik),entityName:ZZ.name,facts:{'us-gaap':{
-  Revenues:{units:{USD:[e(ZZ_ACCN_A,1000,'10-K'),e(ZZ_ACCN_B,1001,'10-K/A'),...(zzRevised?[e(ZZ_ACCN_C,1002,'10-K/A','2024-03-01')]:[])]}},
+  Revenues:{units:{USD:[e(ZZ_ACCN_A,1000,'10-K'),{...e(ZZ_ACCN_A,73,'10-K'),start:'2023-11-21'},e(ZZ_ACCN_B,1001,'10-K/A'),...(zzRevised?[e(ZZ_ACCN_C,1002,'10-K/A','2024-03-01')]:[])]}},
   NetIncomeLoss:{units:{USD:[e(ZZ_ACCN_A,100,'10-K')]}},
  }}}));
 };
@@ -269,6 +269,22 @@ describe.skipIf(!enabled)('F2-3 US offline replay on real PostgreSQL',()=>{
   for(const x of metrics)expect(x.inputs.map(i=>i.fact_id)).not.toContain(unchosen.fact_id);
   expect(metrics.every(x=>x.based_on_rev===m.stateRev)).toBe(true);
  },120_000);
+
+ it('keeps a published stub period out of all series, including batch slices, across re-sync',async()=>{
+  const stored=await admin.query("select status,value_text from public.financial_facts where issuer_id=$1 and duration='NONSTANDARD'",[zz]);
+  expect(stored.rows).toEqual([{status:'ok',value_text:'73'}]);
+  const opts={concepts:['revenue'],asOf:today(),history:true};
+  const series=await db.readFactsLineage([zz],'US',opts);
+  expect(series.rows.map(r=>r.duration)).toEqual(['12M']);
+  for(const expr of ["read_facts_batch(array[$1::uuid],'US',array['revenue'],current_date,true)",
+   "read_facts_batch_slice(array[$1::uuid],'US',array['revenue'],current_date,null,null,true,array['12M','NONSTANDARD'])"]){
+   const result=await admin.query('select public.'+expr+' as v',[zz]);
+   expect(result.rows[0].v[0].rows).toMatchObject([{duration:'12M'}]);
+  }
+  const detail=(await admin.query("select public.company_filing_snapshot($1,'US',null,current_date,null,null,true,null) as v",[zz])).rows[0].v;
+  expect(detail.filings).toContainEqual(expect.objectContaining({nonstandard:[expect.objectContaining({duration:'NONSTANDARD',value:'73'})]}));
+  expect(detail.facts.rows.every((r:{duration:string})=>r.duration!=='NONSTANDARD')).toBe(true);
+ });
 
  // A real interleaving that CHANGES the inputs: right after materialize's readFacts, another writer publishes a later, revised
  // FY2023 revenue (new accession, later filed date) for the same issuer. The first replaceMetrics is stale (state_rev + 1);

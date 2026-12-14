@@ -7,6 +7,8 @@ vi.mock('./scope',()=>({reconcileScope:mocks.reconcileScope,scopeRowFor:mocks.sc
 vi.mock('./derive',()=>({materialize:mocks.materialize,FORMULA_VERSION:'facts-derive/1.0'}));
 
 import {memoryTableClient} from '../db/memory-table-client';
+import {memorySnapshotReader} from '../company/snapshot-read';
+import {parseCompanyFacts} from './providers/edgar-companyfacts';
 import {memoryFactsDb} from './memory-facts-db';
 import {memorySnapshotStore} from './snapshot-store';
 import {runFactsSync,makeBudget,resolveCodeVersion,LEASE_TTL_S,MAX_LINK_ATTEMPTS} from './sync';
@@ -190,7 +192,7 @@ describe('runFactsSync — conflicts and rules',()=>{
   expect(all.rows.map(f=>f.status)).toEqual(['quarantined','quarantined']);
  });
  it('records parser leftovers as quarantine items without fact rows and warnings as one rule_warning_summary per rule',async()=>{
-  const odd=cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M'});
+  const odd=cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M'});
   const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100'),cand('acc-1','cost_of_revenue','250')],{oddDuration:[odd],ambiguous:[{key:`${ISSUER}:US:cash::2023-09-30:consolidated:USD:acc-1:1`,candidates:[bs('acc-1','cash','1'),bs('acc-1','cash','2')]}]}));
   const r=await run(deps);
   expect(r.counts).toMatchObject({fetched:5,inserted:2,quarantined:3});balanced(r.counts);
@@ -496,7 +498,7 @@ describe('runFactsSync — round-3 review cases',()=>{
  it('stops between phases when the budget is spent: with time left the run is abandoned, without it the staged run is left for the next beginRun; deadline_hit is information (#3)',async()=>{
   let t=NOW.getTime();
   // The budget is driven through remainingMs (the injected clock), not the AbortSignal, so the spent case below is time-based.
-  const odd=cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M'});
+  const odd=cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M'});
   const spent=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100')],{oddDuration:[odd]}),{now:()=>new Date(t),deadline:new Date(NOW.getTime()+120_000),fetchUs:async()=>{t+=121_000;return snap('{"facts":{}}');}});
   const r=await run(spent.deps);
   expect(r.issuers[0]).toMatchObject({outcome:'failed',code:'deadline_hit'});
@@ -636,7 +638,7 @@ describe('runFactsSync — round-4 review cases',()=>{
 
 describe('runFactsSync — grouped parser evidence',()=>{
  it('parks rows sharing a natural key as ONE odd_duration item holding every row, counts per row (round-5)',async()=>{
-  const odd=(loc:string)=>({...cand('acc-1','revenue','1',{periodStart:'2023-08-01',duration:'3M',rawHash:loc.repeat(64)}),locator:`loc-${loc}`});
+  const odd=(loc:string)=>({...cand('acc-1','revenue','1',{periodStart:'2023-09-30',duration:'3M',rawHash:loc.repeat(64)}),locator:`loc-${loc}`});
   const {tables,deps}=harness(parsed([filing('acc-1','2023-11-03')],[cand('acc-1','revenue','100')],{oddDuration:[odd('b'),odd('c')]}));
   const r=await run(deps);
   const items=tables.rows('dq_quarantine').filter(i=>i.reason_code==='odd_duration');
@@ -711,4 +713,45 @@ describe('runFactsSync — step 9b acceptance (plan 3 §4.5)',()=>{
   await run(deps,{market:'CN'});
   expect(enrichAcceptance).not.toHaveBeenCalled();
  });
+});
+
+it('publishes a short US disclosure once, keeps invalid spans parked and excludes it from series',async()=>{
+ const oddDuration=['2023-08-21','2023-09-30','2022-01-01','2023-02-30'].map(periodStart=>cand('stub','revenue','73',{periodStart,duration:'3M'}));
+ const {db,deps,tables}=harness(parsed([filing('stub','2023-11-03')],[],{oddDuration}));
+ await run(deps);
+ expect(db.facts()).toMatchObject([{duration:'NONSTANDARD',status:'ok',value:'73'}]);
+ expect(tables.rows('dq_quarantine').map(q=>q.reason_code)).toEqual(Array(3).fill('odd_duration'));
+ expect((await current(db)).rows).toEqual([]);
+ const [stored]=db.facts();
+ expect(await db.factsByIds([stored.fact_id])).toEqual([]);
+ expect(await db.readFilingFacts(stored.filing_id,true)).toEqual([]);
+ expect((await db.readFactsLineage([ISSUER],'US',{concepts:['revenue'],asOf:'2026-01-01',history:true,includeNonOk:true})).rows).toEqual([]);
+ expect((await run(deps,{issuerIds:[ISSUER]})).counts.duplicates).toBe(1);
+});
+
+it('shows a dated EDGAR stub only in filing detail and never borrows a filed date',async()=>{
+ const entry={start:'2025-09-01',end:'2025-12-21',val:57,accn:'0009988776-26-000001',filed:'2026-01-15',form:'10-K',fy:2025,fp:'FY'};
+ const doc={cik:9988776,entityName:'Imaginary Pollen Works',facts:{'us-gaap':{Revenues:{units:{USD:[
+  entry,{...entry,start:'2025-01-01',filed:undefined},{...entry,start:'2025-02-30'},
+ ]}}}}};
+ const {db,deps,tables}=harness(undefined,{fetchUs:async()=>snap(JSON.stringify(doc)),parseUs:parseCompanyFacts},[{issuer_id:ISSUER,fetch_key:'0009988776'}]);
+ expect((await run(deps)).counts).toMatchObject({inserted:1,quarantined:2});
+ expect(tables.rows('dq_quarantine').map(q=>q.reason_code).sort()).toEqual(['missing_available_date','odd_duration']);
+ const snapshot=memorySnapshotReader(db),opts={concepts:null,asOf:'2026-02-01',history:true};
+ expect(await snapshot(ISSUER,'US',opts)).toMatchObject({rows:[],filings:[{factCount:0}]});
+ expect(await snapshot(ISSUER,'US',{...opts,includeNonstandard:true})).toMatchObject({rows:[],filings:[{factCount:1,nonstandard:[
+  {duration:'NONSTANDARD',concept:'revenue',start:entry.start,end:entry.end,value:'57',unit:'USD'},
+ ]}]});
+});
+
+it('keeps the disclosed period when a reviewer selects one of two ambiguous values',async()=>{
+ const candidates=['62','71'].map(value=>cand('stub','revenue',value,{periodStart:'2023-08-21',duration:'3M'}));
+ const {db,deps,tables}=harness(parsed([filing('stub','2023-11-03')],[bs('stub','cash','24')],{ambiguous:[{key:'stub',candidates}]}));
+ await run(deps);
+ const [item]=tables.rows('dq_quarantine');
+ const {resolveFactsItem}=await import('../dq/facts-resolver');
+ const result=await resolveFactsItem(db,tables,item,{status:'resolved_accept',chosenCandidateIndex:1,resolvedBy:ISSUER2,now:()=>NOW});
+ expect(result.outcome).toBe('resolved');
+ expect(db.facts().find(f=>f.concept==='revenue')).toMatchObject({duration:'NONSTANDARD',status:'ok',value:'71'});
+ expect((await current(db)).rows).toEqual([]);
 });

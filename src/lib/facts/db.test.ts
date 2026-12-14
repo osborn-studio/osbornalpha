@@ -198,6 +198,13 @@ describe('supabaseFactsDb',()=>{
   const {db}=stub(()=>({data:{}}));
   await expect(db.stageFilings('run',[filingInsert(randomUUID())])).rejects.toMatchObject({name:'FactsDbError',code:'unknown',message:expect.stringContaining('filing_not_staged')});
  });
+ it('separates planning keys from sequence rows in the service read',async()=>{
+  const extra={fact_id:'stub',duration:'NONSTANDARD',value_text:'71',created_at:'2026-02-01T00:00:00Z'};
+  const {calls,db}=stub(()=>({data:{state_rev:3,truncated:false,rows:[extra],write_keys:[extra]}}));
+  const out=await db.readFacts('iss','US',{concepts:['revenue'],asOf:'2026-03-01',history:true,includeNonOk:true,forWrite:true});
+  expect(calls[0].fn).toBe('read_facts_for_write');
+  expect(out).toMatchObject({rows:[],writeKeys:[{duration:'NONSTANDARD',value:'71'}]});
+ });
  it('normalises the read_facts envelope: numeric state_rev, value from value_text, null sequence fields dropped',async()=>{
   const {calls,db}=stub(()=>({data:{state_rev:'7',truncated:false,row_count:2,rows:[{fact_id:'a',value:123,value_text:'123',disclosure_seq:1,is_current:true,is_revision:false},{fact_id:'b',value:1,value_text:'1.0',disclosure_seq:null,is_current:false,is_revision:false}]}}));
   const out=await db.readFacts('iss','US',{concepts:['revenue'],asOf:'2024-06-30',history:true});

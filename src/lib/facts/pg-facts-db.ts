@@ -43,11 +43,11 @@ export function pgFactsDb(pool:Pool):SyncFactsDb{
   replaceMetrics:(issuer,market,rev,input)=>fn<number>('public.replace_financial_metrics($1,$2,$3,$4::jsonb)',[issuer,market,rev,JSON.stringify(input.map(metricArgs))]),
   async readFacts(issuer,market,opts){
    const a=readArgs(issuer,market,opts);
-   return resultFromEnvelope(await fn<ReadFactsEnvelope>('public.read_facts($1,$2,$3::text[],$4::date,$5::date,$6::date,$7,$8,$9)',[a.p_issuer,a.p_market,a.p_concepts,a.p_as_of,a.p_from,a.p_to,a.p_history,a.p_limit,a.p_include_non_ok]));
+   return resultFromEnvelope(await fn<ReadFactsEnvelope>(`public.${opts.forWrite?'read_facts_for_write':'read_facts'}($1,$2,$3::text[],$4::date,$5::date,$6::date,$7,$8,$9)`,[a.p_issuer,a.p_market,a.p_concepts,a.p_as_of,a.p_from,a.p_to,a.p_history,a.p_limit,a.p_include_non_ok]));
   },
   async factsByIds(ids){
    if(ids.length===0)return [];
-   return (await run(`select * from ${rel('financial_facts')} where fact_id = any($1::uuid[]) order by fact_id`,[[...new Set(ids)]])).rows.map(r=>factRowFromTable(r));   // deduped, ordered by fact_id
+   return (await run(`select * from ${rel('financial_facts')} where fact_id = any($1::uuid[]) and duration <> 'NONSTANDARD' order by fact_id`,[[...new Set(ids)]])).rows.map(r=>factRowFromTable(r));   // deduped, ordered by fact_id
   },
   async openConflicts(issuer,market){
    return (await run(`select id, natural_key, payload from ${rel('dq_quarantine')} where table_name = 'financial_facts' and reason_code = 'same_day_conflict' and status = 'open' and natural_key like $1 order by created_at, id`,[`${conflictPrefix(issuer,market)}%`])).rows.map(conflictFromItem);

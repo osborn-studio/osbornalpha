@@ -14,22 +14,25 @@
 // order cannot change the outcome. Values compare in canonical decimal form.
 import {randomUUID} from 'node:crypto';
 import type {BatchCounts} from '../dq/batches';
-import type {ConflictItem,FactCandidate,FactInsert,FactRow,FilingCandidate,Market} from './types';
+import type {ConflictItem,FactCandidate as Candidate,FactInsert as Insert,Duration,FilingCandidate,Market} from './types';
 import {ambiguousKey,candidateKey,factKey,keyComponents,sameDayConflictKey} from './keys';
 import type {FactKey} from './keys';
 import {canonicalDecimal} from './json-numbers';
+import type {Disclosed,DisclosedFact as FactRow,PeriodClass} from './period-class';
+type FactCandidate=Disclosed<Candidate>;
+type FactInsert=Disclosed<Insert>;
 
-export interface PlanInput{
+export interface PlanInput<D extends PeriodClass=Duration>{
  /** read_facts(includeNonOk) output for the issuer: all statuses, all generations. */
- existing:FactRow[];openConflicts:ConflictItem[];candidates:FactCandidate[];filingCandidates:FilingCandidate[];
+ existing:FactRow[];openConflicts:ConflictItem[];candidates:(FactCandidate&{duration:D})[];filingCandidates:FilingCandidate[];
  /** This run's filings: source_ref to filing_id. A filing listed here is (re)mapped at mappingGen by this run. */
  filings:Map<string,string>;issuerId:string;market:Market;mappingGen:number;mappingVersion:string;newId?:()=>string;
 }
 export interface PlanConflict{naturalKey:string;key:Record<string,string|null>;availableDate:string;newFactIds:string[];existingOkFactIds:string[];values:{filing:string;value:string}[]}
 export interface PlanAmbiguous{naturalKey:string;key:Record<string,string|null>;candidates:FactCandidate[]}
 export type PlanOutcome='inserted'|'versioned'|'quarantined';
-export interface PlanResult{
- inserts:FactInsert[];counts:Pick<BatchCounts,'inserted'|'versioned'|'duplicates'|'quarantined'>;
+export interface PlanResult<D extends PeriodClass=Duration>{
+ inserts:(FactInsert&{duration:D})[];counts:Pick<BatchCounts,'inserted'|'versioned'|'duplicates'|'quarantined'>;
  duplicates:FactCandidate[];ambiguous:PlanAmbiguous[];conflicts:PlanConflict[];contestedJoins:{itemId:string;factIds:string[]}[];
  /** Outcome per staged fact_id; rows parked later by rules move from inserted/versioned to quarantined. */
  outcomes:Map<string,PlanOutcome>;quarantinedFactIds:string[];
@@ -42,7 +45,8 @@ const cmpTime=(a:string,b:string)=>{const x=Date.parse(a),y=Date.parse(b);return
 // C-collation parity with SQL: plain code-unit comparison, never localeCompare.
 const seqOrder=(a:FactRow,b:FactRow)=>cmp(a.available_date,b.available_date)||cmpTime(a.created_at,b.created_at)||cmp(a.fact_id,b.fact_id);
 
-export function planFactWrites(input:PlanInput):PlanResult{
+export function planFactWrites<D extends PeriodClass>(input:PlanInput<D>):PlanResult<D>;
+export function planFactWrites(input:PlanInput<PeriodClass>):PlanResult<PeriodClass>{
  const {issuerId,market,mappingGen,mappingVersion}=input;const newId=input.newId??randomUUID;
  const dateOf=new Map(input.filingCandidates.map(f=>[f.sourceRef,f.availableDate]));
  const existingKeys=new Set(input.existing.map(r=>candidateKey(rowKey(r),r.filing_id,r.mapping_gen)));
@@ -57,7 +61,7 @@ export function planFactWrites(input:PlanInput):PlanResult{
  const activeByDay=new Map<string,FactRow[]>();
  for(const r of activeRows){const dk=sameDayConflictKey(issuerId,market,rowKey(r),r.available_date);const g=activeByDay.get(dk)??[];g.push(r);activeByDay.set(dk,g);}
  const openByKey=new Map(input.openConflicts.map(i=>[i.natural_key,i]));
- const result:PlanResult={inserts:[],counts:{inserted:0,versioned:0,duplicates:0,quarantined:0},duplicates:[],ambiguous:[],conflicts:[],contestedJoins:[],outcomes:new Map(),quarantinedFactIds:[]};
+ const result:PlanResult<PeriodClass>={inserts:[],counts:{inserted:0,versioned:0,duplicates:0,quarantined:0},duplicates:[],ambiguous:[],conflicts:[],contestedJoins:[],outcomes:new Map(),quarantinedFactIds:[]};
  // 1. duplicates against the store, then group by candidate key
  const groups=new Map<string,{filingId:string;cands:FactCandidate[]}>();
  for(const c of input.candidates){

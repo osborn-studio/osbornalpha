@@ -15,8 +15,9 @@ import {quarantine} from '../dq/quarantine';
 import {RULES_VERSION} from '../dq/rules';
 import {DATASETS,inventoryEntry} from '../dq/datasets';
 import {FactsDbError} from './types';
+import {classifyPeriod,standardPeriod,type Disclosed} from './period-class';
 import type {SyncFactsDb} from './abandon';
-import type {Budget,FactCandidate,FactsDb,FilingInsert,FilingRow,Market,ParseResult,RawSnapshot,ScopeRow,Source} from './types';
+import type {Budget,FactCandidate,FactInsert,FactsDb,FilingInsert,FilingRow,Market,ParseResult,RawSnapshot,ScopeRow,Source} from './types';
 import {FACT_CONCEPTS,MAPPING_GEN,MAPPING_VERSION} from './concepts';
 import {EDGAR_NUMBER_SCHEMA,TUSHARE_CONTROL_FIELDS} from './json-numbers';
 import {SyncError,TushareSyncError} from './errors';
@@ -146,7 +147,7 @@ export function resolveCodeVersion(env:Record<string,string|undefined>=process.e
 }
 
 interface Staged{parsed:ParseResult;filingIds:Map<string,string>;filingRows:Map<string,FilingRow>}
-interface Fetched{parsed:ParseResult;sha256s:string[]}
+interface Fetched{parsed:ParseResult;nonstandard:Disclosed<FactCandidate>[];sha256s:string[]}
 const keyOfCandidate=(c:FactCandidate)=>({concept:c.concept,period_start:c.periodStart,period_end:c.periodEnd,consolidation:c.consolidation,unit:c.unit});
 /** missing_available_date natural key (spec §7.1 `<issuer>:<ts_code>:<end_date>:<report_type>`; EDGAR rows carry accn/tag in those slots). */
 const missingDateKey=(issuer:string,fetchKey:string,r:Record<string,unknown>)=>{
@@ -167,11 +168,19 @@ async function fetchAndParse(deps:SyncDeps,market:Market,issuer:string,fetchKey:
  let parsed:ParseResult;
  try{parsed=market==='US'?deps.parseUs(snapshots[0],{sinceYear}):deps.parseCn(snapshots,{sinceYear});}
  catch(e){throw new SyncError('parse_error',e instanceof Error?e.message:'unknown');}   // sanitised by safeParseMessage when recorded
- // raw_hash is sha256(snapshot.sha256 + locator), so membership in the snapshot hashes cannot be checked
- // here; the shape (64 hex) is, and it catches adapters that forgot to derive it.
- if(parsed.candidates.some(c=>!/^[0-9a-f]{64}$/.test(c.rawHash)))throw new SyncError('parse_error','raw_hash_invalid');
+ // EDGAR parks out-of-band rows with a nearest-band placeholder. Never persist that guess.
+ const nonstandard:Disclosed<FactCandidate>[]=[];
+ if(market==='US'){
+  const dated=new Set(parsed.filings.map(f=>f.sourceRef));
+  parsed={...parsed,oddDuration:parsed.oddDuration.filter(c=>{
+   if(!dated.has(c.filingRef)||classifyPeriod(c.periodStart,c.periodEnd)!=='NONSTANDARD')return true;
+   nonstandard.push({...c,duration:'NONSTANDARD'});return false;
+  })};
+ }
+ // raw_hash is sha256(snapshot.sha256 + locator); validate its shape for every planned row.
+ if([...parsed.candidates,...nonstandard].some(c=>!/^[0-9a-f]{64}$/.test(c.rawHash)))throw new SyncError('parse_error','raw_hash_invalid');
  steps?.push('parse');
- return {parsed,sha256s};
+ return {parsed,nonstandard,sha256s};
 }
 
 export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:ScopeRow;market:Market;sinceYear:number;mappingGen?:number;budget:Budget}):Promise<IssuerOutcome>{
@@ -220,9 +229,9 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
  const afterPublish=async(code:string,e:unknown)=>{out.errors.push({code,key:issuer,message:errMsg(e)});await releaseOnce('failed');return out;};
  try{
   runId=await db.beginRun(issuer,market,batchId,gen);out.runId=runId;steps.push('begin_run');
-  const {parsed,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,steps);
+  const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,market,issuer,scope.fetch_key,sinceYear,budget,true,steps);
   out.snapshotSha256=sha256s;
-  out.counts.fetched=parsed.candidates.length+parsed.ambiguous.reduce((n,a)=>n+a.candidates.length,0)+parsed.oddDuration.length+parsed.missingAvailableDate.length;
+  out.counts.fetched=nonstandard.length+parsed.candidates.length+parsed.ambiguous.reduce((n,a)=>n+a.candidates.length,0)+parsed.oddDuration.length+parsed.missingAvailableDate.length;
   const park=(reasonCode:string,naturalKey:string,payload:Record<string,unknown>)=>quarantine(tables,{dataset,table:'financial_facts',naturalKey,reasonCode,batchId,payload:{...payload,run_id:runId}});
   // Parser leftovers come FIRST (round-1 #9): they need no filing row, and an input whose rows all
   // lack an available date must still leave its missing_available_date evidence behind even though
@@ -257,10 +266,10 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   steps.push('stage_filings');
   const filingCandidates=parsed.filings.map(f=>({...f,availableDate:staged.filingRows.get(staged.filingIds.get(f.sourceRef)??'')!.available_date}));
   await phase();
-  const read=await db.readFacts(issuer,market,{concepts:ALL_CONCEPTS,asOf:isoDate(deps.now()),history:true,includeNonOk:true});
+  const read=await db.readFacts(issuer,market,{concepts:ALL_CONCEPTS,asOf:isoDate(deps.now()),history:true,includeNonOk:true,forWrite:nonstandard.length>0});
   if(read.truncated){await cleanup('read_truncated');return fail('read_truncated');}
   const open=await db.openConflicts(issuer,market);
-  const plan=planFactWrites({existing:read.rows,openConflicts:open,candidates:parsed.candidates,filingCandidates,filings:staged.filingIds,issuerId:issuer,market,mappingGen:gen,mappingVersion:MAPPING_VERSION});
+  const plan=planFactWrites({existing:[...read.rows,...(read.writeKeys??[])],openConflicts:open,candidates:[...parsed.candidates,...nonstandard],filingCandidates,filings:staged.filingIds,issuerId:issuer,market,mappingGen:gen,mappingVersion:MAPPING_VERSION});
   steps.push('plan');
   await phase();
   if(plan.inserts.length>0){await db.stageFacts(runId,plan.inserts);steps.push('stage_facts');}
@@ -274,7 +283,7 @@ export async function syncIssuerFacts(deps:SyncDeps,batchId:string,input:{scope:
   steps.push('conflicts');
   const parked=new Set(plan.quarantinedFactIds);
   const sourceRefOf=new Map([...staged.filingRows.values()].map(f=>[f.filing_id,f.source_ref]));
-  const rules=evaluateFactRules({newRows:plan.inserts.filter(r=>!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),sourceRefOf,issuerId:issuer,market,mappingGen:gen});
+  const rules=evaluateFactRules({newRows:plan.inserts.filter((r):r is FactInsert=>standardPeriod(r)&&!parked.has(r.fact_id)),okRows:read.rows.filter(r=>r.status==='ok'),sourceRefOf,issuerId:issuer,market,mappingGen:gen});
   await phase();
   for(const rq of rules.quarantine){
    const itemId=await park(rq.reason,rq.naturalKey,{key:rq.key,fact_ids:rq.factIds,rule:rq.rule,detail:rq.detail});
@@ -409,14 +418,14 @@ async function dryRun(deps:SyncDeps,opts:SyncOptions,sinceYear:number,gen:number
   const scope=sel.scope;
   const out:IssuerOutcome={issuerId:scope.issuer_id,fetchKey:scope.fetch_key,runId:null,outcome:'skipped',counts:emptyCounts(),errors:[],warnings:new Map(),snapshotSha256:[]};
   try{
-   const {parsed,sha256s}=await fetchAndParse(deps,opts.market,scope.issuer_id,scope.fetch_key,sinceYear,budget,false);
+   const {parsed,nonstandard,sha256s}=await fetchAndParse(deps,opts.market,scope.issuer_id,scope.fetch_key,sinceYear,budget,false);
    out.snapshotSha256=sha256s;
    const known=new Map((await deps.db.filingsOfIssuer(scope.issuer_id,opts.market,{})).map(f=>[f.source_ref,f.filing_id]));
    const filings=new Map(parsed.filings.map(f=>[f.sourceRef,known.get(f.sourceRef)??randomUUID()]));
-   const read=await deps.db.readFacts(scope.issuer_id,opts.market,{concepts:ALL_CONCEPTS,asOf:isoDate(deps.now()),history:true,includeNonOk:true});
+   const read=await deps.db.readFacts(scope.issuer_id,opts.market,{concepts:ALL_CONCEPTS,asOf:isoDate(deps.now()),history:true,includeNonOk:true,forWrite:nonstandard.length>0});
    if(read.truncated)throw new FactsDbError('read_truncated');
-   const plan=planFactWrites({existing:read.rows,openConflicts:await deps.db.openConflicts(scope.issuer_id,opts.market),candidates:parsed.candidates,filingCandidates:parsed.filings,filings,issuerId:scope.issuer_id,market:opts.market,mappingGen:gen,mappingVersion:MAPPING_VERSION});
-   Object.assign(out.counts,{fetched:parsed.candidates.length,...plan.counts});out.outcome='planned';
+   const plan=planFactWrites({existing:[...read.rows,...(read.writeKeys??[])],openConflicts:await deps.db.openConflicts(scope.issuer_id,opts.market),candidates:[...parsed.candidates,...nonstandard],filingCandidates:parsed.filings,filings,issuerId:scope.issuer_id,market:opts.market,mappingGen:gen,mappingVersion:MAPPING_VERSION});
+   Object.assign(out.counts,{fetched:parsed.candidates.length+nonstandard.length,...plan.counts});out.outcome='planned';
   }catch(e){failed++;out.outcome='failed';out.code=e instanceof SyncError?e.code:dbCode(e)??'unknown';out.errors.push({code:out.code,key:scope.issuer_id,message:e instanceof SyncError&&e.code==='parse_error'?safeParseMessage(e.message):errMsg(e)});}
   issuers.push(out);for(const k of COUNTERS)counts[k]+=out.counts[k];errors.push(...out.errors);
  }
