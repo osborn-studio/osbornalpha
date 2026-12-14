@@ -17,7 +17,7 @@ export function createSiteLinks(env = process.env) {
   } catch { /* unset or malformed: links stay as they are */ }
   const inFeishu = env.FEISHU_OPEN_LINKS_IN_FEISHU === 'true';
 
-  /** The shared-login link to a site page such as '/analyst' or '/portfolio?s=00300.HK', or null when off. */
+  /** The shared-login link to a site page such as '/analyst' or '/portfolio?s=00991.HK', or null when off. */
   function link(path = '/') {
     if (!login) return null;
     const go = `${login}?next=${encodeURIComponent(path || '/')}`;

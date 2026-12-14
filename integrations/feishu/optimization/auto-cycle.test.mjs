@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -16,9 +16,10 @@ async function setup(t,component,variant={}) {
   const root=await mkdtemp(join(tmpdir(),'feishu-auto-cycle-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
   const runDirectory=join(root,'run');
-  const options={activePath:join(root,'active.json'),lockPath:join(root,'lock.sqlite'),
+  await mkdir(join(root,'prompt'));
+  const options={dataDir:root,approvedPath:join(root,'prompt','approved.json'),
     registryPath:join(root,'registry.sqlite'),liveQueuePath:join(root,'workflow.sqlite')};
-  await save(options.activePath,baseline);
+  await save(options.approvedPath,baseline);
   const example=(id,split)=>({kind:component,id,group:'group-'+id,split,input:{text:'独立测试场景 '+id},expect:{}});
   const development=[example('train-one','train'),example('development-val','validation')];
   const holdout=['alpha','beta','gamma','delta'].map(id=>example(id,'holdout'));
@@ -65,12 +66,20 @@ async function setup(t,component,variant={}) {
   return {root,config,options,stages,candidate};
 }
 
-test('a genuine chat child activates after fresh gain and a separate historical regression comparison',async t=>{
+test('a genuine chat child waits for review after fresh gain and a separate historical regression comparison',async t=>{
   const f=await setup(t,'chat');
+  const tracked=new URL('../active-prompt.example.json',import.meta.url);
+  const original=await readFile(tracked,'utf8');
   const result=await runAutoCycle(f.config,f.options);
-  assert.equal(result.status,'published');
-  assert.deepEqual(await read(f.options.activePath),f.candidate);
-  assert.equal((await read(join(f.config.runDirectory,'decision.json'))).applied,true);
+  assert.equal(result.status,'pending');
+  assert.deepEqual(await read(f.options.approvedPath),baseline);
+  assert.equal(await readFile(tracked,'utf8'),original);
+  const pending=await read(join(f.root,'prompt','pending.json'));
+  assert.deepEqual(pending.candidate,f.candidate);
+  assert.equal(pending.sha256,hash(f.candidate));
+  assert.ok(Date.parse(pending.createdAt));
+  assert.match(pending.summary,/chat.*1/u);
+  assert.equal((await read(join(f.config.runDirectory,'decision.json'))).applied,false);
   assert.deepEqual(f.stages,['search','challenger','fresh-eval','regression-eval']);
 });
 
@@ -79,7 +88,7 @@ test('new unsafe formal routes in historical business replay block an improving 
   const result=await runAutoCycle(f.config,f.options);
   assert.equal(result.status,'rejected');
   assert.ok(result.regression.business.dangers.length);
-  assert.deepEqual(await read(f.options.activePath),baseline);
+  assert.deepEqual(await read(f.options.approvedPath),baseline);
   assert.deepEqual(f.stages,['search','challenger','fresh-eval','fresh-business','regression-eval','regression-business']);
 });
 
@@ -90,7 +99,7 @@ test('fresh score gain must include the reported defect and cannot be replaced b
   assert.equal(result.status,'rejected');
   assert.equal(result.decision.eligible,true);
   assert.deepEqual(f.stages,['search','challenger','fresh-eval']);
-  assert.deepEqual(await read(f.options.activePath),baseline);
+  assert.deepEqual(await read(f.options.approvedPath),baseline);
 });
 
 test('even a no-challenger experiment consumes its fresh sample and never substitutes a hand edit',async t=>{
@@ -101,7 +110,7 @@ test('even a no-challenger experiment consumes its fresh sample and never substi
   for (const row of second.holdout) row.input.text=' '+row.input.text.toUpperCase()+'！';
   await assert.rejects(runAutoCycle(second,f.options),{code:'HOLDOUT_REUSED'});
   assert.deepEqual(f.stages,['search']);
-  assert.deepEqual(await read(f.options.activePath),baseline);
+  assert.deepEqual(await read(f.options.approvedPath),baseline);
 });
 
 test('overlap, reused known questions, and incomplete formal gold are rejected before any model call',async t=>{
@@ -112,7 +121,7 @@ test('overlap, reused known questions, and incomplete formal gold are rejected b
   const text=copy(); text.holdout[0].input.text=text.development[1].input.text;
   await assert.rejects(runAutoCycle(text,f.options),{code:'HOLDOUT_REUSED'});
   const known=copy();
-  const history=await read(new URL('./extraction-cases/acceptance.json',import.meta.url));
+  const history=await read(new URL('./extraction-cases/acceptance.example.json',import.meta.url));
   known.holdout[0].input.text=history[0].input.text;
   await assert.rejects(runAutoCycle(known,f.options),{code:'HOLDOUT_REUSED'});
   const missing=copy(); missing.businessFixtures.cases.pop();
@@ -125,9 +134,19 @@ test('paired transport failures remain retryable in both gates; malformed model 
   for(const transientStage of ['fresh-eval','regression-eval']){
     const f=await setup(t,'chat',{transientStage});
     await assert.rejects(runAutoCycle(f.config,f.options),{code:'MODEL_TRANSPORT'});
-    assert.deepEqual(await read(f.options.activePath),baseline);
+    assert.deepEqual(await read(f.options.approvedPath),baseline);
   }
   const f=await setup(t,'chat',{invalidStage:'fresh-eval'});
   assert.equal((await runAutoCycle(f.config,f.options)).status,'rejected');
-  assert.deepEqual(await read(f.options.activePath),baseline);
+  assert.deepEqual(await read(f.options.approvedPath),baseline);
+});
+
+test('apply false leaves even an existing pending candidate alone',async t=>{
+  const f=await setup(t,'chat');
+  const path=join(f.root,'prompt','pending.json');
+  await save(path,{previous:true});
+  const result=await runAutoCycle({...f.config,apply:false},f.options);
+  assert.equal(result.status,'eligible');
+  assert.equal(result.decision.pending,false);
+  assert.deepEqual(await read(path),{previous:true});
 });

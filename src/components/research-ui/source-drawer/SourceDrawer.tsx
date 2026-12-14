@@ -9,7 +9,7 @@ import {useEffect, useRef, useState, type ReactNode, type KeyboardEvent} from 'r
 import {useTranslations} from 'next-intl';
 import {MarkTag} from '../MarkTag';
 import {StateBadge} from '../StateBadge';
-import {drawerHeader, drawerRevised, drawerSections} from './model';
+import {drawerGrade, drawerHeader, drawerRevised, drawerSections} from './model';
 import type {DrawerSectionId, DrawerText, SourceDrawerInput} from './types';
 
 export interface SourceDrawerProps {
@@ -75,6 +75,7 @@ export function SourceDrawer({input, onClose, text = identityText, pending = [],
   useEffect(() => { if(open)setCopied(null); }, [open]);
   if (!input) return null;
   const header = drawerHeader(input);
+  const grade = drawerGrade(input);
   const exposed = input.variant === 'ok' || input.variant === 'revised' ? input : null;
   const kind = exposed ? exposed.payload.kind : (input as Extract<SourceDrawerInput, {variant: 'withheld' | 'retracted'}>).kind;
   const sha = exposed?.payload.source.evidence_sha256;
@@ -92,8 +93,10 @@ export function SourceDrawer({input, onClose, text = identityText, pending = [],
         <header className="space-y-2 px-4 py-3">
           <div className={caption}>{t('title')} · {t(`kinds.${kind}`)} <span className={mono}>{kind}</span></div>
           <h2 className="break-words text-base font-semibold">{header.title}{header.value !== null && <> <span className={mono}>{header.value}</span></>}{header.period !== null && <> <span className={`${mono} text-xs font-normal text-text-dim`}>{header.period}</span></>}</h2>
+          {grade && <span className={`inline-flex rounded-[4px] border px-1.5 py-0.5 text-[11px] ${grade === 'value' ? 'border-dotted border-accent' : 'border-solid border-text-dim'}`}>{t(`grade.${grade}`)}</span>}
           <div className="flex flex-wrap gap-2"><span className="hidden sm:inline-flex"><MarkTag kind={header.mark} /></span>{header.states.map(state => <StateBadge key={state} state={state} />)}</div>
         </header>
+        {grade === 'file' && <p className="mx-4 mb-3 border-l-2 border-text-dim pl-3 text-xs text-text-dim">{t('grade.note')}</p>}
         {drawerSections(input, t, text).map((section, index, sections) => {
           const isPending = pending.includes(section.id);
           const isFailed = failed.includes(section.id);

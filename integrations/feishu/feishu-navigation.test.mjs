@@ -8,13 +8,13 @@ test('formal navigation uses known public pages and canonical tickers without re
   const nav=createFeishuNavigation({});
   assert.equal(nav.url('home'),'https://osbornalpha.com/');
   assert.equal(nav.url('analyst'),'https://osbornalpha.com/analyst');
-  assert.equal(nav.url('context','300.hk'),'https://osbornalpha.com/portfolio?s=00300.HK');
+  assert.equal(nav.url('context','991.hk'),'https://osbornalpha.com/portfolio?s=00991.HK');
   assert.equal(nav.url('portfolio','000333.SZ'),'https://osbornalpha.com/portfolio?s=000333.SZ');
   assert.equal(nav.url('context'),'https://osbornalpha.com/');
-  assert.equal(nav.url('portfolio','00300.HK&x=bad'),'https://osbornalpha.com/portfolio');
+  assert.equal(nav.url('portfolio','00991.HK&x=bad'),'https://osbornalpha.com/portfolio');
   assert.equal(nav.url('https://other.example'),null);
   for (const origin of ['http://127.0.0.1:3000','https://osbornalpha.com.example','https://secret@osbornalpha.com','https://osbornalpha.com/api?token=secret']) {
-    assert.equal(createFeishuNavigation({FEISHU_SIMULATION_ORIGIN:origin}).url('portfolio','300.HK'),null);
+    assert.equal(createFeishuNavigation({FEISHU_SIMULATION_ORIGIN:origin}).url('portfolio','991.HK'),null);
   }
 });
 

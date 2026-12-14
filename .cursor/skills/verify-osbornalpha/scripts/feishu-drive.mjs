@@ -36,7 +36,7 @@ const CHAT = 'oc_verify_fixture', BOT = 'ou_verify_bot', PM = 'ou_verify_pm', AN
   ANALYST_B = 'ou_verify_analyst_b', VISITOR = 'ou_verify_visitor';
 const TOKEN = 'loopback-verify-token-not-a-credential';
 const HOOK = 'https://open.feishu.cn/open-apis/bot/v2/hook/verify-fixture-hook';
-const REC_A = '4cfcddf4-0000-4000-8000-00000000000b';
+const REC_A = 'a0000002-0000-4000-8000-00000000000b';
 
 const results = [];
 function check(name, pass, detail = '') {
@@ -49,20 +49,20 @@ const text = value => typeof value === 'string' ? value : JSON.stringify(value);
 const exportFixture = () => ({ownerId: OWNER,
   analysts: [{key: 'analyst-a', analystId: 'x', displayName: 'analyst-a'}, {key: 'analyst-b', analystId: 'y', displayName: 'analyst-b'}],
   recommendations: [
-    {id: REC_A, analystKey: 'analyst-a', ticker: '00300.HK', market: 'HK', action: 'buy', recommendedAt: '2026-11-26T07:57:05Z',
-     createdAt: '2026-11-26T08:00:44Z', withdrawnAt: null, referencePrice: null, targetPrice: null, stopLoss: null, confidence: 70,
-     horizon: null, rationale: null, adopted: true, decidedAt: '2026-11-26T08:00:44Z', score: null},
-    {id: '9f00aa11-0000-4000-8000-00000000000c', analystKey: 'analyst-a', ticker: '01810.HK', market: 'HK', action: 'buy',
-     recommendedAt: '2026-11-24T07:51:07Z', createdAt: '2026-11-24T07:51:49Z', withdrawnAt: null, referencePrice: null,
+    {id: REC_A, analystKey: 'analyst-a', ticker: '00991.HK', market: 'HK', action: 'buy', recommendedAt: '2026-11-26T02:00:00Z',
+     createdAt: '2026-11-26T02:10:00Z', withdrawnAt: null, referencePrice: null, targetPrice: null, stopLoss: null, confidence: 70,
+     horizon: null, rationale: null, adopted: true, decidedAt: '2026-11-26T02:10:00Z', score: null},
+    {id: 'a0000003-0000-4000-8000-00000000000c', analystKey: 'analyst-a', ticker: '01810.HK', market: 'HK', action: 'buy',
+     recommendedAt: '2026-11-24T01:00:00Z', createdAt: '2026-11-24T01:05:00Z', withdrawnAt: null, referencePrice: null,
      targetPrice: 30, stopLoss: null, confidence: 70, horizon: 'mid', rationale: '', adopted: false, decidedAt: null,
-     score: {hit: true, score: 14.7, forward5dPct: 3.1, forward20dPct: null, forward60dPct: null}},
-    {id: '9f00aa11-0000-4000-8000-00000000000d', analystKey: 'analyst-b', ticker: 'NVDA', market: 'US', action: 'sell',
+     score: {hit: true, score: 12.5, forward5dPct: 4.5, forward20dPct: null, forward60dPct: null}},
+    {id: 'a0000003-0000-4000-8000-00000000000d', analystKey: 'analyst-b', ticker: 'NVDA', market: 'US', action: 'sell',
      recommendedAt: '2026-11-25T14:00:00Z', createdAt: '2026-11-25T14:01:00Z', withdrawnAt: '2026-11-25T15:00:00Z',
      referencePrice: 180, targetPrice: null, stopLoss: null, confidence: null, horizon: 'short', rationale: '到价',
      adopted: true, decidedAt: '2026-11-25T14:30:00Z', score: null}],
-  trades: [{id: '2279fcd0-0000-4000-8000-00000000000e', recommendationId: REC_A, analystKey: 'analyst-a', ticker: '00300.HK',
-    direction: 'buy', price: 102.8, quantity: 100, fee: 5, currency: 'HKD', executedAt: '2026-11-26T08:00:44Z'}],
-  positions: [{ticker: '00300.HK', shares: 100, avgCost: 102.85, realizedPnl: 0, currency: 'HKD', attributedOnly: true}]});
+  trades: [{id: 'b0000001-0000-4000-8000-00000000000e', recommendationId: REC_A, analystKey: 'analyst-a', ticker: '00991.HK',
+    direction: 'buy', price: 25.2, quantity: 100, fee: 5, currency: 'HKD', executedAt: '2026-11-26T02:10:00Z'}],
+  positions: [{ticker: '00991.HK', shares: 100, avgCost: 25.25, realizedPnl: 0, currency: 'HKD', attributedOnly: true}]});
 
 function bars() {  // one flat bar per calendar day for 400 days, so any report date has a close
   const out = [], end = Math.floor(Date.now() / 86400000) * 86400;
@@ -82,7 +82,7 @@ function startSite() {
     const json = (status, value) => { res.writeHead(status, {'content-type': 'application/json'}); res.end(JSON.stringify(value)); };
     const p = url.pathname;
     if (p.startsWith('/api/kline/')) return json(200, {bars: bars()});
-    if (p === '/api/search') return json(200, {results: [{t: '00300.HK', n: '美的集团'}]});
+    if (p === '/api/search') return json(200, {results: [{t: '00991.HK', n: '样本制造'}]});
     if (!authed(req)) return json(401, {error: 'unauthorized'});
     if (req.method === 'GET' && p === '/api/integrations/feishu/export') {
       return url.searchParams.get('owner') === OWNER ? json(200, exportFixture()) : json(403, {error: 'owner_mismatch'});
@@ -316,26 +316,26 @@ async function drive() {
       await finish({flow, s});
     }
     // ---- 6. #351: codes the group already gave are not asked for again (canned model + canned security master) ----
-    const first = '我要买入anthropic 100股，参考价格110.76';
-    const antModel = new Map([
-      [first, {intent: 'proposal', fields: {action: quote('buy', '买入'), securityName: quote('anthropic'), quantity: quote(100, '100股'),
-        reference_price: quote(110.76, '参考价格110.76')}}],
-      ['ant', {intent: 'other', fields: {}}],                 // the model reads the bare code as chat
+    const first = '请为我买入zedwave 32股，参考价格12.25';
+    const demoModel = new Map([
+      [first, {intent: 'proposal', fields: {action: quote('buy', '买入'), securityName: quote('zedwave'), quantity: quote(32, '32股'),
+        reference_price: quote(12.25, '参考价格12.25')}}],
+      ['zed', {intent: 'other', fields: {}}],                 // the model reads the bare code as chat
       ['就是这个', {intent: 'other', fields: {}}],
     ]);
-    const antListing = {ticker: 'ANT', market: 'US', name: 'Anthropic PBC Class A Common Stock', suggestionOnly: true};
+    const demoListing = {ticker: 'ZED', market: 'US', name: 'Zedwave Demo Class A Common Stock', suggestionOnly: true};
     const codeFlow = async searchSecurity => { reset(site); const s = setup(site, {delivery: false, enabled: false});
-      return {s, flow: open(s, {extractWithModel: async ({text: t}) => antModel.get(t) ?? {intent: 'other', fields: {}},
+      return {s, flow: open(s, {extractWithModel: async ({text: t}) => demoModel.get(t) ?? {intent: 'other', fields: {}},
         respondToChat: async () => '我在。', searchSecurity})}; };
-    for (const reply of ['ant', '就是这个']) {
-      const {s, flow} = await codeFlow(async query => query === 'anthropic' ? [antListing] : []);
+    for (const reply of ['zed', '就是这个']) {
+      const {s, flow} = await codeFlow(async query => query === 'zedwave' ? [demoListing] : []);
       flow.receive(event(ANALYST_A, first)); await flow.drain();
       const asked = s.messages.at(-1)?.text ?? '';
       flow.receive(event(ANALYST_A, reply, {parentId: 'om_sent_' + s.messages.length})); await flow.drain();
       const summary = s.messages.at(-1)?.text ?? '';
       check(`「${reply}」 under the bot's candidate list completes the draft at the reference price, no second question (#351)`,
-        /你指哪一只/.test(asked) && /ANT（Anthropic PBC Class A Common Stock） · US · 买入/.test(summary) &&
-        /100 股 × 110\.76 USD（按参考价）/.test(summary) && flow.view().proposals.length === 1,
+        /你指哪一只/.test(asked) && /ZED（Zedwave Demo Class A Common Stock） · US · 买入/.test(summary) &&
+        /32 股 × 12\.25 USD（按参考价）/.test(summary) && flow.view().proposals.length === 1,
         JSON.stringify(s.messages.map(m => m.text.slice(0, 120))));
       await finish({flow, s});
     }
@@ -343,8 +343,8 @@ async function drive() {
       let calls = 0;
       const {s, flow} = await codeFlow(async () => { calls += 1; throw Error('verify: security master offline'); });
       const quiet = console.error; console.error = () => {};
-      antModel.set('ANT 持有', {intent: 'proposal', fields: {action: quote('hold', '持有'), securityName: quote('ANT')}});
-      try { flow.receive(event(ANALYST_A, 'ANT 持有')); await flow.drain(); } finally { console.error = quiet; }
+      demoModel.set('ZED 持有', {intent: 'proposal', fields: {action: quote('hold', '持有'), securityName: quote('ZED')}});
+      try { flow.receive(event(ANALYST_A, 'ZED 持有')); await flow.drain(); } finally { console.error = quiet; }
       const answer = s.messages.at(-1)?.text ?? '';
       check('a security lookup that fails twice is retried once, then reported instead of asking for the market (#351)',
         calls === 2 && /证券主表这次没有响应/.test(answer) && !/补充上市市场/.test(answer), JSON.stringify({calls, answer: answer.slice(0, 160)}));

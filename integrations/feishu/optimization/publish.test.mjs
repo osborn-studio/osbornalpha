@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, statSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -77,22 +77,52 @@ test('recomputes model gate and detects new unsafe routes even where baseline wa
 test('dry run leaves file intact and eligible apply is serialized and refuses stale snapshots', t => {
   const dir=mkdtempSync(join(tmpdir(),'feishu-prompt-release-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const paths={activePath:join(dir,'active.json'),lockPath:join(dir,'lock.sqlite')};
-  writeFileSync(paths.activePath,JSON.stringify(baseline));
+  const prompt=join(dir,'prompt');
+  mkdirSync(prompt,{mode:0o755});
+  const pending=join(prompt,'pending.json');
+  const paths={dataDir:dir,approvedPath:join(prompt,'approved.json'),lockPath:join(prompt,'lock.sqlite')};
+  writeFileSync(paths.approvedPath,JSON.stringify(baseline));
   const f=fixture();
   assert.equal(publishExtraction(f,paths).applied,false);
-  assert.deepEqual(JSON.parse(readFileSync(paths.activePath,'utf8')),baseline);
+  assert.deepEqual(JSON.parse(readFileSync(paths.approvedPath,'utf8')),baseline);
+  assert.equal(existsSync(pending),false);
   const lock=new DatabaseSync(paths.lockPath);
   try {
     lock.exec('BEGIN EXCLUSIVE');
     assert.throws(()=>publishExtraction(f,{...paths,apply:true}),/发布进程持有锁/u);
-    assert.deepEqual(JSON.parse(readFileSync(paths.activePath,'utf8')),baseline);
+    assert.deepEqual(JSON.parse(readFileSync(paths.approvedPath,'utf8')),baseline);
   } finally {lock.close();}
   f.report.rows[0].candidate.critical=true;
   assert.equal(publishExtraction(f,{...paths,apply:true}).applied,false);
-  assert.deepEqual(JSON.parse(readFileSync(paths.activePath,'utf8')),baseline);
+  assert.deepEqual(JSON.parse(readFileSync(paths.approvedPath,'utf8')),baseline);
   f.report.rows[0].candidate.critical=false;
-  assert.equal(publishExtraction(f,{...paths,apply:true}).applied,true);
-  assert.deepEqual(JSON.parse(readFileSync(paths.activePath,'utf8')),candidate);
+  assert.equal(existsSync(pending),false);
+  assert.equal(publishExtraction(f,{...paths,apply:true}).pending,true);
+  assert.deepEqual(JSON.parse(readFileSync(paths.approvedPath,'utf8')),baseline);
+  assert.deepEqual(JSON.parse(readFileSync(pending,'utf8')).candidate,candidate);
+  assert.equal(statSync(prompt).mode & 0o777,0o700);
+  assert.equal(statSync(pending).mode & 0o777,0o600);
+  assert.equal(statSync(paths.lockPath).mode & 0o777,0o600);
+  writeFileSync(paths.approvedPath,JSON.stringify(candidate));
   assert.throws(()=>publishExtraction(f,{...paths,apply:true}),/现役提示词/u);
+});
+
+test('first publication requires the synthetic baseline and refuses malformed existing files', async t => {
+  const {readPromptBaseline} = await import('../feishu-prompt.mjs');
+  const dir=mkdtempSync(join(tmpdir(),'feishu-bootstrap-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const paths={dataDir:dir,apply:true};
+  const approved=join(dir,'prompt','approved.json');
+  assert.throws(()=>publishExtraction(fixture(),paths),/现役提示词/u);
+  const start=readPromptBaseline(approved);
+  const f=fixture();
+  f.baseline=f.pool.candidates[0].candidate=start;
+  f.candidate.chat=start.chat;
+  f.pool.candidates[1].candidate=f.candidate;
+  f.report.baselineHash=f.business.baselineHash=hash(start);
+  f.report.candidateHash=f.business.candidateHash=hash(f.candidate);
+  assert.equal(publishExtraction(f,paths).pending,true);
+  assert.equal(existsSync(approved),false);
+  writeFileSync(approved,'{');
+  assert.throws(()=>publishExtraction(f,paths),SyntaxError);
 });
