@@ -1,7 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {NextResponse} from 'next/server';
 import {resolveCodeVersion} from '@/lib/judgments/deps';
-import {trackRecordEnabled} from '@/lib/judgments/track-record/flag';
+import {ledgerEnabled} from '@/lib/judgments/track-record/flag';
 import {ledgerDb} from '@/lib/judgments/track-record/ledger-db';
 import {disabledReceipt,runLedger} from '@/lib/judgments/track-record/ledger-job';
 
@@ -19,7 +19,7 @@ async function run(request:Request){
  if(!secret||!authorized(request.headers.get('authorization'),secret))return json({error:{code:'unauthorized'}},401);
  const previewRaw=new URL(request.url).searchParams.getAll('preview');
  if(previewRaw.length>1||(previewRaw.length===1&&previewRaw[0]!=='1'))return json({error:{code:'invalid_parameter:preview'}},400);
- const enabled=trackRecordEnabled();
+ const enabled=ledgerEnabled();
  if(!enabled)return json(disabledReceipt());
  const preview=previewRaw.length===1;
  const codeVersion=resolveCodeVersion({allowGit:false})??(preview?'preview':null);

@@ -29,7 +29,8 @@ async function render(params = {}) {
 
 afterEach(() => { vi.unstubAllEnvs(); read.mockReset(); });
 
-it('stops before querying when disabled', async () => {
+it.each(['0', '1'])('stops before querying when page is off and ledger=%s', async ledger => {
+  vi.stubEnv('TRACK_RECORD_LEDGER_ENABLED', ledger);
   vi.stubEnv('TRACK_RECORD_ENABLED', '0');
   await expect(render()).rejects.toThrow(/404/);
   expect(read).not.toHaveBeenCalled();

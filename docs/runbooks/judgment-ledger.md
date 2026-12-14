@@ -4,19 +4,17 @@
 
 ## 开关与调度 / Configuration
 
-- 仅 `TRACK_RECORD_ENABLED=1` 启用。默认关闭，页面与三个公开接口返回 404，鉴权通过的每日任务及 CLI 返回 `disabled`，不读写账本。此开关不改变数据库授权。
+- 两个开关默认关闭，均不改变数据库授权。两者都关闭时，页面与三个公开接口返回 404，鉴权通过的每日任务及 CLI 返回 `disabled`，不读写账本。
+- `TRACK_RECORD_LEDGER_ENABLED=1` 启用每日任务、CLI 和两个摘要接口。存证只公开哈希与计数，不公开判断内容，可先行启用，让外部见证尽早开始。
+- `TRACK_RECORD_ENABLED=1` 开放页面、`GET /api/track-record` 和两处入口链接，同时自动启用存证。页面须待法务或合规顾问审阅文案、owner 确认后才可开放。
 - `CRON_SECRET` 由运行环境注入，任务请求使用 Bearer 鉴权，缺失或不匹配返回 401。仅接受单个 `preview=1` 或不带参数，非法参数返回 400。正式运行前核对部署版本 `VERCEL_GIT_COMMIT_SHA` 和服务端数据库配置。
 - 每日 00:30 UTC 生成截至昨天的摘要，02:00 UTC 工作流从生产站读取并追加到 GitHub。公开接口可缓存 5 分钟。
 
-**上线阻塞点。** 第 3、4 步与公开页面共用开关。关闭时无法拿到有效预览或补账，第 5 步也会因摘要接口 404 而跳过，核对脚本无法读取。按下列原顺序执行时，遇到此处须停下，交 owner 确定隔离运行方案或修订顺序并重新批准。不得为通过检查提前开放页面，法务确认仍是公开前提。
-
-**Release blocker.** The same flag gates the job, CLI and public endpoints. With it off, steps 3–5 cannot complete. Stop for an owner-approved rollout change. Keep public access off until legal review and explicit approval.
-
 ## 上线步骤 / Rollout
 
-### 1. 合并（开关关闭）。
+### 1. 合并（两个开关都关闭）。
 
-需 owner 本人同意。按 PR-A、PR-B 顺序分别核对目标分支与审批，使用 `gh pr merge <PR>`，再用 `gh pr view <PR> --json state,mergeCommit` 核对合并结果。确认生产开关未设为 `1`，合并前确认后续部署不会越过单独审批。
+需 owner 本人同意。按 PR-A、PR-B 顺序分别核对目标分支与审批，使用 `gh pr merge <PR>`，再用 `gh pr view <PR> --json state,mergeCommit` 核对合并结果。确认生产环境两个开关均未设为 `1`，合并前确认后续部署不会越过单独审批。
 
 ### 2. 在生产库应用迁移并写入迁移历史。
 
@@ -35,15 +33,15 @@ from pg_class where relnamespace = 'public'::regnamespace
   and relname in ('judgment_ledger_digests', 'judgment_ledger_leaves');
 ```
 
-### 3. 部署；预览方式运行每日任务一次，核对将写入的天数与条数。
+### 3. 部署并打开存证开关，以预览方式运行每日任务一次，核对将写入的天数与条数。
 
-需 owner 本人同意。部署已核对的提交（`vercel deploy --prod`），确认部署版本、定时配置和开关。以下 `$BASE` 为获批站点根地址。
+需 owner 本人同意。在生产环境设置 `TRACK_RECORD_LEDGER_ENABLED=1`，保持 `TRACK_RECORD_ENABLED` 关闭，部署已核对的提交（`vercel deploy --prod`）。确认部署版本、定时配置和开关，检查 `/track-record` 与 `/api/track-record` 仍返回 404。以下 `$BASE` 为获批站点根地址。
 
 ```sh
 curl -sS -H "Authorization: Bearer $CRON_SECRET" "$BASE/api/cron/judgments-ledger?preview=1"
 ```
 
-检查 `status=preview`、`error=null`，预览前后摘要表行数应相同。用可读全部方法的只读权限核对 `days` 起止日和每日两项计数，包含非公开行与空日。首次从最早登记日开始，此后从最新摘要次日开始，每批最多 60 天。若返回 `disabled`，按上文阻塞点处理。
+检查 `status=preview`、`error=null`，预览前后摘要表行数应相同。用可读全部方法的只读权限核对 `days` 起止日和每日两项计数，包含非公开行与空日。首次从最早登记日开始，此后从最新摘要次日开始，每批最多 60 天。若返回 `disabled`，检查当前部署的存证开关是否生效。
 
 ```sql
 with bounds as (
@@ -87,7 +85,7 @@ gh run view <运行编号> --log
 npx tsx scripts/judgments/verify-ledger.ts --base "$BASE" --anchor "$ANCHOR_RAW_URL"
 ```
 
-核对首末日、行数和最新摘要与第 4 步一致。`skipped` 或空文件不能验收。退出码 0 表示所执行检查通过，1 表示不一致，2 表示无法读取。检查 `ok=true`、`problems=[]` 和 `public_rows_checked`。逐行重算公开内容需配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，缺失时报告会注明跳过，不能据此声称已核对公开行。非公开行只计数。
+核对首末日、行数和最新摘要与第 4 步一致。`skipped` 或空文件不能验收。退出码 0 表示所执行检查通过，1 表示不一致，2 表示无法读取。检查 `ok=true`、`problems=[]` 和 `public_rows_checked`。页面开关关闭时，脚本通过两个摘要接口只核对链条与叶子。逐行重算公开内容照常走 Supabase 匿名接口，需配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，缺失时报告会注明跳过，不能据此声称已核对公开行。非公开行只计数。
 
 ### 6. 法务或合规顾问看过页面文案，owner 确认。
 

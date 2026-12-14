@@ -4,7 +4,7 @@
 
 **Goal:** 把已登记的宏观象限判断按“地区 + 参考月份”汇总成一份公开、可核对、不可事后修改的判断记录：每日哈希摘要存证，免登录页面如实列出全部判断及判定结果。
 
-**Architecture:** 在现有判断底座（F4）之上加薄层，不改 F4 的表、触发器、结算与校准。汇总是纯函数；存证是两张只追加的新表加一个每日任务和一个 GitHub 定时工作流；页面只读公开数据。全部由 `TRACK_RECORD_ENABLED` 开关控制，默认关闭。
+**Architecture:** 在现有判断底座（F4）之上加薄层，不改 F4 的表、触发器、结算与校准。汇总是纯函数；存证是两张只追加的新表加一个每日任务和一个 GitHub 定时工作流；页面只读公开数据。`TRACK_RECORD_LEDGER_ENABLED` 控制每日任务、CLI 和两个摘要接口，`TRACK_RECORD_ENABLED` 控制页面、汇总接口和两处入口链接，并隐含启用存证。两个开关默认关闭。
 
 **Tech Stack:** Next.js 15（App Router）、React 18、next-intl、Tailwind、Supabase（PostgreSQL 17）、Vitest、Playwright、GitHub Actions。
 
