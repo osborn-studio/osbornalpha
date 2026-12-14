@@ -188,3 +188,41 @@ it('reports adapter incomplete responses with the same stable batch code',async(
  const {deps,db}=await fixture();deps.factsBatch={readFactsBatch:async()=>{throw new FactsDbError('unknown','batch_incomplete:missing');}};
  const activate=vi.spyOn(db,'activateMetricRun');expect(await runIndustryAggregationUs(deps,{factsAsOf:'2026-04-01'})).toMatchObject({status:'failed',code:'batch_incomplete'});expect(activate).not.toHaveBeenCalled();
 });
+
+describe('SIC statement budget',()=>{
+ const opts={factsAsOf:'2026-04-01',envelopeBatchConcurrency:1};
+ it('retries only the failed default slice once',async()=>{
+  const {deps,facts,ids}=await fixture(17,17),reader=memoryFactsBatchReader(facts);
+  const readFactsBatch=vi.fn(reader.readFactsBatch).mockImplementationOnce(reader.readFactsBatch).mockRejectedValueOnce(new Error('statement timeout'));
+  deps.factsBatch={readFactsBatch};
+  expect(await runIndustryAggregationUs(deps,opts)).toMatchObject({status:'active'});
+  expect(readFactsBatch.mock.calls.map(c=>c[0])).toEqual([ids.slice(0,16),ids.slice(16),ids.slice(16)]);
+ });
+ it('records the exhausted slice and stops before activation',async()=>{
+  const {deps,db,tables}=await fixture(),activate=vi.spyOn(db,'activateMetricRun');
+  const readFactsBatch=vi.fn().mockRejectedValue(new FactsDbError('unknown','statement timeout'));
+  deps.factsBatch={readFactsBatch};
+  expect(await runIndustryAggregationUs(deps,{...opts,envelopeBatch:2})).toMatchObject({status:'failed'});
+  expect(readFactsBatch).toHaveBeenCalledTimes(2);expect(activate).not.toHaveBeenCalled();
+  expect(await tables.select('ingest_batches',{})).toMatchObject([{errors:[{message:expect.stringMatching(/envelopes.*slice 1\/3.*statement timeout/)}]}]);
+ });
+ it('checks the run deadline before retrying',async()=>{
+  const {deps}=await fixture(),start=deps.now().getTime();let elapsed=0;deps.now=()=>new Date(start+elapsed);
+  const readFactsBatch=vi.fn(async()=>{elapsed=101;throw new Error('statement timeout');});deps.factsBatch={readFactsBatch};
+  expect(await runIndustryAggregationUs(deps,{...opts,deadlineMs:100})).toMatchObject({code:'time_budget_exceeded'});
+  expect(readFactsBatch).toHaveBeenCalledTimes(1);
+ });
+ it('labels activation timeouts without retrying the write',async()=>{
+  const {deps,db,tables}=await fixture(),activate=vi.spyOn(db,'activateMetricRun').mockRejectedValue(new Error('statement timeout'));
+  expect(await runIndustryAggregationUs(deps,opts)).toMatchObject({status:'failed'});
+  expect(activate).toHaveBeenCalledTimes(1);
+  expect(await tables.select('ingest_batches',{})).toMatchObject([{errors:[{message:expect.stringMatching(/activate.*statement timeout/)}]}]);
+ });
+});
+
+it('identifies the failed staging slice without retrying it',async()=>{
+ const {deps,db,tables}=await fixture(),stage=vi.spyOn(db,'stageMetricRows').mockRejectedValue(new Error('statement timeout'));
+ expect(await runIndustryAggregationUs(deps,{factsAsOf:'2026-04-01'})).toMatchObject({status:'failed'});
+ expect(stage).toHaveBeenCalledTimes(1);
+ expect(await tables.select('ingest_batches',{})).toMatchObject([{errors:[{message:expect.stringMatching(/stage.*metrics slice 1\/1.*statement timeout/)}]}]);
+});

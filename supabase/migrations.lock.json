@@ -400,6 +400,10 @@
     {
       "file": "20261227093000_facts_nonstandard_duration.sql",
       "sha256": "6148f0543b4f511f875b5e44c15ef23e87c84a9ea5ed32c67ad4544a83a0a57b"
+    },
+    {
+      "file": "20261227094000_industry_activation_batches.sql",
+      "sha256": "f97404d221a33e2e687b10de87589c11ac9fa6defe95f61999cd4985bdfaa1a5"
     }
   ]
 }
