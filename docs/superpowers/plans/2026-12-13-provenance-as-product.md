@@ -193,6 +193,16 @@ function writeProvenanceSummary(db: TraceDb, runId: string, summary: ProvenanceS
 
 规格 §5.1、§5.2。无界面。开工前先同步 `origin/main` 并读命题 6 的 1a 对 `src/lib/agent/tools.ts` 的改动。
 
+命题 6 的 1a（PR #387，分支 `claude/p6-audience-gate`，2026-12-13 读过，尚未合并）给本期定下的接口，合并后以 `main` 上的实际代码为准：
+
+- 判定入口 `src/lib/sources/audience.ts`：`viewerLevel()`、`mayServe(sourceId, domain, viewerLevel)`；路由助手在 `src/lib/sources/route.ts`。本期不再写任何来源过滤。
+- `AgentTool` 多了必填字段 `sources: readonly {source: SourceId; domain?: DataDomain}[]`。本期新增的 `macro_series`、`industry_metrics` 必须声明各自读到的来源（宏观按序列的来源，行业 SIC 聚合为 `sec`），这样 `toolsForViewer`（`src/lib/agent/selection.ts`）会按访问者自动去掉无权的工具。
+- `ToolCtx` 现为 `{origin, cookie}`，`callApi(ctx, path)` 带用户会话调内部接口。本期在 `ToolCtx` 上再加 `handles`（编号登记表），不改 `cookie` 的传法。
+- 路由里工具清单已是按访问者过滤后的 `definitions` 与 `allowed`。第 2 期留痕的系统提示词步骤里记录的工具名，合并后改为取 `definitions`（实际提供给模型的清单）。
+- 新工具直接读库而不经 HTTP 时，绕过了接口层的判定，所以必须在工具内部对每条序列或每个行业数据集调用 `mayServe`，无权的行不进证据包并在 `note` 里写明；事实类仍经 `/api/companies/<ticker>/packet`，由接口判定兜底。
+
+与 #387 的文件重叠：`src/app/api/copilot/route.ts`（系统提示词、工具清单、`runTool`）和 `scripts/ci/research-checks.ts`（各加一行集成测试登记）。第 2 期的 #388 与 #387 谁后合并谁先同步 `main` 并解决这两处。
+
 | # | 任务 | 主要文件 | 验证 |
 |---|---|---|---|
 | 1 | 证据包数据结构与编号分配 | 新建 `src/lib/copilot/evidence-pack.ts`、测试 | 见下方 |
