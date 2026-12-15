@@ -75,6 +75,15 @@ function recordMarket(page, sink) {
     sink.push({ path: u.pathname + u.search, status: r.status(), cacheControl: r.headers()['cache-control'] ?? null, bodyRead, body });
   });
 }
+// #397: a viewer who may not see quotes no longer sends /api/quote/batch at all (src/lib/hooks/useQuote.ts:175-176,298),
+// so record the requests too: "no response" alone could also mean a request that never got an answer.
+function recordMarketRequests(page, sink) {
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.origin !== BASE || !/^\/api\/(quote|kline)(\/|$)/.test(u.pathname)) return;
+    sink.push({ path: u.pathname + u.search, method: r.method() });
+  });
+}
 // The page-observed response must be 403 + private, no-store; when its body is readable it must be exactly {"error":"source_restricted"}.
 // The exact body is also checked over plain HTTP in quote-api and by the direct K-line probes in stock.
 const uiRestricted = (x) => x.status === 403 && /private/.test(x.cacheControl ?? '') && /no-store/.test(x.cacheControl ?? '')
@@ -243,7 +252,9 @@ const journeys = {
     // #387: quotes are admin-only, so a guest never gets a batch quote. The post-add panel belongs to the add action and is gone
     // after a reload, so reload first (the ticker must persist), wait past the batch refetch window, then read the table and kanban.
     const quotes = [];
+    const quoteReqs = [];
     recordMarket(page, quotes);
+    recordMarketRequests(page, quoteReqs);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator(`a[href="/stock/${TICKER}"]`).first().waitFor({ timeout: 30_000 }).catch(() => {});
     check(`${TICKER} persists after reload`, await page.locator(`a[href="/stock/${TICKER}"]`).count() === 1);
@@ -253,14 +264,21 @@ const journeys = {
     await page.waitForTimeout(3_000);
     const rows = await page.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('th,td')].map((c) => c.textContent.trim())));
     const head = await page.locator('table thead th').evaluateAll((ths) => ths.map((th) => th.textContent.trim()));
-    const priceCol = head.indexOf('当前价格');
+    // #397: the price header carries the "?" quote hint ("行情暂不提供"), so match it by prefix; a blocked cell shows "—".
+    const priceCol = head.findIndex((h) => h.startsWith('当前价格'));
     const row = rows.find((r) => r[0] === TICKER) ?? [];
-    const priced = rows.filter((r) => priceCol >= 0 && r[priceCol] !== '--');
+    // Every market cell (price, change, open, high/low, volume, amount, quote status) must be the "—" placeholder.
+    const MARKET_COLS = [2, 3, 4, 5, 6, 7, 8];
+    const priced = rows.filter((r) => priceCol < 0 || MARKET_COLS.some((c) => r[c] !== '—'));
     const tableText = rows.map((r) => r.join(' ')).join(' | ');
     save('watchlist-table-rows.json', { head, priceCol, rows });
-    check(`table view row for ${TICKER}: price column is "--" (quotes are admin-only since #387)`, priceCol >= 0 && row[priceCol] === '--', JSON.stringify({ head, row }));
-    check('table view: no row shows a price, and no currency-prefixed number anywhere in the table', rows.length > 0 && priced.length === 0 && !PRICE_RE.test(tableText),
-      `rows=${rows.length} priced=${JSON.stringify(priced.slice(0, 3))} currencyNumber=${PRICE_RE.test(tableText)}`);
+    check(`table view row for ${TICKER}: price column is "—" (#387 quotes admin-only; #397 shows "—" and sends no quote request)`, priceCol >= 0 && row[priceCol] === '—', JSON.stringify({ head, row }));
+    const marketCells = rows.map((r) => MARKET_COLS.map((c) => r[c] ?? '').join(' ')).join(' ');
+    check('table view: every market cell of every row is "—", and no currency-prefixed number or digit run anywhere in the market cells',
+      rows.length > 0 && priced.length === 0 && !PRICE_RE.test(tableText) && !/\d/.test(marketCells),
+      `rows=${rows.length} notDash=${JSON.stringify(priced.slice(0, 3))} currencyNumber=${PRICE_RE.test(tableText)} digitsInMarketCells=${/\d/.test(marketCells)}`);
+    const hint = page.locator('table thead th').nth(Math.max(priceCol, 0)).getByRole('button', { name: '行情暂不提供' });
+    check('table view: price header shows the "行情暂不提供" quote hint (#397)', priceCol >= 0 && await hint.count() === 1, `priceCol=${priceCol} hints=${await hint.count()}`);
     await shot(page, 'watchlist-3b-table');
     await page.getByRole('button', { name: '📋 看板' }).click();
     await page.waitForTimeout(1_000);
@@ -269,8 +287,10 @@ const journeys = {
     await shot(page, 'watchlist-3c-kanban');
     save('watchlist-quote-responses.json', quotes);
     const batch = quotes.filter((q) => q.path.startsWith('/api/quote/batch'));
-    check('watchlist quote requests: the page asked /api/quote/batch and every quote/K-line response was 403, private no-store (body source_restricted when readable)',
-      batch.length > 0 && quotes.every(uiRestricted), `batch=${batch.length} responses=${bodySummary(quotes)}`);
+    save('watchlist-quote-requests.json', quoteReqs);
+    // #397: the blocked viewer sends no quote request at all; if one is sent anyway, its response must still be the 403 refusal.
+    check('watchlist quote requests: the page sent no /api/quote or /api/kline request (#397), and any quote/K-line response was 403, private no-store (body source_restricted when readable)',
+      quoteReqs.length === 0 && quotes.every(uiRestricted), `requests=${quoteReqs.length} ${JSON.stringify(quoteReqs.slice(0, 3))} batch=${batch.length} responses=${bodySummary(quotes)}`);
     check('watchlist quote responses carried no price or bars', quotes.every((q) => !carriesData(q)), JSON.stringify(quotes.filter(carriesData).slice(0, 2)));
     // Duplicate add is refused (toast), not added twice.
     await page.getByRole('button', { name: '＋ 加入股票' }).nth(1).click();
@@ -292,12 +312,16 @@ const journeys = {
     const ctx = await newCtx('en-US'); const page = await ctx.newPage();
     const T = '00700.HK';
     const market = [];
+    const marketReqs = [];
     recordMarket(page, market);
+    recordMarketRequests(page, marketReqs);
     const target = `${BASE}/portfolio?s=${T}`;
     try {
       const r = await page.goto(target, { waitUntil: 'domcontentloaded' });
       check(`GET /portfolio?s=${T} → 200 at the focused portfolio URL`, r?.status() === 200 && page.url() === target, page.url());
-      const priceLabel = page.locator('main').getByText('Current Price', { exact: true }).first();
+      // #397: the label is followed by the "?" quote hint button inside the same element, so match by prefix; the value is the
+      // label element's next sibling (PositionMetricCard, src/components/portfolio/FocusPanel.tsx).
+      const priceLabel = page.locator('main div').filter({ hasText: /^Current Price/ }).last();
       await priceLabel.waitFor({ timeout: 30_000 }).catch(() => {});
       check('portfolio focus panel rendered ("Current Price" label visible)', await priceLabel.isVisible().catch(() => false), page.url());
       // Give the batch quote refetch and any chart load time to land, so a leaked quote / chart would be visible.
@@ -311,13 +335,16 @@ const journeys = {
       check('focus panel shows the bare ticker 00700.HK and no currency-prefixed price', mainText.includes(T) && !PRICE_RE.test(mainText), `ticker=${mainText.includes(T)} price=${(mainText.match(PRICE_RE) ?? [''])[0]}`);
       // PositionMetricCard: the value is the element right after the "Current Price" label (FocusPanel.tsx).
       const priceText = (await priceLabel.locator('xpath=following-sibling::*[1]').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      check('"Current Price" value is exactly "--"', priceText === '--', priceText);
+      check('"Current Price" value is exactly "—" (#397)', priceText === '—', priceText);
+      const priceHint = priceLabel.getByRole('button', { name: 'Quotes not available' });
+      check('"Current Price" label carries the "Quotes not available" quote hint (#397)', await priceHint.count() === 1, `hints=${await priceHint.count()}`);
       await shot(page, 'stock-1-default');
       const batch = market.filter((m) => m.path.startsWith('/api/quote/batch'));
       save('stock-market-responses.json', market);
-      check('portfolio quote requests: the page asked /api/quote/batch and every quote response was 403, private no-store (body source_restricted when readable)',
-        batch.length > 0 && market.filter((m) => m.path.startsWith('/api/quote')).every(uiRestricted),
-        `batch=${batch.length} responses=${bodySummary(market)}`);
+      save('stock-market-requests.json', marketReqs);
+      check('portfolio quote requests: the page sent no /api/quote or /api/kline request (#397), and any quote/K-line response was 403, private no-store (body source_restricted when readable)',
+        marketReqs.length === 0 && market.every(uiRestricted),
+        `requests=${marketReqs.length} ${JSON.stringify(marketReqs.slice(0, 3))} batch=${batch.length} responses=${bodySummary(market)}`);
       check('portfolio market responses carried no price or bars', market.every((m) => !carriesData(m)), JSON.stringify(market.filter(carriesData).slice(0, 2)));
       // The chart is not mounted for a guest, so the browser never asks for K-lines; check the K-line route directly.
       const kl = {};
@@ -505,19 +532,35 @@ const journeys = {
         && new URL(page.url()).pathname === '/macro'
         && await page.getByRole('heading', { name: '宏观工作台', exact: true }).isVisible(), page.url());
       await shot(page, 'auth-today-guest');
-      // Guest (gate off): the SW2021 Chinese industry pages (#333/#335) fail closed to the licence-pending notice, no vendor numbers.
-      await page.goto(BASE + '/intel/industries?scheme=sw2021', { waitUntil: 'networkidle' });
-      check('guest /intel/industries?scheme=sw2021 shows the licence-pending notice', await page.getByText('中国行业数据授权待确认').first().isVisible(), page.url());
+      // Guest (gate off): since #397 the SW2021 Chinese industry pages degrade before any data is read
+      // (src/app/(app)/intel/industries/page.tsx:31, [scheme]/[code]/page.tsx:33, constituents/page.tsx:33) to the
+      // "暂不提供" card (src/components/DataRights.tsx Unavailable kind="scheme"): the detail line and a link to US SIC, no vendor data.
+      const swState = async () => {
+        const main = page.locator('main');
+        const text = (await main.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+        const title = await main.getByText('暂不提供', { exact: true }).first().isVisible().catch(() => false);
+        const detail = await main.getByText('这个行业方案目前不对外显示。', { exact: true }).first().isVisible().catch(() => false);
+        const sic = main.getByRole('link', { name: /查看美国 SIC 行业/ });
+        const sicHref = (await sic.count()) === 1 ? await sic.getAttribute('href') : null;
+        const tables = await main.locator('table').count();
+        // Nothing but the unavailable card (plus the app chrome outside <main>): no digits, no vendor names.
+        const digits = /\d/.test(text);
+        const vendor = /半导体|分立器件|申万|成分股|Gildata|授权待确认/.test(text);
+        return { ok: title && detail && sicHref === '/intel/industries?scheme=sic' && tables === 0 && !digits && !vendor, text, title, detail, sicHref, tables, digits, vendor };
+      };
+      const swResp = await page.goto(BASE + '/intel/industries?scheme=sw2021', { waitUntil: 'networkidle' });
+      let sw = await swState();
+      check('guest /intel/industries?scheme=sw2021 shows only the #397 "暂不提供" card with the US SIC link, no industry data', swResp?.status() === 200 && sw.ok, `${swResp?.status()} ${JSON.stringify(sw)}`);
       await shot(page, 'auth-industries-sw2021-guest');
       // Shenwan levels 2 and 3 (#353): the level list (`level=2|3`), a level-2 / level-3 detail and a level-2 constituents
-      // page share the same withheld state — the notice, and neither the industry name nor numbers (withheld is identical for every code).
+      // page share the same unavailable card — identical for every code, so the industry name does not appear either.
       for (const [path, name, tag] of [['/intel/industries?scheme=sw2021&level=2', null, 'l2-list'], ['/intel/industries?scheme=sw2021&level=3', null, 'l3-list'],
         ['/intel/industries/sw2021/801081.SI', '半导体', 'l2-detail'], ['/intel/industries/sw2021/850812.SI', '分立器件', 'l3-detail'],
         ['/intel/industries/sw2021/801081.SI/constituents', '半导体', 'l2-constituents']]) {
         const resp = await page.goto(BASE + path, { waitUntil: 'networkidle' });
-        const notice = await page.getByText('中国行业数据授权待确认').first().isVisible();
+        sw = await swState();
         const leaked = name ? await page.getByText(name, { exact: true }).count() : 0;
-        check(`guest ${path} (#353) shows the licence-pending notice${name ? `, not the name ${name}` : ''}`, resp?.status() === 200 && notice && leaked === 0, `${resp?.status()} notice=${notice} nameHits=${leaked} ${page.url()}`);
+        check(`guest ${path} (#353) shows only the #397 "暂不提供" card${name ? `, not the name ${name}` : ''}`, resp?.status() === 200 && sw.ok && leaked === 0, `${resp?.status()} nameHits=${leaked} ${JSON.stringify(sw)} ${page.url()}`);
         await shot(page, `auth-industries-sw2021-${tag}-guest`);
       }
       // Guest (gate off): /analyst/report (#341) renders, its API answers 401, and the page asks to sign in with a link back.
