@@ -1,6 +1,6 @@
 # 统一出处与数据源目录（本体第四期）实施计划
 
-日期：2026-12-14（第 1 稿）
+日期：2026-12-14（第 2 稿，按文档 PR 的复核意见修订）
 状态：设计问题代答通过，待 owner 确认
 规格：`docs/superpowers/specs/2026-12-14-provenance-and-source-catalogue-design.md`（下称"规格"）
 
@@ -37,7 +37,7 @@
   以及随 `test:db` 运行的 F6 冻结回放集成测试 `evals-facts.integration.test.ts`。只跑 `formula-hash.test.ts` 发现不了闭包被动到。把这条规则原样写进每个 Codex 提示文件。
 - **不许改的文件**（写进每个 Codex 提示文件）：`src/lib/sources/catalog.ts`、`src/lib/sources/audience.ts`、`src/lib/sources/route.ts`、`src/lib/supabase/database.types.ts`、`src/lib/macro/**`、`src/lib/facts/**`、`src/lib/industry/types.ts`、`src/lib/judgments/**`、`src/lib/dq/raw-store.ts`、`src/lib/dq/reconcile/types.ts`、迁移 `20261222090000_source_audience.sql` 及任何已存在的迁移文件。
 - 新表、新视图的类型手写在 `src/lib/provenance/db-types.ts`，不重新生成 `database.types.ts`。
-- 迁移文件名里的时间戳取开 PR 当时 `supabase/migrations/` 里最大值之后的下一个整点，且必须大于 `20261228091000`。下文用 `<T2>`…`<T6>` 代指各 PR 的时间戳。每个新迁移要同步登记进 `supabase/migrations.lock.json`。
+- 迁移文件名里的时间戳用本体指挥会话分配给本期的号段 `20261230……`，按 PR 编号依次取整点：`<T2>` = `20261230090000`，`<T3>` = `20261230100000`，`<T4>` = `20261230110000`，`<T5>` = `20261230120000`，`<T6>` = `20261230130000`；同一个 PR 之后需要补一个小迁移时（例如任务 12 之后只含规则行的迁移）在同一小时内加分钟。每个新迁移要同步登记进 `supabase/migrations.lock.json`；锁文件的合并冲突按"后合并者重新生成锁"处理。
 - **保密**：本仓库是公开的。任何文件、提交信息、PR 描述里不得出现其他产品的名称、表名、列名或客户信息；本体的来源仓库只称"本体来源仓库"；不写任何合同、许可条款、价格。每个 PR 开之前对 diff 做一次关键词扫描（关键词清单由指挥会话持有，不入库）。
 - **需要 owner 本人同意的步骤**（代答不覆盖）：合并进 `main`；任何迁移在生产库执行；回填函数在生产库运行；打开 `PROVENANCE_DRIFT_CHECK`；删除任何表；本体来源仓库的合并。
 
@@ -84,7 +84,15 @@ PR 1（清单，无迁移）
         └─ PR 6（观察区间）   │
 ```
 
-PR 3、4、5、6 互不依赖，可按任意顺序合并，但它们的迁移时间戳按实际开 PR 的先后取，不预留。PR 7 需要 PR 3 和 PR 4。每个 PR 合并后 `main` 都能通过全部测试，没有线上行为变化。
+PR 3、4、5、6 互不依赖，可按任意顺序合并；各自的迁移时间戳已在 §0 固定，合并顺序不影响它们。
+
+迁移号段（本体指挥会话分配）：
+
+| 期 | 号段 |
+|---|---|
+| 第二期及其 PR 3–5 | `20261228……` |
+| 财务概念入库 | `20261229……` |
+| 本期 | `20261230……` |PR 7 需要 PR 3 和 PR 4。每个 PR 合并后 `main` 都能通过全部测试，没有线上行为变化。
 
 ### 2.2 与第二期（主体主数据重建）
 
@@ -92,18 +100,18 @@ PR 3、4、5、6 互不依赖，可按任意顺序合并，但它们的迁移时
 |---|---|
 | PR 2（#399，新表与投影，未合并） | **本期 PR 2 的前提**。本期要往它引入的 `src/lib/ontology/table-map.json` 里加一个类，用它的一致性测试和生成脚本的做法，迁移时间戳要排在它之后。本期 PR 1 不依赖它，可以先合 |
 | PR 3（历史回填脚本） | 无依赖。它不含迁移 |
-| PR 4（读取入口，含一个新增函数的迁移） | 无功能依赖。只有迁移时间戳和 `supabase/migrations.lock.json` 的合并顺序：谁后开 PR 谁重取时间戳 |
+| PR 4（读取入口，含一个新增函数的迁移） | 无功能依赖。号段已分开；只剩 `supabase/migrations.lock.json` 的合并冲突，后合并者重新生成锁 |
 | PR 5（用户侧表的外键列，含迁移） | 同上。另外本期 PR 4 的 `index_memberships` 一行规则依赖 #399 的表，不依赖 PR 5 |
 
 如果 #399 长时间不合并，本期 PR 2 可以改为把 `Source` 的登记暂放 `provenance-map.json`，等 #399 合并后再挪过去；这是备用方案，需要指挥会话同意才用。
 
 ### 2.3 与"财务概念入库"一期（另一会话同时在设计）
 
-本规格写的时候没有读到那一期的设计，以下是按合理假设排的，开工前由本体指挥会话对一次：
+写本计划时没有读到那一期的设计，以下是按合理假设排的。两期的交点由本体指挥会话在那一期的规格出来后核对，本期的执行会话不去读它的分支：
 
 | 可能的交点 | 约定 |
 |---|---|
-| 迁移时间戳与 `supabase/migrations.lock.json` | 两期都不预留号段；谁后开 PR 谁在开 PR 前重取时间戳并解决锁文件冲突 |
+| 迁移时间戳与 `supabase/migrations.lock.json` | 号段已分开（概念一期 `20261229……`，本期 `20261230……`）；锁文件冲突由后合并者重新生成 |
 | `src/lib/ontology/table-map.json` | 本期只加 `Source` 一个类；概念一期加它自己的类。冲突只会是相邻文本，手工合并 |
 | 概念映射记录的来源 | 如果概念一期的表需要引用数据源，引用 `sources.id`，那么它排在本期 PR 2 之后。如果它不引用，两期没有先后 |
 | F6 冻结回放的配置文件（`src/lib/facts/concepts.ts` 等） | 本期不碰。概念一期如果改它们，重录冻结回放是那一期的事，与本期无关；但两期不要在同一个 PR 窗口里都动 `src/lib/facts` |
@@ -140,7 +148,9 @@ export function normalizeAlias(text: string): string;
 
 // source-facts.ts
 import type { SourceId } from '@/lib/sources/catalog';
-export type SourceKind = 'primary' | 'vendor' | 'derived';
+export type SourceKind = 'primary' | 'vendor' | 'derived';   // 快照 SourceKind 的取值，只给采集来源用
+export const LOCAL_SOURCE_KINDS = ['unclassified'] as const;   // 本地过渡值，只给资料来源用，等 S3
+export type CatalogueKind = SourceKind | (typeof LOCAL_SOURCE_KINDS)[number];
 export interface SourceFacts { kind: SourceKind; operator: string | null; homepage: string | null; upstream: SourceId | null }
 export const SOURCE_FACTS: Readonly<Record<SourceId, SourceFacts>>;
 
@@ -148,7 +158,7 @@ export const SOURCE_FACTS: Readonly<Record<SourceId, SourceFacts>>;
 export interface ReferenceSource {
   code: string;                       // 小写字母、数字、连字符；以 "ref-" 开头
   name: { zh: string | null; en: string };
-  kind: SourceKind;
+  // 没有 kind 字段：S3 有结论前资料来源一律是 'unclassified'，由 buildCatalogue 统一写入
   operator: string | null;
   homepage: string | null;
   aliases: readonly string[];
@@ -157,7 +167,7 @@ export const REFERENCE_SOURCES: readonly ReferenceSource[];
 
 // catalogue.ts
 export interface CanonicalSource {
-  code: string; nameEn: string; nameZh: string | null; kind: SourceKind;
+  code: string; nameEn: string; nameZh: string | null; kind: CatalogueKind;
   operator: string | null; homepage: string | null; upstreamCode: string | null; ingested: boolean;
 }
 export interface Catalogue { sources: readonly CanonicalSource[]; aliases: ReadonlyMap<string, string> /* 归一化别名 → code */ }
@@ -182,8 +192,9 @@ export function catalogueDigest(c: Catalogue): string; // 规范化 JSON 的 sha
 5. 别名归一化后唯一：两个来源声明同一别名时抛错。
 6. `upstream` 指向不存在的 id 时抛错；指向自己时抛错。
 7. 资料来源的 `code` 不以 `ref-` 开头时抛错。
-8. 迁移 `20261222090000_source_audience.sql` 里 `insert into public.source_audience` 的每个 `(source, audience)`（测试里用正则从该文件读出，只读）：`source` 归一化后在别名表里，解析到的来源 `ingested` 为真，且该来源在 `SOURCE_CATALOG` 里的 `audience` 等于这一行的 `audience`。任何一行解析不到即失败。
-9. `catalogueDigest` 对同一清单稳定；改任一字段即变。
+8. 类别：`ingested` 为真的来源，`kind` 只在快照的三个取值里；`ingested` 为假的来源，`kind` 一律是 `unclassified`。`ReferenceSource` 类型上没有 `kind` 字段（用一条 `// @ts-expect-error` 的类型断言固定）。文件头注释写明：券商研报不是一手来源，正式取值等本体来源仓库的结论（规格 §13.4 的 S3），在那之前不得给资料来源写快照里的取值。
+9. 迁移 `20261222090000_source_audience.sql` 里 `insert into public.source_audience` 的每个 `(source, audience)`（测试里用正则从该文件读出，只读）：`source` 归一化后在别名表里，解析到的来源 `ingested` 为真，且该来源在 `SOURCE_CATALOG` 里的 `audience` 等于这一行的 `audience`。任何一行解析不到即失败。
+10. `catalogueDigest` 对同一清单稳定；改任一字段即变。
 
 **验收**：`npm run lint`、`npm run typecheck`、`npx vitest run src/lib/provenance/catalogue.test.ts`。
 
@@ -205,7 +216,7 @@ export function catalogueDigest(c: Catalogue): string; // 规范化 JSON 的 sha
 
 **接口**：`node --import tsx scripts/provenance/gen-sources-sql.ts` 向标准输出打印三段 SQL，按顺序：
 
-1. `insert into public.source_kinds (code) values … on conflict (code) do nothing;` 取值来自快照 `src/lib/ontology/core/fin.schema.json` 的 `$defs.SourceKind.enum`，不在脚本里写死。
+1. `insert into public.source_kinds (code, is_local) values … on conflict (code) do nothing;` `is_local = false` 的取值来自快照 `src/lib/ontology/core/fin.schema.json` 的 `$defs.SourceKind.enum`，不在脚本里写死；`is_local = true` 的取值来自 `LOCAL_SOURCE_KINDS`。
 2. `insert into public.sources (code, name_en, name_zh, kind, operator, homepage, ingested) values … on conflict (code) do update set …;` 之后用一条 `update` 按 `code` 设置 `upstream_source_id`。
 3. `insert into public.source_aliases (alias, source_id) select … on conflict (alias) do update set source_id = excluded.source_id;`
 
@@ -237,7 +248,7 @@ export function catalogueDigest(c: Catalogue): string; // 规范化 JSON 的 sha
 **DDL 要点**（规格 §5.2、§5.3）
 
 ```sql
-create table public.source_kinds (code text primary key);
+create table public.source_kinds (code text primary key, is_local boolean not null default false);
 
 create table public.sources (
   id uuid primary key default gen_random_uuid(),
@@ -284,7 +295,7 @@ create view public.sources_public_v with (security_invoker = false) as
 
 **测试用例**（`catalogue.integration.test.ts`，用 `freshMigratedDatabase`）
 
-1. 库里 `sources` 的行（按 `code` 排序，含 `upstream` 解析成 `code`）与 `buildCatalogue().sources` 完全相同；`source_aliases` 与 `buildCatalogue().aliases` 完全相同；`source_kinds` 与快照枚举完全相同。
+1. 库里 `sources` 的行（按 `code` 排序，含 `upstream` 解析成 `code`）与 `buildCatalogue().sources` 完全相同；`source_aliases` 与 `buildCatalogue().aliases` 完全相同；`source_kinds` 里 `is_local = false` 的行与快照枚举完全相同，`is_local = true` 的行恰为 `LOCAL_SOURCE_KINDS`；`ingested = true` 的来源没有一条用本地取值，`ingested = false` 的来源全部用 `unclassified`。
 2. `source_audience` 的每一行：`alias = normalizeAlias(source)` 能连接到 `sources`，`ingested` 为真。（受众相等已由 PR 1 的单元测试对着迁移文件断言；这里再对着库断言一次，读 `source_audience`，不写。）
 3. 权限：`set role anon` 读 `sources`、`source_aliases` 被拒；读 `sources_public_v` 成功，行数等于目录条数，列集合恰为六列；`set role authenticated` 同样；`service_role` 读基表成功。
 4. 手工插一条 `ingested = false` 的来源后，`anon` 经视图读不到它。
@@ -312,7 +323,9 @@ language plpgsql stable security definer set search_path = '';
 - `audience_mismatch`：只返回 `source_audience` 里解析不到来源的行（库里没有代码目录的受众，所以"受众不同"只能在应用层比；见任务 20）。`detail` 写明这一限制。
 - `catalogue_mismatch`：`p_catalogue_digest` 非空时，把库里 `sources` 与 `source_aliases` 的规范化内容算出的摘要与入参比较，不同则返回一行。库内摘要的算法必须与 `catalogueDigest` 逐字节一致：实施时先在测试里固定一份小清单的期望摘要，两边都对它断言。
 
-SQL 里的归一化用一个不可变函数 `public.provenance_normalize(text)`，实现 `lower(btrim(regexp_replace(normalize($1, NFKC), '\s+', ' ', 'g')))`；测试断言它与 `normalizeAlias` 对一组样例逐个相等（含全角、制表符、中文）。
+SQL 里的归一化用一个不可变函数 `public.provenance_normalize(text)`，实现 `lower(btrim(regexp_replace(normalize($1, NFKC), '\s+', ' ', 'g')))`。
+
+它与 TypeScript 的 `normalizeAlias` 是两个实现，必须逐一比对（规格 §5.1；本体指挥会话复核时的附加要求）。样本放在两边共用的文件 `src/lib/provenance/normalize.samples.json` 里，至少包含：全角字母与数字、全角空格、大小写混合、首尾空白、连续多个空白、制表符与换行、中文名称、带冒号和下划线的接口名、`source_audience` 迁移里的全部来源字符串、`buildCatalogue()` 的全部别名。单元测试对样本跑 `normalizeAlias`；集成测试对同一批样本逐个调用 `provenance_normalize`，断言与 `normalizeAlias` 的结果逐字节相同，任何一条不同即失败。JavaScript 的 `\s` 与 PostgreSQL 正则的 `\s` 覆盖的字符集不完全相同；出现差异时改 TypeScript 这一边去对齐 SQL，不得用缩小样本的办法让测试通过。
 
 **测试用例**
 
@@ -350,6 +363,8 @@ SQL 里的归一化用一个不可变函数 `public.provenance_normalize(text)`�
 2. `broker_report_snippets.report_id` 到 `broker_report_documents` 的外键路径；`broker_report_documents.licence_id` 到 `broker_report_licences.source_label`。
 3. 八张证据表在哈希列、主键、取数时间列上现有的索引（查迁移，列成表）。
 4. `macro_retrievals`、`vendor_retrievals`、`company_fact_evidence` 各自到 `ingest_batches` 的路径。
+
+5. **证据表清点**（规格 §15.3，不留作假定）。对本地迁移后的库查系统目录，列出 `public` 模式下所有带哈希列或存放路径列的表。判定条件写成一条可重跑的查询并放进运行手册：列名等于 `sha256`、`raw_hash`、`content_hash`、`object_path`、`storage_path`、`snapshot_path` 之一，或以 `_sha256`、`_hash` 结尾。把结果与规格 §6.1 的十四张表比较，对清单外的每一张表给一句结论，三选一：已符合本体（说明它对应哪个类）；应进统一视图；不是证据（说明它是什么）。结果写进运行手册的"核对记录"，并由指挥会话报本体指挥会话。发现"应进统一视图"的表时本期不擅自加进视图，等本体指挥会话定。
 
 核对结果与规格 §6.2 的表不一致时，以核对结果为准改对应文件，并在 PR 描述里列出差异。
 
@@ -507,12 +522,22 @@ create table public.availability_rules (
   discriminator text not null default '*',
   basis         text references public.availability_bases(code),   -- 空 = 未认定
   precision     text not null references public.availability_precisions(code),
+  relayed_by_source_id uuid references public.sources(id),   -- 时间经哪个来源转述；直接取自发布方为空
   time_path     text not null,
   primary key (record_table, discriminator)
 );
 ```
 
-三张表启用行级安全，只给 `service_role` 读。
+另有一张市场时区表：
+
+```sql
+create table public.availability_market_timezones (market text primary key, timezone text not null);
+-- 行由代码清单生成：US → America/New_York；CN、A → Asia/Shanghai；HK → Asia/Hong_Kong。
+```
+
+四张表启用行级安全，只给 `service_role` 读。
+
+市场到时区不从第二期的 `exchanges.timezone` 取：该列可空、词表生成时没有填，且记录上的市场代码到交易所是一对多（规格 §7.5）。时区清单放在新文件 `src/lib/provenance/market-timezones.ts`，测试断言每个时区名在 PostgreSQL 的 `pg_timezone_names` 里。
 
 **`availability` 段的格式与内容**
 
@@ -529,6 +554,7 @@ create table public.availability_rules (
 }
 ```
 
+- 规则行的转述来源：时间经数据商转述的，`relayed_by` 写该数据商的来源代码（生成脚本把它解析成 `relayed_by_source_id`，解析不到即失败）；直接取自发布方的不写。依据不因转述而变：转述的公告日仍是 `published`（规格 §14 的 Q3）。
 - `filings` 的 `rules` 第一版只有一类：凡 `accepted_at` 非空的行，依据 `accepted`、精度 `instant`，这由视图逻辑直接给出，不需要规则行。其余 `(source, origin)` 组合第一版**不写规则行**，即"未认定"。认定结果由任务 12 的清单经本体指挥会话定后，另开一个只含规则行的小迁移加入。
 - `registered_only` 下七张表各一条，格式同上面 `decisions` 那条：`decisions`、`positions`、`trades`、`watchlist_items`、`recommendations`、`research_judgments`、`research_memos`。实施时逐张查建表语句，把 `time` 填成实际的创建时间列名（已知 `recommendations`、`research_judgments`、`research_memos` 有 `created_at`；其余四张本计划没有查）；没有创建时间列的把 `time` 写成 `null` 并加一句 `note`，不找别的列顶替。
 - `index_memberships`：#399 已合并，则加一条，时间取本表 `available_at`，依据按第二期回填的认定方法；认定不了就不写规则行。
@@ -553,12 +579,12 @@ create table public.availability_rules (
 ```sql
 create view public.availability_unified_v with (security_invoker = true) as …;
 -- 列：record_table text, record_key text, available_at timestamptz, available_date date,
---     precision text, basis text, assessed boolean, market text
+--     precision text, basis text, assessed boolean, relayed_by_source_code text, market text
 -- 只授权 service_role。
 
 create function public.availability_usable(
   p_available_at timestamptz, p_available_date date, p_precision text, p_basis text, p_market text, p_as_of timestamptz
-) returns boolean language sql immutable;
+) returns boolean language sql stable;
 ```
 
 视图每张表一个分支：
@@ -573,7 +599,8 @@ create function public.availability_usable(
 
 - `p_basis` 为空（未认定）或为 `unknown`：假。
 - `p_precision = 'instant'`：`p_available_at <= p_as_of`。
-- `p_precision = 'date'`：`p_as_of >= ((p_available_date + 1)::timestamp at time zone <市场时区>)`。市场时区：`US` → `America/New_York`；`CN`、`A` → `Asia/Shanghai`；`HK` → `Asia/Hong_Kong`；其余市场或市场为空 → 固定偏移 `UTC-12`（全球最晚进入次日的时区），保证不早于任何市场的次日零点。映射写在函数里并注释。
+- `p_precision = 'date'`：`p_as_of >= ((p_available_date + 1)::timestamp at time zone <市场时区>)`。市场时区从 `availability_market_timezones` 取；市场为空或不在表里时用固定偏移 `UTC-12`（全球最晚进入次日的时区），保证不早于任何市场的次日零点。函数因此读一张表，声明为 `stable` 而不是 `immutable`（上面的签名相应改为 `stable`）。
+- 规则标识：服务端读取函数（本任务在 `src/lib/provenance/availability-read.ts` 里提供一个 `usableAsOf(db, recordTable, asOf)`，返回可用行的主键、四个排除计数和 `rule: 'availability-usable/1'`）。任何返回可用性结论的读取都带这个标识。现有事实回放没有它，两者的结果不得直接比较或混用（规格 §7.5）。
 
 另一个函数给出"排除计数"：
 
@@ -593,7 +620,10 @@ language sql stable security invoker;   -- 只给 service_role
 6. `availability_exclusions`：混合数据下四个计数之和等于该表总行数，且各自正确。
 7. 事实继承申报：美股有 `accepted_at` 的事实为 `accepted`、`instant`。
 8. 权限与 `security_invoker` 同任务 8 第 5 条。函数白名单加 `availability_usable`、`availability_exclusions`。
-9. **不改现有回放**：静态断言本 PR 的 diff 不触及 `src/lib/evals/**`、`src/lib/facts/**`（由指挥会话在开 PR 前用 `git diff --stat` 核对，写进 PR 描述）。
+9. 转述来源：给一条规则写上 `relayed_by` 后，视图里对应行的 `relayed_by_source_code` 是该来源代码，`basis` 仍是 `published`；没有转述的行该列为空。
+10. `usableAsOf` 的返回里有 `rule: 'availability-usable/1'`；四个计数与 `availability_exclusions` 一致。
+11. 市场不在时区表里时按 `UTC-12` 处理的一组。
+12. **不改现有回放**：静态断言本 PR 的 diff 不触及 `src/lib/evals/**`、`src/lib/facts/**`（由指挥会话在开 PR 前用 `git diff --stat` 核对，写进 PR 描述）。
 
 **验收**：固定三条，加 `test:db`、`test:migrations`、闸门。
 
@@ -603,7 +633,7 @@ language sql stable security invoker;   -- 只给 service_role
 
 **接口**：`node --import tsx scripts/provenance/unassessed-report.ts`（读本地库或由环境变量指定的只读连接）输出 Markdown 表：`filings` 里 `accepted_at` 为空的行，按 `(market, source, origin)` 分组的行数、最早与最晚 `available_date`；每组附一列"代码里 `available_date` 的赋值位置"，由脚本内一张静态表给出（实施者读 `src/lib/facts/providers/**` 后填写文件与行号，只读，不改那些文件）。
 
-**流程**：指挥会话把清单发给本体指挥会话，由它逐组定依据（规格 §7.3、§14 的 Q3）。定了之后另开一个只含 `availability_rules` 插入语句和对应文件 `rules` 更新的小 PR。本任务不做认定。
+**流程**：指挥会话把清单发给本体指挥会话，由它逐组定依据（规格 §7.3）。转述的记法已定：数据商转述的公告日记 `published` 并写转述来源（规格 §14 的 Q3）；清单里每一组仍要逐个确认"这个日期确实是发布方的公告日"之后才写规则行。定了之后另开一个只含 `availability_rules` 插入语句和对应文件 `rules` 更新的小 PR。本任务不做认定。
 
 **验收**：脚本在本地合成数据上输出正确分组（集成测试一条）。指挥会话做保密扫描，开 PR 4。
 
@@ -659,6 +689,10 @@ create function public.provenance_text_backfill() returns table (record_table te
 ```
 
 - 触发器（只在这两张许可表上，`before insert or update of <原文列>`）：按上面两个函数填新列；填不上时新列置空。触发器不抛错。
+- 权限照第二期 PR #399 的做法（该迁移对 `identifiers_validate()` 等触发器函数的写法）：
+  - 触发器函数：`language plpgsql security definer set search_path = ''`；`revoke execute … from public, anon, authenticated, service_role`。不需要任何角色能直接调用它。
+  - `provenance_resolve_source`、`provenance_resolve_institution`、`provenance_text_backfill`：`security definer set search_path = ''`；`revoke execute … from public, anon, authenticated`；`grant execute … to service_role`。
+  - 用 `security definer` 的原因写在迁移注释里：写许可表的角色读不了只给服务角色的 `source_aliases`。函数体内所有对象都写全限定名。
 - 触发器和回填函数填不上的文本写入或更新 `source_resolution_queue`（`row_count` 重新统计）。之前 `pending` 而现在能解析的条目改为 `resolved`。`rejected` 的条目不再被改回 `pending`。
 - `research_institutions.aliases` 的类型在实施时核对（建表语句里是 `aliases`，类型未查）；按实际类型展开比较。
 - 待审清单和状态表只给 `service_role`。
@@ -675,7 +709,7 @@ create function public.provenance_text_backfill() returns table (record_table te
 6. 回填函数幂等：连跑两次，第二次 `resolved`、`queued` 的变化为零。
 7. 清单状态：加别名后重跑回填，对应条目变 `resolved`；手工标 `rejected` 的条目重跑后仍是 `rejected`。
 8. 权限：`anon`、`authenticated` 读不到待审清单；读两张许可表的结果与本迁移之前相同（用现有的许可表测试作回归，它们必须不改就过）。
-9. 函数白名单加本任务的三个函数和触发器函数。
+9. 函数白名单加本任务的三个函数和触发器函数。对系统目录断言这四个函数的执行权限：`has_function_privilege` 对 `anon`、`authenticated` 都为假；触发器函数对 `service_role` 也为假；另外三个对 `service_role` 为真；四个函数的 `prosecdef` 为真、`proconfig` 含空的 `search_path`。写法照第二期对函数权限的目录断言。
 10. 现有的研报与专题集成测试全部不改就过（证明加列没有改变任何整行输出）。
 
 **运行手册**补"待审清单流程"（规格 §9.3）：只读查询语句；谁确认（owner 或他指定的人）；确认后改 `src/lib/provenance/reference-sources.ts`、跑生成脚本、开只含清单和一个小迁移的 PR；迁移执行后重跑回填。
@@ -832,9 +866,9 @@ export function runProvenanceDrift(db: ServiceClient): Promise<DriftReport>;
 | 证据表的现有索引 | 任务 7、任务 9 |
 | 两张许可表是否被整行输出 | 任务 13 |
 | `available_date` 在各来源下的来历 | 任务 12，交本体指挥会话定 |
-| 差距清单是否穷尽证据表 | 不在本期解决；任务 7 核对时如发现清单外的证据表，只记进运行手册并报告，不擅自扩大范围 |
+| 差距清单是否穷尽证据表 | 任务 7 第 5 步：对系统目录清点，清单外的表逐张给结论并报本体指挥会话；应进视图的不擅自加 |
 | #399 合并时对应文件的最终格式 | 任务 4 开工时核对 |
-| 概念入库一期的交点 | §2.3，开工前由本体指挥会话对一次 |
+| 概念入库一期的交点 | §2.3，由本体指挥会话在那一期规格出来后核对 |
 | 迁移 `20260904090000` 在生产的实际情况 | 不在本期解决；登记在任务 15 的 `dormant` 段，由 owner 决定是否查 |
 
 ## 4. 规格条目与任务的对应
