@@ -25,11 +25,13 @@ https://osbornalpha.com
 https://www.osbornalpha.com
 ```
 
-Mac Studio（`evas-mac-studio.tail4042ba.ts.net`）的 Funnel 端口分配（2026-10-18 实测）：
+实际主机名仅保存在私有运维笔记中，不写入本仓库。
+
+Mac Studio（`<machine>.<tailnet>.ts.net`）的 Funnel 端口分配（2026-10-18 实测）：
 
 | Funnel 端口 | 路径 | 后端 | 说明 |
 |---|---|---|---|
-| 443 | — | 原始 TCP 转发到 Caddy | 提供仅 VPN 可达的 `data-gateway.com` 别名；**不得改动或挪作他用** |
+| 443 | — | 原始 TCP 转发到 Caddy | 仅供 VPN 内部使用，**不得改动或挪作他用** |
 | 8443 | `/` | `http://127.0.0.1:8877` | research-intake-api |
 | 8443 | `/datagateway` | `http://127.0.0.1:8800` | DataGateway（本项目使用） |
 | 10000 | `/` | Next.js 站点 | **不得改动或挪作他用** |
@@ -37,7 +39,7 @@ Mac Studio（`evas-mac-studio.tail4042ba.ts.net`）的 Funnel 端口分配（202
 规则：
 
 - Funnel 只有 443 / 8443 / 10000 三个有效端口，没有其他可用端口，也不要尝试新开端口。
-- 本项目只使用 8443 的 `/datagateway` 挂载点；443（Caddy / `data-gateway.com`）和 10000 不得重新配置，否则会破坏其他服务。
+- 本项目只使用 8443 的 `/datagateway` 挂载点。不得重新配置 443 和 10000，以免影响其他服务。
 - 8443 的 `/` 属于 research-intake-api，不要覆盖；DataGateway 必须以 `--set-path=/datagateway` 挂载。
 
 ## 2. Vercel 项目必须满足
@@ -72,7 +74,7 @@ curl -sS "https://osbornalpha.com/api/quote/batch?tickers=600519.SH,AAPL&_=$(dat
 在 **Settings → Environment Variables → Production** 配置：
 
 ```text
-DATAGATEWAY_BASE_URL=https://evas-mac-studio.tail4042ba.ts.net:8443
+DATAGATEWAY_BASE_URL=https://<machine>.<tailnet>.ts.net:8443
 DATAGATEWAY_API_KEY=<DataGateway client token>
 DATAGATEWAY_REALTIME_QUOTE_PATH=/datagateway/v1/market-data/tickers/query
 DATAGATEWAY_DAILY_KLINE_PATH=/datagateway/v1/market-data/security-prices/history/query
@@ -97,7 +99,7 @@ DATAGATEWAY_DAILY_KLINE_PATH=/datagateway/v1/market-data/security-prices/history
 | Tailscale | 登录自启动，并保持 Funnel 配置为当前有效配置 |
 | DataGateway API | Docker 容器 restart policy 为 `unless-stopped`，监听 `127.0.0.1:8800` |
 | Wind Adapter | LaunchAgent `KeepAlive=true`，监听 `127.0.0.1:8766` |
-| Funnel | `https://evas-mac-studio.tail4042ba.ts.net:8443/datagateway -> http://127.0.0.1:8800`（同端口 `/` 为 research-intake-api `127.0.0.1:8877`，勿覆盖） |
+| Funnel | `https://<machine>.<tailnet>.ts.net:8443/datagateway -> http://127.0.0.1:8800`（同端口 `/` 为 research-intake-api `127.0.0.1:8877`，勿覆盖） |
 
 检查命令：
 
@@ -155,6 +157,6 @@ curl -sS "https://osbornalpha.com/api/quote/batch?tickers=600519.SH,AAPL&_=$(dat
 | 返回 `datagateway-wind` 超时/连接失败 | Tailscale Funnel、Mac 是否在线、`8800` 是否监听；Funnel 经 DERP 中继，单次请求约 1.2–2.8 s |
 | 返回 `eastmoney/sina/tencent` | DataGateway 未命中；检查 Funnel、API 容器、Wind Adapter |
 | `600519.SH` 可达但 `AAPL` 不可达 | 检查 DataGateway/Wind 对美股代码和权限的支持 |
-| `GET https://evas-mac-studio.tail4042ba.ts.net:8443/health` 返回 research-intake-api | `/datagateway` 挂载丢失（8443 `/` 本来就是 research-intake-api）。在 Studio 上以 `eva` 用户执行 `tailscale funnel --bg --https=8443 --set-path=/datagateway http://127.0.0.1:8800`，再用 `tailscale funnel status` 确认；不要动 443 和 10000 |
+| `GET https://<machine>.<tailnet>.ts.net:8443/health` 返回 research-intake-api | `/datagateway` 挂载丢失（8443 `/` 本来就是 research-intake-api）。在 Studio 上以 `eva` 用户执行 `tailscale funnel --bg --https=8443 --set-path=/datagateway http://127.0.0.1:8800`，再用 `tailscale funnel status` 确认；不要动 443 和 10000 |
 | 约 5 分钟内所有探测都失败（通常发生在一阵集中探测之后） | DataGateway 供应商熔断器（3 次失败后打开，300 s 复位）。等待 300 s，不要继续连续探测，否则会反复重置计时 |
-| 告警报告 `preferred_source` degraded | 先 curl 一次 `https://evas-mac-studio.tail4042ba.ts.net:8443/datagateway/v1/health`，应返回 `{"ok":true,"service":"dadao-data-gateway"}`；返回其他内容见上面两行（挂载缺失 / 熔断器），正常则再看 Wind Adapter 和 DataGateway 日志 |
+| 告警报告 `preferred_source` degraded | 检查网关健康端点是否返回 `ok: true`，再检查挂载点、熔断状态及适配器日志。 |
