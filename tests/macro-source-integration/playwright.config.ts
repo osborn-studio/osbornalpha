@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: path.join(scratch, 'macro-source-integration/playwright-results.json') }]],
   use: { baseURL, browserName: 'chromium', headless: true, serviceWorkers: 'block', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: {
-    command: 'PATH=/opt/homebrew/opt/node@22/bin:$PATH node --import tsx tests/macro-source-integration/server.ts',
+    command: `"${process.execPath}" --import tsx tests/macro-source-integration/server.ts`,
     cwd: path.resolve(__dirname, '../..'),
     url: `${baseURL}/__fixture/health`,
     reuseExistingServer: false,

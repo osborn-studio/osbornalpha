@@ -1,6 +1,6 @@
 // src/lib/macro/regime.test.ts
 import {describe,expect,it} from 'vitest';
-import {MACRO_CATALOG,catalogById,regimeInputsOf} from './catalog';
+import {MACRO_CATALOG,catalogById,regimeInputsOf} from './current-catalog';
 import {METHODOLOGY_VERSION,RULES,RULES_VERSION,WEIGHTS_V1,classifyRegime,matchRule,pickStates,regionWeights} from './regime';
 import type {RegimeInput} from './regime';
 import type {SeriesType} from './types';

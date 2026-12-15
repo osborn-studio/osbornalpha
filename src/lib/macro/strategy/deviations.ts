@@ -49,7 +49,7 @@ export function classifyDiffs(registered:readonly FrozenObs[],settled:readonly F
 }
 /** null unless the card is macro_regime@v2, settled, and its latest settlement is a miss. */
 export function deviationCase(region:Region,card:F4CardLite,detail:F4JudgmentDetail):DeviationCase|null{
- if(card.methodology.id!==METHOD.id||card.methodology.version!==METHOD.version||card.lifecycle!=='settled')return null;
+ if(card.methodology.id!==METHOD.id||![METHOD.version,'v3'].includes(card.methodology.version)||card.lifecycle!=='settled')return null;
  const latest=[...detail.settlements].sort((x,y)=>x.settled_at<y.settled_at?1:x.settled_at>y.settled_at?-1:0)[0];
  if(!latest||latest.outcome!=='miss')return null;
  const selected=detail.selected??card.selected;if(!selected)return null;
@@ -78,7 +78,7 @@ export async function listDeviationCases(f4:F4Client,region:Region):Promise<{cas
   if(page.length>=HISTORY_PAGE)incomplete=true;             // full page + timestamp-only cursor: completeness unprovable (R2-3)
   before=next;
  }
- const cards=[...seen.values()].slice(0,DEVIATION_CAP).filter(c=>c.methodology.id===METHOD.id&&c.methodology.version===METHOD.version&&c.lifecycle==='settled');
+ const cards=[...seen.values()].slice(0,DEVIATION_CAP).filter(c=>c.methodology.id===METHOD.id&&[METHOD.version,'v3'].includes(c.methodology.version)&&c.lifecycle==='settled');
  const cases:DeviationCase[]=[];
  for(const c of cards){
   const detail=await f4.judgmentDetail(c.judgment_id);

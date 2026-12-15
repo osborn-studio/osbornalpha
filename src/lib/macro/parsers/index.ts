@@ -3,7 +3,7 @@
 // from the evidence bytes with these TS parsers). parserFor(seriesId) returns the series' call spec, the parser
 // bound to it and the parser version (recorded in the retrieval's tool_versions); null for anything that is not
 // an active native akshare series. claimPeriodEnd maps an AKShare DataFrame column label to period_end.
-import {catalogById} from '../catalog';
+import {catalogById} from '../current-catalog';
 import {cnSpecOf} from '../cn-series';
 import type {CnSeriesSpec} from '../cn-series';
 import {monthEnd,quarterEnd,isIsoDate} from '../periods';

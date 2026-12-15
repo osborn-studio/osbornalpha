@@ -8,7 +8,8 @@ import type {Methodology,MethodologyRow} from './types';
 
 import {macroRegimeV2} from './methodologies/macro-regime.v2';
 
-export const REGISTRY:readonly Methodology[]=[macroRegimeV2];
+import {macroRegimeV3} from './methodologies/macro-regime.v3';
+export const REGISTRY:readonly Methodology[]=[macroRegimeV2,macroRegimeV3];
 export interface MethodologyHashes{doc_sha256:string;implementation_sha256:string;deps_sha256:string;formula_hash:string}
 export type MethodologySyncRow=Omit<MethodologyRow,'created_at'|'synced_at'>;
 export function upstreamOf(m:Pick<Methodology,'upstream'>):Record<string,string>{

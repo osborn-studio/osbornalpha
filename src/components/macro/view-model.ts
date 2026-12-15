@@ -12,7 +12,7 @@ import type {PolicyEvent} from '@/lib/macro/events';
 import type {CalendarEvent} from '@/lib/macro/fomc';
 import type {FreshnessStatus} from '@/lib/dq/freshness';
 import type {ChangeItem,Envelope,IndicatorRow} from '@/lib/macro/views';
-import type {Adapter,Bilingual,CatalogCounts,ChangeKind,Locator,Rights,SeriesStatus,Timeliness} from '@/lib/macro/types';
+import type {Adapter,Bilingual,CatalogCounts,ChangeKind,Locator,Rights,SeriesStatus,Timeliness} from '@/lib/macro/current-types';
 import {MISSING,formatChange,formatInstant,formatPeriod,formatValueText,unitSuffix,type TypedChange} from './macro-format';
 import type {MacroT} from './use-macro-t';
 export type Locale='zh'|'en';

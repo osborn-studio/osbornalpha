@@ -14,7 +14,7 @@ export function productionMacroJudgmentHook(options:{codeVersion:string;triggere
  return async snapshot=>{
   // Gate again before allocating service dependencies, including direct hook callers.
   if(!macroJudgmentsEnabled())return;
-  const methodology=REGISTRY.find(m=>m.id==='macro_regime'&&m.version==='v2');
+  const methodology=REGISTRY.find(m=>m.id==='macro_regime'&&m.params.catalog_version===snapshot.catalog_version);
   if(!methodology)throw new Error('macro_methodology_missing');
   const signal=AbortSignal.timeout(60_000);
   const deps=productionJudgmentDeps({...options,actor:options.triggeredBy,signal});

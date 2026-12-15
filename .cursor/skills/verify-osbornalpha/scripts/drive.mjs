@@ -50,6 +50,45 @@ async function getJson(url) {
   return { status: r.status, location: r.headers.get('location'), body };
 }
 
+// Data rights (#387, phase 1a): every quote source (Eastmoney / Sina / Tencent / TWSE / DataGateway / Tushare) is audience
+// `admin` (src/lib/sources/catalog.ts), and viewerLevel() (src/lib/sources/audience.ts) is `anon` whenever there is no Supabase
+// session — guest mode has no Supabase, gate mode points it at a dead port. So the quote / K-line cascades are filtered to
+// nothing and the routes refuse with 403 {"error":"source_restricted"} + Cache-Control: private, no-store
+// (src/lib/sources/route.ts), before any upstream call. Neither mode can sign in, so an admin viewer is not driveable here.
+async function getMarket(url) {
+  const r = await fetch(BASE + url, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { body = text.slice(0, 500); }
+  return { url, status: r.status, cacheControl: r.headers.get('cache-control'), body };
+}
+const restricted = (r) => r.status === 403 && r.body && typeof r.body === 'object' && JSON.stringify(r.body) === '{"error":"source_restricted"}'
+  && /private/.test(r.cacheControl ?? '') && /no-store/.test(r.cacheControl ?? '');
+const show = (r) => `${r.status} ${r.cacheControl} ${JSON.stringify(r.body).slice(0, 160)}`;
+// Records every quote / K-line response the page itself receives (status + parsed body), to prove the UI got no market data.
+function recordMarket(page, sink) {
+  page.on('response', async (r) => {
+    const u = new URL(r.url());
+    if (u.origin !== BASE || !/^\/api\/(quote|kline)(\/|$)/.test(u.pathname)) return;
+    // Read the raw text: the page discards error bodies (batch-request.ts), and Chromium may already have released them,
+    // so a body that cannot be read is recorded as unavailable instead of being guessed.
+    let body = null, bodyRead = false; try { const t = await r.text(); bodyRead = true; try { body = JSON.parse(t); } catch { body = t.slice(0, 300); } } catch {}
+    sink.push({ path: u.pathname + u.search, status: r.status(), cacheControl: r.headers()['cache-control'] ?? null, bodyRead, body });
+  });
+}
+// The page-observed response must be 403 + private, no-store; when its body is readable it must be exactly {"error":"source_restricted"}.
+// The exact body is also checked over plain HTTP in quote-api and by the direct K-line probes in stock.
+const uiRestricted = (x) => x.status === 403 && /private/.test(x.cacheControl ?? '') && /no-store/.test(x.cacheControl ?? '')
+  && (!x.bodyRead || JSON.stringify(x.body) === '{"error":"source_restricted"}');
+const bodySummary = (xs) => JSON.stringify([...new Set(xs.map((x) => `${x.path.split('?')[0]} ${x.status} ${x.cacheControl} ${x.bodyRead ? JSON.stringify(x.body).slice(0, 60) : '(body unavailable)'}`))]);
+const carriesData = (x) => {
+  const b = x.body;
+  if (!b || typeof b !== 'object') return false;
+  if (typeof b.price === 'number' || (Array.isArray(b.bars) && b.bars.length > 0)) return true;
+  return !!b.quotes && Object.values(b.quotes).some((q) => q && typeof q.price === 'number');
+};
+// A rendered price like "¥1,234.50", "$190.20", "HK$402.00": a currency sign followed by a digit.
+const PRICE_RE = /(?:HK\$|US\$|[¥$€£])\s?\d/;
+
 let browser;
 async function newCtx(locale = 'zh-CN') {
   browser ??= await chromium.connectOverCDP(CDP);
@@ -187,22 +226,52 @@ const journeys = {
     const stored = await page.evaluate(() => localStorage.getItem('stock-monitor:watchlist:v2'));
     save('watchlist-localStorage-after-add.json', stored ?? 'null');
     check(`localStorage stock-monitor:watchlist:v2 contains ${TICKER}`, (stored ?? '').includes(TICKER));
-    // A live quote for the new ticker should arrive (batch quotes refetch when the ticker set changes).
-    // Kanban card price sits OUTSIDE the <a href=/stock/..> link, so read it from the post-add panel and the table.
+    // #387: with quotes admin-only the guest panel never receives a quote, so it must keep the "行情暂不可用" state and never
+    // show a live move. Watch it for 40 s (the window the old live-quote check allowed) in case a quote leaks late.
     const insight = page.getByLabel(`已开始监控 ${TICKER}`);
-    let insightText = '';
-    for (let i = 0; i < 40; i++) { insightText = await insight.innerText().catch(() => ''); if (/当前(涨幅|跌幅|波动)/.test(insightText)) break; await page.waitForTimeout(1000); }
+    let insightText = ''; let liveMoveSeen = false;
+    for (let i = 0; i < 40; i++) {
+      insightText = await insight.innerText().catch(() => insightText);
+      if (/当前(涨幅|跌幅|波动)/.test(insightText)) { liveMoveSeen = true; break; }
+      await page.waitForTimeout(1000);
+    }
     save('watchlist-post-add-insight.txt', insightText);
-    check('post-add panel switches from "行情暂不可用" to a live move within 40s', /当前(涨幅|跌幅|波动)/.test(insightText), insightText.replace(/\s+/g, ' '));
+    check('post-add panel stays "已加入股票池，行情暂不可用。" for 40s and never shows a live move (#387: quotes admin-only)',
+      !liveMoveSeen && insightText.includes('已加入股票池，行情暂不可用。'), insightText.replace(/\s+/g, ' '));
     await shot(page, 'watchlist-3-added');
     await page.getByRole('button', { name: '📊 表格' }).click();
-    const row = page.locator('tr', { hasText: TICKER }).first();
-    const rowText = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ');
-    check(`table view row for ${TICKER} shows a ¥ price`, /¥\d/.test(rowText), rowText);
+    // #387: quotes are admin-only, so a guest never gets a batch quote. The post-add panel belongs to the add action and is gone
+    // after a reload, so reload first (the ticker must persist), wait past the batch refetch window, then read the table and kanban.
+    const quotes = [];
+    recordMarket(page, quotes);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator(`a[href="/stock/${TICKER}"]`).first().waitFor({ timeout: 30_000 }).catch(() => {});
+    check(`${TICKER} persists after reload`, await page.locator(`a[href="/stock/${TICKER}"]`).count() === 1);
+    await page.waitForTimeout(20_000);
+    await page.getByRole('button', { name: '📊 表格' }).click();
+    await page.locator('table tbody tr', { hasText: TICKER }).first().waitFor({ timeout: 15_000 }).catch(() => {});
+    await page.waitForTimeout(3_000);
+    const rows = await page.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('th,td')].map((c) => c.textContent.trim())));
+    const head = await page.locator('table thead th').evaluateAll((ths) => ths.map((th) => th.textContent.trim()));
+    const priceCol = head.indexOf('当前价格');
+    const row = rows.find((r) => r[0] === TICKER) ?? [];
+    const priced = rows.filter((r) => priceCol >= 0 && r[priceCol] !== '--');
+    const tableText = rows.map((r) => r.join(' ')).join(' | ');
+    save('watchlist-table-rows.json', { head, priceCol, rows });
+    check(`table view row for ${TICKER}: price column is "--" (quotes are admin-only since #387)`, priceCol >= 0 && row[priceCol] === '--', JSON.stringify({ head, row }));
+    check('table view: no row shows a price, and no currency-prefixed number anywhere in the table', rows.length > 0 && priced.length === 0 && !PRICE_RE.test(tableText),
+      `rows=${rows.length} priced=${JSON.stringify(priced.slice(0, 3))} currencyNumber=${PRICE_RE.test(tableText)}`);
     await shot(page, 'watchlist-3b-table');
     await page.getByRole('button', { name: '📋 看板' }).click();
-    await page.reload({ waitUntil: 'networkidle' });
-    check(`${TICKER} persists after reload`, await page.locator(`a[href="/stock/${TICKER}"]`).count() === 1);
+    await page.waitForTimeout(1_000);
+    const kanbanText = (await page.locator('main').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    check('kanban view shows no currency-prefixed price', kanbanText.length > 0 && !PRICE_RE.test(kanbanText), (kanbanText.match(PRICE_RE) ?? [''])[0]);
+    await shot(page, 'watchlist-3c-kanban');
+    save('watchlist-quote-responses.json', quotes);
+    const batch = quotes.filter((q) => q.path.startsWith('/api/quote/batch'));
+    check('watchlist quote requests: the page asked /api/quote/batch and every quote/K-line response was 403, private no-store (body source_restricted when readable)',
+      batch.length > 0 && quotes.every(uiRestricted), `batch=${batch.length} responses=${bodySummary(quotes)}`);
+    check('watchlist quote responses carried no price or bars', quotes.every((q) => !carriesData(q)), JSON.stringify(quotes.filter(carriesData).slice(0, 2)));
     // Duplicate add is refused (toast), not added twice.
     await page.getByRole('button', { name: '＋ 加入股票' }).nth(1).click();
     await page.getByPlaceholder(/代码 \/ 名称/).fill('300750');
@@ -216,59 +285,47 @@ const journeys = {
     await ctx.close();
   },
 
+  // Portfolio focus (#387): quotes and K-lines are admin-only. FocusPanel renders the KlineChart only when it has a quote
+  // (`{quote && <KlineChart ticker={ticker} />}`, src/components/portfolio/FocusPanel.tsx), so a guest sees the focus panel with
+  // "--" prices, the bare ticker instead of the company name, and no chart at all; the page's quote requests get 403.
   async stock() {
     const ctx = await newCtx('en-US'); const page = await ctx.newPage();
     const T = '00700.HK';
-    const klines = [];
-    let liveQuote = null;
-    page.on('response', async (r) => {
-      const u = new URL(r.url());
-      if (u.origin !== BASE) return;
-      if (u.pathname === '/api/quote/batch' && r.status() === 200) {
-        try {
-          const quote = (await r.json()).quotes?.[T];
-          if (typeof quote?.price === 'number' && quote.price > 0) liveQuote = quote;
-        } catch {}
-      }
-      if (u.pathname === `/api/kline/${T}`) {
-        let bars = null, error = null, meta = null;
-        try { const b = await r.json(); bars = b.bars?.length ?? null; error = b.error ?? null; meta = b.meta ?? null; } catch {}
-        // source / fallbackUsed / cacheStatus say which provider drew the bars (#355: HK 1D/5D fall back to Tencent's minute tape).
-        const via = meta ? { source: meta.source ?? null, fallbackUsed: meta.fallbackUsed ?? null, cacheStatus: meta.cacheStatus ?? null } : {};
-        klines.push({ range: u.searchParams.get('range'), status: r.status(), bars, ...via, ...(error ? { error } : {}) });
-      }
-    });
+    const market = [];
+    recordMarket(page, market);
     const target = `${BASE}/portfolio?s=${T}`;
     try {
       const r = await page.goto(target, { waitUntil: 'domcontentloaded' });
       check(`GET /portfolio?s=${T} → 200 at the focused portfolio URL`, r?.status() === 200 && page.url() === target, page.url());
-      const chart = page.getByTestId('kline-chart');
-      await chart.waitFor({ timeout: 30_000 }).catch(() => {});
-      check('kline chart visible', await chart.isVisible());
-      await chart.locator('canvas').first().waitFor({ timeout: 30_000 }).catch(() => {});
-      const drawn = await chart.locator('canvas').first().isVisible().catch(() => false);
-      // The canvas exists only when the default 1D series has bars (KlineChart.tsx). If it is missing, wait (bounded) for
-      // the 1D response and say why: 503 provider_unavailable = every HK 1D minute provider failed (without DATAGATEWAY_*
-      // intraday config: Eastmoney push2his, then Tencent's minute tape since #355). Still a FAIL, never skipped.
-      for (let i = 0; !drawn && i < 15 && !klines.some((k) => k.range === '1d'); i++) await page.waitForTimeout(1000);
-      const d1 = klines.find((k) => k.range === '1d');
-      const upstream = !drawn && d1?.status === 503 && d1?.error === 'provider_unavailable';
-      check('chart canvas drawn', drawn, drawn ? (d1 ? `1D via ${d1.source ?? '?'} fallbackUsed=${d1.fallbackUsed} cache=${d1.cacheStatus ?? '?'}` : '') : upstream
-        ? 'upstream unavailable: /api/kline/00700.HK?range=1d → 503 provider_unavailable (Eastmoney push2his and the Tencent minute-tape fallback both failed; not a pass)'
-        : `no canvas; 1D response ${JSON.stringify(d1 ?? 'never seen')}`, { upstream });
-      const focus = page.locator('main').getByText(/Tencent|腾讯/).filter({ visible: true });
-      check('live Tencent quote received with a positive price', liveQuote !== null);
-      check('portfolio names the company (Tencent / 腾讯)', await focus.first().isVisible());
+      const priceLabel = page.locator('main').getByText('Current Price', { exact: true }).first();
+      await priceLabel.waitFor({ timeout: 30_000 }).catch(() => {});
+      check('portfolio focus panel rendered ("Current Price" label visible)', await priceLabel.isVisible().catch(() => false), page.url());
+      // Give the batch quote refetch and any chart load time to land, so a leaked quote / chart would be visible.
+      for (let i = 0; i < 20 && !market.some((m) => m.path.startsWith('/api/quote/batch')); i++) await page.waitForTimeout(1000);
+      await page.waitForTimeout(15_000);
+      const mainText = (await page.locator('main').innerText().catch(() => '')).replace(/\s+/g, ' ');
+      const charts = await page.getByTestId('kline-chart').count();
+      const canvases = await page.locator('main canvas').count();
+      check('no K-line chart or canvas on the guest portfolio (#387: chart renders only with a quote)', charts === 0 && canvases === 0, `kline-chart=${charts} canvas=${canvases}`);
+      check('no live Tencent quote reached the page (no quote name "Tencent" / "腾讯")', mainText.length > 0 && !/Tencent|腾讯/.test(mainText), (mainText.match(/.{0,30}(Tencent|腾讯).{0,30}/) ?? [''])[0]);
+      check('focus panel shows the bare ticker 00700.HK and no currency-prefixed price', mainText.includes(T) && !PRICE_RE.test(mainText), `ticker=${mainText.includes(T)} price=${(mainText.match(PRICE_RE) ?? [''])[0]}`);
+      // PositionMetricCard: the value is the element right after the "Current Price" label (FocusPanel.tsx).
+      const priceText = (await priceLabel.locator('xpath=following-sibling::*[1]').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      check('"Current Price" value is exactly "--"', priceText === '--', priceText);
       await shot(page, 'stock-1-default');
-      const oneYear = chart.getByRole('button', { name: '1Y', exact: true });
-      const beforeClick = klines.length;
-      const clicked = await oneYear.click({ timeout: 10_000 }).then(() => true, () => false);
-      for (let i = 0; clicked && i < 30 && !klines.slice(beforeClick).some((k) => k.range === '1y'); i++) await page.waitForTimeout(1000);
-      const y = klines.slice(beforeClick).find((k) => k.range === '1y');
-      check('clicking 1Y requests /api/kline?range=1y → 200 with bars', clicked && y?.status === 200 && y.bars > 0, clicked ? JSON.stringify(y) : '1Y click failed');
-      check('1Y button pressed', clicked && (await oneYear.getAttribute('aria-pressed')) === 'true');
-      await page.waitForTimeout(1500);
-      await shot(page, 'stock-2-1y');
+      const batch = market.filter((m) => m.path.startsWith('/api/quote/batch'));
+      save('stock-market-responses.json', market);
+      check('portfolio quote requests: the page asked /api/quote/batch and every quote response was 403, private no-store (body source_restricted when readable)',
+        batch.length > 0 && market.filter((m) => m.path.startsWith('/api/quote')).every(uiRestricted),
+        `batch=${batch.length} responses=${bodySummary(market)}`);
+      check('portfolio market responses carried no price or bars', market.every((m) => !carriesData(m)), JSON.stringify(market.filter(carriesData).slice(0, 2)));
+      // The chart is not mounted for a guest, so the browser never asks for K-lines; check the K-line route directly.
+      const kl = {};
+      for (const q of [`/api/kline/${T}?range=1d`, `/api/kline/${T}?range=1y`, '/api/kline/600519.SH?range=1y']) {
+        const k = await getMarket(q); kl[q] = k;
+        check(`guest GET ${q} → 403 {"error":"source_restricted"}, private no-store, no bars (#387)`, restricted(k) && !(Array.isArray(k.body?.bars) && k.body.bars.length), show(k));
+      }
+      save('stock-kline-requests.json', { uiRequests: market.filter((m) => m.path.startsWith('/api/kline')), direct: kl });
       // Company Research entry without public-read Supabase config (#205): fail closed with the
       // issuer-unavailable state; never a 500, and never an invented issuer, quote or K-line.
       const cr = await page.goto(`${BASE}/stock/600519.SH`, { waitUntil: 'domcontentloaded' });
@@ -279,24 +336,35 @@ const journeys = {
       await checkResearchChain(page, 'en /stock/600519.SH', 'en', 'company');
       await shot(page, 'stock-3-company-unavailable');
     } finally {
-      save('stock-kline-requests.json', klines);
       await ctx.close();
     }
   },
 
+  // Market-data API (#387): quote, batch quote and K-line are admin-only; an anonymous caller (guest mode: no Supabase;
+  // gate mode: signed out) is refused before any upstream call. Search is unchanged.
   async 'quote-api'() {
-    const one = await getJson('/api/quote/600519.SH');
-    save('api-quote-600519.SH.json', one);
-    check('GET /api/quote/600519.SH → 200, numeric price > 0', one.status === 200 && one.body?.price > 0, `${one.status} price=${one.body?.price} source=${one.body?.source}`);
-    check('single quote carries name/currency/updated_at', !!(one.body?.name && one.body?.currency && one.body?.updated_at));
-    const tickers = ['600519.SH', '00700.HK', 'AAPL'];
-    const b = await getJson(`/api/quote/batch?tickers=${tickers.join(',')}`);
-    save('api-quote-batch.json', b);
-    const got = Object.keys(b.body?.quotes ?? {});
-    check('GET /api/quote/batch (3 markets) → 200 with all 3', b.status === 200 && tickers.every((t) => b.body.quotes[t]?.price > 0), `${b.status} keys=${got.join(',')}`);
-    const bad = await getJson('/api/quote/NOTAREAL999.SH');
-    save('api-quote-invalid.json', bad);
-    check('unknown ticker → 4xx JSON error (not 200, not 5xx)', bad.status >= 400 && bad.status < 500, `${bad.status} ${JSON.stringify(bad.body).slice(0, 120)}`);
+    const ev = {};
+    const one = await getMarket('/api/quote/600519.SH'); ev['/api/quote/600519.SH'] = one;
+    check('GET /api/quote/600519.SH (anonymous) → 403 {"error":"source_restricted"}, private no-store, no quote fields (#387)',
+      restricted(one) && !['price', 'name', 'source', 'updated_at'].some((k) => k in (one.body ?? {})), show(one));
+    const tickers = ['600519.SH', '00700.HK', 'AAPL', '2330.TW'];
+    const b = await getMarket(`/api/quote/batch?tickers=${tickers.join(',')}`); ev.batch = b;
+    check('GET /api/quote/batch (A/HK/US/TW) (anonymous) → 403 {"error":"source_restricted"}, no quotes (#387)', restricted(b) && !('quotes' in (b.body ?? {})), show(b));
+    for (const q of ['/api/kline/600519.SH?range=1d', '/api/kline/00700.HK?range=1y', '/api/kline/AAPL?range=1m']) {
+      const k = await getMarket(q); ev[q] = k;
+      check(`GET ${q} (anonymous) → 403 {"error":"source_restricted"}, no bars (#387)`, restricted(k) && !('bars' in (k.body ?? {})), show(k));
+    }
+    // Other admin-only market routes named in the #387 acceptance list.
+    for (const q of ['/api/flows/600519.SH', '/api/holders/600519.SH', '/api/consensus/600519.SH', '/api/calendar/600519.SH', '/api/financials/AAPL']) {
+      const k = await getMarket(q); ev[q] = k;
+      check(`GET ${q} (anonymous) → 403 {"error":"source_restricted"} (#387)`, restricted(k), show(k));
+    }
+    const diag = await getMarket('/api/diag/tushare'); ev['/api/diag/tushare'] = diag;
+    check('GET /api/diag/tushare → 404 (route removed in #387)', diag.status === 404, show(diag));
+    const bad = await getMarket('/api/quote/NOTAREAL999.SH'); ev.invalid = bad;
+    // The audience check runs before the ticker is resolved, so an unknown ticker is refused the same way (no 404 lookup).
+    check('unknown ticker (anonymous) → 403 source_restricted, not 200 and not 5xx', restricted(bad), show(bad));
+    save(`api-market-data-${MODE}.json`, ev);
     const s = await getJson('/api/search?q=%E8%85%BE%E8%AE%AF');
     save('api-search-tencent.json', s);
     if (MODE === 'gate') {
