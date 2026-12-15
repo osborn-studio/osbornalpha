@@ -124,6 +124,7 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `Concept` | `concepts` | 新建 |
 | `ConceptMapping` | `concept_mappings` | 新建 |
 | 无（本地对象） | `measure_namespaces`、`measures`、`measure_inputs`、`measure_bindings`、`measure_relations` | 新建，见 §6 |
+| 无（本地词表） | 六张小词表表 | 新建，见 §5.4 |
 
 ### 5.2 `concepts`
 
@@ -178,7 +179,7 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | 多元素求和（`derivation = 'sum'`） | 空 | `derived_sum` |
 | 以后经人核对的 | 按核对结果 | `reviewed`。核对人、日期和依据写在改这一行的 PR 里（本期不产生这类行） |
 
-`match_basis` 用 CHECK 限定为上述四个取值。
+`match_basis` 的取值是本地词表，用外键约束（§5.4）。
 
 **适用条件**。`applies_when` 的结构：
 
@@ -204,6 +205,39 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 推算行在目录里与直接取元素的行分开，`is_derived_value` 为真；按它写入的事实在 `financial_facts.source_concept` 里以 `derived:` 开头，两边可以互相核对。任何读取入口展示这类映射时，名称和说明里必须写明"推算"。
 
 银行控股公司类别的完整适用条件（是否还要求申报了净利息收入）本规格没有逐行读取适配器代码核实（§15）。实施时以代码为准；若条件比"行业代码属于某集合"更多，`applies_when` 增加对应的结构化键，不写成文字。
+
+### 5.4 取值集合怎么约束
+
+一条规则，适用于本期全部七张表：
+
+| 取值集合的来历 | 约束方式 | 一致性保证 |
+|---|---|---|
+| 来自快照枚举：`statement`、`period_type`、`data_type`、`balance`、`taxonomy`、`match`（含 `measure_relations.match`） | 列上的 CHECK | 测试断言 CHECK 的取值与快照枚举完全相同。这是第二期的既有做法 |
+| 本地的、会随时间增补的词表 | 一张小词表表加外键，不用 CHECK | 测试断言词表表的行与代码里的数据定义相同。增补一个取值是插入一行的迁移，不改约束 |
+| 本地的、结构性的取值 | 列上的 CHECK，逐个说明理由（见下） | 测试断言 CHECK 的取值与类型文件里的字面量联合相同 |
+
+**用词表表加外键的六个**。每张表的列都是 `code`（主键）、`name_zh`、`name_en`、`description`，只对服务角色可读写：
+
+| 词表表 | 被谁引用 | 本期的取值 |
+|---|---|---|
+| `mapping_match_bases` | `concept_mappings.match_basis` | `code_comment_equivalent_basis`、`unverified_fallback`、`derived_sum`、`reviewed` |
+| `measure_origin_kinds` | `measures.origin_kind` | `own`、`vendor`、`extracted` |
+| `measure_unit_kinds` | `measures.unit_kind` | `monetary`、`per_share`、`shares`、`ratio`、`count`、`price`、`multiple`、`score`、`text`、`date`、`unknown` |
+| `measure_period_bases` | `measures.period_basis` | `single_quarter`、`ytd`、`ttm`、`annual`、`matches_input`、`instant`、`daily`、`forward_window`、`none`、`unknown` |
+| `measure_formula_kinds` | `measures.formula_kind` | `ratio`、`sum`、`difference`、`growth`、`average_ratio`、`member_sum`、`member_ratio`、`count`、`passthrough`、`extracted`、`none`、`unknown` |
+| `measure_input_roles` | `measure_inputs.role` | `numerator`、`denominator`、`addend`、`minuend`、`subtrahend`、`current`、`prior`、`average_component`、`member_value` |
+
+`measure_namespaces`（§6.1）本来就是词表表，同此做法。三张带 `unknown` 的词表里，`unknown` 是保留取值，§6.2 的跨列约束引用它，不得删除。
+
+**留 CHECK 的五个**，理由是每个取值都对应表上的另一条约束或代码里的一段分支，增补取值必然同时改结构或代码，放进词表表并不能让它"只加一行"：
+
+| 列 | 取值 | 理由 |
+|---|---|---|
+| `concept_mappings.derivation` | `element`、`sum` | 取值决定 `components` 是否必填（同表的另一条 CHECK）；新增一种推导方式要同时新增承载它的列 |
+| `measures.definition_status` | `specified`、`unknown` | 二值标记，取值决定"口径字段不得为 `unknown`"这条跨列约束是否生效 |
+| `measures.status` | `active`、`disabled`、`retired` | 生命周期状态；对账函数按它分支（只检查 `active` 的度量是否有绑定） |
+| `measure_bindings.binding_kind`、`measure_bindings.status` | `key_value`、`wide_column`、`concept_domain`；`active`、`disabled` | 每种形态在表上有各自的必填规则，在对账函数里有各自的检查逻辑；新增形态必须同时改这两处 |
+| `measure_relations.status` | `confirmed`、`withdrawn` | 表里只允许经确认的关系，状态只表示是否撤回 |
 
 ## 6. 数据模型：度量目录（本地对象）
 
@@ -234,13 +268,13 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `key` | 命名空间内的键。通常等于原表里的键值或列名；同一命名空间内原名相同而主体不同的要区分开（§6.4 的说明） |
 | `name_zh`、`name_en` | 名称。供应商度量的名称是本库自己的叫法，不抄供应商的字段名 |
 | `description_zh`、`description_en` | 给人看的公式说明，可空。公司级派生指标取自现有的文字目录，供读取切换的一致性测试核对 |
-| `origin_kind` | 来源：`own`（自算）、`vendor`（供应商给的值）、`extracted`（从文件提取的他人口径） |
+| `origin_kind` | 来源：`own`（自算）、`vendor`（供应商给的值）、`extracted`（从文件提取的他人口径）。外键到词表表（§5.4） |
 | `source` | 来源代码，`origin_kind = 'vendor'` 时必填。取值是数据源目录的来源代码，处理同 `concept_mappings.vendor` |
-| `unit_kind` | 单位类别：`monetary`、`per_share`、`shares`、`ratio`、`count`、`price`、`multiple`、`score`、`text`、`date`、`unknown` |
+| `unit_kind` | 单位类别，外键到词表表（§5.4）：`monetary`、`per_share`、`shares`、`ratio`、`count`、`price`、`multiple`、`score`、`text`、`date`、`unknown` |
 | `is_percent` | 是否以百分数存储（38.2 表示 38.2%）；比率类必填，其余为空。未知时 `unit_kind` 记 `unknown`，不猜 |
 | `scale` | 存储值相对基本单位的倍数，文本十进制，如 `1`、`10000`（万元）；未知为空 |
-| `period_basis` | 期间口径：`single_quarter`、`ytd`、`ttm`、`annual`、`matches_input`（随输入期间）、`instant`、`daily`、`forward_window`、`none`、`unknown` |
-| `formula_kind` | 公式形态：`ratio`、`sum`、`difference`、`growth`、`average_ratio`、`member_sum`、`member_ratio`、`count`、`passthrough`（照录来源的值）、`extracted`、`none`、`unknown` |
+| `period_basis` | 期间口径，外键到词表表（§5.4）：`single_quarter`、`ytd`、`ttm`、`annual`、`matches_input`（随输入期间）、`instant`、`daily`、`forward_window`、`none`、`unknown` |
+| `formula_kind` | 公式形态，外键到词表表（§5.4）：`ratio`、`sum`、`difference`、`growth`、`average_ratio`、`member_sum`、`member_ratio`、`count`、`passthrough`（照录来源的值）、`extracted`、`none`、`unknown` |
 | `formula_ref` | 公式所在的代码位置，`路径#符号`，如 `src/lib/facts/derive.ts#gross_margin`；自算度量必填 |
 | `formula_version` | 公式版本，如 `facts-derive/1.0`；自算且有版本时填 |
 | `definition_status` | `specified`（上述口径字段已按代码或来源文档填实）或 `unknown`（口径未知，如实标记） |
@@ -262,7 +296,7 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `measure` | 外键指向 `measures(code)` |
 | `basis` | 口径代码，非空，默认空串。公司级取现有 `financial_metrics.basis` 的四个取值：`us_standard`、`cn_standard`、`cn_incl_intangibles`、`cn_incl_bonds`；行业汇总取 `cn`、`us` |
 | `alternative` | 整数，默认 1。同一口径下有两种算法时区分，如美股毛利率"披露了毛利就用毛利，否则用营收减成本"是两个备选 |
-| `role` | 输入在公式里的角色：`numerator`、`denominator`、`addend`、`minuend`、`subtrahend`、`current`、`prior`、`average_component`、`member_value` |
+| `role` | 输入在公式里的角色，外键到词表表（§5.4）：`numerator`、`denominator`、`addend`、`minuend`、`subtrahend`、`current`、`prior`、`average_component`、`member_value` |
 | `input_concept` | 外键指向 `concepts(code)`，可空 |
 | `input_measure` | 外键指向 `measures(code)`，可空 |
 | `position` | 同一角色内的顺序 |
@@ -352,14 +386,15 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | `dangling_binding` | 绑定指向的表或列在库里不存在 | 否 |
 | `check_mismatch` | 键列的 CHECK 取值集合与该列的 `key_value` 绑定集合不同（任一方向） | 否 |
 | `unbound_measure` | `status = 'active'` 的度量没有任何绑定 | 否 |
-| `unknown_source` | 目录里的来源代码不在 `source_audience` 里 | 否 |
+| `unknown_source` | 目录里的来源代码不在 `source_audience` 里。第四期的 `sources`、`source_aliases` 合并后改为经别名表解析（§12 后续各期） | 否 |
 | `unknown_key` | 没有 CHECK 的键列里出现了绑定之外的取值（`financial_metrics.metric`） | 是 |
 | `unknown_basis` | `financial_metrics` 里出现了 `measure_inputs` 没有登记的（度量，口径）组合 | 是 |
 | `unknown_concept` | `concept_domain` 的列里出现了概念目录之外的取值 | 是 |
 
 - `p_scan_large = false` 时只查系统目录和几张小表，毫秒级，可以在测试和任意检查里调用。
 - `p_scan_large = true` 时对 `financial_facts`（约 166 万行）、`financial_metrics`（约 44 万行）、`issuer_events`（约 20 万行）各做一次去重扫描。这两张大表现有的索引都以 `issuer_id` 开头，没有以概念或度量开头的索引，所以是全表顺序扫描。本期不为对账加索引。实施时在本地库用生产规模的数据量测量并记录耗时（§15）。
-- 频率：大表扫描每天至多一次。入口挂在已有的数据质量汇总定时任务（`/api/cron/dq-digest`，现在每天一次）里，入口自己按新鲜度表里上次检查的时间判断，距上次不足 20 小时就跳过，所以汇总任务以后改得再勤也只扫一次。**不**挂在每个发行人的事实同步里。不新增定时任务条目。由环境变量 `CONCEPT_CATALOGUE_DRIFT` 控制，取值 `off`（默认）或 `daily`。
+- 频率：大表扫描每天至多一次。本期交付一个服务端入口函数：它自己按新鲜度表里上次检查的时间判断，距上次不足 20 小时就跳过；由环境变量 `CONCEPT_CATALOGUE_DRIFT` 控制，取值 `off`（默认）或 `daily`。
+- **挂接点不在本期的 PR 里。** 合适的挂接点是已有的数据质量汇总定时任务（`/api/cron/dq-digest`，现在每天一次），那是产品线（评测与数据质量）维护的任务。本期只交付函数、服务端入口和默认关闭的开关；把入口接到那个任务上、并在数据质量的数据集清单里登记本期的数据集，单列为一个小的"挂接 PR"，须产品指挥会话同意，排在打开开关之前（§12）。入口**不**挂在每个发行人的事实同步里，也不新增定时任务条目。
 - 结果写入 `dq_freshness`，数据集名 `concept_catalogue.drift`；有不一致时状态为错误，细节里带各类别的计数。它不改写任何其他数据集的状态。
 - 权限：函数只授予服务角色执行，匿名和登录角色不可执行；纳入与第二期相同的"函数执行权限"目录断言。
 
@@ -393,7 +428,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 **进本期自己的 `src/lib/ontology/catalogue/catalogue-map.json` 的**：
 
 - `local_rows`：`concept_mappings` 里快照词表没有的行（当前是银行营收那一组），每行带键和先行登记的原因。
-- `local_objects`：本体暂无对应类的五张度量表及原因。测试断言这些表存在、且快照里确实没有对应的类；来源仓库补了类之后（§14 第 3 条）测试失败并提示改为由快照灌入。
+- `local_objects`：本体暂无对应类的五张度量表和六张本地词表表（§5.4）及原因。测试断言这些表存在、且快照里确实没有对应的类；来源仓库补了类之后（§14 第 3 条）测试失败并提示改为由快照灌入。
 - `pending_retirement`：`financial_history`、`stock_signals`，附 §2.4 的核实日期和"是否删除由 owner 决定"。
 - `known_differences`：当前只有一条（快照词表版本标签落后）。清单里的每一条在测试运行时必须仍然成立，差异消失后必须删除。
 
@@ -419,7 +454,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 ### 8.4 类型文件
 
-`src/lib/supabase/database.types.ts` 是手工维护的，并且在已登记方法的公式哈希闭包里（任何字节改动都会触发闸门）。本期的七张新表**不写进这个文件**，访问它们用独立的手写类型 `src/lib/ontology/catalogue/types.ts`，做法与 `source_audience` 相同。
+`src/lib/supabase/database.types.ts` 是手工维护的，并且在已登记方法的公式哈希闭包里（任何字节改动都会触发闸门）。本期的新表**都不写进这个文件**，访问它们用独立的手写类型 `src/lib/ontology/catalogue/types.ts`，做法与 `source_audience` 相同。
 
 这是一个已知限制：新表在共享类型文件里不可见，用到它们的代码必须经 `src/lib/ontology/catalogue/` 下的入口。以后如果要把它们写进共享类型文件，需要按判断框架的既有流程重新登记公式哈希，那是 owner 的决定，不在本期。
 
@@ -455,7 +490,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 放开某一类目录行（如 `market.*`）是改 `served_publicly` 的一个迁移，须对照数据权利规格并由 owner 同意。
 
-说明：供应商字段名在本仓库的源代码和本体快照里本来就能看到（仓库是公开的）。这里的从严针对的是产品接口对外提供什么，与仓库里有什么是两回事；仓库层面的处理属于数据权利那条线。
+说明：供应商字段名在本仓库的源代码和本体快照里本来就能看到（仓库是公开的）。这里的从严针对的是产品接口对外提供什么，与仓库里有什么是两回事；仓库层面的处理属于数据权利那条线。其中一处值得单独提出：核心快照的 `vocab/concept.json` 里内嵌了供应商的接口名和字段名，它是否应留在公开分发的快照里，是本体来源仓库和数据权利线要回答的问题，本规格只提问（§14 第 9 条），不预设结论。
 
 ## 10. 哈希闸门
 
@@ -472,7 +507,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 ## 11. 读取切换
 
-环境变量 `CONCEPT_CATALOGUE_READ`，取值 `legacy`（默认）或 `catalogue`。入口模块 `src/lib/ontology/catalogue/read.ts` 从库里读目录并做进程内缓存；读不到或读取失败时回落到现有常量并记一条日志，不让页面失败。
+环境变量 `CONCEPT_CATALOGUE_READ`，取值 `legacy`（默认）或 `catalogue`。入口模块 `src/lib/ontology/catalogue/read.ts` 从库里读目录并做进程内缓存；读不到或读取失败时回落到现有常量，不让页面或接口失败。缓存、回落和告警的规则见本节末尾。
 
 本期切换三个只读"名称、单位、格式"的入口：
 
@@ -486,6 +521,12 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 两条路径的一致性测试对每个入口用同一批输入比较两条路径的输出，覆盖**名称、单位、格式**三样：公司级 19 个度量在两个市场的中英文名称、说明、单位类别、输入概念；行业 8 个度量在人民币和美元下对一组样例值的格式化结果逐字符相同；35 个概念代码的校验结果和上限数量相同，非法代码两边都拒绝。
 
+**缓存。** 目录只随迁移变化，但迁移在生产库执行时不一定伴随重新部署，所以缓存带时限而不是缓存到进程结束：读取成功的结果在进程内缓存 10 分钟；读取失败不缓存失败本身，60 秒内不再重试，其间走回落。目录共几百行，一次读取是三条小查询。事实接口是公开接口的热路径：缓存命中时不增加任何库读取；缓存过期时由第一个请求去读，其他并发请求继续用旧缓存或回落，不排队等待。
+
+**回落不得放宽校验。** 回落就是走旧路径：合法概念集合、数量上限、名称、格式都取自现有代码常量，结果与开关为 `legacy` 时逐项相同。测试模拟读取失败、读取超时、读到空表三种情形，对 35 个合法代码、非法代码、空串、超过上限的列表，断言返回与旧路径相同的状态码和响应体。新路径本身也不得比旧路径宽：三方一致性测试保证库表的概念集合等于代码常量，所以两条路径接受的代码相同。
+
+**回落要让人知道。** 每次回落记一条日志。另外，回落作为一次失败的尝试记进新鲜度表（数据集 `concept_catalogue.read`），每个进程每 10 分钟至多记一次，写入是不等待结果的旁路调用，失败不影响请求。这个数据集的登记和对账的数据集一样，在"挂接 PR"里完成；在那之前只有日志，所以打开读开关也排在挂接 PR 之后。
+
 打开开关是 owner 的步骤。两条路径并存到加外键的那一期。
 
 其余读取点（约 8 处概念子集常量、供应商解析、研报字段清单、打分列）本期不动。
@@ -494,24 +535,27 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 | PR | 内容 | 含迁移 | 线上行为 |
 |---|---|---|---|
-| 1 | `concepts`、`concept_mappings`、生成脚本、三方一致性测试、`table-map.json` 的新节、本地行机制 | 是 | 无变化：新表没有读取方 |
-| 2 | 五张度量表、命名空间与度量与输入与绑定的种子行、种子与代码常量和 CHECK 的一致性测试 | 是 | 无变化 |
-| 3 | 对账函数、写入新鲜度表的入口、挂接到数据质量汇总任务（开关默认 `off`） | 是（只新增函数） | 无变化：开关关闭时不执行 |
+| 1 | `concepts`、`concept_mappings`、一张词表表、生成脚本、三方一致性测试、两份对应文件 | 是 | 无变化：新表没有读取方 |
+| 2 | 五张度量表、五张词表表、命名空间与度量与输入与绑定的种子行、种子与代码常量和现有表 CHECK 的一致性测试 | 是 | 无变化 |
+| 3 | 对账函数、服务端入口（按频率跳过、写新鲜度表）、默认 `off` 的开关。不含挂接 | 是（只新增函数） | 无变化：没有任何调用方 |
 | 4 | 读取入口模块、三个入口的新路径、一致性测试（开关默认 `legacy`） | 否 | 无变化：默认走旧路径 |
 | 5 | 经确认的同义关系（只含数据的迁移） | 是 | 无变化：关系表没有读取方 |
+| 挂接 | 把对账入口接到数据质量汇总任务上；在数据质量的数据集清单里登记 `concept_catalogue.drift`、`concept_catalogue.read`。改的是产品线维护的文件，须产品指挥会话同意 | 否 | 无变化：两个开关都关闭时入口不执行、不写新鲜度表 |
 
 每个 PR 可以单独合并和回滚。与第二期 PR 3–5、第四期的先后依赖写在实施计划里。
 
 **迁移版本号段**（本体指挥会话分配）：第二期及其 PR 3–5 用 `20261228……`，本期用 `20261229……`，第四期用 `20261230……`。本期四个迁移依次为 `20261229090000_concept_catalogue.sql`、`20261229100000_measure_catalogue.sql`、`20261229110000_concept_catalogue_drift.sql`、`20261229120000_measure_relations_seed.sql`。三期都会改迁移锁文件 `supabase/migrations.lock.json`，冲突按"后合并者重新生成锁"处理。
 
-### 需要 owner 本人同意的步骤
+### 需要 owner 本人或产品线同意的步骤
 
-代答不覆盖以下各项，每一项在执行会话里单独征得 owner 同意：
+**须产品指挥会话同意**：挂接 PR 的内容（改数据质量汇总任务的路由和数据集清单）。它排在两个开关打开之前；合并仍须 owner 同意。
+
+**须 owner 本人同意**（代答不覆盖，每一项在执行会话里单独征得同意）：
 
 1. 每个 PR 合并进 `main`。
 2. PR 1、PR 2、PR 3、PR 5 的迁移在生产库执行。
-3. `CONCEPT_CATALOGUE_DRIFT` 设为 `daily`。
-4. `CONCEPT_CATALOGUE_READ` 设为 `catalogue`。
+3. `CONCEPT_CATALOGUE_DRIFT` 设为 `daily`（挂接 PR 合并之后）。
+4. `CONCEPT_CATALOGUE_READ` 设为 `catalogue`（挂接 PR 合并之后）。
 5. 确认附录 A 的同义关系（确认后才有 PR 5）。
 6. 放开任何一类目录行的公开读取（§9.2）。
 7. `financial_history`、`stock_signals` 是否删除。
@@ -524,6 +568,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 约束 | 给 `financial_facts.concept`、`financial_metrics.metric` 等键列加外键。前置条件：对账连续为空；重新评估对事实层写入行为的影响并单独设计 |
 | 度量投影 | 来源仓库补了度量定义类之后，本地度量表改为由快照灌入（按 §8.3 切换） |
 | 其余读取点 | 概念子集常量、供应商解析、研报字段清单改读目录；随后删除代码里重复的清单 |
+| 接上数据源目录 | 第四期的 `sources`、`source_aliases` 合并之后：`concept_mappings.vendor`、`measures.source` 改为引用来源表；对账的 `unknown_source` 改为经别名表解析。两件事放在同一个迁移里 |
 | 目录管理界面 | 管理员查看目录、对账结果、登记同义关系。先上设计画布 |
 
 ## 13. 界面
@@ -537,7 +582,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 ## 14. 需要来源仓库做的事
 
-以下是给本体来源仓库的任务清单，可直接转交。本会话不改来源仓库。每一条完成后重新生成快照，由本仓库按 `src/lib/ontology/SOURCE.md` 的步骤引入。
+以下是给本体来源仓库的任务清单，可直接转交（第 9 条是提问）。本会话不改来源仓库。每一条完成后重新生成快照，由本仓库按 `src/lib/ontology/SOURCE.md` 的步骤引入。
 
 | # | 任务 | 完成标准 | 本仓库随后的动作 |
 |---|---|---|---|
@@ -549,8 +594,9 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 6 | `DisclosureTaxonomy` 是否增加 `dei` | 给出决定。现在带 `dei:` 前缀的元素记在 `us-gaap` 下 | 若增加，一个数据迁移改这一行的 `taxonomy` |
 | 7 | 把"不同口径是不同概念"的关系显式化 | 概念之间可以登记关系，如 `revenue` 与 `revenue_operating`、`capex` 与 `capex_incl_intangibles`、`cash` 与 `monetary_funds` 的口径差别 | 无（本期不依赖） |
 | 8 | 映射行按 `ConceptMapping` 的形状导出 | 快照里每条映射是一行，带 `match`、`priority`、`mapping_version`；`match` 的认定依据有地方记录 | `match_basis` 若成为类的属性则从本地扩展列改为属性 |
+| 9 | 回答一个问题：公开分发的核心快照里，概念词表内嵌了供应商的接口名和字段名，这些内容是否应留在公开分发包里。需要来源仓库和数据权利线一起回答，本仓库不预设结论 | 有书面结论 | 若结论是移出：引入新快照后，供应商映射行改为本地行并登记在本地清单里，生成脚本改从代码常量取这些行；库表内容不变 |
 
-第 1 条不阻塞本期任何 PR。其余各条都不阻塞，本期按本地扩展先行。
+九条都不阻塞本期任何 PR，本期按本地扩展先行。
 
 ## 15. 已核实与未核实
 
@@ -598,10 +644,11 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 层 | 回滚做法 |
 |---|---|
 | 读取入口 | `CONCEPT_CATALOGUE_READ=legacy` |
+| 挂接 | 回退挂接 PR；两个开关关闭时它本来就不执行 |
 | 对账 | `CONCEPT_CATALOGUE_DRIFT=off`；需要时删除函数和新鲜度表里的一行 |
 | 同义关系 | 把行的状态改为 `withdrawn`，或删除该迁移写入的行 |
-| 度量表 | 按依赖的反序删除五张表 |
-| 概念表 | 删除 `concept_mappings`、`concepts` |
+| 度量表 | 按依赖的反序删除五张度量表，再删五张词表表 |
+| 概念表 | 删除 `concept_mappings`、`concepts`、`mapping_match_bases` |
 
 每个迁移文件附一份回退 SQL，放在 `docs/runbooks/concept-catalogue.md`，在迁移演练里执行一次以证明可用。回滚不影响任何现有页面、接口或同步任务。
 
@@ -617,7 +664,8 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 绑定完整 | 对账函数（不扫大表）在迁移后的本地库返回空 |
 | 对账能发现问题 | 集成测试：往 `financial_metrics` 写一个目录外的度量代码，`unknown_key` 报出；删掉一条绑定，`check_mismatch` 报出 |
 | 权限 | 匿名、登录、服务三种角色的可见行；对账函数的执行权限断言 |
-| 读取切换一致 | §11 的三组一致性测试 |
+| 取值集合的约束 | §5.4：快照枚举列的 CHECK 等于快照；六张词表表的行等于数据定义；留 CHECK 的五处等于类型文件；往词表表插一行后引用列即可使用新取值（证明增补不改约束） |
+| 读取切换一致 | §11 的三组一致性测试；回落三种情形下结果与旧路径相同 |
 | 闸门未触发 | 三条公式哈希测试和 F6 配置哈希测试通过 |
 | 迁移可演练 | `npm run test:migrations` 通过，回退 SQL 执行成功 |
 | 现有测试 | `npm run test:db` 和单元测试全部通过 |
@@ -689,3 +737,20 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 远期收益打分、研报提取字段 | 不建关系 | 范围决定 |
 
 本附录为便于对照，`market.*` 沿用了原表里的名称；目录里的实际代码按 §6.4 区分证券级（`market.security_*`）和行业级（`market.industry_*`）。
+
+### A.4 待取证清单
+
+A.1–A.3 里标"待核对"或"推测"的各行，确认前需要下列材料。清单是给 owner 指定的人用的：每项写明要回答的问题、需要什么材料、答案决定哪条关系。本会话没有联系供应商，也没有查这些材料。
+
+| # | 要回答的问题 | 需要的材料 | 决定什么 |
+|---|---|---|---|
+| E1 | 供应商行业毛利率（年初至今、近四季两个）的分子和分母各是什么：分母是营业总收入还是营业收入；分子是否扣除税金及附加；是成分合计后求比，还是成分比率的平均或中位数 | 供应商对这两个行业指标的字段说明或计算公式文档（数据字典里该指标的定义页）；一个行业一个报告期的样例值，用于与本库按成分合计的自算值比较 | `vendor.gildata.gross_margin`、`gross_margin_ttm` 对 `industry.gross_margin` 的匹配程度 |
+| E2 | 供应商行业净资产收益率（平均、近四季两个）的分子分母：净利润是否为归母口径；净资产是归母还是含少数股东；"平均"指期初期末平均还是别的；整体法还是成分平均 | 同上：两个指标的定义页和一个样例 | `vendor.gildata.roe_avg`、`roe_ttm` 对 `industry.roe` 的匹配程度 |
+| E3 | 供应商行业营业收入（累计、近四季）对应报表上的营业总收入还是营业收入；金融类成分怎么处理 | 该指标的定义页；一家成分公司的值与其报表两个科目的比较 | `vendor.gildata.revenue_cum`、`revenue_ttm` 对概念 `revenue` 还是 `revenue_operating`；对 `company.ttm_revenue` 的关系 |
+| E4 | 供应商行业归母净利润同比的计算方式：同比的基数取上年同期的同一批成分还是当期成分的上年值；成分变动时怎么处理 | 该指标的定义页 | `vendor.gildata.net_income_parent_yoy` 对 `industry.net_income_yoy`（后者用可比成分集合） |
+| E5 | 供应商行业净资产是归母权益合计还是权益合计 | 该指标的定义页；一个行业的值与成分两个科目合计的比较 | `vendor.gildata.net_assets` 对概念 `equity_parent` 还是 `equity_total` |
+| E6 | 行业指数估值表里总市值、流通市值的单位（元、万元还是亿元），以及市值是成分合计还是指数公司公布的口径 | 该接口的字段说明；一个行业一个交易日的值与成分市值合计的比较 | `vendor.tushare.total_mv`、`float_mv` 的 `scale`；对行业市值的关系 |
+| E7 | 行业指数市盈率是近四季口径、静态口径还是别的；亏损成分是否剔除；市净率的净资产口径 | 该接口的字段说明或指数公司的估值编制说明 | `vendor.tushare.pe` 对 `market.industry_pe_ttm` 或 `market.industry_pe_static`；`pb` 的关系。另需 owner 对比较口径的批准（估值准备文档里的待批项） |
+| E8 | 行情供应商的总股本包含哪些股份类别（A、H、B），与披露文件里的股数差在哪里 | 该接口的字段说明；一家 A+H 公司同一日期的两个值 | `market.security_total_share` 对概念 `shares_outstanding` 是 `broad` 还是 `none` |
+
+取证的边界：材料只用于在本库的关系表里写核对依据（引用文档名称、版本和日期），不把供应商文档的原文或截图放进本仓库。E1–E5 的供应商数据集目前仅管理员可见，样例值的比较在管理端或本地进行，不写进公开仓库。
