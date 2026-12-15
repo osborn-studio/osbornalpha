@@ -470,6 +470,28 @@ const journeys = {
     const goText = await go.text().catch(() => '');
     save(`auth-api-shared-login-go-${MODE}.json`, { status: go.status, body: goText.slice(0, 200) });
     check('GET /auth/go/<token> (shared login off) → 404', go.status === 404, `${go.status} ${goText.slice(0, 80)}`);
+    // Shared-account switch confirmation (#404): the page's form POSTs back to /auth/go/<token> with choice=switch.
+    // A cross-site Origin (or no choice) is 404 before anything else; a same-origin switch falls through to GET, which
+    // 404s while FEISHU_SHARED_LOGIN_TOKEN is unconfigured. `next dev` builds request.url on localhost:<port>, so the
+    // origin the app treats as its own is http://localhost:<port>, not BASE.
+    const SAME_ORIGIN = `http://localhost:${PORT}`;
+    const goPost = async (origin) => (await fetch(BASE + '/auth/go/verify-dummy-token-verify-dummy-token-00', { method: 'POST', redirect: 'manual',
+      headers: { origin, 'content-type': 'application/x-www-form-urlencoded' }, body: 'choice=switch', signal: AbortSignal.timeout(60_000) })).status;
+    const goPostCross = await goPost('https://evil.example'), goPostSame = await goPost(SAME_ORIGIN);
+    save(`auth-api-shared-login-go-post-${MODE}.json`, { crossOrigin: goPostCross, sameOrigin: goPostSame });
+    check('POST /auth/go/<token> choice=switch (#404 confirmation submit): cross-site → 404, same-origin with shared login off → 404', goPostCross === 404 && goPostSame === 404, `cross=${goPostCross} same=${goPostSame}`);
+    // Admin two-factor reset (#404, POST /api/admin/mfa): a cross-site Origin → 403 reset_denied before auth; a same-origin
+    // signed-out call → 401 reset_denied (no session in either mode); other methods → 405. Only a verified (aal2) admin
+    // can remove another admin's TOTP factors.
+    const mfaPost = async (origin) => { const r = await fetch(BASE + '/api/admin/mfa', { method: 'POST', redirect: 'manual',
+      headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ userId: '11111111-2222-4333-8444-555555555555' }),
+      signal: AbortSignal.timeout(60_000) }); let body = null; try { body = await r.json(); } catch {} return { status: r.status, body }; };
+    const mfaCross = await mfaPost('https://evil.example'), mfaSame = await mfaPost(SAME_ORIGIN);
+    const mfaGet = (await fetch(BASE + '/api/admin/mfa', { redirect: 'manual', signal: AbortSignal.timeout(60_000) })).status;
+    save(`auth-api-admin-mfa-${MODE}.json`, { crossOrigin: mfaCross, sameOrigin: mfaSame, get: mfaGet });
+    check('POST /api/admin/mfa (#404): cross-site → 403 reset_denied, same-origin signed out → 401 reset_denied, GET → 405',
+      mfaCross.status === 403 && mfaCross.body?.error === 'reset_denied' && mfaSame.status === 401 && mfaSame.body?.error === 'reset_denied' && mfaGet === 405,
+      `cross=${mfaCross.status} ${JSON.stringify(mfaCross.body)} same=${mfaSame.status} ${JSON.stringify(mfaSame.body)} get=${mfaGet}`);
     // First-run guide dismiss (#372/#371): same-origin POST only. Guest (no Supabase) → 503 unavailable; gate (dead Supabase)
     // → 401 unauthorized. A cross-site Origin is refused 403 forbidden_origin before anything else; other methods → 405.
     const dismiss = await fetch(BASE + '/api/onboarding/dismiss', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(60_000) });
