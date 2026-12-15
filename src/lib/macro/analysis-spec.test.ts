@@ -1,7 +1,7 @@
 // Analysis request validation and input freezing (spec §7, §8, §0.2 M18/M22).
 import {describe,expect,it} from 'vitest';
 import {canonicalJson,freezeInputs,inputsHash,validateAnalysisRequest} from './analysis-spec';
-import {catalogById} from './catalog';
+import {catalogById} from './current-catalog';
 import type {ObservationRow} from './types';
 const ok={request_id:'0b8f8d3e-4a7c-4b7e-9e55-0f6f1f2a3b4c',kind:'change',indicator_id:'US_DFF',asset_id:'US_UST10Y',lag:0,window:'10y'};
 const fields=(b:unknown)=>{const r=validateAnalysisRequest(b);return r.ok?[]:r.errors.map(e=>`${e.field}:${e.code}`);};

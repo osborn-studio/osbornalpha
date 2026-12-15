@@ -2,7 +2,7 @@
 import {describe,expect,it} from 'vitest';
 import {memoryTableClient} from '../db/memory-table-client';
 import {recordAttempt} from '../dq/freshness';
-import {catalogById} from './catalog';
+import {catalogById} from './current-catalog';
 import type {MacroDb} from './db';
 import {releaseTimeliness} from './freshness';
 import {memoryMacroDb} from './memory-db';
@@ -47,7 +47,7 @@ describe('overviewEnvelope',()=>{
   const {db,seed,deps}=await setup();
   const snap=await publish(db);
   const env=await overviewEnvelope(deps,'US',TODAY);
-  expect(env).toMatchObject({snapshotId:snap.snapshot_id,asOf:TODAY,catalogVersion:snap.catalog_version,methodologyVersion:'v1.0',
+  expect(env).toMatchObject({snapshotId:snap.snapshot_id,asOf:TODAY,catalogVersion:snap.catalog_version,methodologyVersion:'v1.1',
    catalogCounts:{verified:6,missing:1,restricted:1}});
   expect(env.collection).toEqual([{dataset:'macro.fred',status:'fresh',lastOkAt:'2026-11-06T05:30:00.000Z',lastAttemptAt:'2026-11-06T05:30:00.000Z'}]);
   expect(env.indicators.map(r=>r.series_id)).toEqual(['US_DFF','US_DGS10','US_DTWEXBGS','US_CPI_YOY','US_UNRATE','US_PPI_FD_YOY','US_ISM_PMI','US_VIX']);

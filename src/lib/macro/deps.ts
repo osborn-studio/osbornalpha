@@ -10,7 +10,7 @@ import {productionMacroJudgmentHook} from '../judgments/on-macro-published';
 import type {OnPublished} from './snapshots';
 import type {IngestDeps} from './ingest';
 
-export interface MacroDeps extends IngestDeps{onPublished?:OnPublished;fetch:typeof fetch;sleep:(ms:number)=>Promise<void>}
+export interface MacroDeps extends IngestDeps{reserveBls?:()=>Promise<boolean>;onPublished?:OnPublished;fetch:typeof fetch;sleep:(ms:number)=>Promise<void>}
 
 export function productionMacroDeps(opts:{codeVersion:string;triggeredBy?:'cron'|'script'}):MacroDeps{
  const admin=getAdminSupabase();
@@ -20,6 +20,10 @@ export function productionMacroDeps(opts:{codeVersion:string;triggeredBy?:'cron'
   tables:supabaseTableClient(admin),
   codeVersion:opts.codeVersion,
   onPublished:productionMacroJudgmentHook({codeVersion:opts.codeVersion,triggeredBy:opts.triggeredBy??'script'}),
+  reserveBls:async()=>{
+   const {data,error}=await (admin as unknown as import('@supabase/supabase-js').SupabaseClient).rpc('macro_reserve_bls');
+   return !error&&data===true;
+  },
   now:()=>new Date(),
   fetch:(input,init)=>globalThis.fetch(input,init),
   sleep:(ms)=>new Promise<void>(r=>setTimeout(r,ms)),

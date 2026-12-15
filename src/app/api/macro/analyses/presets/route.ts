@@ -5,7 +5,7 @@ import {resolveCodeVersion} from '@/lib/facts/deps';
 import {PRESETS,PRESETS_VERSION} from '@/components/macro/correlation-presets';
 import {prepareAnalysis} from '@/lib/macro/analysis-service';
 import {dataHash,inputsHash,freezeInputs} from '@/lib/macro/analysis-spec';
-import {CATALOG_VERSION,catalogById} from '@/lib/macro/catalog';
+import {CATALOG_VERSION,catalogById} from '@/lib/macro/current-catalog';
 import {AnalysisError,CORRELATION_VERSION,type FrozenInputs} from '@/lib/macro/correlation';
 import {MacroDbError} from '@/lib/macro/db';
 import {EVENTS_VERSION} from '@/lib/macro/events';
@@ -38,7 +38,7 @@ export async function GET(req:Request){
     const request_id=presetRequestId(p.id);const spec={...p.form,request_id};
     const base={preset_id:p.id,run_id:null,request_id,kind:spec.kind,spec,method_version:CORRELATION_VERSION,code_version:codeVersion,created_at:computed_at};
     try{
-     const prepared=await prepareAnalysis({db},spec,{cutoff,codeVersion,history:'eligible_as_of'});
+     const prepared=await prepareAnalysis({db},spec,{cutoff,codeVersion,history:viewer==='admin'?'eligible_as_of':'as_of'});
      return {...base,inputs:prepared.inputs,inputs_hash:prepared.inputs_hash,data_hash:prepared.data_hash,results:prepared.results,
       status:prepared.failure?'failed':'ok',error:prepared.failure?`${prepared.failure.code}: ${prepared.failure.message}`:null};
     }catch(e){

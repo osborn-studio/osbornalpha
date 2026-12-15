@@ -20,7 +20,7 @@ describe('GET /api/macro/analyses/[runId]',()=>{
  it('withholds restricted inputs before computation for a member',async()=>{
   audienceViewer.mockResolvedValueOnce('signed_in');
   m.maybeSingle.mockResolvedValue({data:{run_id:ID,spec:{indicator_id:'US_DFF',asset_id:'US_UST10Y'}}});
-  expect(await (await get(ID)).json()).toEqual({run_id:ID,restricted:true});expect(m.from).toHaveBeenCalledTimes(1);
+  const r=await get(ID);expect(r.status).toBe(403);expect(await r.json()).toEqual({error:'source_restricted'});expect(m.from).toHaveBeenCalledTimes(1);
  });
  it('400 for a non-uuid id, 401 without session',async()=>{
   expect((await get('abc')).status).toBe(400);

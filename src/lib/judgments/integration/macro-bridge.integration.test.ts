@@ -6,7 +6,7 @@ import {Pool} from 'pg';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import {pgTableClient,typeParsers} from '../../db/pg-table-client';
 import {startBatch} from '../../dq/batches';
-import {CATALOG_VERSION,MACRO_CATALOG} from '../../macro/catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from '../../macro/current-catalog';
 import {observationFromRow,publishArgs,regimeFromRow,selectEligibleHistoryAsOf,snapshotFromRow} from '../../macro/db';
 import type {MacroDb} from '../../macro/db';
 import {macroReadApi} from '../../macro/read-api';
@@ -20,7 +20,7 @@ import {judgmentDetailPayload} from '../detail-payload';
 import {withClaimLock} from '../db-contract';
 import {formulaHashOf} from '../formula-hash';
 import {pgJudgmentInputsDb} from '../testing/pg-inputs-db';
-import {macroRegimeV2} from '../methodologies/macro-regime.v2';
+import {macroRegimeV3} from '../methodologies/macro-regime.v3';
 import {pgJudgmentsDb} from '../pg-judgments-db';
 import {produce} from '../produce';
 import {methodologyRowOf} from '../registry';
@@ -100,10 +100,10 @@ describe.skipIf(!enabled)('macro ↔ F4 bridge on PG17',()=>{
    expect(receipt.regime).toBe('classified');
    const snapshot=(await api.snapshot(receipt.snapshot_id))!;expect(snapshot.observation_ids.length).toBeGreaterThan(0);
    const judgments=pgJudgmentsDb(pool),tables=pgTableClient(pool),inputsDb=pgJudgmentInputsDb(pool,{macro:api});
-   // The isolated registry alias shares v2's full definition and pinned formula hash; formulaHashOf includes id, so normalize only the alias when hashing.
+   // The isolated registry alias shares v3's full definition and pinned formula hash; formulaHashOf includes id, so normalize only the alias when hashing.
    // CI has no PostgREST server, and the SQL test ports exercise the same PG functions as production.
-   const method={...macroRegimeV2,id:`ztest_macro_${randomUUID().replaceAll('-','').slice(0,12)}`};
-   const hashes=formulaHashOf({...method,id:macroRegimeV2.id});expect(hashes.formula_hash).toBe('dc26a628372facffa66bc51beb795f23ef755b0f51a82337b4bea17f0c2770ba');expect(method.gather).toBe(macroRegimeV2.gather);expect(method.compute).toBe(macroRegimeV2.compute);expect(method.condition).toBe(macroRegimeV2.condition);await judgments.syncMethodology(methodologyRowOf(method,hashes,{publishable:true,code_version:CODE}),'script','PG17 bridge test method');
+   const method={...macroRegimeV3,id:`ztest_macro_${randomUUID().replaceAll('-','').slice(0,12)}`};
+   const hashes=formulaHashOf({...method,id:macroRegimeV3.id});expect(hashes.formula_hash).toBe('88e8fcfcd678a5e020b49c4b375068194dc271fcc9057574e8af9341213fb10f');expect(method.gather).toBe(macroRegimeV3.gather);expect(method.compute).toBe(macroRegimeV3.compute);expect(method.condition).toBe(macroRegimeV3.condition);await judgments.syncMethodology(methodologyRowOf(method,hashes,{publishable:true,code_version:CODE}),'script','PG17 bridge test method');
    const {batchId}=await startBatch(tables,{producer:'ts-judgments',dataset:'judgments.produce.macro_regime'});
    const work=[{subject:{type:'macro_region' as const,key:'US'},asOf:snapshot.as_of,binding:{snapshot_id:snapshot.snapshot_id}}];
    const deps={db:judgments,inputsDb,tables,resolverOf:()=>macroRegimeReplayResolver,batchId,codeVersion:CODE};
@@ -143,10 +143,10 @@ describe.skipIf(!enabled)('macro ↔ F4 bridge on PG17',()=>{
    // The resolver uses the real SQL eligible-history selector at the judgment's cutoff vintage.
    const replay=await macroRegimeReplayResolver.resolve({judgment,cutoff,now:cutoff,inputsDb,signal:new AbortController().signal});
    expect(replay.status).toBe('resolved');if(replay.status!=='resolved')return;
-   const historical=await api.classifyAsOf('US',snapshot.as_of.slice(0,7),cutoff,'v1.0');
+   const historical=await api.classifyAsOf('US',snapshot.as_of.slice(0,7),cutoff,'v1.1');
    expect(replay.evidence.observation_refs).toEqual(expect.arrayContaining(historical.observation_refs));
    expect(historical.observation_refs.find(x=>x.series_id==='US_CPI_YOY')?.vintage_id,receiptOrder).toBe('1');
-   const later=await api.classifyAsOf('US',snapshot.as_of.slice(0,7),new Date(Date.parse(lateAt)+86_400_000).toISOString(),'v1.0');
+   const later=await api.classifyAsOf('US',snapshot.as_of.slice(0,7),new Date(Date.parse(lateAt)+86_400_000).toISOString(),'v1.1');
    expect(later.observation_refs.find(x=>x.series_id==='US_CPI_YOY')?.vintage_id).toBe('2');
    const settlementBatch=await startBatch(tables,{producer:'ts-judgments',dataset:'judgments.settle'});
    const claimed=await judgments.claimOne(id,600);expect(claimed.status).toBe('claimed');if(claimed.status!=='claimed')return;

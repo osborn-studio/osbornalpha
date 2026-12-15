@@ -1,7 +1,7 @@
 // src/lib/macro/strategy/port.test.ts
 // StrategyReadPort semantics on memoryStrategyPort (spec §4.3) and the null production port (§9.1).
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {CATALOG_VERSION,MACRO_CATALOG} from '../catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from '../current-catalog';
 import {memoryStrategyPort,strategyPort} from './port';
 import {FIXTURE_CATALOG,FIXTURE_CATALOG_VERSION,FIXTURE_RULES,fedTargetFixture,fixture,monthly,obs,snap} from './testing/fixture';
 

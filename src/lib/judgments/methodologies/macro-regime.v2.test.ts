@@ -40,7 +40,7 @@ function shuffled<T>(xs:T[],next:()=>number):T[]{const a=[...xs];for(let i=a.len
 
 describe('macro_regime@v2 (Task 19)',()=>{
  it('is registered once in REGISTRY as an active categorical rule method with the spec §11.1 parameters and a 7-section doc',async()=>{
-  expect(REGISTRY.filter(m=>m.id==='macro_regime')).toEqual([macroRegimeV2]);
+  expect(REGISTRY.filter(m=>m.id==='macro_regime'&&m.version==='v2')).toEqual([macroRegimeV2]);
   expect(REGISTRY.some(m=>m.id==='macro_regime'&&m.version==='v1')).toBe(false);
   const row=methodologyRowOf(macroRegimeV2,formulaHashOf(macroRegimeV2),{publishable:false,code_version:MACRO_CODE_VERSION});
   expect(row).toMatchObject({methodology_id:'macro_regime',version:'v2',judgment_type:'macro_regime',kind:'categorical',producer_kind:'rule',

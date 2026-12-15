@@ -3,10 +3,10 @@
 // numbers become floats only as chart coordinates. Long histories load as bounded date chunks. Event markers: derived policy events (arrows) and FOMC calendar entries (circles).
 import type {AssetByCycle} from '@/lib/macro/series-extras';
 import type {Cycle} from '@/lib/macro/cycles';
-import {MACRO_CATALOG} from '@/lib/macro/catalog';
+import {MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {US_TARGET_UPPER_ID, type PolicyEvent} from '@/lib/macro/events';
 import type {CalendarEvent} from '@/lib/macro/fomc';
-import type {MacroSeriesDef,PeriodKind} from '@/lib/macro/types';
+import type {MacroSeriesDef,PeriodKind} from '@/lib/macro/current-types';
 import type {ChartBand,ChartMarker,MarkerLayers,LinePoint} from './charts/MacroLineChart';
 import {MISSING,roundDecimalText} from './macro-format';
 import type {SeriesJson,SeriesObsJson,SourceJson} from './view-model';

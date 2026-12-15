@@ -45,6 +45,7 @@
     "ajv": "8.20.0",
     "clsx": "^2.1.1",
     "dsh-trade-strategy-evaluator": "file:vendor/dsh-trade-strategy-evaluator-0.3.0.tgz",
+    "fflate": "^0.8.4",
     "geist": "^1.7.1",
     "iconv-lite": "^0.7.2",
     "lightweight-charts": "^4.2.1",

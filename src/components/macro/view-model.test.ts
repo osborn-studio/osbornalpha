@@ -7,7 +7,7 @@ import en from '../../../messages/en/macro.json';
 import type {MacroT} from './use-macro-t';
 import {MISSING} from './macro-format';
 import {DISPLAY_CATALOG} from '@/lib/macro/display-catalog';
-import {MACRO_CATALOG} from '@/lib/macro/catalog';
+import {MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {formatPeriod} from './macro-format';
 import {COMPACT_KEYS} from '@/lib/macro/views';
 import {KEY_INDICATORS,keyIndicatorRows,GLANCE_IDS,changeCounts,changeLines,collectionOf,coverageOf,glanceRows,proofRows,revisionRows,selectVersion,sourceLabels,sourceOf,sourceRows,statusKey,toIndicatorView,type IndicatorRowJson,type OverviewEnvelopeJson,type VersionJson} from './view-model';
@@ -29,7 +29,7 @@ describe('toIndicatorView',()=>{
   const v=toIndicatorView(row({}),'zh',t);
   expect(v).toMatchObject({seriesId:'US_UNRATE',name:'失业率',value:'4.2',unit:'%',change:{text:'−0.1 pp',arrow:'↓'},period:'2026-09',available:'2026-10-15 12:30 UTC',muted:false,hasEvidence:true,spark:['4.3','4.2']});
   expect(v.source).toEqual(sourceOf('US_UNRATE'));
-  expect(v.source?.fetch_host).toBe('fred.stlouisfed.org');
+  expect(v.source?.fetch_host).toBe('api.bls.gov');
   expect(toIndicatorView(row({series_id:'CN_GDP_YOY',period_end:'2026-09-30'}),'zh',t).period).toBe('2026-Q3');
  });
  it('missing / restricted rows are muted with reason and no numbers',()=>{
@@ -62,7 +62,7 @@ describe('overview pieces',()=>{
   expect(c.overall).toBe('error');expect(c.items[1]).toEqual({dataset:'macro.akshare',status:'error',lastOk:MISSING});
  });
  it('source labels: publisher via forwarder from the catalog, active rows only, unique',()=>{
-  expect(sourceLabels([row({}),row({series_id:'US_CPI_YOY'}),row({series_id:'US_ISM_PMI',status:'M'})],'en')).toEqual(['U.S. Bureau of Labor Statistics via FRED (Federal Reserve Bank of St. Louis)']);
+  expect(sourceLabels([row({}),row({series_id:'US_CPI_YOY'}),row({series_id:'US_ISM_PMI',status:'M'})],'en')).toEqual(['U.S. Bureau of Labor Statistics']);
  });
  it('glance ids equal the overview compact keys; glance takes only the key ids present, never placeholders',()=>{
   expect(GLANCE_IDS).toEqual(COMPACT_KEYS);
