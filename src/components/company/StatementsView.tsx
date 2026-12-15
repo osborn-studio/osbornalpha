@@ -1,5 +1,6 @@
 // src/components/company/StatementsView.tsx
 'use client';
+import {FileValue,FileNotice} from './FileGrade';
 // Statements view (plan 2026-11-06 Task 12; spec §5.3, §5.7, §5.9; canvas Main, Replay, M-Company, States).
 // Table is the primary view; values are display strings from value_text; withheld cells never show a value.
 import { StateCell } from '@/components/research-ui';
@@ -36,6 +37,7 @@ function BadgeMark({ b }: { b: Badge }) {
 
 export function StatementsView({ ticker, asOf, isAdmin, adminView, onAdminView, highlight, focus = null }: { ticker: string; asOf: string | null; isAdmin: boolean; adminView: boolean; onAdminView: (v: boolean) => void; highlight: string | null; focus?: FocusTarget | null }) {
   const t = useTranslations('company.statements');
+  const provenance = useTranslations('research.provenance');
   const ts = useTranslations('company.states');
   const tc = useTranslations('company.concepts');
   const td = useTranslations('company.durations');
@@ -138,6 +140,7 @@ export function StatementsView({ ticker, asOf, isAdmin, adminView, onAdminView, 
 
       {data && !data.truncated && !gridEmptyState(data, asOf) && (
         <>
+          <FileNotice visible={Object.values(data.evidence ?? {}).some(e=>!!e.grade)} />
           {(data.withheld.citationPending > 0 || data.withheld.evidenceIncomplete > 0) && (
             <div className="flex flex-col gap-1 rounded-md border border-[var(--border)] px-3 py-2 text-xs">
               {data.withheld.citationPending > 0 && <span><span aria-hidden className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[var(--warn)]" />{t('withheldPending', { n: data.withheld.citationPending })}</span>}
@@ -208,9 +211,9 @@ export function StatementsView({ ticker, asOf, isAdmin, adminView, onAdminView, 
                             )}
                             {(v.kind === 'fact' || v.kind === 'derived') && (
                               <button type="button" onClick={() => openCell(row, p)} data-testid={`cell-${row.concept}-${p.key}`}
-                                aria-label={`${label(row.concept)} ${p.periodEnd} ${durLabel(p.duration)} ${v.text}`}
-                                className="underline decoration-dotted underline-offset-4 hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-                                {v.text}
+                                aria-label={`${label(row.concept)} ${p.periodEnd} ${durLabel(p.duration)} ${v.cell.grade ? provenance('open.file', {text: v.text}) : v.text}`}
+                                className={`${v.cell.grade ? '' : 'underline decoration-dotted underline-offset-4'} hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]`}>
+                                <FileValue grade={v.cell.grade}>{v.text}</FileValue>
                               </button>
                             )}
                             {(v.kind === 'fact' || v.kind === 'derived') && v.badges.map((b) => <BadgeMark key={b.code} b={b} />)}

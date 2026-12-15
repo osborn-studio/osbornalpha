@@ -1,4 +1,5 @@
 'use client';
+import {FileValue,FileNotice} from './FileGrade';
 // Overview view (plan 2026-11-06 Task 13; spec §5.8, §5.10, decision J; canvas Overview).
 // No K-line, no quote card, no PE/PB/ROE/dividend yield/market cap.
 import { StateCell } from '@/components/research-ui';
@@ -42,8 +43,8 @@ function ValueButton({ refv, concept, unit: unitHint, currency, exp }: { refv: V
   return (
     <>
       <button type="button" onClick={() => drawers.open({ kind: 'historyByFact', factId: refv.factId, scaleExp: unitKindOfUnit(unit) === 'money' ? exp : 0 })}
-        className={`num underline decoration-dotted underline-offset-4 hover:text-[var(--accent)] ${FOCUS}`}>
-        {formatValue(refv.value, unitKindOfUnit(unit), exp)}
+        className={`num ${refv.grade ? '' : 'underline decoration-dotted underline-offset-4'} hover:text-[var(--accent)] ${FOCUS}`}>
+        <FileValue grade={refv.grade}>{formatValue(refv.value, unitKindOfUnit(unit), exp)}</FileValue>
       </button>
       <UnitCaption unit={unit} exp={exp} />
     </>
@@ -62,13 +63,13 @@ function QuickValue({ cell, k, periodKey, stateRev, exp, label, unavailableReaso
     return <button type="button" className={`min-h-11 sm:min-h-0 text-sm text-[var(--text-dim)] ${FOCUS}`} onClick={() => drawers.open({ kind: 'withheld', id: naturalKey({concept: k, ...periodKeyParts(periodKey), unit: null}), reason: cell.reason, title: label })}><StateCell state="withheld" detail={cell.reason === 'citation_pending' ? tst('cellPending') : tst('cellIncomplete')} /></button>;
   }
   const parts = periodKeyParts(periodKey);
-  const cls = `num text-xl underline decoration-dotted underline-offset-4 hover:text-[var(--accent)] ${FOCUS}`;
+  const cls = `num text-xl ${cell.grade ? '' : 'underline decoration-dotted underline-offset-4'} hover:text-[var(--accent)] ${FOCUS}`;
   if (cell.kind === 'derived') {
     // Neutral colour with an explicit sign for YoY: no up/down colours (spec §5.8).
     const text = cell.unit === 'pure' ? (k === 'revenue_yoy' ? signed(formatPercent(cell.value)) : formatPercent(cell.value)) : formatValue(cell.value, unitKindOfUnit(cell.unit), exp);
     return (
       <span>
-        <button type="button" className={cls} onClick={() => drawers.open({ kind: 'formula', metric: cell.metric, cell, periodLabel: `${parts.periodEnd} ${dur(parts.duration)}`, computedAt: null, computedAtKind: 'live', basedOnRev: stateRev, scaleExp: exp })}>{text}</button>
+        <button type="button" className={cls} onClick={() => drawers.open({ kind: 'formula', metric: cell.metric, cell, periodLabel: `${parts.periodEnd} ${dur(parts.duration)}`, computedAt: null, computedAtKind: 'live', basedOnRev: stateRev, scaleExp: exp })}><FileValue grade={cell.grade}>{text}</FileValue></button>
         <UnitCaption unit={cell.unit} exp={exp} />
       </span>
     );
@@ -79,7 +80,7 @@ function QuickValue({ cell, k, periodKey, stateRev, exp, label, unavailableReaso
     <span>
       <button type="button" className={cls}
         onClick={() => drawers.open({ kind: 'history', key: { concept: k, periodStart: parts.periodStart, periodEnd: parts.periodEnd, unit: cell.unit }, duration: parts.duration, otherUnits: cell.otherUnits, scaleExp: shown })}>
-        {formatValue(cell.value, kind, shown)}
+        <FileValue grade={cell.grade}>{formatValue(cell.value, kind, shown)}</FileValue>
       </button>
       <UnitCaption unit={cell.unit} exp={exp} />
     </span>
@@ -114,6 +115,7 @@ export function OverviewView({ ticker, market, asOf }: { ticker: string; market:
             !(it.group === 'facts' ? latest.facts : latest.derived)[it.key] && latest.unavailableReasons?.[it.group]?.[it.key] === 'multiple_units');
           return (
             <>
+              <FileNotice visible={Object.values(o.evidence ?? {}).some(e=>!!e.grade)} />
               <Card aria-label={t('latestTitle')} className="flex flex-col gap-3" data-testid="overview-latest">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold">{t('latestTitle')}</h2>

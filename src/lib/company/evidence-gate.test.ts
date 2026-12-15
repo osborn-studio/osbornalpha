@@ -160,6 +160,10 @@ describe('consumers: every financial value is withheld when its fact is not elig
   expect(gateCell(cell,E([]))).toEqual({kind:'withheld',reason:'evidence_incomplete',factId:'f1'});
   const derived={kind:'derived' as const,metric:'q_single_revenue',value:'5',unit:'USD',inputUnit:'USD',basis:'us_standard',formulaVersion:'facts-derive/1.0',inputs:[{factId:'a',concept:'revenue',filingId:'g',availableDate:'2024-01-01'},{factId:'b',concept:'revenue',filingId:'g',availableDate:'2024-01-01'}],rule:'a' as const};
   expect(gateCell(derived,E([['a',{ok:true}],['b',{ok:true}]]))).toBe(derived);
+  const mixed=E([['a',{ok:true}],['b',{ok:true,grade:'file'}]]);
+  expect(gateCell(derived,mixed)).toEqual({...derived,grade:'file'});
+  expect(gateEventPayload({kind:'fact_revised',payload:{from:{factId:'a',value:'1'},to:{factId:'b',value:'2'},relChange:'1'}},mixed)).toMatchObject({grade:'file',to:{grade:'file'}});
+
   expect(gateCell(derived,E([['a',{ok:true}],['b',no('citation_pending')]]))).toEqual({kind:'withheld',reason:'citation_pending',factId:'b'});
   expect(gateCell(derived,E([['a',no('citation_pending')],['b',no('evidence_incomplete')]]))).toEqual({kind:'withheld',reason:'evidence_incomplete',factId:'b'});
   expect(gateCell(null,E([]))).toBeNull();
@@ -178,5 +182,19 @@ describe('consumers: every financial value is withheld when its fact is not elig
   expect(metricWithheldReason([{fact_id:'a'},{fact_id:'b'}],E([['a',{ok:true}],['b',{ok:true}]]))).toBeNull();
   expect(metricWithheldReason([{fact_id:'a'},{fact_id:'b'}],E([['a',{ok:true}],['b',no('citation_pending')]]))).toBe('citation_pending');
   expect(metricWithheldReason([{fact_id:'a'}],E([]))).toBe('evidence_incomplete');
+ });
+});
+
+describe('CN file-grade release',()=>{
+ const opts={admin:false,cnFileGrade:true};
+ it('only releases the absent locator, after base and document checks',()=>{
+  expect(evidenceEligible(cnDto({},null),cn,cnF,'CN',opts)).toEqual({ok:true,grade:'file'});
+  expect(evidenceEligible(cnDto({captured_at:null},null),cn,cnF,'CN',opts)).toEqual(no('evidence_incomplete'));
+  expect(evidenceEligible(cnDto({snapshot_sha256:''},null),cn,cnF,'CN',opts)).toEqual(no('evidence_incomplete'));
+  expect(evidenceEligible(cnDto({},null),cn,{...cnF,citation:'pending'},'CN',opts)).toEqual(no('citation_pending'));
+  expect(evidenceEligible(cnDto({},pdfOf({page:0})),cn,cnF,'CN',opts)).toEqual(no('citation_pending'));
+  expect(evidenceEligible(cnDto(),cn,cnF,'CN',opts)).toEqual({ok:true});
+  expect(evidenceEligible(cnDto({},null),cn,cnF,'CN',{...opts,admin:true})).toEqual({ok:true});
+  expect(evidenceEligible(usDto(),us,usF,'US',opts)).toEqual({ok:true});
  });
 });
