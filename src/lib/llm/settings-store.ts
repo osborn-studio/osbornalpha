@@ -18,6 +18,7 @@ export interface UserLlm {
   provider: string;
   model: string;
   apiKeyCipher: string;
+  allowPlatformFallback?: boolean;
   /** ISO timestamp of the last write; the configuration version. */
   updatedAt: string | null;
 }
@@ -39,32 +40,31 @@ export class LlmStoreError extends Error {
 async function userAndClient() {
   const supabase = await getServerSupabase();
   const {
-    data: { user },
+    data: { user }, error,
   } = await supabase.auth.getUser();
+  if (error && error.name !== 'AuthSessionMissingError') throw new LlmStoreError('store_unavailable');
   return { supabase: supabase as any, user };
 }
 
-/**
- * Returns the authenticated user's LLM settings, or null if there is no user
- * or no row has been persisted yet. A failed read is reported as "no row" here;
- * resolve.ts relies on that and the settings routes use readUserLlm() instead.
- */
+// A failed read must never be interpreted as permission to use a shared key.
 export async function getUserLlm(): Promise<UserLlm | null> {
   try {
     return await readUserLlm();
-  } catch {
-    return null;
+  } catch (error) {
+    // CLI jobs have no Next.js request or user cookie store.
+    if (error instanceof Error && error.message.includes('cookies` was called outside a request scope')) return null;
+    if (error instanceof LlmStoreError && error.kind === 'not_authenticated') return null;
+    throw error;
   }
 }
 
-/** Like getUserLlm() but tells no-user and a failed read apart (throws LlmStoreError). */
 export async function readUserLlm(): Promise<UserLlm | null> {
   const { supabase, user } = await userAndClient();
   if (!user) throw new LlmStoreError('not_authenticated');
 
   const { data, error } = await supabase
     .from('llm_settings')
-    .select('provider, model, api_key_cipher, updated_at')
+    .select('*') // Older schemas omit consent, which defaults to false.
     .eq('user_id', user.id)
     .maybeSingle();
 
@@ -75,6 +75,7 @@ export async function readUserLlm(): Promise<UserLlm | null> {
     provider: data.provider as string,
     model: data.model as string,
     apiKeyCipher: data.api_key_cipher as string,
+    allowPlatformFallback: data.allow_platform_fallback === true,
     updatedAt: normalizeVersion(data.updated_at),
   };
 }
@@ -83,7 +84,7 @@ export async function readUserLlm(): Promise<UserLlm | null> {
  * Upserts the authenticated user's LLM settings with a new ciphertext. The caller
  * encrypts via src/lib/llm/crypto.ts before invoking this function.
  */
-export async function saveUserLlm(v: { storageId: string; model: string; apiKeyCipher: string }): Promise<{ version: string }> {
+export async function saveUserLlm(v: { storageId: string; model: string; apiKeyCipher: string; allowPlatformFallback?: boolean }): Promise<{ version: string }> {
   const { supabase, user } = await userAndClient();
   if (!user) throw new LlmStoreError('not_authenticated');
   const version = new Date().toISOString();
@@ -97,6 +98,7 @@ export async function saveUserLlm(v: { storageId: string; model: string; apiKeyC
         model: v.model,
         api_key_cipher: v.apiKeyCipher,
         updated_at: version,
+        ...consentFields(v.allowPlatformFallback),
       },
       { onConflict: 'user_id' },
     );
@@ -113,6 +115,7 @@ export async function saveUserLlm(v: { storageId: string; model: string; apiKeyC
 export async function updateUserLlmModel(v: {
   storageId: string;
   providerCandidates: string[];
+  allowPlatformFallback?: boolean;
   model: string;
 }): Promise<{ version: string } | null> {
   const { supabase, user } = await userAndClient();
@@ -121,7 +124,7 @@ export async function updateUserLlmModel(v: {
 
   const { data, error } = await supabase
     .from('llm_settings')
-    .update({ provider: v.storageId, model: v.model, updated_at: version })
+    .update({ provider: v.storageId, model: v.model, updated_at: version, ...consentFields(v.allowPlatformFallback) })
     .eq('user_id', user.id)
     .in('provider', v.providerCandidates)
     .select('updated_at');
@@ -129,4 +132,9 @@ export async function updateUserLlmModel(v: {
   if (error) throw new LlmStoreError('store_unavailable');
   if (!Array.isArray(data) || data.length === 0) return null;
   return { version };
+}
+
+// Older clients omit the field. Preserve prior consent on partial updates.
+function consentFields(value: boolean | undefined) {
+  return value === undefined ? {} : { allow_platform_fallback: value };
 }

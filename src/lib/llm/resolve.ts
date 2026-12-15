@@ -18,7 +18,8 @@
 import { platformBaseUrl, platformBaseUrlErrorMessage } from './platform-base-url';
 import { getProvider, llmConfigFor, resolveProviderId } from './providers';
 import { decrypt } from './crypto';
-import { getUserLlm } from './settings-store';
+import { currentRegion, platformProviders, type LlmRegion } from './region';
+import { getUserLlm, type UserLlm } from './settings-store';
 import type { LlmConfig } from './openai-compat';
 
 export interface ResolvedLlm extends LlmConfig {
@@ -29,6 +30,7 @@ export interface ResolvedLlm extends LlmConfig {
   // or count these calls against the platform's free/pro limits.
   // 'env' = the platform's shared key — subject to quota.
   source: 'user' | 'env';
+  allowPlatformFallback?: boolean;
   baseUrlOverride?: { host: string; insecure: boolean };
 }
 
@@ -36,15 +38,8 @@ export interface ResolvedLlm extends LlmConfig {
 const ENV_KEY: Record<string, string> = {
   doubao: 'ARK_API_KEY',
   deepseek: 'DEEPSEEK_API_KEY',
-  openai: 'OPENAI_API_KEY',
-  kimi_cn: 'KIMI_API_KEY',
   minimax_cn: 'MINIMAX_API_KEY',
 };
-
-// Production preference is explicit and deterministic. DeepSeek is the
-// reviewed default, while the remaining providers preserve a stable fallback
-// order when operators configure a key without pinning LLM_PROVIDER.
-const AUTO_PROVIDER_PREFERENCE = ['deepseek', 'doubao', 'openai', 'kimi_cn', 'minimax_cn'] as const;
 
 /**
  * Resolve only the authenticated user's own key. User-triggered features that
@@ -52,51 +47,50 @@ const AUTO_PROVIDER_PREFERENCE = ['deepseek', 'doubao', 'openai', 'kimi_cn', 'mi
  * never silently spend the shared environment credential.
  */
 export async function resolveUserLlm(): Promise<ResolvedLlm | null> {
-  const u = await getUserLlm();
-  if (u) {
-    const def = getProvider(u.provider);
-    if (def) {
-      let apiKey: string | null = null;
-      try {
-        apiKey = decrypt(u.apiKeyCipher);
-      } catch {
-        apiKey = null;
-      }
-      if (apiKey) {
-        const model = u.model || def.platformDefaultModel || def.suggestedModel;
-        if (model) {
-          return {
-            provider: def.id,
-            ...llmConfigFor(def, { model, apiKey, storedProviderId: u.provider }),
-            protocol: def.protocol,
-            source: 'user',
-          };
-        }
-      }
-    }
+  const row = await getUserLlm();
+  return row ? resolveSaved(row) : null;
+}
+
+function resolveSaved(row: UserLlm): ResolvedLlm | null {
+  const def = getProvider(row.provider);
+  if (!def) return null;
+  const model = row.model || def.platformDefaultModel || def.suggestedModel;
+  if (!model) return null;
+  try {
+    const apiKey = decrypt(row.apiKeyCipher);
+    if (!apiKey) return null;
+    return {
+      provider: def.id,
+      ...llmConfigFor(def, { model, apiKey, storedProviderId: row.provider }),
+      protocol: def.protocol,
+      source: 'user',
+      allowPlatformFallback: row.allowPlatformFallback === true,
+    };
+  } catch {
+    return null;
   }
-  return null;
 }
 
-export async function resolveLlm(): Promise<ResolvedLlm | null> {
-  // (1) Per-user settings take precedence.
-  const user = await resolveUserLlm();
-  if (user) return user;
-
-  // (2) Environment fallback.
-  return resolvePlatformLlm();
+export async function resolveLlm(region?: LlmRegion): Promise<ResolvedLlm | null> {
+  const row = await getUserLlm();
+  if (row) return resolveSaved(row);
+  return resolvePlatformLlm(region ?? await currentRegion());
 }
 
-export function resolvePlatformLlm(): ResolvedLlm | null {
-  const override = platformBaseUrl();
+export function resolvePlatformLlm(region: LlmRegion = 'other'): ResolvedLlm | null {
+  const allowed = platformProviders(region);
+  const pin = process.env.LLM_PROVIDER?.trim().toLowerCase();
+  const id = pin ? resolveProviderId(pin) : null;
+  const rejected = Boolean(pin && (!id || !allowed.includes(id)));
+  if (rejected) console.warn('[llm] Ignoring LLM_PROVIDER outside the regional platform list');
+  // A rejected pin's endpoint and model must never receive a different provider's key.
+  const explicitProvider = rejected ? undefined : pin;
+  const override = rejected ? { kind: 'unset' as const } : platformBaseUrl();
   if (override.kind === 'invalid') {
     console.error(`[llm] LLM_BASE_URL rejected (${override.reason}): ${platformBaseUrlErrorMessage(override.reason)}. Platform LLM is disabled until it is fixed.`);
     return null;
   }
-  const explicitProvider = process.env.LLM_PROVIDER?.trim().toLowerCase();
-  const explicitId = explicitProvider ? resolveProviderId(explicitProvider) : null;
-  if (explicitProvider && !explicitId) return null;
-  const selectedProvider = explicitId || AUTO_PROVIDER_PREFERENCE.find((provider) => {
+  const selectedProvider = (explicitProvider && id) || allowed.find((provider) => {
     const keyName = ENV_KEY[provider];
     return typeof process.env[keyName] === 'string' && process.env[keyName]!.trim().length > 0;
   });
@@ -106,7 +100,7 @@ export function resolvePlatformLlm(): ResolvedLlm | null {
   const keyName = def ? ENV_KEY[def.id] : undefined;
   const key = keyName ? process.env[keyName] : undefined;
   if (def && key?.trim()) {
-    const model = process.env.LLM_MODEL || def.platformDefaultModel;
+    const model = (!rejected && process.env.LLM_MODEL) || def.platformDefaultModel;
     if (!model) return null;
     return {
       provider: def.id,
