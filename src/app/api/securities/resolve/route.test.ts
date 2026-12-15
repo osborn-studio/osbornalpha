@@ -109,3 +109,18 @@ describe('POST /api/securities/resolve', () => {
     expect(await response.json()).toEqual({ error: 'security_resolve_timeout' });
   });
 });
+
+it('uses the session for existing rows and blocks restricted provider fallback after cutover', async () => {
+  vi.stubEnv('SEC_US_UNIVERSE_ENABLED', '1');
+  vi.stubEnv('SECURITY_RATE_LIMIT_SECRET', 'synthetic');
+  try {
+    authGetUser.mockResolvedValue({ data: { user: { id: 'fixture' } }, error: null });
+    vi.mocked(consumeResolveQuota).mockResolvedValue(true);
+    vi.mocked(findExistingSecurity).mockResolvedValue(null);
+    vi.mocked(resolveTrustedSecurity).mockClear();
+    const response = await POST(request({ query: '002463' }));
+    expect(response.status).toBe(404);
+    expect(findExistingSecurity).toHaveBeenCalledWith(expect.objectContaining({ auth: expect.anything() }), '002463.SZ');
+    expect(resolveTrustedSecurity).not.toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); }
+});

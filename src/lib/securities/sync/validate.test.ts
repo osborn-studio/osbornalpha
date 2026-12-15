@@ -8,6 +8,8 @@ const MINIMA: Record<SecurityUniverse, number> = {
   a_cb: 300,
   hk_main: 2200,
   sp500: 490,
+  us_sec_listed: 5000,
+  us_sec_revenue_top500: 500,
   nasdaq_top500: 500,
   us_china: 200,
 };

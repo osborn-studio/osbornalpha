@@ -440,6 +440,18 @@
     {
       "file": "20261228091000_entity_master_backfill.sql",
       "sha256": "ff5c01cf82a07fe775f65b0f9e93d58ec9eae3ba3c61e9a2ebce4281a75582d3"
+    },
+    {
+      "file": "20261229090000_llm_fallback_consent.sql",
+      "sha256": "b58a86a3875f546a027d1e990c95c3d546bc824a9b5993d452e0e4cb60270ba3"
+    },
+    {
+      "file": "20261229100000_sec_universes.sql",
+      "sha256": "f284f2092094a00e513ccb74f43bf713864f7eaa336b6bd96b6d3282b2974215"
+    },
+    {
+      "file": "20261229101000_security_master_audience.sql",
+      "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
     }
   ]
 }

@@ -53,7 +53,7 @@ describe('resolveLlm', () => {
     vi.mocked(getUserLlm).mockResolvedValue(null);
     process.env.ARK_API_KEY = 'ark-test';
 
-    const r = await resolveLlm();
+    const r = await resolveLlm('mainland');
 
     expect(r).toEqual(
       expect.objectContaining({
@@ -119,7 +119,7 @@ describe('resolvePlatformLlm', () => {
     process.env.ARK_API_KEY = 'ark-test';
     process.env.DEEPSEEK_API_KEY = 'deepseek-test';
 
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({
       provider: 'doubao',
       model: 'doubao-seed-code',
       apiKey: 'ark-test',
@@ -130,46 +130,44 @@ describe('resolvePlatformLlm', () => {
     process.env.LLM_PROVIDER = 'doubao';
     process.env.ARK_API_KEY = 'ark-test';
 
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({ provider: 'doubao', apiKey: 'ark-test' }));
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({ provider: 'doubao', apiKey: 'ark-test' }));
   });
 
-  it('keeps the env-fallback default models byte for byte for all five legacy providers', () => {
+  it('keeps the env-fallback default models byte for byte for allowed legacy providers', () => {
     const cases: Array<[string, string, string]> = [
       ['ark', 'ARK_API_KEY', 'doubao-seed-code'],
       ['deepseek', 'DEEPSEEK_API_KEY', 'deepseek-v4-flash'],
-      ['openai', 'OPENAI_API_KEY', 'gpt-4o'],
-      ['kimi', 'KIMI_API_KEY', 'moonshot-v1-32k'],
       ['minimax', 'MINIMAX_API_KEY', 'MiniMax-Text-01'],
     ];
     for (const [legacy, envKey, model] of cases) {
       for (const k of ENV_KEYS) delete process.env[k];
       process.env.LLM_PROVIDER = legacy;
       process.env[envKey] = 'k';
-      expect(resolvePlatformLlm()).toEqual(expect.objectContaining({ model, apiKey: 'k', source: 'env' }));
+      expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({ model, apiKey: 'k', source: 'env' }));
     }
   });
 
   it('keeps LLM_PROVIDER=minimax on the legacy chat path for any model; minimax_cn uses the registry path', () => {
     process.env.LLM_PROVIDER = 'minimax';
     process.env.MINIMAX_API_KEY = 'k';
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({
       provider: 'minimax_cn',
       baseUrl: 'https://api.minimaxi.com/v1',
       chatPath: '/text/chatcompletion_v2',
       model: 'MiniMax-Text-01',
     }));
     process.env.LLM_MODEL = 'MiniMax-M3';
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({ chatPath: '/text/chatcompletion_v2', model: 'MiniMax-M3' }));
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({ chatPath: '/text/chatcompletion_v2', model: 'MiniMax-M3' }));
     process.env.LLM_PROVIDER = 'minimax_cn';
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({ chatPath: '/chat/completions', model: 'MiniMax-M3' }));
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({ chatPath: '/chat/completions', model: 'MiniMax-M3' }));
   });
 
   it('keeps the legacy MiniMax path for the unpinned auto fallback (only MINIMAX_API_KEY set)', () => {
     process.env.MINIMAX_API_KEY = 'k';
     process.env.LLM_PROVIDER = '  ';
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({ chatPath: '/text/chatcompletion_v2' }));
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({ chatPath: '/text/chatcompletion_v2' }));
     delete process.env.LLM_PROVIDER;
-    expect(resolvePlatformLlm()).toEqual(expect.objectContaining({
+    expect(resolvePlatformLlm('mainland')).toEqual(expect.objectContaining({
       provider: 'minimax_cn',
       baseUrl: 'https://api.minimaxi.com/v1',
       chatPath: '/text/chatcompletion_v2',
@@ -180,16 +178,16 @@ describe('resolvePlatformLlm', () => {
   it('never resolves a registry provider without an Alpha env binding from the environment', () => {
     process.env.LLM_PROVIDER = 'zhipu';
     process.env.ZHIPU_API_KEY = 'k';
-    expect(resolvePlatformLlm()).toBeNull();
+    expect(resolvePlatformLlm('mainland')).toBeNull();
     delete process.env.LLM_PROVIDER;
-    expect(resolvePlatformLlm()).toBeNull();
+    expect(resolvePlatformLlm('mainland')).toBeNull();
   });
 
   it('fails closed when an explicit provider is missing its own key', () => {
     process.env.LLM_PROVIDER = 'ark';
     process.env.DEEPSEEK_API_KEY = 'deepseek-test';
 
-    expect(resolvePlatformLlm()).toBeNull();
+    expect(resolvePlatformLlm('mainland')).toBeNull();
   });
 
   it('returns null when no supported platform key is configured', () => {
@@ -339,8 +337,7 @@ describe('LLM_BASE_URL override', () => {
     );
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe(M);
   });
-  it.each(['deepseek', 'unknown'])('rejects invalid overrides even with provider %s', (provider) => {
-    process.env.LLM_PROVIDER = provider;
+  it('rejects invalid overrides for the pinned provider', () => {
     process.env.LLM_BASE_URL = 'garbage';
     expect(resolvePlatformLlm()).toBeNull();
     expect(console.error).toHaveBeenCalledTimes(1);
@@ -359,7 +356,7 @@ describe('LLM_BASE_URL override', () => {
     process.env.LLM_PROVIDER = provider;
     process.env[keyName] = 'platform-test-key';
     process.env.LLM_BASE_URL = 'https://relay.example.com/v1';
-    expect(resolvePlatformLlm()).toMatchObject({ baseUrl: 'https://relay.example.com/v1', chatPath, protocol });
+    expect(resolvePlatformLlm('mainland')).toMatchObject({ baseUrl: 'https://relay.example.com/v1', chatPath, protocol });
   });
   it.each(['https://relay.example.com/v1', 'garbage'])('isolates user keys from override %s', async (baseUrl) => {
     process.env.LLM_BASE_URL = baseUrl;
@@ -372,4 +369,34 @@ describe('LLM_BASE_URL override', () => {
     }
     expect(console.error).not.toHaveBeenCalled();
   });
+});
+
+it.each(['ark', 'minimax', 'kimi', 'openai', 'anthropic', 'unknown'])('ignores disallowed %s pins and associated overrides', pin => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  process.env.LLM_PROVIDER = pin;
+  process.env.LLM_BASE_URL = 'https://unused.example';
+  process.env.LLM_MODEL = 'unused';
+  process.env.DEEPSEEK_API_KEY = 'synthetic';
+  expect(resolvePlatformLlm()).toMatchObject({ provider: 'deepseek', model: 'deepseek-v4-flash', baseUrl: 'https://api.deepseek.com' });
+  expect(warn).toHaveBeenCalledOnce();
+});
+
+it('does not interpret an unreadable personal key as missing settings', async () => {
+  vi.mocked(getUserLlm).mockResolvedValue({ provider: 'openai', model: 'example', apiKeyCipher: 'bad', updatedAt: null });
+  vi.mocked(decrypt).mockImplementation(() => { throw new Error('invalid'); });
+  process.env.DEEPSEEK_API_KEY = 'synthetic';
+  expect(await resolveLlm()).toBeNull();
+});
+
+it('rejects retired platform keys even in mainland China', () => {
+  process.env.OPENAI_API_KEY = process.env.KIMI_API_KEY = 'synthetic';
+  expect(resolvePlatformLlm('mainland')).toBeNull();
+});
+
+it('preserves explicit consent and an unrestricted personal provider', async () => {
+  vi.mocked(getUserLlm).mockResolvedValue({
+    provider: 'kimi', model: 'example', apiKeyCipher: 'cipher', updatedAt: null, allowPlatformFallback: true,
+  });
+  vi.mocked(decrypt).mockReturnValue('synthetic');
+  expect(await resolveLlm('other')).toMatchObject({ provider: 'kimi_cn', source: 'user', allowPlatformFallback: true });
 });

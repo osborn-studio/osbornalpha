@@ -1,7 +1,8 @@
+import { secEnabled, usUniverses } from '../securities/us-scopes';
 import type { SecurityUniverse } from '@/lib/securities/model';
 
 export const SECURITY_HEALTH_SCOPES: SecurityUniverse[] = [
-  'a_stock', 'a_exchange_fund', 'a_cb', 'hk_main', 'sp500', 'nasdaq_top500', 'us_china',
+  'a_stock', 'a_exchange_fund', 'a_cb', 'hk_main', ...(secEnabled() ? ['us_sec_listed' as const] : []), ...usUniverses(),
 ];
 const CANARY_TICKERS = ['002463.SZ', '113001.SH', '00700.HK', 'AAPL', 'BABA'];
 
@@ -85,7 +86,7 @@ export function aggregateSecuritiesHealth(input: {
       : null;
     const status = !latest ? 'unknown'
       : latest.status === 'failed' || latest.status === 'rejected' ? 'error'
-        : age !== null && age > 48 ? 'warning' : 'healthy';
+        : age !== null && age > (scope === 'us_sec_revenue_top500' ? 93 * 24 : 48) ? 'warning' : 'healthy';
     return {
       scope,
       status,

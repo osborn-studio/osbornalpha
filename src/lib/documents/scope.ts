@@ -3,7 +3,7 @@
 // desired rows of one source, retires rows that left the sources (reasons [], priority 0, fetch_key
 // kept; never deleted) and hands everything to DocumentsDb.reconcileScope (SQL
 // reconcile_document_sync_scope), which only writes reasons/priority/fetch_key.
-//  edgar:    the facts US scope source (active tickers of US_UNIVERSES → current owner → active issuer
+//  edgar:    the facts US scope source (active tickers of the configured US lists → current owner → active issuer
 //            with a CIK); fetch_key = 10-digit CIK; reasons universe:<u>.
 //  cninfo:   research_entity_keys.in_scope with issuer_id → the issuer's current A-share by the facts
 //            rule (chooseCnTicker); only .SH/.SZ (.BJ is not on cninfo's sse/szse columns: skipped
@@ -16,7 +16,8 @@
 import {MAX_PAGE,selectAll} from '../db/table-client';
 import type {RangeOptions,Row,TableClient} from '../db/table-client';
 import {isCurrentSecurity} from '../entities/resolve';
-import {US_UNIVERSES,chooseCnTicker,currentSecurities,fetchKey} from '../facts/scope';
+import { usUniverses, usMembershipFilter } from '../securities/us-scopes';
+import {chooseCnTicker,currentSecurities,fetchKey} from '../facts/scope';
 import type {DocScopeInput,DocumentsDb,ListedSource} from './types';
 
 export const DOC_SCOPE_PRIORITY=10;
@@ -90,8 +91,8 @@ function usable(issuers:Map<string,Row>,id:string,skipped:Record<string,number>)
 
 async function desiredEdgar(tables:TableClient,today:string,skipped:Record<string,number>):Promise<DocScopeInput[]>{
  const reasonsByTicker=new Map<string,Set<string>>();
- for(const u of US_UNIVERSES){
-  for(const m of await selectAll(tables,'security_universe_memberships',{universe:u,is_active:true},'ticker')){
+ for(const u of usUniverses()){
+  for(const m of await selectAll(tables,'security_universe_memberships',usMembershipFilter(u),'ticker')){
    const t=normTicker(String(m.ticker));
    (reasonsByTicker.get(t)??reasonsByTicker.set(t,new Set()).get(t)!).add(`universe:${u}`);
   }

@@ -1,3 +1,5 @@
+import { secEnabled } from '@/lib/securities/us-scopes';
+import { mayServe, viewerLevel } from '@/lib/sources/audience';
 import { createHmac } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import {
@@ -65,12 +67,15 @@ export async function POST(request: Request) {
     ]);
     if (!userAllowed || !ipAllowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
 
-    const existing = await findExistingSecurity(admin, ticker);
+    const existing = await findExistingSecurity(session as any, ticker);
     if (existing) return NextResponse.json({ source: 'security-master', result: existing });
 
     const result = await withTimeout((async () => {
+      const viewer = secEnabled() ? await viewerLevel() : null;
+      if (viewer && !mayServe(market === 'US' ? 'sec' : 'tushare', 'security_master', viewer)) return null;
       const trusted = await resolveTrustedSecurity(ticker, new Date().toISOString().slice(0, 10));
       if (trusted) {
+        if (viewer && !mayServe(trusted.security.source, 'security_master', viewer)) return null;
         await promoteTrustedSecurity(admin, trusted);
         return {
           source: trusted.security.source,
@@ -89,6 +94,7 @@ export async function POST(request: Request) {
         };
       }
 
+      if (viewer && !mayServe('eastmoney', 'security_master', viewer)) return null;
       const candidate = await discoverExternalCandidate(ticker);
       if (!candidate) return null;
       await queueDiscoveryCandidate(admin, ticker, candidate);

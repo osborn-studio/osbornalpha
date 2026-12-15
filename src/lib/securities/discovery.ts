@@ -1,3 +1,5 @@
+import { secEnabled } from './us-scopes';
+import { fetchListings, secSnapshot } from './sources/sec-universes';
 import overridesJson from '../../../data/securities/us-china-overrides.json';
 import { classifyAssetType } from '@/lib/stocks/asset-type';
 import { buildAliases, inferCoreMarket, normalizeSecurityTicker } from './normalize';
@@ -14,7 +16,7 @@ import {
 } from './sources/us-universes';
 
 const APPROVED_UNIVERSES = new Set([
-  'a_stock', 'a_exchange_fund', 'a_cb', 'hk_main', 'sp500', 'nasdaq_top500', 'us_china',
+  'a_stock', 'a_exchange_fund', 'a_cb', 'hk_main', 'sp500', 'nasdaq_top500', 'us_sec_listed', 'us_sec_revenue_top500', 'us_china',
 ]);
 
 export interface TrustedResolution {
@@ -97,6 +99,10 @@ export async function resolveTrustedSecurity(query: string, asOf: string): Promi
     return snapshot.securities.length ? validateTrustedResolution(snapshot, ticker) : null;
   }
 
+  if (secEnabled()) {
+    const row = (await fetchListings(asOf)).find(item => item.ticker === ticker);
+    return row ? validateTrustedResolution(secSnapshot('us_sec_listed', [row], asOf), ticker) : null;
+  }
   const candidates = await fetchUsUniverseCandidates(asOf);
   const candidate = candidates.find((row) => row.security.ticker === ticker);
   if (!candidate) return null;
@@ -201,7 +207,9 @@ export async function promoteTrustedSecurity(client: DiscoveryDbClient, resoluti
   const { data, error } = await client.rpc('promote_verified_security', {
     p_security: resolution.security,
     p_aliases: resolution.aliases,
-    p_memberships: resolution.memberships,
+    // Only the complete SEC sync publishes membership. The single-identity
+    // promotion RPC accepts legacy scopes and can safely promote with no list.
+    p_memberships: resolution.security.source === 'sec_company_tickers_exchange' ? [] : resolution.memberships,
   });
   if (error || data !== resolution.ticker) throw new Error('Security promotion failed.');
 }

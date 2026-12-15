@@ -1,3 +1,4 @@
+import { secEnabled, quarterStart } from '@/lib/securities/us-scopes';
 import { timingSafeEqual } from 'node:crypto';
 import { supabaseTableClient } from '@/lib/db/table-client';
 import { recordEntityMasterDrift } from '@/lib/ontology/drift';
@@ -29,10 +30,18 @@ async function run(request: Request): Promise<NextResponse> {
 
   const url = new URL(request.url);
   const region = url.searchParams.get('region') ?? '';
-  const scopes = REGION_SCOPES[region];
+  let scopes = REGION_SCOPES[region];
   if (!scopes) return NextResponse.json({ error: 'Invalid region' }, { status: 400 });
 
   const asOf = new Date().toISOString().slice(0, 10);
+  if (region === 'us' && secEnabled()) {
+    // us_china runs separately against the unpacked submissions bulk archive.
+    const { data, error } = await (getAdminSupabase() as any).from('security_sync_runs')
+      .select('id').eq('scope', 'us_sec_revenue_top500').eq('status', 'success')
+      .gte('source_as_of', quarterStart(asOf)).lte('source_as_of', asOf).limit(1);
+    if (error) return NextResponse.json({ error: 'Quarterly state unavailable' }, { status: 503 });
+    scopes = data?.length ? ['us_sec_listed'] : ['us_sec_listed', 'us_sec_revenue_top500'];
+  }
   const results = await syncSecurityScopes({ scopes, dryRun: false, asOf });
   const ok = results.every((result) => result.status === 'success');
   let drift = null;
