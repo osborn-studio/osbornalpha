@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
 import {usePathname} from 'next/navigation';
-import {useTranslations} from 'next-intl';
+import {useLocale, useTranslations} from 'next-intl';
 import {SearchInput} from './SearchInput';
 import {ThemeToggle} from './ThemeToggle';
 import {LanguageSwitch} from './nav/LanguageSwitch';
 import {NAV_ITEMS} from './nav/nav-items';
 import {isTabActive} from './tab-active';
 
-export function TopBar() {
+export function TopBar({shared = false}: {shared?: boolean} = {}) {
+  const en = useLocale() === 'en';
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const pathname = usePathname();
@@ -27,6 +28,12 @@ export function TopBar() {
   return <header ref={header} className="sticky top-0 z-50 border-b border-border bg-bg-elevated">
     <div className="flex min-h-[48px] flex-wrap items-center gap-x-2 px-4 lg:flex-nowrap">
       <Link href="/macro" className="shrink-0 text-lg font-bold text-text">osborn<span className="text-accent">alpha</span></Link>
+      {shared && <details className="relative shrink-0 text-xs text-amber-600">
+        <summary className="cursor-pointer rounded border border-current p-1">{en ? 'Simulation · Shared' : '模拟账户 · 共用'}</summary>
+        <p className="absolute right-0 top-full w-52 rounded border border-border bg-bg-card p-3 text-text">
+          {en ? 'Anyone with the shared link can see entries here.' : '群里拿到链接的人都能看到这里的记录。'}
+        </p>
+      </details>}
       <nav aria-label={t('label')} className="hidden lg:flex shrink-0">
         {NAV_ITEMS.map(item => {
           const active = isTabActive(pathname, item.href);

@@ -1,3 +1,4 @@
+import {mfaError} from '@/lib/admin/mfa';
 import type { User } from '@supabase/supabase-js';
 import { getServerSupabase } from '@/lib/supabase/server';
 
@@ -16,5 +17,7 @@ export async function requireAdminUser(): Promise<User> {
     .maybeSingle<{ role: string | null }>();
   if (profileError) throw new Error('profile lookup failed');
   if (profile?.role !== 'admin') throw new AdminForbidden('admin role required');
+  const reason = await mfaError(sb.auth, user);
+  if (reason) throw new AdminForbidden(reason);
   return user;
 }

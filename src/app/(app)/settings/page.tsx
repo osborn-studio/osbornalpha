@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Disclaimer } from '@/components/Disclaimer';
+import { SecurityCard } from '@/components/SecurityCard';
 import { AccountSettings } from '@/components/AccountSettings';
 import { LlmSettings } from '@/components/LlmSettings';
 import { UsageToday } from '@/components/UsageToday';
@@ -72,6 +73,7 @@ export default function SettingsPage() {
       <div className="card-base">
         <div className="mb-3 text-sm font-semibold text-text-dim">{t('account.heading')}</div>
         <AccountSettings />
+        <SecurityCard />
       </div>
 
       <div className="card-base">

@@ -40,10 +40,16 @@ dbTest('commits a synthetic SEC snapshot, preserves displaced rows and enforces 
   const admin = randomUUID();
   await c.query('insert into auth.users(id,email) values($1,$2)', [admin, admin + '@example.invalid']);
   await c.query("update public.profiles set role='admin' where id=$1", [admin]);
-  for (const [role, sub] of [['anon', ''], ['authenticated', randomUUID()], ['authenticated', admin]]) {
+  for (const [role, sub, aal] of [
+    ['anon', '', ''],
+    ['authenticated', randomUUID(), 'aal2'],
+    ['authenticated', admin, 'aal1'],
+    ['authenticated', admin, 'aal2'],
+  ]) {
     await c.query('set local role ' + role);
     await c.query("select set_config('request.jwt.claim.sub',$1,true)", [sub]);
-    const visible = sub === admin;
+    await c.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ aal })]);
+    const visible = sub === admin && aal === 'aal2';
     const result = await c.query("select ticker,last_price from public.stocks_universe where ticker in ('ZZPHS','ZZPHT') order by ticker");
     expect(result.rowCount).toBe(visible ? 2 : 1);
     expect(result.rows[0]).toEqual({ ticker: 'ZZPHS', last_price: null });

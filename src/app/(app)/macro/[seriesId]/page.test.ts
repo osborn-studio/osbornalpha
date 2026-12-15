@@ -30,7 +30,7 @@ describe('macro series page resolution', () => {
       }
     }
   });
-  it('does not mount a detail viewer for a restricted series', async () => {
+  it('shows public details but keeps restricted series behind a card for signed-in viewers', async () => {
     viewer.level = 'signed_in';
     try {
       expect((await page('US_DFF')).props.children[1].props.seriesId).toBe('US_DFF');

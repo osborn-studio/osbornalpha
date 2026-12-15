@@ -3,7 +3,10 @@
 export function getServerSupabase() {
   const id = 'fixture-viewer';
   return {
-    auth: { getUser: async () => ({ data: { user: { id } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id, factors: [{ status: 'verified', factor_type: 'totp' }] } }, error: null }),
+      getClaims: async () => ({ data: { claims: { sub: id, aal: 'aal2' } }, error: null }),
+    },
     from(table: string) {
       if (table !== 'profiles') throw new Error('Unexpected fixture table');
       return {

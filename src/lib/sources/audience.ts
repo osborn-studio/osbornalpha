@@ -1,3 +1,4 @@
+import {mfaError} from '@/lib/admin/mfa';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { sourceByName, type DataDomain } from './catalog';
@@ -13,14 +14,16 @@ export function mayServe(sourceId: string, domain: DataDomain | undefined, viewe
   return audience === 'public' || viewer === 'admin' || (audience === 'signed_in' && viewer === 'signed_in');
 }
 
-export async function viewerLevel(verified?: { session: SupabaseClient; userId: string }): Promise<ViewerLevel> {
+export async function viewerLevel(verified?: { session: SupabaseClient; userId: string; user?: import("@supabase/supabase-js").User }): Promise<ViewerLevel> {
   let fallback: ViewerLevel = 'anon';
   try {
     const sb = verified?.session ?? await getServerSupabase() as unknown as SupabaseClient;
     let userId = verified?.userId;
+    let viewer = verified?.user;
     if (!verified) {
       const { data: { user }, error } = await sb.auth.getUser();
       if (error || !user) return 'anon';
+      viewer = user;
       userId = user.id;
     }
     if (!userId) return 'anon';
@@ -30,7 +33,14 @@ export async function viewerLevel(verified?: { session: SupabaseClient; userId: 
       .select('role')
       .eq('id', userId)
       .maybeSingle<{ role: string | null }>();
-    return !profileError && profile?.role === 'admin' ? 'admin' : 'signed_in';
+    if (profileError || profile?.role !== 'admin') return 'signed_in';
+    if (!viewer) {
+      const {data, error} = await sb.auth.getUser();
+      if (error || data.user?.id !== userId) return 'signed_in';
+      viewer = data.user;
+    }
+    if (viewer.id !== userId) return 'signed_in';
+    return await mfaError(sb.auth, viewer) ? 'signed_in' : 'admin';
   } catch {
     return fallback;
   }

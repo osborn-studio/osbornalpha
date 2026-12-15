@@ -452,6 +452,10 @@
     {
       "file": "20261229101000_security_master_audience.sql",
       "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
+    },
+    {
+      "file": "20261229102000_admin_assurance.sql",
+      "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
     }
   ]
 }
