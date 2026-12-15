@@ -3,6 +3,7 @@
 // eventSummary: scaled exact decimal text always followed by its currency + scale caption; withheld values
 // show their reason only.
 'use client';
+import {FileValue} from '@/components/company/FileGrade';
 
 import { useLocale, useTranslations } from 'next-intl';
 import { eventSummary, type EventLocale, type ValueView } from '@/lib/company/event-text';
@@ -22,7 +23,7 @@ function Value({ v }: { v: ValueView }) {
   if (v.kind === 'value') {
     return (
       <>
-        <span className="font-mono tabular-nums">{v.text}</span>
+        <span className="font-mono tabular-nums"><FileValue grade={v.grade}>{v.text}</FileValue></span>
         {v.caption && (
           <span className="ml-1 text-[11px] text-text-dim" data-testid="unit-caption">
             {v.caption.scaleId ? `${tst(SCALE_KEYS[v.caption.scaleId])} · ` : ''}{v.caption.unit}

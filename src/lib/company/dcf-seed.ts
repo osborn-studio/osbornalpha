@@ -22,7 +22,7 @@ const UNITS:Record<string,{currencyUnit:string;divisor:string}>={USD:{currencyUn
 export const SEED_FIELDS=['revenueLines[0].baseRevenue','grossMarginPct','sharesDiluted','netDebt'] as const;
 export type SeedField=typeof SEED_FIELDS[number];
 export type SeedMissingReason='read_truncated'|'no_fact'|'period_mismatch'|'unit_mismatch'|'share_basis_unverified'|'multi_class_shares'|WithheldReason;
-export interface SeedLeaf{source:'fact';value:number;factIds:string[];metric?:string;divisor:string;basis:string;periodEnd:string;unit:string}
+export interface SeedLeaf{grade?:'file';source:'fact';value:number;factIds:string[];metric?:string;divisor:string;basis:string;periodEnd:string;unit:string}
 export interface SeedResult{
  seed:{baseRevenue?:number;grossMarginPct?:number;sharesDiluted?:number;netDebt?:number};
  provenance:Partial<Record<SeedField,SeedLeaf>>;missing:{field:SeedField;reason:SeedMissingReason}[];
@@ -102,7 +102,7 @@ export function seedFromFacts(snapshot:ReadSnapshotResult,security:SeedSecurity,
   const value=c.value();
   if(!Number.isFinite(value)){miss(c.field,'unit_mismatch');continue;}
   out.seed[KEY[c.field]]=value;
-  out.provenance[c.field]={source:'fact',value,factIds:c.factIds,...(c.metric?{metric:c.metric}:{}),divisor:c.divisor,basis:c.basis,periodEnd:end,unit:c.unit};
+  out.provenance[c.field]={...(c.factIds.some(id=>g.evidence[id]?.grade)?{grade:'file' as const}:{}),source:'fact',value,factIds:c.factIds,...(c.metric?{metric:c.metric}:{}),divisor:c.divisor,basis:c.basis,periodEnd:end,unit:c.unit};
   for(const id of c.factIds)if(g.evidence[id])out.evidence[id]=g.evidence[id];
  }
  out.missing.sort((a,b)=>SEED_FIELDS.indexOf(a.field)-SEED_FIELDS.indexOf(b.field));
@@ -112,10 +112,10 @@ export function seedFromFacts(snapshot:ReadSnapshotResult,security:SeedSecurity,
 /** GET /api/dcf/[ticker] body: the seed as the equity-bridge panel shows it. */
 export function seedResponse(ticker:string,market:Market,s:SeedResult,fallback:{currency:string;currencyUnit:string;divisor:string}):DcfSeedResponse{
  const field=(f:SeedField):SeedBridgeField=>{const p=s.provenance[f];const m=s.missing.find(x=>x.field===f);
-  return p?{value:p.value,source:'fact',factIds:p.factIds,basis:p.basis,periodEnd:p.periodEnd,divisor:p.divisor,reason:null}:{value:null,source:null,factIds:[],basis:null,periodEnd:null,divisor:null,reason:m?.reason??'no_fact'};};
+  return p?{...(p.grade?{grade:p.grade}:{}),value:p.value,source:'fact',factIds:p.factIds,basis:p.basis,periodEnd:p.periodEnd,divisor:p.divisor,reason:null}:{value:null,source:null,factIds:[],basis:null,periodEnd:null,divisor:null,reason:m?.reason??'no_fact'};};
  return {status:'seed',ticker,market,
   meta:s.meta.currency?{currency:s.meta.currency,currencyUnit:s.meta.currencyUnit!,divisor:s.meta.divisor!}:fallback,
   bridge:{baseRevenue:field('revenueLines[0].baseRevenue'),sharesDiluted:field('sharesDiluted'),netDebt:field('netDebt')},
-  grossMarginPct:{value:s.provenance.grossMarginPct?.value??null,factIds:s.provenance.grossMarginPct?.factIds??[]},
+  grossMarginPct:{...(s.provenance.grossMarginPct?.grade?{grade:'file' as const}:{}),value:s.provenance.grossMarginPct?.value??null,factIds:s.provenance.grossMarginPct?.factIds??[]},
   missing:s.missing,evidence:s.evidence,...(s.truncated?{truncated:true}:{})};
 }

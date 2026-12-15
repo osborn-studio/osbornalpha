@@ -1,4 +1,6 @@
 'use client';
+import { AudienceMarker } from '@/components/DataRights';
+import type {DisplayAccess} from '@/lib/sources/display';
 import {MacroStateValue} from './MacroState';
 import {useState} from 'react';
 import {useSnapshotTime,type SnapshotTime} from './use-snapshot-time';
@@ -8,7 +10,7 @@ import {useMacroT} from './use-macro-t';
 import {keyIndicatorRows, toIndicatorView, type OverviewEnvelopeJson} from './view-model';
 
 /** Cache belongs to this mounted overview; failed lookups never fall back to live history. */
-export function KeyIndicatorCards({env, region, snapshotTime}: {snapshotTime?:SnapshotTime; env: OverviewEnvelopeJson; region: 'US'|'CN'}) {
+export function KeyIndicatorCards({env, region, snapshotTime, access}: {access?:Record<string,DisplayAccess>;snapshotTime?:SnapshotTime; env: OverviewEnvelopeJson; region: 'US'|'CN'}) {
  const {t, locale}=useMacroT();
  const localSnapshotTime=useSnapshotTime(snapshotTime===undefined?env.snapshotId:null);
  const {createdAt,error}=snapshotTime??localSnapshotTime;
@@ -21,6 +23,7 @@ export function KeyIndicatorCards({env, region, snapshotTime}: {snapshotTime?:Sn
    return <article key={row.series_id} className="card-base !rounded-md min-w-0 space-y-2">
     <button type="button" aria-expanded={open} aria-controls={`key-card-${row.series_id}`} onClick={()=>setExpanded(previous=>{const next=new Set(previous);if(next.has(row.series_id))next.delete(row.series_id);else next.add(row.series_id);return next;})} className="flex w-full items-baseline justify-between gap-2 text-left">
      <h3 className="text-sm font-semibold">{view.name}</h3><span className="text-xs text-text-dim">{t(open?'keyCards.collapse':'keyCards.expand')}</span>
+     {access?.[row.series_id]?.marker && <AudienceMarker access={access[row.series_id]} />}
     </button>
     <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
      <div><dt className="text-text-dim">{t('keyCards.snapshot')}</dt><dd className="font-mono tabular-nums"><MacroStateValue status={view.muted ? view.status==='active'?'missing':view.status : view.timeliness} value={`${view.value}${view.unit}`} detail={view.reason??undefined}/></dd></div>

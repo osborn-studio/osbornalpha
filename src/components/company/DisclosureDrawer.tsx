@@ -3,6 +3,7 @@
 // Disclosure-history drawer (plan 2026-11-06 Task 12; spec §5.6, §0 #62, #68; canvas Drawer A/D/E,
 // M-Drawer): the full series of one natural key, ascending, from /api/companies/[ticker]/facts with
 // its evidence; a fact id is first resolved to its key through spec-2 /api/facts?factIds= (value unused).
+import {FileValue} from './FileGrade';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
@@ -108,7 +109,7 @@ function SeriesDrawer({ ticker, asOf, admin, seriesKey, scaleExp, onClose, resol
         <div className="text-xs text-text-dim">{t('series')}</div>
         {rows.map(r => <div key={r.entry.factId} className={`flex flex-col gap-1.5 rounded-lg border border-border p-3 ${r.entry.factId === sel ? 'bg-[var(--accent-wash)]' : 'bg-bg-card'}`}>
           <div className="flex flex-wrap items-center gap-2 text-xs">{dateButton(r)}<span className="ml-auto">{filingCell(r)}</span></div>
-          <div className="num text-[13px]">{valueCell(r)}</div>
+          <div className="num text-[13px]"><FileValue grade={r.evidence?.grade}>{valueCell(r)}</FileValue></div>
           <div className="num text-[11px] text-text-dim"><RevisionText r={r} /> · #{r.entry.disclosureSeq ?? '—'}{r.entry.isCurrent === null ? '' : ` · ${t(r.entry.isCurrent ? 'currentDisclosure' : 'supersededDisclosure')}`}</div>
         </div>)}
       </div> : undefined,
@@ -125,7 +126,7 @@ function SeriesDrawer({ ticker, asOf, admin, seriesKey, scaleExp, onClose, resol
                         aria-label={t('openUnitHistory', { unit: o.entry.unit })}
                         className="num min-h-11 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">{o.entry.unit}</button>
                     </td>
-                    <td className="num text-right">{o.valueText !== null ? groupNumber(o.valueText) : <span className="text-[var(--text-dim)]">{t('withheldRow', { reason: reasonText(o) })}</span>}</td>
+                    <td className="num text-right">{o.valueText !== null ? <FileValue grade={o.evidence?.grade}>{groupNumber(o.valueText)}</FileValue> : <span className="text-[var(--text-dim)]">{t('withheldRow', { reason: reasonText(o) })}</span>}</td>
                     <td className="num pl-2">{dateButton(o)}</td>
                     <td className="pl-2 text-[var(--text-dim)]">{t('unitOther')}</td>
                   </tr>

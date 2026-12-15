@@ -3,6 +3,7 @@
 // Company page client shell (plan 2026-11-06 Task 11; spec §5.1, §5.2, §5.7, §5.9, §5.10):
 // header, stream switch, tabs by ?view=, asOf replay bar, and special states.
 // Fact views: statements (Task 12), metrics / filings / overview / judgments (Task 13).
+import { AudienceMarker, Unavailable, useRights } from '@/components/DataRights';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -33,15 +34,24 @@ export interface CompanyPageProps {
 
 export function CompanyPage(props: CompanyPageProps) {
   const { data } = props;
+  const rights = useRights();
+  const cn = data.market === 'CN' || (!data.market && /\.(SH|SZ|BJ)$/i.test(data.ticker));
   const ts = useTranslations('market.stock');
   const t = useTranslations('company.states');
   // Unknown vs "quote but no issuer" (spec §5.7) needs the quote endpoint only when resolve found nothing.
-  const quote = useQuote(data.issuer || data.errorCode ? null : data.ticker);
+  const quote = useQuote(rights?.quotes.allowed === false || data.issuer || data.errorCode ? null : data.ticker);
 
   if (data.errorCode) {
     return <ErrorCard message={data.errorCode === 'ambiguous_ticker' ? t('ambiguous') : t('internal')} onRetry={() => window.location.reload()} />;
   }
-  if (!data.issuer) {
+  if (cn && rights && !rights.cnFacts.allowed) {
+    return <div className="flex flex-col gap-4">
+      <CompanyHeader hideFacts data={data} view={props.view} asOf={null} locale={props.locale} foreignPublic={props.foreignPublic} />
+      {!rights.quotes.allowed && <Unavailable kind="quotes" access={rights.quotes} />}
+      <Unavailable kind="market" access={rights.cnFacts} />
+    </div>;
+  }
+  if (!data.issuer && rights?.quotes.allowed !== false) {
     if (quote.loading) return <div className="card-base py-10 text-center text-sm text-text-dim">{ts('loadingQuote', { ticker: data.ticker })}</div>;
     if (!quote.data) {
       const key = quote.notFound ? 'notFound' : 'unavailable';
@@ -57,6 +67,7 @@ export function CompanyPage(props: CompanyPageProps) {
 }
 
 function CompanyShell({ data, view, asOf, highlight, focus = null, isAdmin, locale, foreignPublic }: CompanyPageProps) {
+  const rights = useRights();
   const ticker = data.publicTicker ?? data.ticker;
   const issuer = data.issuer;
   // Admin unredacted view toggle (statements): lifted so drawers and the copied query use the grid's access mode.
@@ -90,8 +101,9 @@ function CompanyShell({ data, view, asOf, highlight, focus = null, isAdmin, loca
   return (
     <div className="flex flex-col gap-4">
       <CompanyHeader data={data} view={view} asOf={asOf} locale={locale} foreignPublic={foreignPublic} />
+      {rights?.quotes.allowed === false && <Unavailable kind="quotes" access={rights.quotes} />}
       {asOf && <ReplayBar ticker={ticker} view={view} asOf={asOf} extra={extra} />}
-      <ViewTabs ticker={ticker} view={view} asOf={asOf} right={asOf ? undefined : <ReplayOpener ticker={ticker} view={view} />} />
+      <ViewTabs ticker={ticker} view={view} asOf={asOf} right={<div className="flex items-center gap-2">{!asOf && <ReplayOpener ticker={ticker} view={view} />}{data.market === 'CN' && <AudienceMarker access={rights?.cnFacts} />}</div>} />
       <DrawerHost ticker={ticker} asOf={asOf} admin={isAdmin && adminView && view === 'statements'}>
         <div>{renderBody()}</div>
         {/* FOREIGN ↓ current library reports appear below the overview, outside historical replay */}

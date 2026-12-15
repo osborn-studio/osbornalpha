@@ -238,12 +238,13 @@ export function CopilotClient({
     }
   }, [autoStart, initialTicker, initialQuestion, run]);
 
+  const disclaimer = useTranslations('common.rights')('assistant');
   const report = displayMethodReport(runMethodId, text);
 
   const copyAnalysis = useCallback(async () => {
     if (!report) return;
     try {
-      await navigator.clipboard.writeText(report);
+      await navigator.clipboard.writeText(report + '\n\n' + disclaimer);
       setCopyState('copied');
       trackEvent('ai_analysis_copied', aiEventMetadata({
         runId,
@@ -253,7 +254,7 @@ export function CopilotClient({
     } catch {
       setCopyState('failed');
     }
-  }, [report, runId, ticker, runMethodId]);
+  }, [disclaimer, report, runId, ticker, runMethodId]);
 
   const adoptVerdict = useCallback(async () => {
     if (!verdict || adopting) return;
@@ -461,6 +462,7 @@ export function CopilotClient({
           ) : null}
         </div>
       )}
+      {(report || verdict) && <p className="border-t border-border pt-2 text-xs text-text-dim">{disclaimer}</p>}
     </div>
   );
 
