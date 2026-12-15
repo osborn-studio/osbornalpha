@@ -6,7 +6,8 @@ import { applyHkIssuers, loadHkIssuerInputs, planHkIssuers } from './hk-issuers'
 
 const asOf = '2026-12-01';
 const first = '07811.HK';
-const second = '87811.HK';
+const second = '07814.HK';
+const counter = '87811.HK';
 const source = 'ontology_backfill_hk';
 const issuer = { issuer_id: 'fixture', status: 'active', canonical_name_en: 'Fixture Holdings',
   hkex_stock_code_primary: '07811', provenance: { backfill: 'B6' } };
@@ -49,13 +50,13 @@ it('orders candidates and resolves a planned name match only after creation', as
 });
 
 it('prioritizes the sibling over names and uses H only with an open A link', async () => {
-  const db = await fixture(stock(first), stock(second));
+  const db = await fixture(stock(first), stock(counter));
   await db.insert('issuers', issuer);
   await db.insert('issuer_securities', link);
   await db.insert('issuer_securities', { ...link, ticker: '781011.SH', share_class: 'A' });
-  for (const id of [first, second]) await db.insert('listings', { id, instrument_id: 'shared' });
+  for (const id of [first, counter]) await db.insert('listings', { id, instrument_id: 'shared' });
   expect((await run(db)).counts.attach_sibling).toBe(1);
-  expect(db.rows('issuer_securities').at(-1)).toMatchObject({ issuer_id: issuer.issuer_id, ticker: second,
+  expect(db.rows('issuer_securities').at(-1)).toMatchObject({ issuer_id: issuer.issuer_id, ticker: counter,
     share_class: 'H', is_primary: false, valid_from: asOf, valid_from_method: 'first_observed' });
 });
 
@@ -116,4 +117,65 @@ it('never files a claim against a failed insert and continues with independent c
     samples: { errors: [{ ticker: first, code: '42501' }, { ticker: '07812.HK', code: 'issuer_creation_failed' }] } });
   expect(db.rows('issuer_identifier_claims')).toEqual([]);
   expect(db.rows('issuer_securities')).toMatchObject([{ ticker: second }]);
+});
+
+async function counters(shared = true) {
+  const db = await fixture(stock(counter, 'Fixture-R'), stock(first));
+  for (const id of [counter, first]) await db.insert('listings', { id, instrument_id: shared ? 'shared' : id });
+  return db;
+}
+
+it('keeps a suffixed counter waiting across a pending lead claim and replay', async () => {
+  const db = await counters();
+  await db.insert('issuers', { ...issuer, provenance: {} });
+  expect(await run(db)).toMatchObject({ writes: 1, counts: { claim_name_match: 1, waiting_for_lead: 1 } });
+  expect(await run(readOnly(db))).toMatchObject({ writes: 0, counts: { waiting_for_lead: 1 } });
+  expect(db.rows('issuers')).toHaveLength(1);
+  expect(db.rows('issuer_securities')).toEqual([]);
+  expect(db.rows('issuer_identifier_claims')).toMatchObject([{ value: first }]);
+});
+
+it('attaches both counters in order on first apply only', async () => {
+  const db = await counters();
+  expect(await run(db)).toMatchObject({ writes: 3, counts: { create_issuer: 1, attach_sibling: 1 } });
+  const [{ issuer_id }] = db.rows('issuers');
+  expect(db.rows('issuer_securities')).toMatchObject([{ ticker: first, issuer_id }, { ticker: counter, issuer_id }]);
+  expect((await run(readOnly(db))).writes).toBe(0);
+});
+
+it('does not propagate a planned owner if lead attachment fails', async () => {
+  const db = await counters();
+  const result = await run({ ...db, async insert(table, row) {
+    if (row.ticker === first) throw new TableError('insert', table, 'fixture', '23514');
+    return db.insert(table, row);
+  } });
+  expect(result).toMatchObject({ writes: 1, counts: { errors: 1, waiting_for_lead: 1 } });
+  expect(await run(db)).toMatchObject({ writes: 2, counts: { reuse_orphan: 1, attach_sibling: 1 } });
+});
+
+it('never uses the non-lead link to resolve the lead', async () => {
+  const db = await counters();
+  await db.insert('issuers', { ...issuer, provenance: {} });
+  await db.insert('issuer_securities', { ...link, ticker: counter });
+  expect(await run(db)).toMatchObject({ counts: { claim_name_match: 1, attach_sibling: 0 } });
+});
+
+it('prefers an in-market listing even when the delisted ticker sorts first', async () => {
+  const db = await counters();
+  await db.update('listings', { id: first }, { status: 'delisted' });
+  expect(await run(db)).toMatchObject({ counts: { create_issuer: 1, attach_sibling: 1 } });
+  expect(db.rows('issuers')).toMatchObject([{ hkex_stock_code_primary: '87811' }]);
+});
+
+it('directs operators to merge an unmerged twin before attaching it', async () => {
+  const db = await counters(false);
+  await db.insert('issuer_securities', link);
+  expect(await run(readOnly(db))).toMatchObject({ writes: 0, counts: { unmerged_second_counter: 1 },
+    samples: { unmerged_second_counter: [{ ticker: counter, hint: expect.stringContaining('dual-counter') }] } });
+});
+
+it('keeps unrelated candidates in ticker order across listing statuses', async () => {
+  const db = await fixture(stock(second, 'Unrelated'), stock(first));
+  await db.insert('listings', { id: first, instrument_id: 'solo', status: 'delisted' });
+  expect((await plan(db)).candidates.map(c => c.stock.ticker)).toEqual([first, second]);
 });

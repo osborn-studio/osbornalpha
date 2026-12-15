@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { pgTableClient } from '../../db/pg-table-client';
 import { freshMigratedDatabase, type FreshDatabase } from '../../documents/fresh-db';
 import { attachSecurity } from '../../entities/securities';
-import { applyHkIssuers, loadHkIssuerInputs, planHkIssuers } from './hk-issuers';
+import { applyHkIssuers, instrumentLeadListings, loadHkIssuerInputs, planHkIssuers } from './hk-issuers';
 
 describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as service_role', () => {
   let database: FreshDatabase;
@@ -95,17 +95,68 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as servi
     expect(await drift()).toEqual([]);
   });
 
-  it('attaches the second counter to its linked sibling', async () => {
-    await run();
+  async function addCounter(merge = true) {
     await rows(`insert into stocks_universe(ticker,name,market,exchange,asset_type,currency,list_date)
-      values($1,'示例第二柜台','HK','HKEX','stock','HKD',$2)`, [counter, listed]);
+      values($1,'示例控股-R','HK','HKEX','stock','CNY',$2)`, [counter, listed]);
+    if (!merge) return;
     const primary = await projection(hk);
     const other = await projection(counter);
     await rows('update listings set instrument_id=$1 where id=$2', [primary.instrument_id, other.listing_id]);
     await rows('delete from instruments where id=$1', [other.instrument_id]);
+  }
+
+  it('matches the SQL lead before and after the smaller ticker delists', async () => {
+    await addCounter();
+    const primary = await projection(hk);
+    const checkLead = async (expected: string) => {
+      const [sql] = await rows('select public.instrument_lead_listing($1) as lead_id', [primary.instrument_id]);
+      expect(sql.lead_id).toBe(expected);
+      expect(instrumentLeadListings(await loadHkIssuerInputs(tables())).get(primary.instrument_id)?.listing_id).toBe(sql.lead_id);
+    };
+    await checkLead(primary.listing_id);
+    await rows("update stocks_universe set list_status='delisted',delist_date='2023-01-01' where ticker=$1", [hk]);
+    await checkLead((await projection(counter)).listing_id);
+  });
+
+  it('keeps the RMB counter waiting across replays of a pending HKD name claim', async () => {
+    const issuer_id = await seedIssuer();
+    await addCounter();
+    const before = await rows('select issuer_id from issuers order by issuer_id');
+    expect(await run()).toMatchObject({ writes: 1, counts: { claim_name_match: 1, waiting_for_lead: 1 } });
+    expect(await run()).toMatchObject({ writes: 0, counts: { waiting_for_lead: 1 } });
+    expect(await rows('select issuer_id from issuers order by issuer_id')).toEqual(before);
+    expect(await rows('select ticker from issuer_securities where ticker in ($1,$2)', [hk, counter])).toEqual([]);
+    expect(await rows('select issuer_id,value,status from issuer_identifier_claims where value in ($1,$2)', [hk, counter]))
+      .toEqual([{ issuer_id, value: hk, status: 'pending' }]);
+    expect(await drift()).toEqual([]);
+  });
+
+  it('creates one issuer and attaches both counters in the first apply', async () => {
+    await addCounter();
+    expect(await run()).toMatchObject({ writes: 3, counts: { create_issuer: 1, attach_sibling: 1 } });
+    const { issuer_id } = await projection(hk);
+    expect(issuer_id).toBeTruthy();
+    expect(await rows(`select ticker,issuer_id from issuer_securities
+      where ticker in ($1,$2) and valid_to is null order by ticker`, [hk, counter]))
+      .toEqual([{ ticker: hk, issuer_id }, { ticker: counter, issuer_id }]);
+    const after = await counts();
+    expect((await run()).writes).toBe(0);
+    expect(await counts()).toEqual(after);
+    expect(await drift()).toEqual([]);
+  });
+
+  it('defers an unmerged second counter even when the HKD ticker is already linked', async () => {
+    await run();
+    await addCounter(false);
+    const before = await counts();
+    expect(await run()).toMatchObject({ writes: 0, counts: { unmerged_second_counter: 1 } });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('attaches the second counter to its linked sibling', async () => {
+    await run();
+    await addCounter();
     expect((await run()).counts.attach_sibling).toBe(1);
-    // TODO(task 9): instrument_mismatch compares both counter names with one shared instrument.
-    expect(await drift()).toEqual([{ category: 'instrument_mismatch', key: counter,
-      detail: { instrument_id: primary.instrument_id } }]);
+    expect(await drift()).toEqual([]);
   });
 });

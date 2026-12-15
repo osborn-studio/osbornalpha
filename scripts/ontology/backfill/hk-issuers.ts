@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { pgTableClient } from '../../../src/lib/db/pg-table-client';
 import { supabaseTableClient, TableError, type TableClient } from '../../../src/lib/db/table-client';
 import { applyHkIssuers, loadHkIssuerInputs, planHkIssuers } from '../../../src/lib/ontology/backfill/hk-issuers';
-import { reportJson } from '../../../src/lib/ontology/backfill/report';
+import { backfillTimer, reportJson } from '../../../src/lib/ontology/backfill/report';
 import { getAdminSupabase } from '../../../src/lib/supabase/admin';
 
 async function main() {
@@ -24,12 +24,16 @@ async function main() {
     return;
   }
 
+  const timer = backfillTimer();
   async function run(client: TableClient) {
-    const plan = planHkIssuers(await loadHkIssuerInputs(client), asOf);
-    const report = await applyHkIssuers(client, plan, { apply: values.apply, limit });
+    const input = await loadHkIssuerInputs(client);
+    timer.loaded();
+    const plan = planHkIssuers(input, asOf);
+    const result = await applyHkIssuers(client, plan, { apply: values.apply, limit, onProgress: timer.onProgress });
+    const report = { ...result, ...timer.summary() };
     console.log(reportJson(report));
     console.error(report.mode, ...Object.entries(report.counts).map(([key,n]) => key + '=' + n),
-      'writes=' + report.writes, 'elapsed_ms=' + report.elapsed_ms);
+      'writes=' + report.writes, 'load_ms=' + report.load_ms, 'elapsed_ms=' + report.elapsed_ms);
     if (report.counts.errors) process.exitCode = 1;
   }
 

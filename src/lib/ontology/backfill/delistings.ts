@@ -1,5 +1,5 @@
 import { selectAll, TableError, type TableClient } from '../../db/table-client';
-import { createReport, record } from './report';
+import { candidateEntries, createReport, record, type ApplyOptions } from './report';
 import { uuid5 } from './uuid5';
 
 const namespace = '470e5d82-3eee-4d6b-a736-2a763ff57f68';
@@ -104,11 +104,11 @@ export function planDelistings(input: Awaited<ReturnType<typeof loadDelistingInp
 }
 
 export async function applyDelistings(client: DelistingClient, plan: ReturnType<typeof planDelistings>,
-  opts: { apply?: boolean; limit?: number } = {}) {
+  opts: ApplyOptions = {}) {
   const report = { ...structuredClone(plan.report), mode: opts.apply ? 'apply' : 'dry-run' };
   const limit = opts.limit ?? plan.candidates.length;
   if (!Number.isSafeInteger(limit) || limit < 0) throw new Error('invalid limit');
-  for (const [index, item] of plan.candidates.entries()) {
+  for (const [index, item] of candidateEntries(plan.candidates, opts)) {
     const { instrument, listing, ticker, local, hasTicker, localMatch } = item;
     const ts_code = ticker.value;
     if (index >= limit) {

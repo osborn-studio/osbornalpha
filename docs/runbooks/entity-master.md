@@ -2,20 +2,21 @@
 
 ## 上线步骤与锁
 
-选择低流量时段，暂停 `securities-sync` 定时任务并等当前同步结束。两个文件必须分事务执行，第一步提交后再开始第二步。
+选择低流量时段，暂停 `securities-sync` 定时任务并等当前同步结束。三个文件按顺序分事务执行，第一步提交后再开始第二步。
 
 1. 执行 `20261228090000_entity_master.sql`（本地实测约 12 毫秒；生产库上若有长事务占着这些表，等锁的时间另计），创建表、函数和触发器。为 `stocks_universe` 添加 `listing_id` 时短暂持有 `ACCESS EXCLUSIVE`，会阻塞读写。在 `stocks_universe`、`issuers`、`issuer_securities`、`security_aliases`、`security_universe_memberships` 上安装触发器需要 `SHARE ROW EXCLUSIVE`，其中第一张表已持有更强的锁。提交即释放。
 2. 执行 `20261228091000_entity_master_backfill.sql`（本地在生产规模数据上实测约 21 秒），调用 `public.entity_master_backfill()`。回填对旧表的写入冲突限于行级锁，普通查询不会被阻塞。常规读写仍会取得兼容普通查询的表锁，`ANALYZE` 也会在三张新表上取得 `SHARE UPDATE EXCLUSIVE`。[PostgreSQL 锁模式说明](https://www.postgresql.org/docs/17/explicit-locking.html)
-3. 用 `service_role` 执行 `select * from public.entity_master_drift();`，预期返回零行。有差异时按下文排查，确认对账为空后恢复定时任务。
+3. 执行 `20261228092000_entity_master_shared_instrument.sql`，只更新函数及其权限，不改数据。
+4. 用 `service_role` 执行 `select * from public.entity_master_drift();`，预期返回零行。有差异时按下文排查，确认对账为空后恢复定时任务。
 
 ### 上线前核对权限
 
 本地演练由 `scripts/s4/local-db.ts` 用 `initdb -U s4_admin` 初始化，实际执行迁移的是超级用户 `s4_admin`。本地另建的 `postgres` 是不可登录的超级用户。托管环境的 `postgres` 没有超级用户权限，部署前需核对以下条件。
 
 - 早期的 `issuers` 迁移已安装 `btree_gist`，通常会跳过本次安装。若缺失，确认平台支持该扩展且执行角色有数据库 `CREATE` 权限。[该扩展受 PostgreSQL 信任](https://www.postgresql.org/docs/17/btree-gist.html)，无需超级用户。
-- 用同一角色执行两步。确认它可在 `public` 建对象，能修改 `stocks_universe`、引用 `issuers` 并在五张旧表创建触发器。新表所有者可配置行级安全、授权并对新表执行 `ANALYZE`。
+- 用同一角色执行三步。确认它可在 `public` 建对象，能修改 `stocks_universe`、引用 `issuers` 并在五张旧表创建触发器。新表所有者可配置行级安全、授权并对新表执行 `ANALYZE`。
 - 投影、校验和回填函数使用 `SECURITY DEFINER`，按函数所有者权限执行。确认所有者能读取完整旧表、锁定相关行并回写 `listing_id`。若表归属不同或强制行级安全，需核对授权和策略，避免回填失败或漏行。对账及解析函数按调用者权限执行。
-- 两份迁移均不停用触发器。下文整库初始导入才由表所有者停用指定的用户触发器，不涉及系统约束触发器。满足上述条件时，两步均无需超级用户权限。
+- 三份迁移均不停用触发器。下文整库初始导入才由表所有者停用指定的用户触发器，不涉及系统约束触发器。满足上述条件时，三步均无需超级用户权限。
 
 ## 每日检查
 
@@ -57,7 +58,9 @@ order by category, key;
 
 ## 回滚 SQL
 
-回滚这两份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000')` 的两条迁移历史记录，以便按原顺序重新应用。
+若只回滚第三份迁移，在同一事务中重新执行第一份迁移里的 `project_security`、`project_retire_listing`、`project_link_codes`、`project_index_membership` 和 `entity_master_drift` 五个函数定义，再执行 `drop function public.merge_dual_counter(text,text,uuid,uuid,uuid,uuid);` 和 `drop function public.instrument_lead_listing(uuid);`。只清除第三份迁移的历史记录。此操作不会拆开已合并的柜台，旧版对账会再次报告共享工具的差异。
+
+回滚全部三份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000', '20261228092000')` 的三条迁移历史记录，以便按原顺序重新应用。
 
 <!-- entity-master-rollback:start -->
 ```sql
@@ -80,7 +83,9 @@ drop function if exists public.project_link_change();
 drop function if exists public.project_issuer_change();
 drop function if exists public.project_alias_change();
 drop function if exists public.project_membership_change();
+drop function if exists public.merge_dual_counter(text,text,uuid,uuid,uuid,uuid);
 drop function if exists public.project_security(text);
+drop function if exists public.instrument_lead_listing(uuid);
 drop function if exists public.project_issuer_identifiers(uuid);
 drop function if exists public.project_link_codes(public.issuer_securities,uuid,uuid);
 drop function if exists public.project_retire_listing(uuid,date,text);
@@ -140,3 +145,47 @@ commit;
 
 select * from public.entity_master_drift();
 ```
+
+## 历史回填（B3–B7）
+
+三个回填都是命令行脚本，**默认演练，不写库**；加 `--apply` 才写。全部可重复执行，重跑不产生新写入。在生产库运行任何一个之前，先把演练报告交给 owner，由 owner 本人同意后再加 `--apply`。每一步完成后执行 `select * from public.entity_master_drift();`，预期为空。
+
+前提：三份迁移都已应用。B7 依赖第三份迁移（共享工具的主上市规则）；没有它就合并，日常对账会长期不为空。
+
+建议顺序：B3 → B5 → B7 → B6。B6 必须在 B7 之后：人民币柜台只跟随港币柜台的法人，未合并的人民币柜台会被报告为 `unmerged_second_counter` 并跳过。
+
+| 步骤 | 命令 | 输入 | 写入 |
+|---|---|---|---|
+| B3 A 股退市 | `npm run ontology:backfill:delistings -- [--apply] [--limit n] [--as-of 日期]` | 库里的 `industry_security_delistings` | 每只不在 `stocks_universe` 的已退市证券：一个工具、一条已退市上市、两条已关闭代码 |
+| B5 A/H 关联 | 现有的 `scripts/entity-keys/link-ah.ts`（规则不变） | 见该脚本头部说明 | `issuer_securities`，由触发器投影 |
+| B7 双柜台 | `npm run ontology:backfill:dual-counter -- --hkex-list <证券总表.xlsx> [--apply] [--limit n]` | 交易所公开的证券总表（"RMB Counter" 一列），脚本不下载，只读本地文件 | 人民币柜台上市改指港币柜台的工具，删除原工具 |
+| B6 港股法人 | `npm run ontology:backfill:hk-issuers -- [--apply] [--limit n]` | 库里的 `stocks_universe`（港股、股票、无在用法人关联） | 新建法人并关联；名称与已有法人相同的只提交待审声明 |
+
+`--limit n` 限制本次处理的数量，已完成的不计入，用来分批。`--apply` 时每处理 200 个在标准错误输出一行进度。
+
+### 报告怎么读
+
+- B3 `listed_past_delist_date`：`stocks_universe` 里状态仍为 `listed`、但退市日已过的行。**只列出，脚本不改状态**；是否修正由证券同步那一侧决定。`delist_date_conflict`：两张表的退市日不一致。`code_reused_overlap`：代码被在市证券复用且有效期重叠，整只跳过。`local_code_conflict`：只有交易所本地代码冲突，其余已写入。
+- B3 的覆盖范围只到 `industry_security_delistings` 已有的行；该表没有上市日和名称，所以这些上市的开始日期为空、工具名称为空、`status` 为空（不知道股份是否已注销）。更早年份的退市要先补这张表。
+- B7 报告逐对列出结果：`would_merge`/`merged`、`already_merged`、`one_side_missing`、`needs_review`（原工具上有工具级标识符或指数成分，或两边法人不同）、`out_of_scope`（非股票类别，本期不合并）、`other_currency_refs`（美元等其他柜台，仅计数）、`issues`（名单本身的问题）。`trading_currency_mismatch`：人民币柜台在 `stocks_universe` 里的币种不是 `CNY`，只报告不修改。
+- B6：`create_issuer`、`claim_name_match`（待审声明，不建法人）、`ambiguous_name`（多个法人同名，不处理）、`attach_sibling`（跟随同一工具的主上市）、`waiting_for_lead`（主上市还没有法人，通常是它的声明待审）、`reuse_orphan`（上次中断留下的法人）。B6 新建的法人没有 LEI 等硬标识符，只带港交所代码，来源记在 `provenance`。
+
+### 回退
+
+- B3：`delete from identifiers where source='backfill_delisting'`，再删除对应的上市和工具（标识符的 `target_id` 即上市）。
+- B6：关联和法人是普通的 `issuer_securities`、`issuers` 行（`source='ontology_backfill_hk'`、`provenance.backfill='B6'`），按现有的关联关闭和法人合并流程处理；待审声明直接驳回。
+- B7：没有自动回退。要拆开一对，新建一个工具并把人民币柜台上市改指过去；之后该工具由人民币柜台自己的同步维护。**B7 执行后不要单独回滚第三份迁移**，否则合并过的工具会重新报不一致。
+
+### 演练记录（2026-12-14，本地 PostgreSQL 17，生产规模的公开参考数据）
+
+当时机器负载很高（平均负载约 27），下列耗时是偏慢的上限；同一时间 PR 2 的整库回填也从约 21 秒变为超过 30 秒。
+
+| 步骤 | 规模 | 结果 | 耗时 |
+|---|---|---|---|
+| B3 | 344 行（合成的退市代码） | 分两批写入 100 + 244；重跑 0 写入 | 每批约 1 秒 |
+| B7 | 证券总表当日版本：股票 24 对，全部两边都在 | 分两批合并 5 + 19；重跑 0 写入；工具数减少 24 | 每次约 1.5 秒（主要是读工作簿） |
+| B6 | 2,510 只港股无法人 | 新建 2,386 个法人，18 只人民币柜台跟随，99 条待审声明，1 只同名多个法人，6 只等待主上市；重跑 0 写入 | 分批 200 / 400 / 800 / 1,117：1.6 / 3.7 / 9.1 / 15.7 秒，合计约 30 秒 |
+
+每一步之后 `entity_master_drift()` 都为空（约 0.4 秒）。B6 每只证券两次写入、各自独立提交，单只耗时从约 8 毫秒随表增大升到约 14 毫秒，没有出现整库单事务导入那样的平方级增长；按 `--limit 500` 分批即可，中断后重跑会接着做。
+
+整库单事务回填（`entity_master_backfill()`）的耗时对执行条件很敏感：紧接建表迁移执行约 21 秒；在新表为空时先收集了统计信息再执行，或机器负载高时，实测 5–8 分钟。上线时第一、二份迁移要连续执行，中间不要对新表跑 `ANALYZE`；通过有语句超时的通道执行时先确认超时上限。

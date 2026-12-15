@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { pgTableClient } from '../../../src/lib/db/pg-table-client';
 import { supabaseTableClient, TableError } from '../../../src/lib/db/table-client';
 import { applyDelistings, loadDelistingInputs, planDelistings, type DelistingClient } from '../../../src/lib/ontology/backfill/delistings';
-import { reportJson } from '../../../src/lib/ontology/backfill/report';
+import { backfillTimer, reportJson } from '../../../src/lib/ontology/backfill/report';
 import { getAdminSupabase } from '../../../src/lib/supabase/admin';
 
 async function main() {
@@ -24,9 +24,10 @@ async function main() {
     return;
   }
 
+  const timer = backfillTimer();
   async function run(client: DelistingClient) {
     const plan = planDelistings(await loadDelistingInputs(client, asOf));
-    const report = await applyDelistings(client, plan, { apply: values.apply, limit });
+    const report = await applyDelistings(client, plan, { apply: values.apply, limit, onProgress: timer.onProgress });
     console.log(reportJson(report));
     console.error(report.mode, ...Object.entries(report.counts).map(([key,n]) => key + '=' + n),
       'listed_past_delist_date=' + report.listed_past_delist_date.length);

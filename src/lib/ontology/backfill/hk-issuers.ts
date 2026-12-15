@@ -6,7 +6,7 @@ import { normalizeIdentifiers } from '../../entities/issuers';
 import { sanitizeProvenance } from '../../entities/provenance';
 import { attachSecurity } from '../../entities/securities';
 import type { Issuer } from '../../entities/types';
-import { createReport, record } from './report';
+import { candidateEntries, createReport, record, type ApplyOptions } from './report';
 
 const source = 'ontology_backfill_hk';
 type Stock = {
@@ -17,7 +17,7 @@ type Link = { ticker: string; issuer_id: string; share_class: string };
 
 export async function loadHkIssuerInputs(client: TableClient) {
   const stocks = await selectAll(client, 'stocks_universe', {}, 'ticker') as Stock[];
-  const listings = await selectAll(client, 'listings', {}, 'id') as { id: string; instrument_id: string }[];
+  const listings = await selectAll(client, 'listings', {}, 'id') as { id: string; instrument_id: string; status: string | null }[];
   const issuers = await selectAll(client, 'issuers', { status: 'active' }, 'issuer_id') as unknown as Issuer[];
   // Only open links have a unique ticker for stable paging. Check history just for possible orphans.
   const links = await selectAll(client, 'issuer_securities', { valid_to: null }, 'ticker') as Link[];
@@ -31,14 +31,34 @@ export async function loadHkIssuerInputs(client: TableClient) {
   return { stocks, listings, issuers, links, linked, claims };
 }
 
+type Inputs = Awaited<ReturnType<typeof loadHkIssuerInputs>>;
+
+const compareTickers = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+
+// Match public.instrument_lead_listing: non-delisted listings first, then ticker COLLATE "C".
+export function instrumentLeadListings({ stocks, listings }: Pick<Inputs, 'stocks' | 'listings'>) {
+  const byId = new Map(listings.map(l => [l.id, l]));
+  const leads = new Map<string, Stock>();
+  for (const stock of stocks) {
+    const listing = stock.listing_id && byId.get(stock.listing_id);
+    if (!listing) continue;
+    const current = leads.get(listing.instrument_id);
+    const priority = Number(listing.status === 'delisted') - Number(byId.get(current?.listing_id ?? '')?.status === 'delisted');
+    if (!current || priority < 0 || (priority === 0 && compareTickers(stock.ticker, current.ticker) < 0)) {
+      leads.set(listing.instrument_id, stock);
+    }
+  }
+  return leads;
+}
+
 type Owner = { issuer_id: string; primary?: string | null; plannedFor?: string };
 type Candidate = {
   action: 'attach_sibling' | 'reuse_orphan' | 'claim_name_match' | 'create_issuer';
-  stock: Stock; owner: Owner; share_class: 'H' | 'common';
+  stock: Stock; owner: Owner; requiresLead?: string; share_class: 'H' | 'common';
 };
 
-export function planHkIssuers(input: Awaited<ReturnType<typeof loadHkIssuerInputs>>, asOf: string) {
-  const report = createReport(['attach_sibling', 'reuse_orphan', 'claim_name_match', 'create_issuer',
+export function planHkIssuers(input: Inputs, asOf: string) {
+  const report = createReport(['attach_sibling', 'waiting_for_lead', 'unmerged_second_counter', 'reuse_orphan', 'claim_name_match', 'create_issuer',
     'ambiguous_name', 'no_name', 'already_done', 'attach_conflict', 'errors', 'deferred']);
   const candidates: Candidate[] = [];
   const names = new Map<string, Set<Owner>>();
@@ -65,23 +85,46 @@ export function planHkIssuers(input: Awaited<ReturnType<typeof loadHkIssuerInput
   const hasA = new Set(input.links.filter(l => l.share_class === 'A').map(l => l.issuer_id));
   const open = new Map(input.links.map(l => [l.ticker, l.issuer_id]));
   const instruments = new Map(input.listings.map(l => [l.id, l.instrument_id]));
-  const siblings = new Map<string, Owner>();
-  for (const s of input.stocks) {
-    const instrument = s.listing_id && instruments.get(s.listing_id);
-    const owner = owners.get(open.get(s.ticker) ?? '');
-    if (instrument && owner) siblings.set(instrument, owner);
-  }
+  const leads = instrumentLeadListings(input);
+  // A delisted sibling can sort before its active lead. Process it immediately after that lead.
+  const ordered = input.stocks.map(stock => {
+    const instrument = stock.listing_id && instruments.get(stock.listing_id);
+    const lead = instrument ? leads.get(instrument) : undefined;
+    const afterLead = lead && compareTickers(stock.ticker, lead.ticker) < 0;
+    return { stock, instrument, lead, sortKey: afterLead ? lead.ticker : stock.ticker };
+  }).sort((a, b) => compareTickers(a.sortKey, b.sortKey)
+    || Number(a.stock !== a.lead) - Number(b.stock !== b.lead)
+    || compareTickers(a.stock.ticker, b.stock.ticker));
+  const byTicker = new Map(input.stocks.map(s => [s.ticker, s]));
+  const plannedLinks = new Map<string, Owner>();
 
-  for (const stock of [...input.stocks].sort((a,b) => a.ticker.localeCompare(b.ticker))) {
+  for (const { stock, instrument, lead } of ordered) {
     const { ticker, symbol, listing_id, name, name_en } = stock;
     if (stock.market !== 'HK' || stock.asset_type !== 'stock' || stock.list_status === 'pending' || open.has(ticker)) continue;
+    // RMB counter code = 8 + the last four digits of the HKD code. GEM codes start with 0, so cannot collide.
+    const twin = /^8\d{4}$/.test(symbol) ? byTicker.get('0' + symbol.slice(1) + '.HK') : undefined;
+    if (twin && (!instrument || instruments.get(twin.listing_id ?? '') !== instrument)) {
+      record(report, 'unmerged_second_counter', { ticker, twin: twin.ticker, hint: 'Run the dual-counter backfill first' });
+      continue;
+    }
+    if (lead && lead.listing_id !== listing_id) {
+      const leadTicker = lead.ticker;
+      const issuer_id = open.get(leadTicker);
+      const owner = issuer_id ? owners.get(issuer_id) ?? { issuer_id } : plannedLinks.get(leadTicker);
+      if (!owner) {
+        record(report, 'waiting_for_lead', { ticker, lead: leadTicker });
+        continue;
+      }
+      candidates.push({ stock, owner, action: 'attach_sibling', requiresLead: issuer_id ? undefined : leadTicker,
+        share_class: hasA.has(owner.issuer_id) ? 'H' : 'common' });
+      continue;
+    }
     if (!name?.trim() && !name_en?.trim()) {
       record(report, 'no_name', { ticker });
       continue;
     }
-    const sibling = siblings.get(instruments.get(listing_id ?? '') ?? '');
-    let owner = sibling ?? orphans.get(symbol);
-    let action: Candidate['action'] = sibling ? 'attach_sibling' : 'reuse_orphan';
+    let owner = orphans.get(symbol);
+    let action: Candidate['action'] = 'reuse_orphan';
     if (!owner) {
       const matches = new Set([name, name_en].flatMap(n => [...(names.get(normalizeCompanyName(n ?? '')) ?? [])]));
       if (matches.size > 1) {
@@ -102,6 +145,7 @@ export function planHkIssuers(input: Awaited<ReturnType<typeof loadHkIssuerInput
         action = 'create_issuer';
       }
     }
+    if (action !== 'claim_name_match') plannedLinks.set(ticker, owner);
     candidates.push({ stock, owner, action, share_class: hasA.has(owner.issuer_id) ? 'H' : 'common' });
   }
   return { candidates, report: { ...report, asOf } };
@@ -122,13 +166,14 @@ async function insertHkIssuer(client: TableClient, stock: Stock) {
 }
 
 export async function applyHkIssuers(client: TableClient, plan: ReturnType<typeof planHkIssuers>,
-  opts: { apply?: boolean; limit?: number } = {}) {
+  opts: ApplyOptions = {}) {
   const start = performance.now();
   const report = { ...structuredClone(plan.report), mode: opts.apply ? 'apply' : 'dry-run', writes: 0 };
   const limit = opts.limit ?? plan.candidates.length;
   if (!Number.isSafeInteger(limit) || limit < 0) throw new Error('invalid limit');
   const created = new Map<string, string>();
-  for (const [index, { stock, action, owner, share_class }] of plan.candidates.entries()) {
+  const attached = new Set<string>();
+  for (const [index, { stock, action, owner, share_class, requiresLead }] of candidateEntries(plan.candidates, opts)) {
     const { ticker, name, name_en, list_date, symbol } = stock;
     if (index >= limit) {
       record(report, 'deferred', { ticker });
@@ -136,6 +181,10 @@ export async function applyHkIssuers(client: TableClient, plan: ReturnType<typeo
     }
     if (!opts.apply) {
       record(report, action, { ticker, issuer_id: owner.issuer_id });
+      continue;
+    }
+    if (requiresLead && !attached.has(requiresLead)) {
+      record(report, 'waiting_for_lead', { ticker, lead: requiresLead });
       continue;
     }
     try {
@@ -161,6 +210,7 @@ export async function applyHkIssuers(client: TableClient, plan: ReturnType<typeo
         record(report, inserted ? action : 'already_done', sample);
       } else {
         const result = await attachSecurity(client, { ...params, issuer_id, is_primary: symbol === owner.primary });
+        if (result !== 'conflict') attached.add(ticker);
         if (result === 'inserted') report.writes++;
         record(report, result === 'inserted' ? action : result === 'duplicate' ? 'already_done' : 'attach_conflict', sample);
       }

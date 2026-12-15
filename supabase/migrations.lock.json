@@ -436,6 +436,10 @@
     {
       "file": "20261228091000_entity_master_backfill.sql",
       "sha256": "ff5c01cf82a07fe775f65b0f9e93d58ec9eae3ba3c61e9a2ebce4281a75582d3"
+    },
+    {
+      "file": "20261228092000_entity_master_shared_instrument.sql",
+      "sha256": "19113d75498cbd1243ea20692ce1f49e561677bf0afc2cc94492aecdde21db80"
     }
   ]
 }
