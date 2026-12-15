@@ -442,7 +442,11 @@
       "sha256": "ff5c01cf82a07fe775f65b0f9e93d58ec9eae3ba3c61e9a2ebce4281a75582d3"
     },
     {
-      "file": "20261228092000_admin_assurance.sql",
+      "file": "20261229090000_llm_fallback_consent.sql",
+      "sha256": "b58a86a3875f546a027d1e990c95c3d546bc824a9b5993d452e0e4cb60270ba3"
+    },
+    {
+      "file": "20261229091000_admin_assurance.sql",
       "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
     }
   ]

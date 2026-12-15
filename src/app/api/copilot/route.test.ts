@@ -682,8 +682,31 @@ describe('Copilot platform cost budget', () => {
     );
   });
 
+  it.each([undefined, false])('keeps failed BYO content private with consent %s', async allowPlatformFallback => {
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback });
+    mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
+    mocks.toolChat.mockRejectedValue(new Error('invalid key'));
+    const { text } = await runRoute();
+    expect(text).toContain('localized:personalKeyFailed');
+    expect(mocks.toolChat).toHaveBeenCalledOnce();
+    expect(mocks.resolvePlatformLlm).not.toHaveBeenCalled();
+    expect(mocks.checkQuota).not.toHaveBeenCalled();
+  });
+
+  it.each([['CN', 'mainland'], ['HK', 'other']])('uses the same %s region for primary and consented fallback', async (country, region) => {
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
+    mocks.toolChat.mockRejectedValue(new Error('invalid key'));
+    const req = request();
+    req.headers.set('x-vercel-ip-country', country);
+    const text = await (await POST(req)).text();
+    expect(mocks.resolveLlm).toHaveBeenCalledWith(region);
+    expect(mocks.resolvePlatformLlm).toHaveBeenCalledWith(region);
+    expect(text).toContain('localized:personalKeyFailed');
+    expect(mocks.toolChat).toHaveBeenCalledOnce();
+  });
+
   it('reserves before a platform fallback and records the completed platform row as non-BYO', async () => {
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     const fallbackReservation = reservation(321);
     mocks.reserveCostBudget.mockResolvedValue(fallbackReservation);
@@ -716,7 +739,7 @@ describe('Copilot platform cost budget', () => {
 
   it('writes one mixed completed run after a successful BYO tool turn falls back to platform', async () => {
     mocks.createAiRun.mockResolvedValue('mixed-run');
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     const fallbackReservation = reservation(321);
     mocks.reserveCostBudget.mockResolvedValue(fallbackReservation);
@@ -877,7 +900,7 @@ describe('Copilot platform cost budget', () => {
   it('lets an admin fallback from BYO to platform without budget RPCs while auditing actual cost', async () => {
     const exemptAudit = reservation(73, ADMIN_CEILING_COST_MICRORMB);
     mocks.createCapExemptCostAudit.mockResolvedValue(exemptAudit);
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     mocks.checkQuota.mockResolvedValue({ allowed: true, used: 0, limit: -1, plan: 'free' });
     mocks.toolChat.mockImplementation(async (cfg) => {
@@ -909,7 +932,7 @@ describe('Copilot platform cost budget', () => {
   });
 
   it('rejects an unpriced admin platform fallback before its provider network call', async () => {
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(UNPRICED_PLATFORM);
     mocks.checkQuota.mockResolvedValue({ allowed: true, used: 0, limit: -1, plan: 'free' });
     mocks.toolChat.mockRejectedValue(new Error('llm 401: invalid api key'));
@@ -931,7 +954,7 @@ describe('Copilot platform cost budget', () => {
   it('audits only the conservative platform ceiling when an admin fallback attempt fails', async () => {
     const exemptAudit = reservation(73, ADMIN_CEILING_COST_MICRORMB);
     mocks.createCapExemptCostAudit.mockResolvedValue(exemptAudit);
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     mocks.checkQuota.mockResolvedValue({ allowed: true, used: 0, limit: -1, plan: 'free' });
     mocks.toolChat.mockImplementation(async (cfg) => {
@@ -962,7 +985,7 @@ describe('Copilot platform cost budget', () => {
       usageEstimated: true,
     });
     mocks.createCapExemptCostAudit.mockResolvedValue(exemptAudit);
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     mocks.checkQuota.mockResolvedValue({ allowed: true, used: 0, limit: -1, plan: 'free' });
     mocks.toolChat.mockImplementation(async (cfg) => {
@@ -1028,7 +1051,7 @@ describe('Copilot platform cost budget', () => {
   });
 
   it('writes one mixed failed event with all successful-turn tokens and only settled platform cost', async () => {
-    mocks.resolveLlm.mockResolvedValue(BYO);
+    mocks.resolveLlm.mockResolvedValue({ ...BYO, allowPlatformFallback: true });
     mocks.resolvePlatformLlm.mockReturnValue(PLATFORM);
     const completedPlatformRound = reservation(222);
     const failedPlatformRound = reservation(333);
