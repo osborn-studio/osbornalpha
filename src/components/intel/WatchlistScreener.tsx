@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useWatchlist } from '@/lib/hooks/useWatchlist';
 import { uniqueWatchlistTickers } from '@/lib/watchlist/store';
+import { AudienceMarker, QuoteHint, useRights } from '@/components/DataRights';
 import { useBatchQuotes } from '@/lib/hooks/useQuote';
 import { formatPrice, formatPct, changeClass, classifyMarket } from '@/lib/utils';
 import type { Market } from '@/lib/supabase/database.types';
@@ -20,6 +21,7 @@ type ChangeDirection = 'any' | 'up' | 'down';
  * Tushare data upgrade — the note below makes that explicit in the UI.
  */
 export function WatchlistScreener() {
+  const access = useRights()?.quotes;
   const t = useTranslations('intel');
   const { groups, hydrated } = useWatchlist();
   const allTickers = useMemo(() => uniqueWatchlistTickers(groups), [groups]);
@@ -50,7 +52,7 @@ export function WatchlistScreener() {
       .filter((r) => markets.has(r.market))
       .filter((r) => {
         const q = r.quote;
-        if (!q) return false;
+        if (!q) return access?.allowed === false && peLimit == null && pbLimit == null && capMinRaw == null && direction === 'any';
         if (peLimit != null && (q.pe_ttm == null || q.pe_ttm > peLimit)) return false;
         if (pbLimit != null && (q.pb == null || q.pb > pbLimit)) return false;
         if (capMinRaw != null && (q.market_cap == null || q.market_cap < capMinRaw)) return false;
@@ -58,12 +60,12 @@ export function WatchlistScreener() {
         if (direction === 'down' && !(q.change_pct < 0)) return false;
         return true;
       });
-  }, [allTickers, quotes, markets, peMax, pbMax, marketCapMinYi, direction]);
+  }, [access, allTickers, quotes, markets, peMax, pbMax, marketCapMinYi, direction]);
 
   return (
     <div className="card-base">
       <div className="mb-1 flex items-center gap-2 text-sm font-semibold">
-        <span className="text-lg">🧮</span>{t('screener.title')}
+        <span className="text-lg">🧮</span>{t('screener.title')}<AudienceMarker access={access} />
       </div>
       <div className="mb-3 text-[11px] text-text-muted">
         {t('screener.scopeNote')}
@@ -146,7 +148,7 @@ export function WatchlistScreener() {
               <tr className="border-b border-border text-left text-text-dim">
                 <th className="py-1.5 pr-2">{t('screener.columns.name')}</th>
                 <th className="py-1.5 pr-2">{t('screener.columns.ticker')}</th>
-                <th className="py-1.5 pr-2 text-right">{t('screener.columns.price')}</th>
+                <th className="py-1.5 pr-2 text-right">{t('screener.columns.price')}<QuoteHint /></th>
                 <th className="py-1.5 pr-2 text-right">{t('screener.columns.change')}</th>
                 <th className="py-1.5 pr-2 text-right">{t('screener.columns.pe')}</th>
                 <th className="py-1.5 pr-2 text-right">{t('screener.columns.pb')}</th>

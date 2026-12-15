@@ -118,6 +118,8 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 
 `identifier_schemes`：`code`（主键）、`name`、`issuing_body`、`pattern`、`is_public`、`applies_to`（文本数组）。内容由迁移从本体快照的标识符体系词表灌入。新增一个体系是插入一行，不改表结构。
 
+（代答，待 owner 确认）本地列 `served_publicly boolean not null default false` 决定本产品是否向普通读者提供该体系的标识符记录。快照的 `is_public` 只说明体系是否为公开标准。一致性测试按快照核对 `is_public`，另行核对开放清单。
+
 `identifiers`：
 
 | 列 | 说明 |
@@ -130,7 +132,7 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 | `valid_from`、`valid_to` | 闭开区间，`valid_from` 可空表示起点未知 |
 | `is_primary` | 同一对象同一体系下的主标识 |
 | `source` | 来源代码 |
-| `valid_from_method`、`valid_to_method` | 本地扩展：起止日的认定方法，沿用 `issuer_securities` 的取值 |
+| `valid_from_method`、`valid_to_method` | `Identifier` 的本地扩展，记录起止日的认定方法，沿用 `issuer_securities` 的取值。指数成分的同名起日列映射到 `IndexMembership.evidence`（§5.6） |
 | `provenance` | 本地扩展：jsonb 对象 |
 | `created_at`、`updated_at` | 本地扩展 |
 
@@ -139,14 +141,15 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 - 同一 `(scheme, value)` 在任一时点至多指向一个对象：对 `(scheme, value, daterange(valid_from, valid_to))` 的排他约束。起点未知按负无穷处理。
 - `target_type` 必须在该体系的 `applies_to` 之内，`target_id` 必须在对应表里存在。两条由触发器检查，因为引用是多态的。
 - 体系有 `pattern` 时取值必须匹配。
+- （代答，待 owner 确认）为避免阻断旧表写入，投影会静默跳过不符合体系 `pattern` 的值，缺失的投影由对账检查报告。
 
-本期用到的体系：`OSA_TICKER`（本产品的 ticker，指向上市）、`EXCH_LOCAL`（交易所本地代码，指向上市）、`HKEX_CODE`、`CIK`、`CNINFO_ORG`、`LEI`、`USCI`、`ISIN`、`FIGI`、`TUSHARE`。`OSA_TICKER` 目前不在本体快照的词表里，需要先在本体里加上再引入（§14 第 1 项）。
+本期用到的体系：`OSA_TICKER`（本产品的 ticker，指向上市）、`EXCH_LOCAL`（交易所本地代码，指向上市）、`HKEX_CODE`、`CIK`、`CNINFO_ORG`、`LEI`、`USCI`、`ISIN`、`FIGI`、`TUSHARE`。`OSA_TICKER` 是本产品自己的体系，本体的核心分发包按设计不含任何产品专属体系，所以它不在快照词表里。它作为**本地体系**由迁移单独插入 `identifier_schemes`，并登记在对应文件的本地体系清单里（§8.2）。它的取值格式为三种写法：A 股 `六位数字.SH/.SZ/.BJ`，港股 `五位数字.HK`，美股为大写字母开头、不带交易所后缀的代码；格式写在该行的 `pattern` 里，由本节的通用触发器检查。2026-12-14 生产库 11,703 个 ticker 全部符合。投影遇到不符合格式的 ticker 时不抛错、不投影，由对账函数以 `unprojected` 报告（§11 的规则）。
 
 ### 5.6 `indexes` 与 `index_memberships`
 
 `indexes`：`id`、`name_zh`、`name_en`、`index_kind`、`currency`、`provider`。本期只有三行：沪深 300、科创 50、标普 500。
 
-`index_memberships`：`id`、`index_id`、`instrument_id`、`valid_from`、`valid_to`、`weight`、`source`、`available_at`，加本地扩展 `valid_from_method`。同一指数同一工具的有效期不重叠。
+`index_memberships` 包含 `id`、`index_id`、`instrument_id`、`valid_from`、`valid_to`、`weight`、`source`、`available_at` 和 `valid_from_method`。按 12 月 13 日与 fin-ontology 的约定，`valid_from_method` 映射到 `IndexMembership.evidence`，记录成分起日的认定依据（如 `first_observed`）。同一指数同一工具的有效期不重叠。
 
 `security_universe_memberships` 里的其余取值（`a_stock`、`a_exchange_fund`、`a_cb`、`hk_main`、`nasdaq_top500`、`us_china`）是产品自己的选股范围，不是指数，留在原表，不投影。
 
@@ -160,7 +163,9 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 
 ### 5.9 权限
 
-新表开启行级安全。读取权限与 `stocks_universe`、`issuers` 现有策略相同（公开只读）。写入只授予服务角色。
+新表开启行级安全。写入只授予服务角色。
+
+（代答，待 owner 确认）`anon` 和 `authenticated` 只能读取 `served_publicly = true` 的体系对应的 `identifiers` 行，当前为 `OSA_TICKER`、`EXCH_LOCAL`、`HKEX_CODE`、`CIK`、`LEI`、`USCI`、`CNINFO_ORG`。正反向解析均沿用调用者权限。`identifier_schemes` 和其他新表仍公开只读。`service_role` 可读取全部标识符。
 
 ## 6. 投影
 
@@ -244,7 +249,8 @@ TypeScript 入口 `src/lib/ontology/resolve.ts` 提供：
 3. 快照里必填的属性对应的列为非空。
 4. 属性是枚举时，列上 CHECK 约束的允许取值与快照枚举完全相同。
 5. 表上不属于对应关系的列必须出现在"本地扩展"清单里。
-6. `identifier_schemes` 和 `exchanges` 的行与快照词表一致。
+6. 快照的标识符体系词表和 MIC 词表的每一项都在 `identifier_schemes`、`exchanges` 里，且各字段相同。
+7. `identifier_schemes` 里不在快照词表中的行，必须都登记在对应文件的 `local_schemes` 清单里；清单里的每一项也必须在库里。本期清单只有 `OSA_TICKER`。
 
 `issuers` 也在对应文件里。它的五个标识符列登记为"过渡期保留的旧列"，是一个单独的类别，本期不算违反，后续期删除。
 
@@ -308,7 +314,7 @@ B3 使新表里出现旧表没有的行。对账函数对"只在新表、状态�
 | 投影 | 删触发器；新表停止更新，旧路径不受影响 |
 | 新表 | 删表和 `stocks_universe.listing_id` |
 
-每个迁移文件附一份对应的回退 SQL，放在 `docs/runbooks/` 下，回退脚本在迁移演练里执行一次以证明可用。
+每个迁移文件附一份对应的回退 SQL，放在 `docs/runbooks/` 下，回退脚本在迁移演练里执行以证明可用。（代答，待 owner 确认）PR 2 的两份迁移共用一份回退 SQL，第二份只调用回填函数，无需单独回退。
 
 触发器失败会让原写入事务失败。为了不让投影的缺陷挡住证券同步，投影函数对"数据不符合预期"的情况（未知交易所、解析不到法人）不抛错，只是不投影并留给对账函数报告；只有违反新表约束的程序性错误才抛错。迁移演练和集成测试用生产规模的数据形态覆盖这条。
 
@@ -317,7 +323,7 @@ B3 使新表里出现旧表没有的行。对账函数对"只在新表、状态�
 | 项 | 方法 |
 |---|---|
 | 快照未被改动 | `verify-lock` 在 CI 通过 |
-| 新表与快照一致 | §8.2 的六条断言通过 |
+| 新表与快照一致 | §8.2 的七条断言通过 |
 | 投影正确 | 集成测试：A 股、港股、美股、ADR、基金、可转债、待上市、未知交易所各一例，断言新表内容 |
 | 双写一致 | 集成测试：经 `commit_security_sync`、`promote_verified_security`、`apply_index_membership`、表客户端直接写各走一遍后，`entity_master_drift()` 为空 |
 | 时点解析 | 集成测试：同一 ticker 先后属于两个法人，按三个日期解析得到三种结果（前者、后者、无）；退市后解析为空；起点未知的行在任意早期日期可解析 |
@@ -334,7 +340,7 @@ B3 使新表里出现旧表没有的行。对账函数对"只在新表、状态�
 | PR | 内容 | 含迁移 |
 |---|---|---|
 | 1 | 本体快照、哈希锁、校验脚本、CI 步骤 | 否 |
-| 2 | 新表、投影函数和触发器、对账函数、解析函数、一致性测试、现有行回填（B1、B2） | 是 |
+| 2 | 新表、投影函数和触发器、对账函数、解析函数、一致性测试、现有行回填（B1、B2） | 是（代答，待 owner 确认）两份迁移文件，先执行 `20261228090000_entity_master.sql`，提交后执行 `20261228091000_entity_master_backfill.sql` |
 | 3 | 历史回填脚本（B3–B7） | 否 |
 | 4 | 三个读取入口的新路径和一致性测试（开关默认 `legacy`） | 是（只新增一个搜索函数，不改旧函数） |
 | 5 | 用户侧表的新外键列和触发器 | 是 |
@@ -354,7 +360,7 @@ B3 使新表里出现旧表没有的行。对账函数对"只在新表、状态�
 
 | # | 事项 | 建议 |
 |---|---|---|
-| 1 | 本体词表增加 `OSA_TICKER` 体系（指向上市，公开）。这是对本体本身的改动，在其来源仓库另开分支完成，合并后重新生成快照再引入 | 同意 |
+| 1 | `OSA_TICKER` 作为本地体系处理，不改本体。2026-12-14 更正：本体的核心分发包有意不含产品专属体系，初稿要在本体里加一项的前提不成立。代答，待 owner 确认 | 同意。指数成分沿用 §5.6 的约定，将 `index_memberships.valid_from_method` 映射到 `IndexMembership.evidence` |
 | 2 | B6 为约 2,500 只港股新建法人。未被硬匹配发现的 A+H 公司会暂时出现两个法人，直到待审队列处理 | 接受，用现有合并机制收尾 |
 | 3 | 触发器遇到数据不符合预期时不抛错、交给对账（§11） | 同意。条件：对账结果进日常检查，每次证券同步后写入新鲜度表并出现在同步任务的返回里，不为空时可见 |
 | 4 | 已退市 A 股只进新表，不进 `stocks_universe`（§9 B3） | 同意。进旧表会让搜索和选股范围出现已退市证券 |

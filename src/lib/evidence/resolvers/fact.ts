@@ -25,7 +25,7 @@ export function factResolver(sources:EvidenceSources):EvidenceResolver<'financia
     const dataset=DATASETS.facts(row.market);
     if(!freshness.has(dataset))freshness.set(dataset,sources.freshness(dataset,ctx.now));
     return {...missing(ref,''),state:'ok',reason:null,display:{label,fact,period:row.period_end,available_at:row.available_date},
-     drawer:{kind:'financial_fact',identity,source:{publisher:info.publisher,adapter:filing?.form_type??'',url:filing?.url??null,locator:archive?archive.locator:`${row.concept} · ${row.source_concept}`,evidence_sha256:archive?.sha256??null},
+     drawer:{kind:'financial_fact',identity,source:{publisher:info.publisher,adapter:archive?.api??filing?.form_type??'',url:archive?.documentUrl??filing?.url??null,locator:archive?archive.locator:`${row.concept} · ${row.source_concept}`,evidence_sha256:archive?.sha256??null},
       times:{period:row.period_end,available_at:row.available_date,ingested_at:row.created_at},transform:{code_version:null,mapping_version:row.mapping_version,method_version:null},
       licence:{status:'public',note_key:row.market==='US'?'facts:sec':'facts:cninfo'},attribution_key:row.market==='US'?'facts:sec':'facts:cninfo',links:{module_href:issuer.ticker?`/stock/${issuer.ticker}`:'/intel/companies'}},
      digest:digestOf(fact,identity),freshness:await freshness.get(dataset)!,

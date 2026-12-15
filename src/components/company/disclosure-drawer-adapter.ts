@@ -26,7 +26,7 @@ export function disclosureDrawerInput({ticker,key,data,selected,scaleExp,asOf,co
  const publishers:Record<string,string>={edgar:'SEC EDGAR'};
  const publisher=snapshot?(data?.market==='US'?'SEC EDGAR':snapshot.source==='tushare'?companyExchangePublisher(ticker):publishers[snapshot.source]??''):'';
  const pdf=evidence?.locator.pdf;
- const locator=evidence?[evidence.locator.hashLocator,evidence.locator.jsonPointer,evidence.locator.field,pdf?`page ${pdf.page} · ${pdf.table??''} · ${pdf.row} · ${pdf.column}`:null].filter(Boolean).join(' · ')||null:null;
+ const locator=evidence?.grade==='file'?null:evidence?[evidence.locator.hashLocator,evidence.locator.jsonPointer,evidence.locator.field,pdf?`page ${pdf.page} · ${pdf.table??''} · ${pdf.row} · ${pdf.column}`:null].filter(Boolean).join(' · ')||null:null;
  const exp=scaleExpFor(latest?.entry.unit??key?.unit??null,scaleExp);
  return {variant:'ok',payload:{kind:'financial_fact',identity:{id:selected?.entry.factId??(key?naturalKey(key):ticker),label:`${ticker} · ${title}`},
   source:{publisher,adapter:snapshot?[snapshot.source,snapshot.api].filter(Boolean).join(' · '):'',url:filingLink(filing)??evidence?.sourceDocument?.url??null,locator,evidence_sha256:snapshot?.sha256??null},
@@ -36,7 +36,7 @@ export function disclosureDrawerInput({ticker,key,data,selected,scaleExp,asOf,co
   extras:{title,period,mark:'fact',...(asOf?{as_of:asOf}:{}),...(latest?.valueText!==null&&latest?.valueText!==undefined?{value:`${formatScaled(latest.valueText,exp)} ${latest.entry.unit} · ${exp?t('displayTransform',{divisor:divisorLabel(exp)}):t('displayRaw')}`} : {}),
    relay:snapshot?.source==='tushare'?'Tushare':null,evidence_href:snapshot?.download??undefined,
    transform_label:selected?transformText(selected,key?.concept??'',scaleExpFor(selected.entry.unit,scaleExp),t):undefined,
-   rows:{source:[{key:'issuer',label:t('issuer'),value:data?`${data.issuerId} · ${ticker}`:ticker},{key:'concept',label:t('concept'),value:key?`${conceptLabel} ${key.concept}`:''},{key:'filing',label:t('colFiling'),value:filing?`${filing.formType} ${filing.sourceRef}`:'',href:filingLink(filing)??undefined}]},
+   rows:{source:[...(evidence?.grade==='file'&&snapshot?.params?[{key:'params',label:snapshot.api??'API',value:JSON.stringify(snapshot.params)}]:[]),{key:'issuer',label:t('issuer'),value:data?`${data.issuerId} · ${ticker}`:ticker},{key:'concept',label:t('concept'),value:key?`${conceptLabel} ${key.concept}`:''},{key:'filing',label:t('colFiling'),value:filing?`${filing.formType} ${filing.sourceRef}`:'',href:filingLink(filing)??undefined}]},
    revisions:rows.map(r=>({period,value:r.entry.kind==='withheld'?t(r.entry.reason==='citation_pending'?'reasonPending':'reasonIncomplete'):`${formatScaled(r.entry.value,scaleExpFor(r.entry.unit,scaleExp))} ${r.entry.unit}`,available:r.entry.availableDate,version:`#${r.entry.disclosureSeq??'—'}${r.entry.isCurrent===null?'':` · ${t(r.entry.isCurrent?'currentDisclosure':'supersededDisclosure')}`}`,current:r.entry.factId===defaultSelected(rows)})),
    states:rows.at(-1)?.entry.isRevision?['revised']:[],
   }};

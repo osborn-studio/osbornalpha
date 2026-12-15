@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { MarketLabel } from '@/components/MarketLabel';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { AudienceMarker, QuoteHint, useRights } from '@/components/DataRights';
 import { useBatchQuotes } from '@/lib/hooks/useQuote';
 import { formatPrice, formatPct, changeClass, classifyMarket, currencyOfMarket } from '@/lib/utils';
 import { useWatchlist } from '@/lib/hooks/useWatchlist';
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function WatchlistSidebar({ selectedTicker, onSelect, variant = 'sidebar' }: Props) {
+  const access = useRights()?.quotes;
   const t = useTranslations('watchlist.sidebar');
   const { groups } = useWatchlist();
   const [activeGroup, setActiveGroup] = useState<string>('all');
@@ -44,9 +46,9 @@ export function WatchlistSidebar({ selectedTicker, onSelect, variant = 'sidebar'
         <div className="mb-2 flex items-center justify-between px-1">
           <span className="text-xs font-bold uppercase tracking-wider text-text-dim">
             Watchlist · {totalCount}
-            {quotesLoading && <span className="ml-1 text-text-muted">⏳</span>}
+            <QuoteHint />{quotesLoading && <span className="ml-1 text-text-muted">⏳</span>}
           </span>
-          <Link href="/watchlist" className="text-[11px] text-accent">{t('manage')}</Link>
+          <AudienceMarker access={access} /><Link href="/watchlist" className="text-[11px] text-accent">{t('manage')}</Link>
         </div>
 
         <div className="mb-2 flex gap-1 overflow-x-auto pb-1 px-1">

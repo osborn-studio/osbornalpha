@@ -1,3 +1,7 @@
+import { RightsProvider } from '@/components/DataRights';
+import { displayRights } from '@/lib/sources/display';
+import { viewerLevel, type ViewerLevel } from '@/lib/sources/audience';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { redirect } from 'next/navigation';
 import { trackRecordEnabled } from '@/lib/judgments/track-record/flag';
 import { TrackRecordProvider } from '@/components/track-record/TrackRecordProvider';
@@ -21,28 +25,32 @@ import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/se
 // the product). When Supabase is unconfigured (local dev), allow through so the
 // app still runs without env vars.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  let viewer: ViewerLevel = 'anon';
   let shared = false;
   if (serverIsSupabaseConfigured()) {
     const sb = await getServerSupabase();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) redirect('/login');
     shared = user.id.toLowerCase() === process.env.FEISHU_SIMULATION_OWNER_ID?.toLowerCase();
+    viewer = await viewerLevel({ session: sb as unknown as SupabaseClient, userId: user.id, user });
   }
   // TOPICS ↓
   const availability = {...DEFAULT_CHAIN_AVAILABILITY, foreign: await readForeignPublicEnabled(), topic: await readTopicsPublicEnabled()};
   // TOPICS ↑
   return (
-    <TimezoneProvider>
-      <FirstLoginTracker />
-      {/* // FOREIGN ↓ */}
-      <TopBar shared={shared} />
-      <ResearchChain availability={availability} />
-      {/* // FOREIGN ↑ */}
-      <TrackRecordProvider enabled={trackRecordEnabled()}>
-        <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
-      </TrackRecordProvider>
-      <TabBar />
-      <CopilotFab />
-    </TimezoneProvider>
+    <RightsProvider value={displayRights(viewer)}>
+      <TimezoneProvider>
+        <FirstLoginTracker />
+        {/* // FOREIGN ↓ */}
+        <TopBar shared={shared} />
+        <ResearchChain availability={availability} />
+        {/* // FOREIGN ↑ */}
+        <TrackRecordProvider enabled={trackRecordEnabled()}>
+          <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
+        </TrackRecordProvider>
+        <TabBar />
+        <CopilotFab />
+      </TimezoneProvider>
+    </RightsProvider>
   );
 }

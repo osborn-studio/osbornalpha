@@ -2,6 +2,7 @@ import {createElement} from 'react';
 import {renderToReadableStream} from 'react-dom/server';
 import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import {beforeAll,beforeEach,expect,it,vi} from 'vitest';
+import common from '../../../../../messages/en/common.json';
 import industries from '../../../../../messages/en/industries.json';
 import research from '../../../../../messages/en/research.json';
 import {memoryTableClient} from '@/lib/db/memory-table-client';
@@ -15,11 +16,15 @@ import List from './page';
 import Detail from './[scheme]/[code]/page';
 import Members from './[scheme]/[code]/constituents/page';
 
+const viewer = vi.hoisted(() => ({ level: 'admin' }));
+vi.mock('@/lib/sources/audience', async original => ({
+ ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: async () => viewer.level,
+}));
 vi.mock('server-only',()=>({}));
 vi.mock('@/lib/industry/page-data',async original=>({...await original<typeof import('@/lib/industry/page-data')>(),
  loadView:()=>{throw Error('SW page used the legacy read model');}}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async(namespace:'industries'|'research')=>
- createTranslator({locale:'en',messages:{industries,research},namespace})}));
+ createTranslator({locale:'en',messages:{industries,research,common},namespace})}));
 vi.mock('@/lib/industry/vendor/page-deps',()=>({vendorPageDeps:()=>deps}));
 
 const code='801080.SI',db=memoryVendorIndustryDb(),tables=memoryTableClient();
@@ -38,16 +43,27 @@ beforeAll(async()=>{
  const [evidence]=await db.retrievalsByIds([revenue.retrieval_id!]);
  for(const marker of ['Electronics',item.security_name,revenue.value_text!,evidence.sha256,fin.run_id,evidence.fetched_at])markers.add(marker);
 });
-beforeEach(async()=>{vi.restoreAllMocks();await tables.update('industry_dataset_licenses',{status:'public'},{status:'internal'});deps.isAdmin.mockResolvedValue(true);deps.db=db});
+beforeEach(async()=>{viewer.level='admin';vi.restoreAllMocks();await tables.update('industry_dataset_licenses',{status:'public'},{status:'internal'});deps.isAdmin.mockResolvedValue(true);deps.db=db});
 async function renderPages(requestCode=code,search:Record<string,string>={}){
  const params=Promise.resolve({scheme:'sw2021',code:requestCode}),searchParams=Promise.resolve({scheme:'sw2021',...search});
  const trees=await Promise.all([List({searchParams}),Detail({params,searchParams}),Members({params,searchParams})]);
  return Promise.all(trees.map(async tree=>{
-  const stream=await renderToReadableStream(createElement(NextIntlClientProvider,{locale:'en',timeZone:'UTC',messages:{industries,research},children:tree}));
+  const stream=await renderToReadableStream(createElement(NextIntlClientProvider,{locale:'en',timeZone:'UTC',messages:{industries,research,common},children:tree}));
   await stream.allReady;
   return {html:await new Response(stream).text(),props:JSON.stringify(tree.props)};
  }));
 }
+it.each(['anon','signed_in'])('hides all three direct routes before reading licensed data for %s',async level=>{
+ viewer.level=level;
+ const read=vi.spyOn(tables,'select');
+ for(const {html,props} of await renderPages()){
+  expect(html).toContain('Not available');
+  expect(html).toContain('scheme=sic');
+  expect(html).not.toMatch(/withheld|<table|data-source-button|sw2021/);
+  for(const marker of markers)expect(html+props).not.toContain(marker);
+ }
+ expect(read).not.toHaveBeenCalled();
+});
 it.each(['non-admin','licence missing','scheme:sw2021:2021','vendor:gildata:industry-financials','admin throws','licence throws'])('withholds every route when %s',async failure=>{
  if(failure.includes(':')){
   await tables.update('industry_dataset_licenses',{status:'internal'},{status:'public'});

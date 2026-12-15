@@ -1,5 +1,5 @@
 import type {PacketValue} from '@/lib/company/handlers/packet';
-type Section=Record<'IS'|'BS'|'CF',{values:Record<string,Pick<PacketValue,'factId'>&{withheld?:string}>}[]>;
+type Section=Record<'IS'|'BS'|'CF',{values:Record<string,Pick<PacketValue,'factId'>&{withheld?:string;grade?:'file'}>}[]>;
 import {createHandleRegistry,type EvidencePack} from '@/lib/copilot/evidence-pack';
 import {productionResolver} from '@/lib/evidence';
 import {gradeOf} from '@/lib/evidence/grade';
@@ -18,14 +18,17 @@ interface FactResponse {
 
 export async function factsPack(tool:'financials'|'dcf',data:FactResponse,handles=createHandleRegistry(),
   resolver?:Resolver,now=new Date()):Promise<EvidencePack>{
-  const ids=new Set<string>(), blocked=new Set<string>();
+  const ids=new Set<string>(), blocked=new Set<string>(), fileIds=new Set<string>();
   if(tool==='financials'){
     for(const section of [data?.annual,data?.recent]){
       if(!section)continue;
       for(const row of [...section.IS,...section.BS,...section.CF]){
         for(const cell of Object.values(row.values)){
           if('withheld' in cell)blocked.add(cell.factId);
-          else ids.add(cell.factId);
+          else {
+            ids.add(cell.factId);
+            if(cell.grade==='file')fileIds.add(cell.factId);
+          }
         }
       }
     }
@@ -50,7 +53,7 @@ export async function factsPack(tool:'financials'|'dcf',data:FactResponse,handle
         continue;
       }
       const label=[display.label.zh,slots.concept,slots.duration].join(' · ');
-      pack.rows.push(handles.assign('F',{ref,label,...value,period:display.period,grade}));
+      pack.rows.push(handles.assign('F',{ref,label,...value,period:display.period,grade:fileIds.has(ref.id)?'file':grade}));
     }
   }
   const notes=[];
