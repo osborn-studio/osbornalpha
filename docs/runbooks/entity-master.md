@@ -152,13 +152,13 @@ select * from public.entity_master_drift();
 
 前提：三份迁移都已应用。B7 依赖第三份迁移（共享工具的主上市规则）；没有它就合并，日常对账会长期不为空。
 
-建议顺序：B3 → B5 → B7 → B6。B6 必须在 B7 之后：人民币柜台只跟随港币柜台的法人，未合并的人民币柜台会被报告为 `unmerged_second_counter` 并跳过。
+建议顺序：B3 → B5 → B7 → B6。**B7 必须先于 B6**。两个柜台交易的是同一工具，人民币柜台不能另建法人。如果先跑了 B6，港币柜台照常处理，未合并的人民币柜台报 `unmerged_second_counter`，跳过该柜台，不建法人、不写关联、也不提交声明。跑完 B7 再跑 B6，港币柜台已有法人时，人民币柜台按 `attach_sibling` 补上关联。
 
 | 步骤 | 命令 | 输入 | 写入 |
 |---|---|---|---|
 | B3 A 股退市 | `npm run ontology:backfill:delistings -- [--apply] [--limit n] [--as-of 日期]` | 库里的 `industry_security_delistings` | 每只不在 `stocks_universe` 的已退市证券：一个工具、一条已退市上市、两条已关闭代码 |
 | B5 A/H 关联 | 现有的 `scripts/entity-keys/link-ah.ts`（规则不变） | 见该脚本头部说明 | `issuer_securities`，由触发器投影 |
-| B7 双柜台 | `npm run ontology:backfill:dual-counter -- --hkex-list <证券总表.xlsx> [--apply] [--limit n]` | 交易所公开的证券总表（"RMB Counter" 一列），脚本不下载，只读本地文件 | 人民币柜台上市改指港币柜台的工具，删除原工具 |
+| B7 双柜台 | `npm run ontology:backfill:dual-counter -- --hkex-list <证券总表.xlsx> [--apply] [--limit n]` | 交易所公开的证券总表（"RMB Counter" 一列），脚本不下载，只读本地文件 | 人民币柜台上市改指港币柜台的工具，原工具没有其他上市引用时删除 |
 | B6 港股法人 | `npm run ontology:backfill:hk-issuers -- [--apply] [--limit n]` | 库里的 `stocks_universe`（港股、股票、无在用法人关联） | 新建法人并关联；名称与已有法人相同的只提交待审声明 |
 
 `--limit n` 限制本次处理的数量，已完成的不计入，用来分批。`--apply` 时每处理 200 个在标准错误输出一行进度。
@@ -167,8 +167,37 @@ select * from public.entity_master_drift();
 
 - B3 `listed_past_delist_date`：`stocks_universe` 里状态仍为 `listed`、但退市日已过的行。**只列出，脚本不改状态**；是否修正由证券同步那一侧决定。`delist_date_conflict`：两张表的退市日不一致。`code_reused_overlap`：代码被在市证券复用且有效期重叠，整只跳过。`local_code_conflict`：只有交易所本地代码冲突，其余已写入。
 - B3 的覆盖范围只到 `industry_security_delistings` 已有的行；该表没有上市日和名称，所以这些上市的开始日期为空、工具名称为空、`status` 为空（不知道股份是否已注销）。更早年份的退市要先补这张表。
-- B7 报告逐对列出结果：`would_merge`/`merged`、`already_merged`、`one_side_missing`、`needs_review`（原工具上有工具级标识符或指数成分，或两边法人不同）、`out_of_scope`（非股票类别，本期不合并）、`other_currency_refs`（美元等其他柜台，仅计数）、`issues`（名单本身的问题）。`trading_currency_mismatch`：人民币柜台在 `stocks_universe` 里的币种不是 `CNY`，只报告不修改。
-- B6：`create_issuer`、`claim_name_match`（待审声明，不建法人）、`ambiguous_name`（多个法人同名，不处理）、`attach_sibling`（跟随同一工具的主上市）、`waiting_for_lead`（主上市还没有法人，通常是它的声明待审）、`reuse_orphan`（上次中断留下的法人）。B6 新建的法人没有 LEI 等硬标识符，只带港交所代码，来源记在 `provenance`。
+- B7 报告逐对列出结果：`would_merge`/`merged`、`already_merged`、`one_side_missing`、`needs_review`（原工具上有工具级标识符或指数成分，两边法人不同，或只有人民币柜台有法人）、`out_of_scope`（非股票类别，本期不合并）、`other_currency_refs`（美元等其他柜台，仅计数）、`issues`（名单本身的问题）。`trading_currency_mismatch`：人民币柜台在 `stocks_universe` 里的币种不是 `CNY`，只报告不修改。
+- B6：`create_issuer`、`claim_name_match`（待审声明，不建法人）、`ambiguous_name`（名称命中多个法人，不处理）、`attach_sibling`（跟随同一工具的主上市）、`waiting_for_lead`（主上市还没有法人，通常是它的声明待审）、`reuse_orphan`（上次中断留下的法人）。B6 新建的法人没有 LEI 等硬标识符，只带港交所代码，来源记在 `provenance`。
+
+B6 把 `name`（简称）、`full_name`（全称）、`name_en`（英文名）分别归一化，与法人的中英文规范名比对，包括本轮计划新建的法人。三个字段都为空才报 `no_name`。同一法人命中多次，按上述顺序记第一个命中字段。`claim_name_match` 样本的 `matched_on` 和声明的 `detail.evidence.matched_on` 记录该字段。`ambiguous_name` 样本在 `matches` 里逐个列出法人和 `matched_on`。
+
+查 B6 新建的法人用下面这条 SQL。中文规范名优先取全称，缺全称才取简称。`provenance.short_name` 保留有值的简称，`created_without_hard_identifier` 记录新建时没有硬标识符。
+
+```sql
+select issuer_id, canonical_name_zh, canonical_name_en, hkex_stock_code_primary
+from issuers
+where provenance->>'backfill'='B6';
+```
+
+### B7 合并返回码
+
+实际调用 `merge_dual_counter` 后，报告的 `pairs[].reason` 原样保留返回码。前两项归入 `merged`，接下来两项归入 `already_merged`，其余归入 `needs_review`。原工具指人民币柜台合并前的工具。
+
+| 返回码 | 含义 |
+|---|---|
+| `merged` | 人民币柜台已改指港币柜台的工具，原工具已删除 |
+| `retained_former` | 已改指，原工具还有其他上市引用，保留 |
+| `cleaned_former` | 重放时已改指，这次只删除了原工具 |
+| `replay_noop` | 重放时已改指，没有可清理的原工具，未写入 |
+| `invalid_arguments` | 参数缺失，或两个柜台的代码、上市或工具重复 |
+| `stale_listing` | 证券代码已不再指向预期的上市 |
+| `stale_instrument` | 上市已不再指向预期的工具 |
+| `issuer_conflict` | 两个工具都有法人，且法人不同 |
+| `second_counter_issuer_only` | 只有人民币柜台有法人。共享工具的法人由主上市投影，先核实并关联港币柜台，再重跑 B7 |
+| `former_has_identifiers` | 原工具上有工具级标识符，含历史记录 |
+| `former_has_index_memberships` | 原工具上有指数成分记录，含历史记录 |
+| `repoint_lost` | 按原工具限定的改指更新未命中行 |
 
 ### 回退
 
@@ -184,8 +213,8 @@ select * from public.entity_master_drift();
 |---|---|---|---|
 | B3 | 344 行（合成的退市代码） | 分两批写入 100 + 244；重跑 0 写入 | 每批约 1 秒 |
 | B7 | 证券总表当日版本：股票 24 对，全部两边都在 | 分两批合并 5 + 19；重跑 0 写入；工具数减少 24 | 每次约 1.5 秒（主要是读工作簿） |
-| B6 | 2,510 只港股无法人 | 新建 2,386 个法人，18 只人民币柜台跟随，99 条待审声明，1 只同名多个法人，6 只等待主上市；重跑 0 写入 | 分批 200 / 400 / 800 / 1,117：1.6 / 3.7 / 9.1 / 15.7 秒，合计约 30 秒 |
+| B6 | 2,510 只港股无法人 | 新建 2,242 个法人，16 只人民币柜台跟随，243 条待审声明（其中 149 条靠全称匹配上已有法人），1 只同名多个法人，8 只等待主上市；重跑 0 写入 | 首次演练（只比简称和英文名时）分批 200 / 400 / 800 / 1,117：1.6 / 3.7 / 9.1 / 15.7 秒，合计约 30 秒 |
 
-每一步之后 `entity_master_drift()` 都为空（约 0.4 秒）。B6 每只证券两次写入、各自独立提交，单只耗时从约 8 毫秒随表增大升到约 14 毫秒，没有出现整库单事务导入那样的平方级增长；按 `--limit 500` 分批即可，中断后重跑会接着做。
+每一步之后 `entity_master_drift()` 都为空。对账函数在机器空闲时的耗时：第三份迁移之前约 0.12 秒，之后约 0.20 秒（每个已投影行多查一次主上市）；证券同步的三项探针（1,200 行无变化更新、价格更新、逐只重投影）前后没有差别。B6 每只证券两次写入、各自独立提交，单只耗时从约 8 毫秒随表增大升到约 14 毫秒，没有出现整库单事务导入那样的平方级增长；按 `--limit 500` 分批即可，中断后重跑会接着做。
 
-整库单事务回填（`entity_master_backfill()`）的耗时对执行条件很敏感：紧接建表迁移执行约 21 秒；在新表为空时先收集了统计信息再执行，或机器负载高时，实测 5–8 分钟。上线时第一、二份迁移要连续执行，中间不要对新表跑 `ANALYZE`；通过有语句超时的通道执行时先确认超时上限。
+整库单事务回填（`entity_master_backfill()`）的耗时对执行条件很敏感：紧接建表迁移执行约 21 秒；在新表为空时先收集了统计信息再执行，或机器负载高时，实测 3–8 分钟。上线时第一、二份迁移要连续执行，中间不要对新表跑 `ANALYZE`；通过有语句超时的通道执行时先确认超时上限。

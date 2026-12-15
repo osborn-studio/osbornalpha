@@ -33,7 +33,7 @@ it('orders candidates and resolves a planned name match only after creation', as
   const p = await plan(client);
   const dry = await applyHkIssuers(client, p);
   expect(dry).toMatchObject({ mode: 'dry-run', writes: 0, counts: { create_issuer: 1, claim_name_match: 1 },
-    samples: { claim_name_match: [{ ticker: second, issuer_id: 'planned' }] } });
+    samples: { claim_name_match: [{ ticker: second, issuer_id: 'planned', matched_on: 'name_en' }] } });
   const result = await applyHkIssuers(db, p, { apply: true });
   expect(result).toMatchObject({ writes: 3, elapsed_ms: expect.any(Number) });
   const [{ issuer_id }] = db.rows('issuers');
@@ -69,7 +69,7 @@ it('requires no historical links for orphan reuse and matches across languages',
 });
 
 it('skips ambiguous and missing names, pending stocks, other markets and non-stocks', async () => {
-  const db = await fixture(stock(first), { ...stock(second, null), full_name: 'Fixture' },
+  const db = await fixture(stock(first), { ...stock(second, null), full_name: '  ' },
     { ...stock('07812.HK'), list_status: 'pending' }, { ...stock('07813.HK'), asset_type: 'fund' },
     { ...stock('781011.SH'), market: 'A' });
   for (const issuer_id of ['one','two']) await db.insert('issuers', { ...issuer, issuer_id, provenance: {} });
@@ -178,4 +178,41 @@ it('keeps unrelated candidates in ticker order across listing statuses', async (
   const db = await fixture(stock(second, 'Unrelated'), stock(first));
   await db.insert('listings', { id: first, instrument_id: 'solo', status: 'delisted' });
   expect((await plan(db)).candidates.map(c => c.stock.ticker)).toEqual([first, second]);
+});
+
+it('files only a claim when the legal name matches an existing issuer', async () => {
+  const db = await fixture({ ...stock(first, 'Other'), name: '简称', full_name: '示例实业有限公司' });
+  await db.insert('issuers', { ...issuer, provenance: {}, canonical_name_zh: '示例实业股份有限公司' });
+  expect(await run(db)).toMatchObject({ writes: 1, samples: {
+    claim_name_match: [{ ticker: first, matched_on: 'full_name' }],
+  } });
+  expect(db.rows('issuers')).toHaveLength(1);
+  expect(db.rows('issuer_securities')).toEqual([]);
+  expect(db.rows('issuer_identifier_claims')).toMatchObject([{ issuer_id: issuer.issuer_id,
+    detail: { evidence: { matched_on: 'full_name' } } }]);
+});
+
+it('uses the legal name for creation and matches a full-name-only row in the same run', async () => {
+  const full_name = '示例实业股份有限公司';
+  const db = await fixture({ ...stock(first), name: '简称', full_name }, { ...stock(second, null), full_name });
+  const p = await plan(db);
+  for (const apply of [false, true]) {
+    expect(await applyHkIssuers(db, p, { apply })).toMatchObject({
+      counts: { create_issuer: 1, no_name: 0 }, samples: { claim_name_match: [{ ticker: second, matched_on: 'full_name' }] },
+    });
+  }
+  expect(db.rows('issuers')).toMatchObject([{ canonical_name_zh: full_name, canonical_name_en: 'Fixture Ltd',
+    provenance: { backfill: 'B6', short_name: '简称', created_without_hard_identifier: true } }]);
+  expect(db.rows('issuer_identifier_claims')).toMatchObject([{ issuer_id: db.rows('issuers')[0].issuer_id, value: second }]);
+});
+
+it('checks all fields for conflicting owners even after a short name match', async () => {
+  const db = await fixture({ ...stock(first, null), name: 'Fixture', full_name: 'Other Ltd' });
+  await db.insert('issuers', { ...issuer, provenance: {} });
+  await db.insert('issuers', { ...issuer, issuer_id: 'other', canonical_name_en: 'Other', provenance: {} });
+  expect(await run(readOnly(db))).toMatchObject({ writes: 0, samples: {
+    ambiguous_name: [{ ticker: first, matches: [
+      { issuer_id: 'fixture', matched_on: 'name' }, { issuer_id: 'other', matched_on: 'full_name' },
+    ] }],
+  } });
 });

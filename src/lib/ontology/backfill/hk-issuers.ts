@@ -11,7 +11,7 @@ import { candidateEntries, createReport, record, type ApplyOptions } from './rep
 const source = 'ontology_backfill_hk';
 type Stock = {
   ticker: string; symbol: string; market: string; asset_type: string; list_status: string;
-  listing_id: string | null; list_date: string | null; name: string | null; name_en: string | null;
+  listing_id: string | null; list_date: string | null; name: string | null; full_name: string | null; name_en: string | null;
 };
 type Link = { ticker: string; issuer_id: string; share_class: string };
 
@@ -51,10 +51,14 @@ export function instrumentLeadListings({ stocks, listings }: Pick<Inputs, 'stock
   return leads;
 }
 
+const nameFields = ['name', 'full_name', 'name_en'] as const;
+type NameField = typeof nameFields[number];
+const canonicalZh = (stock: Stock) => stock.full_name?.trim() || stock.name;
+
 type Owner = { issuer_id: string; primary?: string | null; plannedFor?: string };
 type Candidate = {
   action: 'attach_sibling' | 'reuse_orphan' | 'claim_name_match' | 'create_issuer';
-  stock: Stock; owner: Owner; requiresLead?: string; share_class: 'H' | 'common';
+  stock: Stock; owner: Owner; matched_on?: NameField; requiresLead?: string; share_class: 'H' | 'common';
 };
 
 export function planHkIssuers(input: Inputs, asOf: string) {
@@ -99,7 +103,7 @@ export function planHkIssuers(input: Inputs, asOf: string) {
   const plannedLinks = new Map<string, Owner>();
 
   for (const { stock, instrument, lead } of ordered) {
-    const { ticker, symbol, listing_id, name, name_en } = stock;
+    const { ticker, symbol, listing_id, name_en } = stock;
     if (stock.market !== 'HK' || stock.asset_type !== 'stock' || stock.list_status === 'pending' || open.has(ticker)) continue;
     // RMB counter code = 8 + the last four digits of the HKD code. GEM codes start with 0, so cannot collide.
     const twin = /^8\d{4}$/.test(symbol) ? byTicker.get('0' + symbol.slice(1) + '.HK') : undefined;
@@ -119,34 +123,43 @@ export function planHkIssuers(input: Inputs, asOf: string) {
         share_class: hasA.has(owner.issuer_id) ? 'H' : 'common' });
       continue;
     }
-    if (!name?.trim() && !name_en?.trim()) {
+    if (nameFields.every(field => !stock[field]?.trim())) {
       record(report, 'no_name', { ticker });
       continue;
     }
+    let matched_on: NameField | undefined;
     let owner = orphans.get(symbol);
     let action: Candidate['action'] = 'reuse_orphan';
     if (!owner) {
-      const matches = new Set([name, name_en].flatMap(n => [...(names.get(normalizeCompanyName(n ?? '')) ?? [])]));
+      // Keep the first matching field per issuer, but check all fields for ambiguity.
+      const matches = new Map<Owner, NameField>();
+      for (const field of nameFields) {
+        for (const match of names.get(normalizeCompanyName(stock[field] ?? '')) ?? []) {
+          if (!matches.has(match)) matches.set(match, field);
+        }
+      }
       if (matches.size > 1) {
-        record(report, 'ambiguous_name', { ticker });
+        record(report, 'ambiguous_name', { ticker, matches: [...matches].map(([candidate, matched_on]) =>
+          ({ issuer_id: candidate.issuer_id, planned_for: candidate.plannedFor, matched_on })) });
         continue;
       }
-      const [match] = matches;
+      const [match] = matches.keys();
       if (match) {
+        matched_on = matches.get(match);
         if (pending.has(match.issuer_id + '|' + ticker)) {
-          record(report, 'already_done', { ticker, issuer_id: match.issuer_id });
+          record(report, 'already_done', { ticker, issuer_id: match.issuer_id, matched_on });
           continue;
         }
         owner = match;
         action = 'claim_name_match';
       } else {
         owner = { issuer_id: 'planned', primary: symbol, plannedFor: ticker };
-        index(owner, name, name_en);
+        index(owner, canonicalZh(stock), name_en);
         action = 'create_issuer';
       }
     }
     if (action !== 'claim_name_match') plannedLinks.set(ticker, owner);
-    candidates.push({ stock, owner, action, share_class: hasA.has(owner.issuer_id) ? 'H' : 'common' });
+    candidates.push({ stock, owner, action, matched_on, share_class: hasA.has(owner.issuer_id) ? 'H' : 'common' });
   }
   return { candidates, report: { ...report, asOf } };
 }
@@ -156,11 +169,12 @@ export function planHkIssuers(input: Inputs, asOf: string) {
 async function insertHkIssuer(client: TableClient, stock: Stock) {
   const fields = normalizeIdentifiers<Issuer>({
     issuer_id: randomUUID(), status: 'active', country_code: null,
-    canonical_name_zh: stock.name, canonical_name_en: stock.name_en, hkex_stock_code_primary: stock.symbol,
+    canonical_name_zh: canonicalZh(stock), canonical_name_en: stock.name_en, hkex_stock_code_primary: stock.symbol,
   });
   if (!fields.canonical_name_zh && !fields.canonical_name_en) throw new Error('name_required');
-  const provenance = sanitizeProvenance({ backfill: 'B6', source: 'stocks_universe', names_version: NAMES_VERSION },
-    ['backfill', 'source', 'names_version']);
+  const provenance = sanitizeProvenance({ backfill: 'B6', source: 'stocks_universe', names_version: NAMES_VERSION,
+    short_name: stock.name?.trim() || undefined, created_without_hard_identifier: true },
+    ['backfill', 'source', 'names_version', 'short_name', 'created_without_hard_identifier']);
   await client.insert('issuers', { ...fields, provenance });
   return fields.issuer_id;
 }
@@ -173,14 +187,14 @@ export async function applyHkIssuers(client: TableClient, plan: ReturnType<typeo
   if (!Number.isSafeInteger(limit) || limit < 0) throw new Error('invalid limit');
   const created = new Map<string, string>();
   const attached = new Set<string>();
-  for (const [index, { stock, action, owner, share_class, requiresLead }] of candidateEntries(plan.candidates, opts)) {
-    const { ticker, name, name_en, list_date, symbol } = stock;
+  for (const [index, { stock, action, owner, matched_on, share_class, requiresLead }] of candidateEntries(plan.candidates, opts)) {
+    const { ticker, name, full_name, name_en, list_date, symbol } = stock;
     if (index >= limit) {
       record(report, 'deferred', { ticker });
       continue;
     }
     if (!opts.apply) {
-      record(report, action, { ticker, issuer_id: owner.issuer_id });
+      record(report, action, { ticker, issuer_id: owner.issuer_id, matched_on });
       continue;
     }
     if (requiresLead && !attached.has(requiresLead)) {
@@ -199,13 +213,13 @@ export async function applyHkIssuers(client: TableClient, plan: ReturnType<typeo
       }
       const params = { ticker, share_class, source, valid_from: list_date ?? plan.report.asOf,
         valid_from_method: list_date ? 'listing_date' as const : 'first_observed' as const };
-      const sample = { ticker, issuer_id };
+      const sample = { ticker, issuer_id, matched_on };
       if (action === 'claim_name_match') {
         // claim/1 attach_security targets the issuer. The proposed window belongs in params.
+        const evidence = { ...claimEvidence({ source, asOf: plan.report.asOf, locator: 'stocks_universe:' + ticker,
+          record: { ticker, name, full_name, name_en, list_date, matched_on, names_version: NAMES_VERSION } }), matched_on };
         const inserted = await fileClaim(client, { issuer_id, id_type: 'ticker', value: ticker, source,
-          op: 'attach_security', detail: buildClaimDetail({ target: { issuer_id }, params, evidence_kind: 'name_match',
-            evidence: claimEvidence({ source, asOf: plan.report.asOf, locator: 'stocks_universe:' + ticker,
-              record: { ticker, name, name_en, list_date, names_version: NAMES_VERSION } }) }) });
+          op: 'attach_security', detail: buildClaimDetail({ target: { issuer_id }, params, evidence_kind: 'name_match', evidence }) });
         if (inserted) report.writes++;
         record(report, inserted ? action : 'already_done', sample);
       } else {

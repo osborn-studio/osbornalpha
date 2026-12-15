@@ -389,40 +389,50 @@ declare
   v_rows integer;
   v_replay boolean;
 begin
-  if p_hkd_instrument = p_former or p_hkd_listing = p_rmb_listing then return 'concurrent_change'; end if;
+  if nullif(btrim(p_hkd_ticker),'') is null or nullif(btrim(p_rmb_ticker),'') is null
+    or p_hkd_ticker=p_rmb_ticker or p_hkd_listing is null or p_rmb_listing is null
+    or p_hkd_instrument is null or p_former is null
+    or p_hkd_instrument=p_former or p_hkd_listing=p_rmb_listing
+  then return 'invalid_arguments'; end if;
   perform 1 from public.stocks_universe
     where (ticker=p_hkd_ticker and listing_id=p_hkd_listing)
        or (ticker=p_rmb_ticker and listing_id=p_rmb_listing)
     order by ticker for update;
   get diagnostics v_rows = row_count;
-  if v_rows<>2 then return 'concurrent_change'; end if;
+  if v_rows<>2 then return 'stale_listing'; end if;
 
   perform 1 from public.listings
     where (id=p_hkd_listing and instrument_id=p_hkd_instrument)
        or (id=p_rmb_listing and instrument_id in (p_former,p_hkd_instrument))
     order by id for update;
   get diagnostics v_rows = row_count;
-  if v_rows<>2 then return 'concurrent_change'; end if;
+  if v_rows<>2 then return 'stale_instrument'; end if;
 
   -- Block concurrent FK and polymorphic identifier assignments before rechecking.
   perform 1 from public.instruments where id in (p_hkd_instrument,p_former) order by id for update;
   if exists (select 1 from public.instruments h, public.instruments r
              where h.id=p_hkd_instrument and r.id=p_former and h.issuer_id<>r.issuer_id)
-    or exists (select 1 from public.identifiers where target_type='Instrument' and target_id=p_former)
-    or exists (select 1 from public.index_memberships where instrument_id=p_former)
-  then return 'concurrent_change'; end if;
+  then return 'issuer_conflict'; end if;
+  -- Only the lead projects the shared issuer. Preserve an RMB-only link for review.
+  if exists (select 1 from public.instruments h, public.instruments r
+             where h.id=p_hkd_instrument and r.id=p_former and h.issuer_id is null and r.issuer_id is not null)
+  then return 'second_counter_issuer_only'; end if;
+  if exists (select 1 from public.identifiers where target_type='Instrument' and target_id=p_former)
+  then return 'former_has_identifiers'; end if;
+  if exists (select 1 from public.index_memberships where instrument_id=p_former)
+  then return 'former_has_index_memberships'; end if;
 
   select instrument_id=p_hkd_instrument into v_replay from public.listings where id=p_rmb_listing;
   if not v_replay then
     update public.listings set instrument_id=p_hkd_instrument
       where id=p_rmb_listing and instrument_id=p_former;
-    if not found then return 'concurrent_change'; end if;
+    if not found then return 'repoint_lost'; end if;
   end if;
   -- Any stocks_universe reference necessarily goes through a listing.
   delete from public.instruments where id=p_former
     and not exists (select 1 from public.listings where instrument_id=p_former);
   if v_replay then
-    return case when found then 'cleaned_former' else 'concurrent_change' end;
+    return case when found then 'cleaned_former' else 'replay_noop' end;
   end if;
   return case when found then 'merged' else 'retained_former' end;
 end $$;

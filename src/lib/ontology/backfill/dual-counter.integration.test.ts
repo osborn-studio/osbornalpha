@@ -17,6 +17,11 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B7 and B4 as service_role', () => {
   const rows = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
   const tables = () => pgTableClient(db as unknown as Pool);
   const plan = async () => planDualCounters(await loadDualCounterInputs(tables(), workbook));
+  type MergeArgs = NonNullable<Awaited<ReturnType<typeof plan>>['candidates'][number]['args']>;
+  const merge = async (args: MergeArgs) => (await rows(
+    'select merge_dual_counter($1,$2,$3,$4,$5,$6) as status',
+    [args.p_hkd_ticker,args.p_rmb_ticker,args.p_hkd_listing,args.p_rmb_listing,args.p_hkd_instrument,args.p_former],
+  ))[0].status;
   const run = async (apply = true) => applyDualCounters(tables(), await plan(), { apply });
   const drift = () => rows('select * from entity_master_drift()');
   const counts = () => rows(`select (select count(*) from instruments) instruments,
@@ -139,10 +144,58 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B7 and B4 as service_role', () => {
     if (reason === 'different_issuers') {
       await link(hk,await issuer());
       await link(rmb,await issuer());
-    } else if (reason === 'instrument_identifiers') await link(rmb,await issuer(),'HK0000781111');
-    else await member(rmb);
+    } else if (reason === 'instrument_identifiers') {
+      const id = await issuer();
+      await link(hk,id);
+      await link(rmb,id,'HK0000781111');
+    } else await member(rmb);
     const before = await current(rmb);
     expect(await run()).toMatchObject({ writes:0, pairs:[{ outcome:'needs_review', reason }] });
+    expect(await current(rmb)).toEqual(before);
+  });
+
+  it('distinguishes invalid arguments, stale ticker mappings and a completed replay', async () => {
+    const old = await plan();
+    const args = old.candidates[0].args!;
+    expect(await merge({ ...args, p_former:args.p_hkd_instrument })).toBe('invalid_arguments');
+    expect(await merge({ ...args, p_hkd_listing:args.p_rmb_listing, p_rmb_listing:args.p_hkd_listing }))
+      .toBe('stale_listing');
+    expect(await merge(args)).toBe('merged');
+    expect(await merge(args)).toBe('replay_noop');
+    expect(await applyDualCounters(tables(),old,{ apply:true })).toMatchObject({
+      writes:0, pairs:[{ outcome:'already_merged', reason:'replay_noop' }],
+    });
+  });
+
+  it.each(['issuer_conflict','second_counter_issuer_only','former_has_identifiers','former_has_index_memberships',
+    'repoint_lost'])('returns and reports %s when conditions change after planning', async reason => {
+    const old = await plan();
+    if (reason === 'issuer_conflict') {
+      await link(hk,await issuer());
+      await link(rmb,await issuer());
+    } else if (reason === 'second_counter_issuer_only') {
+      await link(rmb,await issuer());
+    } else if (reason === 'former_has_identifiers') {
+      const id = await issuer();
+      await link(hk,id);
+      await link(rmb,id,'HK0000781111');
+    } else if (reason === 'former_has_index_memberships') {
+      await member(rmb);
+    } else {
+      // Row locks prevent an ordinary race here. Suppress the guarded update
+      // in this transaction only, then exercise the RPC as service_role.
+      await db.query(`reset role;
+        create function public.skip_repoint() returns trigger language plpgsql as $$
+          begin return null; end $$;
+        create trigger skip_repoint before update of instrument_id on public.listings
+          for each row execute function public.skip_repoint();
+        set local role service_role`);
+    }
+    const before = await current(rmb);
+    expect(await merge(old.candidates[0].args!)).toBe(reason);
+    expect(await applyDualCounters(tables(),old,{ apply:true })).toMatchObject({
+      writes:0, counts:{ needs_review:1 }, pairs:[{ outcome:'needs_review', reason }],
+    });
     expect(await current(rmb)).toEqual(before);
   });
 
@@ -163,8 +216,9 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B7 and B4 as service_role', () => {
     const b = await current(rmb);
     const [other] = await rows("insert into instruments(instrument_type) values('equity') returning id");
     await rows('update listings set instrument_id=$1 where id=$2', [other.id,b.listing_id]);
+    expect(await merge(old.candidates[0].args!)).toBe('stale_instrument');
     expect(await applyDualCounters(tables(),old,{ apply:true })).toMatchObject({
-      writes:0, pairs:[{ outcome:'needs_review', reason:'concurrent_change' }],
+      writes:0, pairs:[{ outcome:'needs_review', reason:'stale_instrument' }],
     });
     await rows('delete from stocks_universe where ticker=$1', [rmb]);
     expect(await run()).toMatchObject({ pairs:[{ outcome:'one_side_missing', missing:[rmb] }] });

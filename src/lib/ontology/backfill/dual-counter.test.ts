@@ -30,16 +30,16 @@ describe('dual counter plan', () => {
     const rpc = vi.fn().mockResolvedValueOnce('merged').mockResolvedValueOnce('retained_former');
     const plan = planDualCounters({ ...input, entries:[candidate,candidate] });
     expect(await applyDualCounters({ ...client, rpc }, plan, { apply:true }))
-      .toMatchObject({ writes:3, counts:{ merged:2 } });
+      .toMatchObject({ writes:3, counts:{ merged:2 }, pairs:[{ reason:'merged' }, { reason:'retained_former' }] });
   });
   it('passes both observed instruments and listings to the guarded write and reports a lost race', async () => {
-    const rpc = vi.fn(async () => 'concurrent_change');
+    const rpc = vi.fn(async () => 'stale_listing');
     const plan = planDualCounters({ ...input, entries:[candidate] });
     const report = await applyDualCounters({ ...client, rpc }, plan, { apply:true });
     expect(rpc).toHaveBeenCalledWith('merge_dual_counter', expect.objectContaining({
       p_hkd_listing:'a', p_rmb_listing:'b', p_hkd_instrument:'ia', p_former:'ib',
     }));
-    expect(report).toMatchObject({ writes:0, pairs:[{ outcome:'needs_review', reason:'concurrent_change' }] });
+    expect(report).toMatchObject({ writes:0, pairs:[{ outcome:'needs_review', reason:'stale_listing' }] });
   });
 });
 
@@ -53,4 +53,16 @@ it('reports other currency references separately and emits apply progress every 
   expect(onProgress).not.toHaveBeenCalled();
   await applyDualCounters(client, plan, { apply:true, onProgress });
   expect(onProgress.mock.calls).toEqual([[200], [400]]);
+});
+
+it('requires the HKD link before merging an issuer-bearing RMB counter', async () => {
+  const entries = [{ ...candidate, rmb:{ ...candidate.rmb, issuer:'owner' } }];
+  expect(await applyDualCounters(client, planDualCounters({ ...input, entries }), { apply:true }))
+    .toMatchObject({ writes:0, pairs:[{ outcome:'needs_review', reason:'second_counter_issuer_only' }] });
+});
+
+it('reports a replay with no cleanup as already merged without writes', async () => {
+  const plan = planDualCounters({ ...input, entries:[candidate] });
+  expect(await applyDualCounters({ ...client, rpc:async () => 'replay_noop' }, plan, { apply:true }))
+    .toMatchObject({ writes:0, pairs:[{ outcome:'already_merged', reason:'replay_noop' }] });
 });

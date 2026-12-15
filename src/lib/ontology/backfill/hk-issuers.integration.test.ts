@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { pgTableClient } from '../../db/pg-table-client';
 import { freshMigratedDatabase, type FreshDatabase } from '../../documents/fresh-db';
 import { attachSecurity } from '../../entities/securities';
+import { applyDualCounters, loadDualCounterInputs, planDualCounters } from './dual-counter';
 import { applyHkIssuers, instrumentLeadListings, loadHkIssuerInputs, planHkIssuers } from './hk-issuers';
 
 describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as service_role', () => {
@@ -76,8 +77,11 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as servi
     expect(await drift()).toEqual([]);
   });
 
-  it('files a single pending name claim without creating or attaching an issuer', async () => {
+  it('files a single pending full-name claim without creating or attaching an issuer', async () => {
     const issuer_id = await seedIssuer();
+    await rows("update issuers set canonical_name_zh='示例实业股份有限公司', canonical_name_en=null where issuer_id=$1",
+      [issuer_id]);
+    await rows("update stocks_universe set full_name='示例实业有限公司' where ticker=$1", [hk]);
     const before = await rows('select issuer_id from issuers order by issuer_id');
     expect((await run()).counts.claim_name_match).toBe(1);
     expect((await run()).writes).toBe(0);
@@ -85,7 +89,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as servi
     expect((await projection(hk)).issuer_id).toBeNull();
     expect(await rows('select issuer_id,status,op,detail from issuer_identifier_claims where value=$1', [hk]))
       .toMatchObject([{ issuer_id, status: 'pending', op: 'attach_security', detail: {
-        evidence_kind: 'name_match', target: { issuer_id }, params: { ticker: hk, valid_from: listed } } }]);
+        evidence_kind: 'name_match', evidence: { matched_on: 'full_name' }, target: { issuer_id }, params: { ticker: hk, valid_from: listed } } }]);
   });
 
   it('resumes a B6 orphan before considering its matching name', async () => {
@@ -104,6 +108,49 @@ describe.skipIf(!process.env.S4_TEST_STATE)('B5/B6 HK issuer projection as servi
     await rows('update listings set instrument_id=$1 where id=$2', [primary.instrument_id, other.listing_id]);
     await rows('delete from instruments where id=$1', [other.instrument_id]);
   }
+
+  async function mergeCounters() {
+    const client = tables();
+    const inputs = await loadDualCounterInputs(client, { sha256: 'fixture', issues: [], otherCurrencyRefs: [],
+      pairs: [{ hkdCode: '07811', rmbCode: '87811', row: 2, name: 'Fixture', category: 'Equity', isin: null }] });
+    return applyDualCounters(client, planDualCounters(inputs), { apply: true });
+  }
+
+  it('defers RMB when B6 runs first, merges with only the HKD issuer, then attaches the sibling', async () => {
+    await addCounter(false);
+    expect(await run()).toMatchObject({ writes: 2, counts: { create_issuer: 1, claim_name_match: 0 },
+      samples: { unmerged_second_counter: [{ ticker: counter }] } });
+    const { issuer_id, instrument_id } = await projection(hk);
+    expect(issuer_id).toBeTruthy();
+    expect((await projection(counter)).issuer_id).toBeNull();
+    expect(await rows('select value from issuer_identifier_claims where value=$1', [counter])).toEqual([]);
+    expect(await mergeCounters()).toMatchObject({ pairs: [{ outcome: 'merged', reason: 'merged' }] });
+    await rows('select project_security($1)', [hk]);
+    await rows('select project_security($1)', [counter]);
+    expect(await projection(counter)).toMatchObject({ issuer_id, instrument_id });
+    expect(await drift()).toEqual([]);
+    expect(await run()).toMatchObject({ writes: 1, samples: { attach_sibling: [{ ticker: counter, issuer_id }] } });
+    expect(await rows("select issuer_id from issuers where provenance->>'backfill'='B6'")).toEqual([{ issuer_id }]);
+    expect(await rows('select ticker from issuer_securities where issuer_id=$1 and valid_to is null order by ticker',
+      [issuer_id])).toEqual([{ ticker: hk }, { ticker: counter }]);
+    expect(await drift()).toEqual([]);
+  });
+
+  it('leaves the RMB-only issuer and its link intact until HKD is attached', async () => {
+    await addCounter(false);
+    const issuer_id = await seedIssuer();
+    expect(await attachSecurity(tables(), { issuer_id, ticker: counter, share_class: 'common',
+      valid_from: listed, valid_from_method: 'listing_date', source: 'fixture' })).toBe('inserted');
+    const before = await projection(counter);
+    expect(before.issuer_id).toBe(issuer_id);
+    expect(await mergeCounters()).toMatchObject({ writes: 0,
+      pairs: [{ outcome: 'needs_review', reason: 'second_counter_issuer_only' }] });
+    expect(await projection(counter)).toEqual(before);
+    expect((await projection(hk)).issuer_id).toBeNull();
+    expect(await rows('select issuer_id from issuer_securities where ticker=$1 and valid_to is null', [counter]))
+      .toEqual([{ issuer_id }]);
+    expect(await drift()).toEqual([]);
+  });
 
   it('matches the SQL lead before and after the smaller ticker delists', async () => {
     await addCounter();

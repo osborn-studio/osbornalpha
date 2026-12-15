@@ -43,6 +43,7 @@ function classify({ pair, hkd, rmb, identifiers, memberships }: Entry) {
     return { outcome:'one_side_missing', missing };
   }
   if (hkd.instrument === rmb.instrument) return { outcome:'already_merged' };
+  if (!hkd.issuer && rmb.issuer) return { outcome:'needs_review', reason:'second_counter_issuer_only' };
   if (hkd.issuer && rmb.issuer && hkd.issuer !== rmb.issuer) return { outcome:'needs_review', reason:'different_issuers' };
   if (identifiers) return { outcome:'needs_review', reason:'instrument_identifiers' };
   if (memberships) return { outcome:'needs_review', reason:'index_memberships' };
@@ -86,17 +87,15 @@ export async function applyDualCounters(client: TableClient, plan: ReturnType<ty
       else if (opts.apply) {
         try {
           const status = await callRpc(client, 'merge_dual_counter', args);
-          if (status === 'concurrent_change') {
-            result.outcome = 'needs_review';
-            result.reason = 'concurrent_change';
-          } else if (status === 'cleaned_former') {
-            report.writes++;
+          if (typeof status !== 'string') throw new Error('unexpected merge result');
+          result.reason = status;
+          if (status === 'cleaned_former' || status === 'replay_noop') {
+            if (status === 'cleaned_former') report.writes++;
             result.outcome = 'already_merged';
-            result.reason = status;
           } else if (status === 'merged' || status === 'retained_former') {
             report.writes += status === 'merged' ? 2 : 1;
             result.outcome = 'merged';
-          } else throw new Error('unexpected merge result');
+          } else result.outcome = 'needs_review';
         } catch (error) {
           if (!(error instanceof TableError)) throw error;
           result.outcome = 'errors';
