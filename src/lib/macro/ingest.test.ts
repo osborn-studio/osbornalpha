@@ -1,8 +1,8 @@
 // src/lib/macro/ingest.test.ts
 import {createHash} from 'node:crypto';
-import {beforeEach,describe,expect,it} from 'vitest';
+import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {memoryTableClient} from '../db/memory-table-client';
-import {CATALOG_VERSION,MACRO_CATALOG} from './catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from './current-catalog';
 import {MacroDbError} from './db';
 import {UNACCOUNTED_ERROR,batchStatusFromCounts} from '../dq/batches';
 import {IngestAbort,MAX_BATCH_ERRORS,batchFinalizeInput,chunkWrites,deriveAndWrite,derivedOf,ingestEvidence} from './ingest';
@@ -352,4 +352,11 @@ describe('deriveAndWrite',()=>{
   expect(derived.length).toBeGreaterThan(0);
   expect(e.partial.counts).toEqual({fetched:derived.length,inserted:derived.length,duplicates:0,versioned:0,quarantined:0,failed:0});   // the aborted series' rows are not counted
  });
+});
+
+// These archived CSV fixtures exercise the legacy ingest contract.
+vi.mock('./series-registry',async original=>{
+ const actual=await original<typeof import('./series-registry')>();
+ const {catalogById}=await import('./catalog');
+ return {...actual,seriesById:(id:string)=>catalogById(id)??actual.seriesById(id)};
 });

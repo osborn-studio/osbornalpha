@@ -4,9 +4,9 @@ import { readLanding, type LandingDeps } from './read';
 
 const figure = {
   seriesId: 'US_CPI_YOY', value: 2.9, unit: 'percent' as const,
-  observationPeriod: '2026-10', publisher: 'BLS via FRED',
+  observationPeriod: '2026-10', publisher: 'U.S. Bureau of Labor Statistics',
   fetchedAt: '2026-11-13T12:00:00Z', contentHash: 'a'.repeat(64),
-  sourceUrl: 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL',
+  sourceUrl: 'https://api.bls.gov/publicAPI/v1/timeseries/data/CUSR0000SA0',
 };
 const counts = {
   macroSeries: { count: 35, asOf: '2026-11-13' },
@@ -30,13 +30,13 @@ const complete = {
   },
 };
 
-it('skips restricted observations and excludes Shenwan from the count', async () => {
+it('includes public CPI and excludes Shenwan from the count', async () => {
   const readers = deps();
   expect(await readLanding(readers)).toEqual({
-    figure: unavailable,
+    figure: complete.figure,
     coverage: { ...complete.coverage, industries: { ...complete.coverage.industries, count: 120, shenwan: null } },
   });
-  expect(readers.figure).not.toHaveBeenCalled();
+  expect(readers.figure).toHaveBeenCalledOnce();
 });
 
 describe('readLanding with public inputs', () => {

@@ -69,6 +69,15 @@ async function checkEnums(db: PoolClient) {
   }
 }
 
+it('maps the membership start method to snapshot evidence only for IndexMembership', () => {
+  const membership = map.classes.IndexMembership;
+  expect(definitions.IndexMembership.properties).toHaveProperty('evidence');
+  expect(membership.slots).toHaveProperty('evidence', 'valid_from_method');
+  expect(membership.not_implemented).not.toHaveProperty('evidence');
+  expect(membership.local_columns).not.toContain('valid_from_method');
+  expect(map.classes.Identifier.local_columns).toContain('valid_from_method');
+});
+
 describe.skipIf(!process.env.S4_TEST_STATE)('entity master snapshot conformance', () => {
   let database: FreshDatabase;
   let db: PoolClient;

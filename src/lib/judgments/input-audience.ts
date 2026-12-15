@@ -1,6 +1,6 @@
 import {mayServe,type ViewerLevel} from '../sources/audience';
 import type {DataDomain} from '../sources/catalog';
-import {seriesAllowed} from '../macro/audience';
+
 
 const domains:Record<string,DataDomain>={
  financial_fact:'financial_facts',financial_metric:'financial_facts',
@@ -12,10 +12,9 @@ export function visibleInputs<T extends {inputs:Entry[]}>(row:T,viewer:ViewerLev
  const inputs=row.inputs.filter(i=>{
   const adapter=i.origin?.adapter;
   if(!adapter)return false;
-  if(adapter==='macro_workbench'&&i.kind==='macro_observation'){
-   const series=(i.ref as {series_id?:string}|null)?.series_id;
-   return !!series&&seriesAllowed(series,viewer);
-  }
+  // Frozen macro_workbench inputs contain no retrieval adapter. A series
+  // can have both legacy and official vintages, so never infer permission
+  // for a frozen value from today's series definition.
   return mayServe(adapter,domains[i.kind],viewer);
  });
  return {...row,inputs};

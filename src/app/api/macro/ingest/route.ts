@@ -31,7 +31,7 @@ import type {Row} from '@/lib/db/table-client';
 import {resolveCodeVersion} from '@/lib/facts/deps';
 import {authorizedCronRequest} from '@/lib/observability/cron-auth';
 import {DISPLAY_CATALOG,DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
-import {CATALOG_VERSION,MACRO_CATALOG} from '@/lib/macro/catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {productionMacroDeps} from '@/lib/macro/deps';
 import type {MacroDeps} from '@/lib/macro/deps';
 import {MacroDbError} from '@/lib/macro/db';

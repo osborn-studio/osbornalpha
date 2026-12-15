@@ -6,7 +6,8 @@
 // snapshot inputs through this API, never with anon table reads.
 // Historical reads select only batches finalized by the cutoff, then verify their receipts.
 // No migration currently freezes ingest_batches.finished_at after terminal status; a service-role edit could rewrite history.
-import {CATALOG_VERSION} from './catalog';
+import {CATALOG_VERSION as frozenVersion} from './catalog';
+import {CURRENT_METHOD,CATALOG_VERSION} from './current-catalog';
 import {DISPLAY_CATALOG_VERSION} from './display-catalog';
 import {ALL_SERIES,isDisplayOnly,seriesById} from './series-registry';
 import type {MacroDb} from './db';
@@ -94,7 +95,7 @@ export function macroReadApi(db:MacroDb,opts:{judgments?:boolean}={}):MacroReadA
    }));
   },
   async classifyAsOf(region,referencePeriod,cutoff,macroMethodologyVersion){
-   if(macroMethodologyVersion!==METHODOLOGY_VERSION)throw new MacroUnavailable('methodology_mismatch');
+   if(macroMethodologyVersion!==METHODOLOGY_VERSION&&macroMethodologyVersion!==CURRENT_METHOD)throw new MacroUnavailable('methodology_mismatch');
    const m=PERIOD_RE.exec(referencePeriod);
    if(!m)throw new Error('invalid_reference_period');
    if(!CUTOFF_RE.test(cutoff)||!Number.isFinite(Date.parse(cutoff)))throw new Error('invalid_cutoff');
@@ -104,7 +105,7 @@ export function macroReadApi(db:MacroDb,opts:{judgments?:boolean}={}):MacroReadA
    try{await verifyHistoricalBatches(built,cutoff,db.observationsByIds.bind(db),db.batchFinishedAt.bind(db));}
    catch(e){if(e instanceof Error&&e.message==='historical_cutoff_unsupported')throw new MacroUnavailable('historical_cutoff_unsupported');throw e;}
    const regime=judgments?classifyRegime(built.input).regime:null;        // judgments disabled: no classification (regime = null)
-   return {regime,observation_refs:built.observations.map(toRef),catalog:{version:CATALOG_VERSION,weights:regionWeights(region as Region),rules_version:RULES_VERSION}};
+   return {regime,observation_refs:built.observations.map(toRef),catalog:{version:macroMethodologyVersion===CURRENT_METHOD?CATALOG_VERSION:frozenVersion,weights:regionWeights(region as Region),rules_version:RULES_VERSION}};
   },
  };
 }

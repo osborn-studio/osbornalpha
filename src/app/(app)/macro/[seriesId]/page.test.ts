@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {MACRO_CATALOG} from '@/lib/macro/catalog';
+import {MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {DISPLAY_CATALOG} from '@/lib/macro/display-catalog';
 
 vi.mock('next/navigation', () => ({notFound: () => {throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');}}));

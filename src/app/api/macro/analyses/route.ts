@@ -55,7 +55,7 @@ export async function POST(req:Request){
  const v=validateAnalysisRequest(body);
  if(!v.ok)return err('invalid_parameter','invalid analysis request',400,{fields:v.errors});
  const {spec}=v;
- if(!analysisAllowed(spec,'signed_in')&&await viewerLevel({session:auth.session,userId:user.id})!=='admin')return NextResponse.json({restricted:true},{headers:HEADERS});
+ if(!analysisAllowed(spec,'signed_in')&&await viewerLevel({session:auth.session,userId:user.id})!=='admin')return NextResponse.json({error:'source_restricted'},{status:403,headers:HEADERS});
  const cv=codeVersion();
  if(!cv)return err('code_version_unavailable','no verifiable code version; analysis not run',503);
  const existing=await findRun(auth.session,user.id,'request_id',spec.request_id);

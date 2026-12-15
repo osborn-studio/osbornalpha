@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {CATALOG_VERSION,MACRO_CATALOG,catalogById,indicatorsOf,regimeInputsOf} from './catalog';
+import {CATALOG_VERSION,MACRO_CATALOG,catalogById,indicatorsOf,regimeInputsOf} from './current-catalog';
 import {DISPLAY_CATALOG,DISPLAY_CATALOG_VERSION} from './display-catalog';
 import {WEIGHTS_V1,classifyRegime,regionWeights} from './regime';
 import {releaseTimeliness} from './freshness';
@@ -8,7 +8,7 @@ it('keeps display definitions outside the regime catalog and weights',()=>{
  expect(new Set(DISPLAY_CATALOG.map(d=>d.id)).size).toBe(6);
  for(const d of DISPLAY_CATALOG){
   expect(MACRO_CATALOG.some(c=>c.id===d.id)).toBe(false);expect(catalogById(d.id)).toBeUndefined();
-  expect(d.weight).toBe(0);expect(WEIGHTS_V1[d.id]).toBeUndefined();expect(d.source?.fetchHost).toBe('fred.stlouisfed.org');
+  expect(d.weight).toBe(0);expect(WEIGHTS_V1[d.id]).toBeUndefined();expect(d.source?.fetchHost).toBe(d.id.includes('RRP')?'markets.newyorkfed.org':'www.federalreserve.gov');
   expect(d.releaseLagDays).toBe(d.nativeFrequency==='weekly'?1:undefined);
   expect(Object.isFrozen(d)).toBe(true);expect(Object.isFrozen(d.source)).toBe(true);
   if(d.derive)expect(DISPLAY_CATALOG.find(n=>n.id===d.derive!.from&&!n.derive)).toBeDefined();
@@ -20,9 +20,9 @@ it('keeps display definitions outside the regime catalog and weights',()=>{
   const result=classifyRegime({region,series});expect(result.contributions).toEqual([]);
   expect(result.uncoveredWeight).toBe(Object.values(regionWeights(region)).reduce((a,b)=>a+b,0));
  }
- expect(collectableSeriesOf('fred_csv').slice(-3).map(d=>d.source?.seriesKey)).toEqual(['WALCL','RRPONTSYD','WTREGEN']);
+ expect([...collectableSeriesOf('federalreserve').slice(-2),...collectableSeriesOf('nyfed')].map(d=>d.source?.seriesKey)).toEqual(['H41/RESPPMA_N.WW','H41/RESPPLLDT_XAW_N.WW','ON-RRP/Treasury']);
  expect(DISPLAY_CATALOG_VERSION).toMatch(/^macro-catalog\/[0-9a-f]{12}$/);expect(DISPLAY_CATALOG_VERSION).not.toBe(CATALOG_VERSION);
- expect(CATALOG_VERSION).toBe('macro-catalog/30bcaa2a33c5');
+ expect(CATALOG_VERSION).toBe('macro-catalog/43b22c49f046');
 });
 it('uses a weekly release deadline with the publication lag and grace',()=>{
  const def={nativeFrequency:'weekly' as const,period:'day' as const,releaseLagDays:1};

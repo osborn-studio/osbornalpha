@@ -95,7 +95,7 @@
     "link": "See pricing"
   },
   "footer": {
-    "sources": "Sources on this page: BLS via FRED · <about>About</about> · <methods>Methods</methods>",
+    "sources": "Sources on this page: BLS · <about>About</about> · <methods>Methods</methods>",
     "disclaimer": "Nothing on this page is investment advice. Data may be delayed or revised; each number's source is in its drawer.",
     "links": "<about>About</about> · <methods>Methods</methods>"
   },
@@ -116,7 +116,7 @@
     },
     "sources": {
       "heading": "Sources and coverage",
-      "macroSeries": "Macro — FRED, BLS, NBS, ChinaBond, SAFE",
+      "macroSeries": "Macro — Federal Reserve, U.S. Treasury, BLS, NBS, ChinaBond, SAFE",
       "companies": "Company — SEC EDGAR (US companies)",
       "industries": "Industry — Aggregated from company facts; China industries from a licensed vendor"
     },
