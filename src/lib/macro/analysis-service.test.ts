@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from 'vitest';
 import {prepareAnalysis} from './analysis-service';
 import {dataHash,inputsHash,freezeInputs} from './analysis-spec';
-import {catalogById} from './catalog';
+import {catalogById} from './current-catalog';
 import {US_TARGET_UPPER_ID,US_TARGET_LOWER_ID} from './events';
 const spec={request_id:'0b8f8d3e-4a7c-4b7e-9e55-0f6f1f2a3b4c',kind:'change' as const,indicator_id:'US_DFF',asset_id:'US_UST10Y',lag:0,window:'all' as const};
 const options={cutoff:'2026-11-01T00:00:00.000Z',codeVersion:'c'.repeat(40),history:'eligible_as_of' as const};

@@ -1,3 +1,4 @@
+import {CATALOG_VERSION} from '@/lib/macro/current-catalog';
 import {viewerLevel} from '@/lib/sources/audience';
 import {analysisAllowed} from '@/lib/macro/audience';
 // src/app/api/macro/analyses/[runId]/route.ts
@@ -17,10 +18,10 @@ export async function GET(_req:Request,{params}:{params:Promise<{runId:string}>}
  const viewer=await viewerLevel({session:auth.session,userId:auth.user.id});
  if(viewer!=='admin'){
   const {data:meta,error:metaError}=await auth.session.from('macro_analysis_runs')
-   .select('spec').eq('run_id',runId).maybeSingle();
+   .select('spec,inputs->>catalog_version').eq('run_id',runId).maybeSingle();
   if(metaError)return err('read_failed','analysis run could not be read',503);
   if(!meta)return err('not_found','no such run',404);
-  if(!analysisAllowed(meta.spec,viewer))return NextResponse.json({run_id:runId,restricted:true},{headers:HEADERS});
+  if(meta.catalog_version!==CATALOG_VERSION||!analysisAllowed(meta.spec,viewer))return NextResponse.json({error:'source_restricted'},{status:403,headers:HEADERS});
  }
  const {data,error}=await auth.session.from('macro_analysis_runs')
   .select('run_id,request_id,kind,spec,inputs,inputs_hash,results,code_version,method_version,status,error,created_at').eq('run_id',runId).maybeSingle();

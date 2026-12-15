@@ -3,7 +3,7 @@ import {create, type ReactTestRenderer, type ReactTestInstance} from 'react-test
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import type {CycleTableView, PolicyResponseView, TransmissionView} from '@/lib/macro/strategy/contract';
-import {MACRO_CATALOG} from '@/lib/macro/catalog';
+import {MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {cycleScale, edgeNotes, visibleColumns, visibleDims} from './strategy-view-model';
 import {CycleReturnsTable} from './CycleReturnsTable';
 import {PolicyResponseMatrix} from './PolicyResponseMatrix';

@@ -27,7 +27,7 @@ import {canonical,equals} from './decimal';
 import {deriveSeries} from './derive';
 import type {EvidenceStore} from './evidence';
 import {validatePoint} from './quality';
-import type {Adapter,ChunkCounts,EvidenceInput,FinalStatus,FinalizeInput,ObservationRow,ObservationWrite,ParsedPoint,Region,WriteConflictReason,WriteResult} from './types';
+import type {Adapter,ChunkCounts,EvidenceInput,FinalStatus,FinalizeInput,ObservationRow,ObservationWrite,ParsedPoint,Region,WriteConflictReason,WriteResult} from './current-types';
 
 export interface IngestDeps{db:MacroDb;evidence:Pick<EvidenceStore,'put'>;tables:TableClient;codeVersion:string;now:()=>Date}
 /** An adapter's own reading of one value (AKShare DataFrame), already mapped to period_end; cross-check only. */
@@ -46,7 +46,7 @@ export class IngestAbort extends Error{
 export const abortError=(e:IngestAbort):BatchError=>e.key===undefined?{code:e.code}:{code:e.code,key:e.key};
 const isFenced=(e:unknown)=>e instanceof MacroDbError&&e.code==='fenced';
 
-export const DATASET_OF:Record<Adapter,MacroDataset>={fred_csv:DATASETS.macro.fred,akshare:DATASETS.macro.akshare};
+export const DATASET_OF:Record<Adapter,MacroDataset>={federalreserve:DATASETS.macro.fred,treasury:DATASETS.macro.fred,bls:DATASETS.macro.fred,eia:DATASETS.macro.fred,nyfed:DATASETS.macro.fred,fred_csv:DATASETS.macro.fred,akshare:DATASETS.macro.akshare};
 export const DATASET_OF_REGION:Record<Region,MacroDataset>={US:DATASETS.macro.fred,CN:DATASETS.macro.akshare};
 export const WRITE_CHUNK=1000;
 /** Input periods read per derived series (complete history; daily inputs since 2000 are ≈ 7 000). */

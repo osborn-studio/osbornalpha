@@ -4,7 +4,7 @@
 // memoryStrategyPort: ok rows only, highest version <= asOf, ascending history, newest non-failed snapshot with ties on
 // created_at -> greatest snapshot_id, Error('truncated') when a bounded read cannot finish.
 // The port exposes publish state for memo invalidation.
-import {MACRO_CATALOG,CATALOG_VERSION} from '../catalog';
+import {MACRO_CATALOG,CATALOG_VERSION} from '../current-catalog';
 import {MacroDbError} from '../db';
 import type {MacroDb} from '../db';
 import {derivePolicyEvents} from '../events';

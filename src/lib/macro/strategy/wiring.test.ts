@@ -2,7 +2,7 @@
 // macroDbStrategyPort over P1's memory MacroDb (WP-S6 step 2). Semantics must match memoryStrategyPort (port.test.ts):
 // ok rows only, highest version <= asOf, ascending history, newest non-failed snapshot with ties -> greatest id, 'truncated'.
 import {describe,expect,it} from 'vitest';
-import {CATALOG_VERSION,MACRO_CATALOG} from '../catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from '../current-catalog';
 import {MacroDbError} from '../db';
 import {derivePolicyEvents} from '../events';
 import {releaseTimeliness} from '../freshness';

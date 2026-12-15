@@ -1,3 +1,14 @@
+import {macroRegimeV3} from '@/lib/judgments/methodologies/macro-regime.v3';
+import {methodologyRowOf} from '@/lib/judgments/registry';
+import {formulaHashOf} from '@/lib/judgments/formula-hash';
+import {OFFICIAL} from '@/lib/macro/current-types';
+import {codeOf} from '@/lib/macro/testing/synthetic-official';
+vi.mock('@/lib/macro/providers/official',async original=>({
+ ...await original<typeof import('@/lib/macro/providers/official')>(),
+ officialFetcher:(await import('@/lib/macro/testing/synthetic-official')).officialFetcher,
+ OfficialError:(await import('@/lib/macro/providers/fred')).FredFetchError,
+}));
+vi.mock('@/lib/macro/parsers/official',()=>import('@/lib/macro/testing/synthetic-official'));
 // Real production composition -> routes -> publishRegion -> F4 produce/register, with local persistence.
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -27,7 +38,7 @@ let inputDb:ReturnType<typeof macroInputsDb>;
 let fail=false;
 beforeEach(async()=>{
  vi.clearAllMocks();vi.stubEnv('MACRO_JUDGMENTS_ENABLED','1');vi.stubEnv('CRON_SECRET','test-secret');vi.stubEnv('MACRO_INGEST_SECRET','test-secret');
- db=await macroDb('active');db.setNow(new Date().toISOString());fail=false;
+ db=await macroDb('active');await db.syncMethodology(methodologyRowOf(macroRegimeV3,formulaHashOf(macroRegimeV3),{publishable:false,code_version:'a'.repeat(40)}),'script','v3 fixture');db.setNow(new Date().toISOString());fail=false;
  const tables=memoryTableClient({ingest_batches:['batch_id'],dq_quarantine:['id'],dq_freshness:['dataset']});
  macro=memoryMacroDb({tables});
  inputDb={...macroInputsDb(loadMacroFixture('us-2026-09-11')),macro:macroReadApi(macro,{judgments:true})};
@@ -36,7 +47,7 @@ beforeEach(async()=>{
  wiring.judgments.mockImplementation(()=>{if(fail)throw new Error('test setup unavailable');return {db,inputsDb:inputDb,tables:db.tables};});
  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>{
   const code=new URL(String(input)).searchParams.get('id');
-  const def=collectableOf('fred_csv').find(d=>d.source!.seriesKey===code)!;
+  const def=OFFICIAL.flatMap(a=>collectableOf(a)).find(d=>codeOf(d)===code)!;
   return new Response(def.period==='day'?`observation_date,${code}\n2026-06-30,4.0\n2026-07-31,4.1\n2026-08-31,4.2\n2026-09-30,4.3\n2026-10-01,4.3\n`:`observation_date,${code}\n2025-06-01,50\n2025-07-01,50\n2025-08-01,50\n2025-09-01,50\n2026-06-01,51\n2026-07-01,51\n2026-08-01,51\n2026-09-01,51\n`);
  }));
 });
@@ -63,7 +74,7 @@ async function runCN(empty=false){
 async function expectBound(region:'US'|'CN'){
  const snap=await macro.activeSnapshot(region);expect(snap).not.toBeNull();
  const ids=await db.judgmentsBySnapshot(snap!.snapshot_id);expect(ids).toHaveLength(1);
- const row=await db.getJudgment(ids[0]);expect(row).toMatchObject({subject_type:'macro_region',subject_key:region,as_of:snap!.as_of,methodology_id:'macro_regime',methodology_version:'v2',abstained:false});
+ const row=await db.getJudgment(ids[0]);expect(row).toMatchObject({subject_type:'macro_region',subject_key:region,as_of:snap!.as_of,methodology_id:'macro_regime',methodology_version:'v3',abstained:false});
  return snap!;
 }
 it('US production sync immediately registers the exact published snapshot through the real producer',async()=>{
@@ -110,7 +121,7 @@ it('concurrent hook producers for a fresh binding register one judgment and leav
  const hook=productionMacroJudgmentHook({codeVersion:'a'.repeat(40),triggeredBy:'cron'});
  await Promise.all([hook(snapshot),hook(snapshot)]);
  expect(arrivals).toBe(2);expect(await db.judgmentsBySnapshot(snapshot.snapshot_id)).toHaveLength(1);
- expect(await db.jobState('produce:macro_regime@v2')).toBeNull();
+ expect(await db.jobState('produce:macro_regime@v3')).toBeNull();
 });
 it('a newer active snapshot does not retarget an older publication callback',async()=>{
  await runUS();const older=await expectBound('US');

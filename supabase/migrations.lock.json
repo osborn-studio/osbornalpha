@@ -430,7 +430,11 @@
       "sha256": "82aa884e754f487a5b4e8ab38a1fd57b5a31a30803ec56e4fc17c85a90a6a824"
     },
     {
-      "file": "20261227110000_admin_assurance.sql",
+      "file": "20261227110000_macro_official_us.sql",
+      "sha256": "e0a42326b23a3df50c9931fef2b4c41530c8eb5711cd3ff050f7e637a907011f"
+    },
+    {
+      "file": "20261227113000_admin_assurance.sql",
       "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
     }
   ]

@@ -1,6 +1,6 @@
 // Shared read/freeze/compute path. Callers own authentication, idempotency and persistence.
 import {freezeInputs,inputsHash,dataHash,validateAnalysisRequest} from './analysis-spec';
-import {CATALOG_VERSION} from './catalog';
+import {CATALOG_VERSION} from './current-catalog';
 import {AnalysisError,runAnalysis,type AnalysisSpec,type AnalysisResult} from './correlation';
 import type {MacroDb} from './db';
 import {derivePolicyEvents,US_TARGET_UPPER_ID,US_TARGET_LOWER_ID,type PolicyEvent} from './events';

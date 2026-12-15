@@ -32,7 +32,7 @@ describe('POST /api/macro/analyses',()=>{
  });
  it('withholds restricted inputs before computation for a member',async()=>{
   audienceViewer.mockResolvedValueOnce('signed_in');
-  expect(await (await post(body)).json()).toMatchObject({restricted:true});expect(m.history).not.toHaveBeenCalled();
+  const r=await post({...body,asset_id:'US_WTI'});expect(r.status).toBe(403);expect(await r.json()).toEqual({error:'source_restricted'});expect(m.history).not.toHaveBeenCalled();
  });
  it('503 code_version_unavailable when no verifiable code version exists: nothing read, computed or stored (第 4 稿 P1-10)',async()=>{
   for(const impl of [()=>null,()=>{throw new Error('git_not_allowed');}]){

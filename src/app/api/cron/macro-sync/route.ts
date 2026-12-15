@@ -1,21 +1,8 @@
-// src/app/api/cron/macro-sync/route.ts
-// Daily US macro sync (spec §4.4 steps 1–4, §8): CRON_SECRET bearer via authorizedCronRequest; upsert the
-// catalog mirror; one ingest batch (producer 'ts-fred', dataset 'macro.fred') over every active native FRED
-// series: fetch (retry/backoff) → parse → ingestEvidence; derive US in the same batch; MacroDb.finalizeBatch (第 6 稿 P1-1: the
-// macro-owned finalizer, no tokens — cron batches have no run row; a fatal abort finalizes 'failed' with the actual counts, P2-4);
-// A series is fetched in full from FRED_COSD (2000-01-01, spec §4.4) or its later first period until persisted eligible data reaches
-// the series' backfill threshold (a failed oldest chunk therefore keeps the full window next run, T7-2); afterwards the
-// daily run asks for a recent window only (daily series 400 days, monthly 6 years so the BLS 5-year
-// seasonal revisions are seen) to keep the run inside maxDuration.
-// recordAttempt('macro.fred', daily, ok = status !== 'failed' and a usable native row landed). Derivation runs only when this
-// run produced at least one usable native row (Σ ingestEvidence usable: inserted/versioned/duplicates minus previously_rejected;
-// 第 5 稿 P2-2, 第 6 稿 P2-1): otherwise re-derived old history
-// would come back as duplicates and turn an all-failed run into 'partial'; instead the batch gets {code:'no_native_outcomes'}
-// and finishes failed. The receipt reports native_counts and derived_counts separately. Only US is published here (CN publishes
-// after ingest finish; Task 11: keyed 'cron:<batch>', skipped for a failed batch or a run without native outcomes). ?preview=1 fetches and parses only and returns counts and samples: ZERO database
-// writes, ZERO evidence uploads (it never touches deps.db / deps.evidence / deps.tables). A missing
-// code_version refuses a real run (preview does not write, so it needs none). Receipts carry codes,
-// keys and counts only, never messages.
+// One official US sync. Keep the historical DQ dataset identifier for continuity.
+// backfillYear selects one repeatable calendar year. No DB access in preview.
+import {OFFICIAL} from '@/lib/macro/current-types';
+import {parseOfficial} from '@/lib/macro/parsers/official';
+import {officialFetcher,OfficialError,VERSION,windowsOf} from '@/lib/macro/providers/official';
 import {DATASETS} from '@/lib/dq/datasets';
 import {collectableSeriesOf} from '@/lib/macro/series-registry';
 import type {AnySeriesDef} from '@/lib/macro/display-catalog';
@@ -26,48 +13,31 @@ import {recordAttempt} from '@/lib/dq/freshness';
 import {resolveCodeVersion} from '@/lib/facts/deps';
 import {authorizedCronRequest} from '@/lib/observability/cron-auth';
 import {DISPLAY_CATALOG,DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
-import {CATALOG_VERSION,MACRO_CATALOG} from '@/lib/macro/catalog';
+import {CATALOG_VERSION,MACRO_CATALOG} from '@/lib/macro/current-catalog';
 import {productionMacroDeps} from '@/lib/macro/deps';
 import type {MacroDeps} from '@/lib/macro/deps';
 import {IngestAbort,abortError,addCounts,batchFinalizeInput,deriveAndWrite,emptyChunkCounts,ingestEvidence} from '@/lib/macro/ingest';
 import type {IngestReceipt} from '@/lib/macro/ingest';
-import {FRED_COSD,FRED_FETCHER_VERSION,FredFetchError,fetchFredCsv,fredBackfillDoneBy,fredCosdFor} from '@/lib/macro/providers/fred';
-import {FRED_PARSER_VERSION,FredParseError,parseFredCsv} from '@/lib/macro/parsers/fred-csv';
 import {MACRO_RULES_VERSION} from '@/lib/macro/quality';
 import {publishRegion} from '@/lib/macro/snapshots';
-import type {EvidenceInput,ParsedPoint} from '@/lib/macro/types';
+import type {EvidenceInput,ParsedPoint} from '@/lib/macro/current-types';
 
 export const dynamic='force-dynamic';
 export const maxDuration=300;
 const DEADLINE_MS=240_000,SAMPLE=3;
 const NO_STORE={'Cache-Control':'no-store'};
 const err=(code:string,message:string,status:number)=>NextResponse.json({error:{code,message}},{status,headers:NO_STORE});
-const errCode=(e:unknown)=>e instanceof FredFetchError?e.code:e instanceof FredParseError?`parse_${e.code}`:'fetch_failed';
+const errCode=(e:unknown)=>e instanceof OfficialError?e.message:'fetch_failed';
 const publicErrors=(errors:BatchError[])=>errors.map(e=>e.key===undefined?{code:e.code}:{code:e.code,key:e.key});
 
-const fetchEvidence=(deps:MacroDeps,def:AnySeriesDef,signal:AbortSignal,cosd:string)=>
- fetchFredCsv(def.source!.seriesKey,{fetch:deps.fetch,sleep:deps.sleep,now:deps.now,signal,cosd});
-const parseEvidence=(def:AnySeriesDef,evidence:EvidenceInput)=>
- parseFredCsv(evidence.bytes,{seriesId:def.id,code:def.source!.seriesKey,period:def.period});
-async function fetchAndParse(deps:MacroDeps,def:AnySeriesDef,signal:AbortSignal,cosd:string){
- const evidence=await fetchEvidence(deps,def,signal,cosd);
- return {evidence,parsed:parseEvidence(def,evidence)};
-}
-
-/** Backfill is complete only when persisted eligible data reaches back to the start of the full window (T7-2). Any read
- *  failure counts as incomplete: the full window is the safe side. */
-async function backfillComplete(deps:MacroDeps,def:AnySeriesDef,today:string):Promise<boolean>{
- const firstPeriod=('firstPeriod' in def?def.firstPeriod:undefined);
- try{return (await deps.db.eligibleHistory(def.id,{from:fredCosdFor(def.period,false,today,firstPeriod),to:fredBackfillDoneBy(firstPeriod),maxRows:500})).length>0;}
- catch{return false;}
-}
-
 /** Fetch + parse only. Must never touch deps.db, deps.evidence or deps.tables. */
-async function preview(deps:MacroDeps,defs:AnySeriesDef[],signal:AbortSignal){
+async function preview(deps:MacroDeps,defs:AnySeriesDef[],signal:AbortSignal,year?:number){
+ const fetchEvidence=officialFetcher(deps,signal,true);
  const series=[];let fetched=0;
- for(const def of defs){
+ for(const def of defs)for(const {from,to} of windowsOf(def,deps.now().toISOString().slice(0,10),year)){
   try{
-   const {evidence,parsed}=await fetchAndParse(deps,def,signal,FRED_COSD);
+   const evidence=await fetchEvidence(def,from,to);
+   const parsed=parseOfficial(def,evidence.bytes,from,to);
    fetched+=parsed.length;
    series.push({series_id:def.id,code:def.source!.seriesKey,points:parsed.length,first:parsed[0]?.periodEnd??null,last:parsed[parsed.length-1]?.periodEnd??null,
     sample:parsed.slice(-SAMPLE).map(p=>({period_end:p.periodEnd,value_text:p.valueText})),sha256:evidence.sha256,bytes:evidence.bytes.byteLength});
@@ -76,12 +46,13 @@ async function preview(deps:MacroDeps,defs:AnySeriesDef[],signal:AbortSignal){
  return NextResponse.json({ok:series.every(s=>!('error' in s)),preview:true,catalogVersion:CATALOG_VERSION,counts:{fetched},series},{status:200,headers:NO_STORE});
 }
 
-async function sync(deps:MacroDeps,defs:AnySeriesDef[],codeVersion:string,signal:AbortSignal){
+async function sync(deps:MacroDeps,defs:AnySeriesDef[],codeVersion:string,signal:AbortSignal,year?:number){
+ const fetchEvidence=officialFetcher(deps,signal,false);
  const today=deps.now().toISOString().slice(0,10);
  await deps.db.upsertCatalog(MACRO_CATALOG,CATALOG_VERSION,MACRO_RULES_VERSION);
  await deps.db.upsertCatalog(DISPLAY_CATALOG,DISPLAY_CATALOG_VERSION,MACRO_RULES_VERSION);
  const {batchId}=await startBatch(deps.tables,{producer:'ts-fred',dataset:DATASETS.macro.fred,codeVersion,triggeredBy:'cron',
-  toolVersions:{fetcher:FRED_FETCHER_VERSION,parser:FRED_PARSER_VERSION,catalog:CATALOG_VERSION,rules:MACRO_RULES_VERSION}});
+  toolVersions:{fetcher:VERSION,parser:VERSION,catalog:CATALOG_VERSION,rules:MACRO_RULES_VERSION}});
  let native=emptyChunkCounts(),nativeUsable=0,derivedCounts=emptyChunkCounts(),counts=emptyChunkCounts();const errors:BatchError[]=[];
  // 四轮 P2-2: aggregates move after EVERY completed receipt, and an aborted call's partial (its committed outcomes) is merged
  // exactly once — the call never returned a receipt — so a forced failure finalizes the counts as they were committed.
@@ -97,24 +68,23 @@ async function sync(deps:MacroDeps,defs:AnySeriesDef[],codeVersion:string,signal
   take(rec,phase);
  };
  try{
-  // backfill decision on persisted eligible rows only: rows left by an abandoned batch never count as history (第 4 稿 P1-5)
-  for(const def of defs){
+  for(const def of defs)for(const {from,to} of windowsOf(def,today,year)){
    let evidence:EvidenceInput;
-   try{evidence=await fetchEvidence(deps,def,signal,fredCosdFor(def.period,await backfillComplete(deps,def,today),today,('firstPeriod' in def?def.firstPeriod:undefined)));}
+   try{evidence=await fetchEvidence(def,from,to);}
    catch(e){failSeries(errCode(e),def.id);continue;}
    let parsed:ParsedPoint[];
-   try{parsed=parseEvidence(def,evidence);}
+   try{parsed=parseOfficial(def,evidence.bytes,from,to);}
    catch(e){
     // T7-1: keep the fetched bytes + retrieval for investigation / replay (an empty parse stores evidence and receipt, writes nothing)
     let retrievalId='unstored';
     try{
-     const stored=await ingestEvidence(deps,{batchId,adapter:'fred_csv',retrievals:[{evidence,parsed:[]}]});
+     const stored=await ingestEvidence(deps,{batchId,adapter:evidence.adapter,retrievals:[{evidence,parsed:[]}]});
      retrievalId=stored.retrievalIds[0]??'unstored';
     }catch(x){if(x instanceof IngestAbort)throw x;}
-    failSeries(errCode(e),def.id,`retrieval ${retrievalId}: ${e instanceof Error?e.message:'parse failed'}`);
+    failSeries('parse_failed',def.id,`retrieval ${retrievalId}: parse failed`);
     continue;
    }
-   await settle('native',()=>ingestEvidence(deps,{batchId,adapter:'fred_csv',retrievals:[{evidence,parsed}]}));   // no owner token: cron batches have no run
+   await settle('native',()=>ingestEvidence(deps,{batchId,adapter:evidence.adapter,retrievals:[{evidence,parsed}]}));   // no owner token: cron batches have no run
   }
   if(nativeUsable>0){                                                                               // 第 6 稿 P2-1
    await settle('derived',()=>deriveAndWrite(deps,'US',batchId));
@@ -132,18 +102,18 @@ async function sync(deps:MacroDeps,defs:AnySeriesDef[],codeVersion:string,signal
    console.error('macro-sync: finalizeBatch failed in fatal abort; retrying once',{batchId});
    await deps.db.finalizeBatch(batchId,finalInput,null).catch(()=>console.error('macro-sync: finalizeBatch retry failed; batch left running',{batchId}));
   }
-  await recordAttempt(deps.tables,DATASETS.macro.fred,{ok:false,cadence:'daily'}).catch(()=>undefined);
+  if(!year)await recordAttempt(deps.tables,DATASETS.macro.fred,{ok:false,cadence:'daily'}).catch(()=>undefined);
   throw e;
  }
  const {status:batchStatus}=await deps.db.finalizeBatch(batchId,batchFinalizeInput({counts,errors},deps.now()),null);   // no run row: no tokens
  const nativeLanded=nativeUsable>0;
- await recordAttempt(deps.tables,DATASETS.macro.fred,{ok:batchStatus!=='failed'&&nativeLanded,cadence:'daily'});
+ if(!year)await recordAttempt(deps.tables,DATASETS.macro.fred,{ok:batchStatus!=='failed'&&nativeLanded,cadence:'daily'});
  // Task 11 (spec §4.4 step 4–5; 第 5 稿 P1-4/P2-2): publish US only, keyed by the batch; a failed FRED batch or a run without any
  // native outcome leaves the last active snapshot serving.
- const publish=batchStatus==='failed'||!nativeLanded
+ const publish=year?{status:'skipped',region:'US',reason:'backfill'}:batchStatus==='failed'||!nativeLanded
   ?{status:'skipped' as const,region:'US' as const,reason:nativeLanded?'batch_failed':'no_native_outcomes'}
   :await publishRegion({db:deps.db,onPublished:deps.onPublished},'US',today,{publishKey:`cron:${batchId}`});
- return NextResponse.json({ok:batchStatus==='success',date:today,batchId,status:batchStatus,publish,counts,native_counts:native,native_usable:nativeUsable,derived_counts:derivedCounts,errors:publicErrors(errors)},{status:200,headers:NO_STORE});
+ return NextResponse.json({ok:batchStatus==='success',backfillYear:year,nextYear:year?(batchStatus==='success'?year<Number(today.slice(0,4))?year+1:null:year):undefined,date:today,batchId,status:batchStatus,publish,counts,native_counts:native,native_usable:nativeUsable,derived_counts:derivedCounts,errors:publicErrors(errors)},{status:200,headers:NO_STORE});
 }
 
 async function run(request:Request):Promise<NextResponse>{
@@ -156,10 +126,25 @@ async function run(request:Request):Promise<NextResponse>{
  const codeVersion=resolveCodeVersion({allowGit:false});
  if(!codeVersion&&!isPreview)return err('code_version_unavailable','VERCEL_GIT_COMMIT_SHA not set',503);
  const deps=productionMacroDeps({codeVersion:codeVersion??'preview',triggeredBy:'cron'});
- const defs=collectableSeriesOf('fred_csv');
+ const years=new URL(request.url).searchParams.getAll('backfillYear');
+ const scopes=new URL(request.url).searchParams.getAll('backfillSource');
+ if(scopes.length&&(scopes.length!==1||scopes[0]!=='bls'||years.length!==1))return err('invalid_parameter:backfillSource','Expected bls and backfillYear',400);
+ const current=deps.now().getUTCFullYear();
+ const year=years.length?Number(years[0]):undefined;
+ if(years.length>1||year!==undefined&&(!/^\d{4}$/.test(years[0])||year<2000||year>current))return err('invalid_parameter:backfillYear','Invalid year',400);
+ const defs=OFFICIAL.flatMap(a=>collectableSeriesOf(a)).filter(d=>{
+  if(!year)return true;
+  if(scopes.length&&d.source?.adapter!=='bls')return false;
+  if('firstPeriod' in d&&d.firstPeriod&&Number(d.firstPeriod.slice(0,4))>year)return false;
+  if(d.id==='US_FED_TARGET_D')return year<=2008;
+  if(d.id.startsWith('US_FED_TARGET_'))return year>=2008;
+  if(d.id==='US_DTWEXBGS_D')return year>=2006;
+  if(d.id==='US_PPI_FD_INDEX')return year>=2009;
+  return true;
+ });
  const signal=AbortSignal.timeout(DEADLINE_MS);
  try{
-  return isPreview?await preview(deps,defs,signal):await sync(deps,defs,codeVersion!,signal);
+  return isPreview?await preview(deps,defs,signal,year):await sync(deps,defs,codeVersion!,signal,year);
  }catch{
   return err('sync_failed','Macro sync failed',500);   // code only: no message leaves the server
  }

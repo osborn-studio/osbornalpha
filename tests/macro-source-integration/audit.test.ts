@@ -1,7 +1,7 @@
 /** Actual route exports, synthetic memory data. No deployed database, cookies, or storage requests. */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {memoryTableClient} from '../../src/lib/db/memory-table-client';
-import {CATALOG_VERSION} from '../../src/lib/macro/catalog';
+import {CATALOG_VERSION} from '../../src/lib/macro/current-catalog';
 import {memoryMacroDb, type MemoryMacroDb} from '../../src/lib/macro/memory-db';
 import {memoryEvidenceStore, sha256Hex} from '../../src/lib/macro/evidence';
 import {seedCatalog} from '../../src/lib/macro/testing/seed';
@@ -184,20 +184,18 @@ describe('signed-in non-admin access to FRED data', () => {
     boundary.profile.mockResolvedValue({data: {role: 'user'}, error: null});
   });
 
-  it('returns only restricted series metadata without values or versions', async () => {
+  it('keeps archived FRED versions restricted after the series switches to BLS', async () => {
     const response = await getVersions();
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     expect(boundary.profile).toHaveBeenCalledWith('profiles', 'id', 'fixture-session-5');
-    expect(await response.json()).toEqual({
-      id: 'US_CPI_YOY', name: expect.any(Object), publisher: expect.any(Object), restricted: true,
-    });
+    expect(await response.json()).toEqual({error: 'source_restricted'});
   });
 
-  it('returns restricted evidence metadata without signing a download URL', async () => {
+  it('denies restricted evidence without signing a download URL', async () => {
     const response = await getEvidence(OLD_SHA);
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     expect(boundary.profile).toHaveBeenCalledWith('profiles', 'id', 'fixture-session-5');
-    expect(await response.json()).toEqual({restricted: true, source: 'fred_csv', fetched_at: OLD_AT});
+    expect(await response.json()).toEqual({error: 'source_restricted'});
     expect(deps.signedUrl).not.toHaveBeenCalled();
   });
 });
