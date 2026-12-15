@@ -16,7 +16,7 @@ vi.mock('@/lib/supabase/admin', () => ({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.maybeSingle }) }) }),
   }),
 }));
-import { GET } from './route';
+import { GET, POST } from './route';
 
 const origin = 'https://alpha.example';
 const owner = '11111111-2222-4333-8444-555555555555';
@@ -108,8 +108,16 @@ describe('shared login link', () => {
 
   it('switches a browser signed into another account', async () => {
     mocks.getUser.mockResolvedValue({ data: { user: { id: 'someone-else' } } });
-    await go(secret);
-    expect(mocks.verifyOtp).toHaveBeenCalled();
+    const response = await go(secret);
+    expect(await response.text()).toContain('留在我的账户');
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+    const submit = (source:string) => POST(new Request(origin+'/auth/go/'+secret, {
+      method:'POST', headers:{origin:source}, body:new URLSearchParams({choice:'switch'})
+    }), {params:Promise.resolve({token:secret})});
+    expect((await submit('https://other.example')).status).toBe(404);
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+    expect((await submit(origin)).status).toBe(303);
+    expect(mocks.verifyOtp).toHaveBeenCalledOnce();
   });
 
   it.each([['//evil.example', '/macro'], ['/api/private', '/macro'], ['/analyst/report/files/2026-11-27.xlsx', '/analyst/report/files/2026-11-27.xlsx']])(

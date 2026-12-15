@@ -85,12 +85,12 @@ export function lastClosedMonth(now:Date):string{
  return isClosedMonth(prev,now)?prev:prevMonth(prev);
 }
 // ---- gates (spec §9.1)
-export async function sessionOf():Promise<{userId:string;session:SupabaseClient}|null>{
+export async function sessionOf():Promise<{user:import('@supabase/supabase-js').User;userId:string;session:SupabaseClient}|null>{
  try{
   const session=await getServerSupabase();
   const {data,error}=await session.auth.getUser();
   if(error||!data.user)return null;
-  return {userId:data.user.id,session:session as unknown as SupabaseClient};
+  return {user:data.user,userId:data.user.id,session:session as unknown as SupabaseClient};
  }catch{return null;}
 }
 export type SessionGate={ok:true;userId:string;session:SupabaseClient}|{ok:false;res:NextResponse};
@@ -101,7 +101,7 @@ export async function sessionGate():Promise<SessionGate>{
  if(!strategyEnabled())return {ok:false,res:errorResponse('strategy_disabled','macro strategy is not enabled',404)};
  if(requiresStrategyAdmin() && await viewerLevel(s)!=='admin')
   return {ok:false,res:NextResponse.json({restricted:true},{headers:NO_STORE})};
- return {ok:true,...s};
+ return {ok:true,userId:s.userId,session:s.session};
 }
 export async function readGate():Promise<ReadGate>{
  const g=await sessionGate();if(!g.ok)return g;

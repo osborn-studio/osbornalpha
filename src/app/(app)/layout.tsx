@@ -21,10 +21,12 @@ import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/se
 // the product). When Supabase is unconfigured (local dev), allow through so the
 // app still runs without env vars.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  let shared = false;
   if (serverIsSupabaseConfigured()) {
     const sb = await getServerSupabase();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) redirect('/login');
+    shared = user.id.toLowerCase() === process.env.FEISHU_SIMULATION_OWNER_ID?.toLowerCase();
   }
   // TOPICS ↓
   const availability = {...DEFAULT_CHAIN_AVAILABILITY, foreign: await readForeignPublicEnabled(), topic: await readTopicsPublicEnabled()};
@@ -33,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <TimezoneProvider>
       <FirstLoginTracker />
       {/* // FOREIGN ↓ */}
-      <TopBar />
+      <TopBar shared={shared} />
       <ResearchChain availability={availability} />
       {/* // FOREIGN ↑ */}
       <TrackRecordProvider enabled={trackRecordEnabled()}>

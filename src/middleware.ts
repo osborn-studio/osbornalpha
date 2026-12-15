@@ -1,3 +1,4 @@
+import {mfaError} from '@/lib/admin/mfa';
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { loginReturnDestination } from '@/lib/auth/return-destination';
@@ -117,6 +118,25 @@ export async function middleware(request: NextRequest) {
     },
   });
   const { data: { user } } = await supabase.auth.getUser();
+
+  // Handlers independently enforce assurance. Give every management route
+  // the same challenge response before individual error adapters run.
+  if (user && /^\/(?:api\/)?(?:admin|research)(?:\/|$)|^\/api\/brief\/send$/.test(pathname)) {
+    const {data, error} = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    if (!error && data?.role === 'admin') {
+      const reason = await mfaError(supabase.auth, user);
+      if (reason) {
+        const url = new URL('/settings', request.url);
+        url.searchParams.set('next', loginReturnDestination(pathname));
+        url.hash = 'security';
+        const challenge = pathname.startsWith('/api/')
+          ? NextResponse.json({error: reason}, {status: 403})
+          : NextResponse.redirect(url);
+        response.cookies.getAll().forEach(cookie => challenge.cookies.set(cookie));
+        return challenge;
+      }
+    }
+  }
 
   if (destination) {
     if (!user) {

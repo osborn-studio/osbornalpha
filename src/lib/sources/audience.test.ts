@@ -48,12 +48,12 @@ describe('viewerLevel', () => {
   const eq = vi.fn(() => ({ maybeSingle }));
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));
-  const user = { id: 'viewer-id' };
+  const user = { id: 'viewer-id', factors: [{status:'verified',factor_type:'totp'}] };
 
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(getServerSupabase).mockResolvedValue(
-      { auth: { getUser }, from } as unknown as Awaited<ReturnType<typeof getServerSupabase>>,
+      { auth: { getUser, getClaims: async () => ({data:{claims:{sub:user.id,aal:'aal2'}}}) }, from } as unknown as Awaited<ReturnType<typeof getServerSupabase>>,
     );
     getUser.mockResolvedValue({ data: { user }, error: null });
   });

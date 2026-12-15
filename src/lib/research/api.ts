@@ -15,7 +15,7 @@ import { ScopeError } from './entity-keys/scope';
 export function researchError(e: unknown): NextResponse {
   if (e instanceof ResearchForbidden) {
     return NextResponse.json(
-      { error: { code: 'FORBIDDEN', message: 'research os requires admin role' } },
+      { error: { code: e.message.startsWith('mfa_') ? e.message : 'FORBIDDEN', message: e.message } },
       { status: 403 },
     );
   }

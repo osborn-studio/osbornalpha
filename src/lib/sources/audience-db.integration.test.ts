@@ -93,6 +93,9 @@ it.skipIf(!process.env.S4_TEST_STATE)('enforces source visibility on ten tables 
     for(const [role,sub,all] of [['anon','',false],['authenticated',user,false],['authenticated',admin,true],['service_role','',true]] as const){
       await c.query(`set local role ${role}`);
       await c.query("select set_config('request.jwt.claim.sub',$1,true)",[sub]);
+      await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({aal:'aal1'})]);
+      if (role === 'authenticated') expect((await c.query('select public.source_is_admin() as ok')).rows[0].ok).toBe(false);
+      await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({aal:'aal2'})]);
       if(role!=='service_role'){
         expect((await c.query(`select public.may_serve_source('test_session') signed,
           public.may_serve_source('unknown') missing,public.may_serve_source(null) absent,
