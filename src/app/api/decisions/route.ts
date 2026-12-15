@@ -31,13 +31,19 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const parsed = parseDecisionInput(await req.json().catch(() => ({})));
+  const body = await req.json().catch(() => ({}));
+  const parsed = parseDecisionInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
-    const decision = await createDecision(parsed.value);
+    if (parsed.value.source_type === 'copilot' &&
+        (body.confirmed !== true || req.headers.get('origin') !== new URL(req.url).origin)) {
+      return NextResponse.json({error:'confirmation_required'}, {status:403});
+    }
+    const decision = await createDecision(parsed.value, body.confirmed === true);
     return NextResponse.json({ decision }, { status: 201 });
   } catch (e) {
     const msg = (e as Error).message;
+    if (msg === 'proposal_expired') return NextResponse.json({error:msg}, {status:410});
     const status = msg === 'not authenticated' ? 401 : msg === 'recommendation not found' ? 404 : msg === 'recommendation withdrawn' || msg === 'recommendation ticker mismatch' || msg === 'recommendation market mismatch' ? 409 : 500;
     return NextResponse.json({ error: msg }, { status });
   }

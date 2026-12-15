@@ -432,6 +432,10 @@
     {
       "file": "20261227110000_admin_assurance.sql",
       "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
+    },
+    {
+      "file": "20261227120000_assistant_retention.sql",
+      "sha256": "9923ca44aeead4fffc7c5746f325ac52b046bd1d84048981ca4b4fa575664ce2"
     }
   ]
 }

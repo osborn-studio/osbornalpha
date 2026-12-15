@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Disclaimer } from '@/components/Disclaimer';
+import { AssistantRecords } from '@/components/AssistantRecords';
 import { SecurityCard } from '@/components/SecurityCard';
 import { AccountSettings } from '@/components/AccountSettings';
 import { LlmSettings } from '@/components/LlmSettings';
@@ -74,6 +75,7 @@ export default function SettingsPage() {
         <div className="mb-3 text-sm font-semibold text-text-dim">{t('account.heading')}</div>
         <AccountSettings />
         <SecurityCard />
+        {isSupabaseConfigured() && <AssistantRecords />}
       </div>
 
       <div className="card-base">

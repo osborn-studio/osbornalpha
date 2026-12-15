@@ -60,6 +60,10 @@ export default function DecisionsPage() {
   ];
 
   const [decisions, setDecisions] = useState<Decision[]>([]);
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (id.startsWith('decision-')) document.getElementById(id)?.scrollIntoView({block:'center'});
+  },[decisions]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<DecisionStatus | 'all'>('all');
@@ -161,7 +165,7 @@ export default function DecisionsPage() {
             </thead>
             <tbody>
               {filtered.map((d) => (
-                <tr key={d.id} className="border-t border-[var(--border)]">
+                <tr id={'decision-'+d.id} key={d.id} className="scroll-mt-24 border-t border-[var(--border)] target:bg-accent-dim">
                   <td className="py-1">{d.decided_at.slice(0, 10)}</td>
                   <td className="py-1"><Link href={`/stock/${encodeURIComponent(d.ticker)}`} className="text-accent hover:underline">{d.ticker}</Link></td>
                   <td className="py-1">{ACTION_LABEL[d.action]}</td>

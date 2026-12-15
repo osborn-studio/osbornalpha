@@ -2,6 +2,7 @@ import { act, createElement } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
+import portfolio from '../../../../messages/en/portfolio.json';
 import market from '../../../../messages/en/market.json';
 import components from '../../../../messages/en/components.json';
 import settings from '../../../../messages/en/settings.json';
@@ -23,7 +24,7 @@ it('submits a question without a ticker using the selected method', async () => 
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(NextIntlClientProvider, {
-      locale: 'en', timeZone: 'UTC', messages: { market, components, settings },
+      locale: 'en', timeZone: 'UTC', messages: { market, components, settings, portfolio },
       children: createElement(CopilotClient, { showRecentOutputs: true }),
     }));
   });
@@ -59,7 +60,7 @@ async function renderCopilot(
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(NextIntlClientProvider, {
-      locale: 'en', timeZone: 'UTC', messages: { market, components, settings },
+      locale: 'en', timeZone: 'UTC', messages: { market, components, settings, portfolio },
       children: createElement(CopilotClient, props),
     }));
   });
@@ -112,6 +113,7 @@ it.each([
   const verdict = { ticker: 'TEST', rating: 'legacy-rating', position_pct: 3 };
   const { renderer, unmount } = await renderCopilot({ initialTicker: 'TEST', methodId }, {
     '/api/copilot': () => sse(
+      { type: 'run', run_id:'11111111-1111-4111-8111-111111111111' },
       { type: 'token', text: 'Report conclusion.\n```json\n' + JSON.stringify(verdict) + '\n```' },
       { type: 'verdict', data: verdict }, { type: 'done' },
     ),
@@ -120,7 +122,7 @@ it.each([
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain('Report conclusion.');
     expect(output.includes('legacy-rating')).toBe(visible);
-    expect(output.includes(market.copilot.adopt)).toBe(visible);
+    expect(output.includes('Confirm decision')).toBe(visible);
   } finally {
     await unmount();
   }

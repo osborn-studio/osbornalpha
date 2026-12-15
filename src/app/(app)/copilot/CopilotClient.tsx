@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo, useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import {PendingDecision} from './PendingDecision';
+import type {DecisionInput} from '@/lib/portfolio/validate';
 import { classifyMarket } from '@/lib/utils';
 import { UsageToday } from '@/components/UsageToday';
 import { QuotaNotice } from '@/components/QuotaNotice';
@@ -77,8 +79,8 @@ export function CopilotClient({
   const [notice, setNotice] = useState('');
   const [quota, setQuota] = useState<QuotaNoticeProps | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [adopting, setAdopting] = useState(false);
-  const [adopted, setAdopted] = useState<string>('');
+  const [drafts,setDrafts] = useState<DecisionInput[]>([]);
+  const [started,setStarted] = useState(0);
   const [runId, setRunId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const startedRef = useRef(false);
@@ -129,8 +131,9 @@ export function CopilotClient({
     if ((!tk && !q) || running) return;
     const activeMethodId = chosenMethod ?? (tk && !q ? LEGACY_DEFAULT_METHOD_ID : defaultMethod);
     setRunMethodId(activeMethodId);
-    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setRunId(null); setCopyState('idle');
+    setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setDrafts([]); setRunId(null); setCopyState('idle');
     const startedAt = Date.now();
+    setStarted(startedAt);
     let currentRunId: string | null = null;
     let failureMessage = '';
     let failureCode: string | null = null;
@@ -178,6 +181,7 @@ export function CopilotClient({
           }
           else if (e.type === 'notice') setNotice(e.message || '');
           else if (e.type === 'token') setText((s) => s + e.text);
+          else if (e.type === 'pending_decision') setDrafts(previous => [...previous,e.draft]);
           else if (e.type === 'tool_call') setCalls((c) => [...c, { name: e.name, args: e.args }]);
           else if (e.type === 'tool_result') setCalls((c) => {
             const u = [...c];
@@ -255,39 +259,7 @@ export function CopilotClient({
     }
   }, [report, runId, ticker, runMethodId]);
 
-  const adoptVerdict = useCallback(async () => {
-    if (!verdict || adopting) return;
-    setAdopting(true); setAdopted('');
-    const t = verdict.ticker || ticker;
-    try {
-      const resp = await fetch('/api/decisions', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          ticker: t,
-          market: classifyMarket(t),
-          action: mapRatingToAction(verdict.rating),
-          thesis: (verdict.summary ?? verdict.thesis ?? '').slice(0, 200),
-          confidence: typeof verdict.confidence === 'number' ? verdict.confidence : verdict.confidence?.score,
-          target_price: verdict.entry_high,
-          stop_loss: typeof verdict.stop_loss === 'number' ? verdict.stop_loss : undefined,
-          entry_low: verdict.entry_low,
-          entry_high: verdict.entry_high,
-          source_type: 'copilot',
-          source_ref: { method: runMethodId, run_at: new Date().toISOString() },
-        }),
-      });
-      if (!resp.ok) {
-        const body = await resp.json().catch(() => ({}));
-        setAdopted(`error:${body.error ?? resp.statusText}`);
-      } else {
-        setAdopted('ok');
-      }
-    } catch (e) {
-      setAdopted(`error:${String(e)}`);
-    } finally {
-      setAdopting(false);
-    }
-  }, [verdict, ticker, runMethodId, adopting]);
+
 
   const analysis = (
     <div className="min-w-0 space-y-3">
@@ -423,6 +395,7 @@ export function CopilotClient({
         </div>
       )}
 
+      {drafts.map((draft,index) => <PendingDecision key={started+'-'+index} draft={draft} runId={runId} startedAt={started}/>)}
       {verdict && (
         <div className={`${panelClass} border-accent-dim`}>
           <div className="mb-1 text-sm font-semibold">{t('verdictHeading', { name: verdict.name ?? verdict.ticker ?? '' })}</div>
@@ -441,24 +414,14 @@ export function CopilotClient({
           )}
           {verdict.compliance && <div className="mt-2 text-[11px] text-text-muted">{verdict.compliance}</div>}
 
-          {/* Adopt-as-decision only makes sense for a rated verdict. Wizard runs
-              (bottleneck/industry-chain) carry no single ticker, and the
-              company-diligence brief is deliberately rating-less (a brief, not a
-              recommendation) — both hide the CTA instead of a dead-end adopt. */}
-          {verdict.rating && (verdict.ticker || ticker) ? (
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={adoptVerdict}
-                disabled={adopting || adopted === 'ok'}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-              >
-                {adopting ? t('adopting') : t('adopt')}
-              </button>
-              {adopted === 'ok' && <span className="text-xs text-up">{t('adopted')}</span>}
-              {adopted.startsWith('error:') && <span className="text-xs text-down">{adopted.slice(6)}</span>}
-            </div>
-          ) : null}
+          {verdict.rating && (verdict.ticker || ticker) && !drafts.length && <PendingDecision
+            key={started} runId={runId} startedAt={started} draft={{
+              ticker:verdict.ticker || ticker,market:classifyMarket(verdict.ticker || ticker),
+              action:mapRatingToAction(verdict.rating),thesis:(verdict.summary ?? verdict.thesis ?? '').slice(0,200),
+              confidence:typeof verdict.confidence === 'number' ? verdict.confidence : verdict.confidence?.score,
+              target_price:verdict.entry_high,stop_loss:verdict.stop_loss,entry_low:verdict.entry_low,entry_high:verdict.entry_high,
+              source_type:'copilot',source_ref:{method:runMethodId},
+            }}/>}
         </div>
       )}
     </div>

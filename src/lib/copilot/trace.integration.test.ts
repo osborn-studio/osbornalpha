@@ -83,4 +83,27 @@ describe.skipIf(!process.env.S4_TEST_STATE)('run trace schema', () => {
   it('accepts an evaluation with a set', async () => {
     expect((await create('eval', 'x')).rowCount).toBe(1);
   });
+  it('expires only user runs at 90 days, including steps and citations',async()=>{
+    await client.query("update public.ai_runs set status='completed' where id=$1",[run]);
+    const old = randomUUID();
+    await client.query(`insert into public.ai_runs(id,user_id,method_id,origin,eval_set,created_at)
+      values ($1,$2,'test','user',null,now()-interval '90 days'),
+      (gen_random_uuid(),$2,'test','eval','synthetic',now()-interval '180 days')`,[old,owner]);
+    for (const table of tables) await client.query(inserts[table],[old,owner]);
+    await client.query('set local role service_role');
+    expect((await client.query('select public.expire_assistant_runs() n')).rows[0].n).toBe('1');
+    await client.query('reset role');
+    for (const table of tables) expect((await client.query('select * from public.'+table+' where run_id=$1',[old])).rowCount).toBe(0);
+    expect((await client.query('select id from public.ai_runs where user_id=$1',[owner])).rowCount).toBe(2);
+  });
+  it('restricts single and bulk deletes to own user runs',async()=>{
+    await seed();
+    await create('eval','fixture');
+    await authenticate(other);
+    expect((await client.query('delete from public.ai_runs where id=$1',[run])).rowCount).toBe(0);
+    await authenticate(owner);
+    expect((await client.query('delete from public.ai_runs where user_id=$1',[owner])).rowCount).toBe(1);
+    for (const table of tables) expect((await read(table)).rowCount).toBe(0);
+    await expect(client.query('select public.expire_assistant_runs()')).rejects.toMatchObject({code:'42501'});
+  });
 });
