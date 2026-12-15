@@ -8,7 +8,7 @@ export type QuickItem={key:string;group:'facts'|'derived'};
 export function quickItems(market:Market):QuickItem[]{
  return [{key:market==='CN'?'revenue_operating':'revenue',group:'facts'},{key:'net_income_parent',group:'facts'},{key:'operating_cash_flow',group:'facts'},{key:'gross_margin',group:'derived'},{key:'revenue_yoy',group:'derived'}];
 }
-export type ValueRef={factId:string;value:string;unit?:string;filingId?:string;availableDate?:string}|{kind:'withheld';reason:'evidence_incomplete'|'citation_pending';factId:string};
+export type ValueRef={grade?:'file';factId:string;value:string;unit?:string;filingId?:string;availableDate?:string}|{kind:'withheld';reason:'evidence_incomplete'|'citation_pending';factId:string};
 export interface EventView{
  eventId:string;occurredOn:string;chip:'kindFiling'|'kindPeriod'|'kindRevised';updated:boolean;
  link:{view:'filings'|'statements';asOf:string|null};

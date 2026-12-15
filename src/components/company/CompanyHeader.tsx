@@ -72,12 +72,12 @@ function InlineError({ message, onRetry }: { message: string; onRetry: () => voi
 
 const dot: Record<string, string> = { fresh: 'bg-[var(--bearish)]', stale: 'bg-[var(--warn)]', error: 'bg-[var(--danger)]', missing: 'bg-[var(--text-muted)]' };
 
-export function CompanyHeader({ data, view, asOf, locale, foreignPublic }: { data: CompanyPageData; view: ViewId; asOf: string | null; locale: 'zh' | 'en'; foreignPublic: boolean }) {
+export function CompanyHeader({ hideFacts, data, view, asOf, locale, foreignPublic }: { hideFacts?: boolean; data: CompanyPageData; view: ViewId; asOf: string | null; locale: 'zh' | 'en'; foreignPublic: boolean }) {
   const t = useTranslations('company.header');
   const tf = useTranslations('research.freshness.status');
   const issuer = data.issuer;
   const ticker = data.publicTicker ?? data.ticker;
-  const { state: freshness, retry: freshnessRetry } = useCompanyFetch<FreshnessResponse>(data.market ? '/api/companies/freshness' : null);
+  const { state: freshness, retry: freshnessRetry } = useCompanyFetch<FreshnessResponse>(!hideFacts && data.market ? '/api/companies/freshness' : null);
   const { state: replayFilings, retry: replayRetry } = useCompanyFetch<CompanyFilingsResponse>(asOf && data.coverage ? companyApi('filings', ticker, { asOf }) : null);
   const names = issuer ? displayNames(issuer.names, locale, ticker) : { title: data.ticker, subtitle: null };
   const chips = issuer ? securityChips(issuer.securities, ticker) : [];
@@ -109,7 +109,7 @@ export function CompanyHeader({ data, view, asOf, locale, foreignPublic }: { dat
             <span className="text-[11px] text-[var(--text-dim)]">{t('streamHint')}</span>
           </div>
         ) : null}
-          freshness={{status: freshness.status === 'error' ? 'error' : fkey === 'unknown' ? 'missing' : fkey,
+          freshness={hideFacts ? null : {status: freshness.status === 'error' ? 'error' : fkey === 'unknown' ? 'missing' : fkey,
             asOf: asOf ? (replayFilings.status === 'ok' ? replayFilings.data.filings[0]?.availableDate ?? null : null) : cov?.latest_available_date ?? null}} />
         <ChainChips issuerId={issuer?.issuer_id ?? null} market={data.market} ticker={ticker} asOf={asOf} locale={locale} foreignPublic={foreignPublic}/>
         <div className="flex gap-2 overflow-x-auto whitespace-nowrap pb-0.5 text-xs">
@@ -131,7 +131,7 @@ export function CompanyHeader({ data, view, asOf, locale, foreignPublic }: { dat
       </div>
 
       <div className="flex min-w-0 flex-col items-start gap-2">
-        {issuer && data.market && (
+        {!hideFacts && issuer && data.market && (
           <Card className="grid grid-cols-2 gap-x-5 gap-y-2 px-3.5 py-2.5 text-xs sm:grid-cols-3">
             {cov ? (
               <>

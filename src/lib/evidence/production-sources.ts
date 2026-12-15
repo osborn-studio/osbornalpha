@@ -94,7 +94,8 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
       const dto=gated.evidence[id];
       if(!eligibility.ok||!dto){result.set(id,eligibility);continue;}
       const locator=market==='US'?dto.locator.jsonPointer:dto.locator.pdf?JSON.stringify(dto.locator.pdf):null;
-      result.set(id,{ok:true,archive:{sha256:dto.snapshot.sha256,locator}});
+      const document=eligibility.grade==='file'?{documentUrl:dto.sourceDocument?.url,api:dto.snapshot.api??undefined}:{};
+      result.set(id,{ok:true,archive:{sha256:dto.snapshot.sha256,locator,...document}});
      }
     }
     return result;

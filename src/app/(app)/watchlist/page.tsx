@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import { AudienceMarker, QuoteHint, useRights } from '@/components/DataRights';
 import { MarketLabel } from '@/components/MarketLabel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -168,6 +169,7 @@ export default function WatchlistPage() {
     return () => { cancelled = true; };
   }, [allTickers]);
 
+  const access = useRights()?.quotes;
   const { quotes, loading: quotesLoading, loadedAt, refetch } = useBatchQuotes(allTickers, {
     refreshIntervalMs: REFRESH_MS,
   });
@@ -426,8 +428,9 @@ export default function WatchlistPage() {
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-text-dim">
             <span>
               {viewMode === 'kanban' ? t('hintKanban') : t('hintTable')}
-              {' · '}{t('autoRefresh', { seconds: REFRESH_MS / 1000 })}
+              {access?.allowed === false ? (viewMode === 'kanban' && <QuoteHint />) : <> · {t('autoRefresh', { seconds: REFRESH_MS / 1000 })}</>}
             </span>
+            <AudienceMarker access={access} />
             {quotesLoading && allTickers.length > 0 && <span className="text-accent">{t('loadingQuotes')}</span>}
             {!quotesLoading && failedTickers.length > 0 && (
               <span className="text-down">
@@ -455,7 +458,7 @@ export default function WatchlistPage() {
           </div>
           <button
             onClick={refreshQuotes}
-            disabled={allTickers.length === 0 || quotesLoading}
+            disabled={access?.allowed === false || allTickers.length === 0 || quotesLoading}
             className="whitespace-nowrap rounded-md bg-bg-card px-3 py-1.5 text-xs text-text-dim hover:text-text disabled:opacity-50"
             title={t('refreshTitle')}
           >
@@ -815,6 +818,7 @@ function StockCard({
   const market = quote?.market || identity?.m || classifyMarket(ticker);
   const name = quote?.name || identity?.n || ticker;
   const currency = quote?.currency || currencyOfMarket(market);
+  const blocked = useRights()?.quotes.allowed === false;
   const hasPrice = !!quote && quote.price > 0;
   // Distinguish "still loading first batch" from "loaded but failed":
   // - loadedAt === null  → first batch hasn't returned yet → 加载中…
@@ -860,7 +864,7 @@ function StockCard({
       </div>
 
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        {hasPrice ? (
+        {blocked ? <><span>—</span><span>—</span></> : hasPrice ? (
           <>
             <span className="text-base font-semibold tabular-nums">
               {currency}{formatPrice(quote!.price)}

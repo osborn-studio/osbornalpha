@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据权利 行业与宏观</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/e7f107c10d4c61a3e863b6510f7fab5c">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0a0a0b}
+a{color:#a1a1aa}a:hover{color:#fafafa}
+.mc{display:flex;flex-direction:column;gap:8px;min-height:150px}
+.mc .v{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:22px;color:var(--tx)}
+.mc .na{margin-top:auto;display:flex;align-items:center;min-height:64px;justify-content:center;border:1px dashed var(--bd2);border-radius:6px;color:var(--dim);font-size:13px}
+.spark{height:40px;width:100%}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+</style>
+</helmet>
+<div class="oa" style="min-height:100vh;display:flex;flex-direction:column"><header class="top"><a href="#home" class="logo">Osborn<b>Alpha</b></a><nav class="topnav" aria-label="主导航 Main"><a href="#research" class="on">研究</a><a href="#assistant">助理</a><a href="#watch">自选</a><a href="#pf">我的投资</a><a href="#settings">设置</a></nav><span class="sp"></span><label class="row" style="gap:6px"><span class="tiny">搜索</span><input class="inp" type="search" placeholder="股票 / 指标 / 行业" style="width:220px"></label><div class="seg" role="group" aria-label="语言 Language"><button type="button" class="on" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button></div></header>
+<main class="wrap">
+<div class="ph"><div class="col" style="gap:2px"><span class="cap">/intel/industries · /macro · 非管理员</span><h1 class="h1">行业与宏观的数据权利降级 <span class="en">Industries and macro, restricted sources</span></h1></div></div>
+
+<div class="g2" style="align-items:start">
+<section class="card"><div class="row"><h2 class="h2">行业页 · 方案切换 <span class="en">Classification switch</span></h2></div>
+<div class="row" style="gap:8px"><span class="chip on" style="min-height:32px">美国 SIC</span></div>
+<span class="tiny">非管理员只看到 SIC 一个方案，申万 2021 不出现在切换里；只剩一个选项时切换控件本身也不显示，只留方案名。</span>
+</section>
+<section class="card"><div class="row"><h2 class="h2">直接访问申万地址 <span class="en">Direct link</span></h2><span class="sp"></span><span class="cap">/intel/industries?scheme=sw2021</span></div>
+<div class="note"><b>暂不提供</b><br>这个行业方案目前不对外显示。<span class="en">This classification is not available.</span>
+<span class="row" style="margin-top:10px;gap:8px"><a href="#sic" class="btn pri" style="min-height:44px">查看美国 SIC 行业</a></span></div>
+<span class="tiny">替换掉现在的“中国行业数据授权待确认”整页说明，文案统一成“暂不提供”。</span>
+</section>
+</div>
+
+<section class="card"><div class="row"><h2 class="h2">宏观工作台 · 序列卡片 <span class="en">Macro series cards</span></h2><span class="sp"></span><span class="tiny">受限序列只给名称和“暂不提供”</span></div>
+<div class="mg">
+<article class="card mc"><span class="cap">[序列 01]</span><span class="tiny">[发布机构] · 月度</span><span class="v">[3.1%]</span><svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 30,26 60,28 90,20 120,22 150,14 200,12" fill="none" stroke="currentColor" stroke-width="1.5"></polyline></svg><span class="tiny">可公开来源 · 照常</span></article>
+<article class="card mc"><span class="cap">[序列 02]</span><span class="tiny">[发布机构] · 月度</span><div class="na">暂不提供</div></article>
+<article class="card mc"><span class="cap">[序列 03]</span><span class="tiny">[发布机构] · 季度</span><div class="na">暂不提供</div></article>
+<article class="card mc"><span class="cap">[序列 04]</span><span class="tiny">[发布机构] · 周度</span><div class="na">暂不提供</div></article>
+</div>
+<table class="t"><tbody>
+<tr><td>卡片</td><td class="dim">保留名称、发布机构、频率；不显示最新值、走势、变化率；卡片不可点开详情。</td></tr>
+<tr><td>排序</td><td class="dim">位置不变，避免页面布局随身份跳动。</td></tr>
+<tr><td>上线初期</td><td class="dim">现有序列都经受限来源取得，所以第 3 期直取上线前非管理员会看到整页都是“暂不提供”。页首加一行：“宏观数据正在切换到官方来源，切换完成前暂不提供。”</td></tr>
+<tr><td>证据原件</td><td class="dim">只对允许的来源签发下载；受限序列没有“查看原件”。</td></tr>
+</tbody></table>
+</section>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

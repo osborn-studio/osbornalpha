@@ -21,7 +21,7 @@ export const FACTS_PARAMS=['concept','periodStart','periodEnd','unit','asOf'] as
 const CONCEPTS=new Set(CONCEPT_IDS);
 const UNIT_RE=/^[A-Za-z0-9_.:\/-]{1,32}$/;
 interface SeriesBase{factId:string;issuerId:string;availableDate:string;filingId:string;disclosureSeq:number|null;isCurrent:boolean|null;isRevision:boolean|null;sourceConcept:string;mappingVersion:string;mappingGen:number;unit:string}
-export type SeriesEntry=(SeriesBase&{kind:'fact';value:string;rawHash:string;runId:string;unitRule:string|null;delta:string|null;relChange:string|null})|(SeriesBase&{kind:'withheld';reason:WithheldReason});
+export type SeriesEntry=(SeriesBase&{kind:'fact';grade?:'file';value:string;rawHash:string;runId:string;unitRule:string|null;delta:string|null;relChange:string|null})|(SeriesBase&{kind:'withheld';reason:WithheldReason});
 export interface FactSeriesDto{
  issuerId:string;ticker:string;market:'US'|'CN';asOf:string;mappingGen:number;stateRev:number;truncated:boolean;history:true;
  lineage:string[];stateRevs:LineageRev[];conflicts:ReturnType<typeof publicConflict>[];
@@ -88,7 +88,7 @@ export const factsHandler:Handler=async(ctx)=>{
    // The sequence key omits statement/duration. Compare only this adjacent pair;
    // keep the current eligible row as the next predecessor, never bridge a break.
    const comparable=before&&before.statement===r.statement&&before.duration===r.duration?before:null;
-   return {...baseOf(r),kind:'fact',value:r.value_text,rawHash:r.raw_hash,runId:r.run_id,unitRule:g.evidence[r.fact_id]?.unitRule??null,
+   return {...baseOf(r),...(g.evidence[r.fact_id]?.grade?{grade:'file' as const}:{}),kind:'fact',value:r.value_text,rawHash:r.raw_hash,runId:r.run_id,unitRule:g.evidence[r.fact_id]?.unitRule??null,
     delta:comparable?decimalSub(r.value_text,comparable.value_text):null,relChange:comparable?decimalRelChange(comparable.value_text,r.value_text):null};
   };
   let prev:FactRow|null=null;

@@ -21,10 +21,16 @@ import {INDUSTRIES_PATH,constituentsPath,flatSearch,hrefWith,industryPath,nodeNa
 import {industrySubjectKey,judgmentsEnabled} from '@/lib/industry/judgment-contract';
 import {durationsForScheme,industryDetailView} from '@/lib/industry/read';
 
+import { Unavailable } from '@/components/DataRights';
+import {viewerLevel} from '@/lib/sources/audience';
+import {displayRights} from '@/lib/sources/display';
+
 export const dynamic='force-dynamic';
 
 export default async function IndustryDetailPage({params,searchParams}:{params:Promise<{scheme:string;code:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const raw=await params;
+  const access=displayRights(await viewerLevel()).scheme;
+  if(raw.scheme==='sw2021' && !access.allowed)return <Unavailable kind="scheme" access={access} />;
   if(raw.scheme==='sw2021')return (await import('../../cn-load')).loadCnDetail(raw.code,flatSearch(await searchParams));
   const {publicReadDeps}=await import('@/lib/industry/public-deps');
   const {codeOfPath,detailQueryFromSearch,loadView,schemeOfPath}=await import('@/lib/industry/page-data');
@@ -37,7 +43,7 @@ export default async function IndustryDetailPage({params,searchParams}:{params:P
   const t=await getTranslations('industries');
   const locale=(await getLocale())==='en'?'en':'zh';
   const v=load.view;
-  const swPublic=await Promise.resolve().then(()=>publicReadDeps(new Date()).db.isDatasetPublic('scheme:sw2021:2021')).catch(()=>false);
+  const swPublic=access.allowed && await Promise.resolve().then(()=>publicReadDeps(new Date()).db.isDatasetPublic('scheme:sw2021:2021')).catch(()=>false);
   if(v?.state==='unknown_industry')notFound();
   const path=industryPath(scheme,code);
   return (
@@ -51,7 +57,7 @@ export default async function IndustryDetailPage({params,searchParams}:{params:P
             {load.preview&&<StateNotice kind="adminPreview" values={{dataset:v.datasetKey}} />}
             <PageHeader title={`${v.node.code} ${nodeName(v.node,locale)}`} scope={t(scheme==='sic'?'page.scopeSic':'page.scopeSw')} legend={false}
               freshness={{asOf:v.header?.factsAsOf,status:v.freshness}}
-              scopeSwitch={<div className="flex flex-wrap items-center gap-2"><SchemeSwitch path={INDUSTRIES_PATH} search={{}} scheme={scheme} swPublic={swPublic}/>{v.header?.historyClass==='reconstruction'&&<StateBadge state="reconstructed"/>}</div>} />
+              scopeSwitch={<div className="flex flex-wrap items-center gap-2"><SchemeSwitch access={access} path={INDUSTRIES_PATH} search={{}} scheme={scheme} swPublic={swPublic}/>{v.header?.historyClass==='reconstruction'&&<StateBadge state="reconstructed"/>}</div>} />
             <RunHeaderBar methodsHref="#industry-methods" header={v.header} freshness={v.freshness} />
             {v.header?.historyClass==='reconstruction'&&<StateNotice kind="reconstruction" body={t(scheme==='sic'?'states.reconstruction.bodySic':'states.reconstruction.bodySw',{date:v.header.membershipOn??v.header.factsAsOf})} />}
             {v.freshness==='stale'&&v.header&&<StateNotice kind="stale" values={{date:v.header.factsAsOf,activatedAt:v.header.activatedAt?v.header.activatedAt.replace('T',' ').slice(0,16):'—',generation:v.header.generation}} />}
