@@ -8,8 +8,8 @@
 // path of the one response per call that carries the data (the evidence the TS parsers read). Exported to
 // scripts/macro/cn-series.json for the Python collector (scripts/macro/export-cn-series.ts); cn-series.test.ts
 // enforces that the committed JSON equals this module's output.
-import {collectableOf} from './catalog';
-import type {MacroSeriesDef,PeriodKind} from './types';
+import {collectableOf} from './current-catalog';
+import type {MacroSeriesDef,PeriodKind} from './current-types';
 
 export type CnFunction='macro_china_nbs_nation'|'bond_china_yield'|'currency_boc_safe';
 export interface CnSeriesSpec{

@@ -1,11 +1,11 @@
 import {viewerLevel} from '@/lib/sources/audience';
-import {seriesAllowed,restrictedSeries} from '@/lib/macro/audience';
+import {seriesAllowed} from '@/lib/macro/audience';
 // src/app/api/macro/series/[id]/route.ts
 // GET /api/macro/series/[id]?from&to&asOf&transform (spec §3.3, §8): catalog-whitelisted history,
 // at most 600 points, asOf ⇒ available_at ≤ asOf, transform raw | yoy (declared yoy derivation only)
 // | diff (exact decimal). cycles/events/assetsByCycle are placeholders filled by Task 14.
 import type {AnySeriesDef} from '@/lib/macro/display-catalog';
-import {CATALOG_VERSION} from '@/lib/macro/catalog';
+import {CATALOG_VERSION} from '@/lib/macro/current-catalog';
 import {DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
 import {ALL_SERIES,isDisplayOnly,seriesById} from '@/lib/macro/series-registry';
 import {CYCLES_VERSION} from '@/lib/macro/cycles';
@@ -45,7 +45,7 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   source=y;
  }
  if((!seriesAllowed(def.id,'signed_in')||!seriesAllowed(source.id,'signed_in'))
-  && await viewerLevel({session:auth.session,userId:auth.user.id})!=='admin')return okJson(restrictedSeries(def));
+  && await viewerLevel({session:auth.session,userId:auth.user.id})!=='admin')return Response.json({error:'source_restricted'},{status:403});
  const provenance={publisher:source.source?.publisher??null,via:source.source?.via??null,fetch_host:source.source?.fetchHost??null,adapter:source.source?.adapter??null,
   series_key:source.source?.seriesKey??null,rights:source.source?.rights??null,attribution:source.source?.attribution??null,
   transform:source.derive?`${source.derive.kind}@1`:null,derived_from_series:source.derive?.from??null};

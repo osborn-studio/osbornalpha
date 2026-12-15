@@ -7,7 +7,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import type {PoolClient} from 'pg';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
-import {MACRO_CATALOG} from '../catalog';
+import {MACRO_CATALOG} from '../current-catalog';
 import {buildCycleTableManifest} from './cycle-table';
 import {strategyHistoriesReader} from './history-rpc';
 import {manifestHash} from './manifest';
@@ -40,7 +40,7 @@ describe.skipIf(!enabled)('strategy history RPC on PostgreSQL with public-read p
   const labor=required('active US monthly labor rate',d=>d.region==='US'&&d.status==='active'&&d.period==='month'&&d.type==='labor_rate');
   const bond=required('active US month-end bond yield',d=>d.region==='US'&&d.status==='active'&&d.period==='month'&&d.type==='bond_yield'&&d.derive?.kind==='month_end');
   const dailyBond=required('native daily input of bond yield',d=>d.id===bond.derive?.from&&d.status==='active'&&d.period==='day');
-  const targets=['DFEDTAR','DFEDTARU','DFEDTARL'].map(key=>required(`active US daily policy source ${key}`,d=>d.region==='US'&&d.status==='active'&&d.period==='day'&&d.role==='event_source'&&d.source?.seriesKey===key));
+  const targets=['FOMC/target','FOMC/upper','FOMC/lower'].map(key=>required(`active US daily policy source ${key}`,d=>d.region==='US'&&d.status==='active'&&d.period==='day'&&d.role==='event_source'&&d.source?.seriesKey===key));
   fixtureSeries=[labor,bond,dailyBond,...targets].map(d=>d.id);
   historySeries=labor.id;bondSeries=bond.id;
   capSeries=required('separate active US monthly cap series',d=>d.region==='US'&&d.status==='active'&&d.period==='month'&&!d.aliasOf&&!fixtureSeries.includes(d.id)).id;

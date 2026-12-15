@@ -34,8 +34,13 @@ case "$mode" in
          esac;;
 esac
 curl -fsS -m 3 "$OSB_CDP_URL/json/version" >/dev/null 2>&1 && ok "CDP answers on $OSB_CDP_PORT" || bad "CDP not answering"
-q="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$OSB_BASE_URL/api/quote/600519.SH")"
-[ "$q" = 200 ] && ok "upstream market data reachable (/api/quote/600519.SH 200)" || echo "  warn /api/quote/600519.SH → $q (no outbound market data; quote/kline journeys will fail)"
+# Since #387 (data rights phase 1a) quotes are admin-only: an anonymous caller — both modes here — gets
+# 403 {"error":"source_restricted"}. A 200 would mean the gate let this viewer through (the journeys fail on it).
+qb="$(curl -s -m 30 -w ' %{http_code}' "$OSB_BASE_URL/api/quote/600519.SH")"
+q="${qb##* }"; qbody="${qb% *}"
+if [ "$q" = 403 ] && [[ "$qbody" == *'"source_restricted"'* ]]; then ok "market data gated for anonymous viewers (/api/quote/600519.SH → 403 source_restricted, #387)"
+elif [ "$q" = 200 ]; then echo "  warn /api/quote/600519.SH → 200 for an anonymous viewer (expected 403 source_restricted since #387; quote/kline/watchlist checks will fail)"
+else echo "  warn /api/quote/600519.SH → $q (expected 403 source_restricted since #387)"; fi
 echo "  info evidence dir $(cat "$OSB_RUN_DIR/evidence_dir" 2>/dev/null || echo none)"
 [ $fail = 0 ] && echo "doctor: HEALTHY" || echo "doctor: UNHEALTHY — run scripts/cleanup.sh then scripts/launch.sh"
 exit $fail

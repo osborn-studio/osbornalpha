@@ -34,3 +34,14 @@ it.each([['999999.SH','SSE'],['999999.SZ','SZSE'],['999999.BJ','BSE'],['UNKNOWN'
  expect(input.payload.source.publisher).toBe(publisher);
  expect(input.extras?.relay).toBe('Tushare');
 });
+
+it('keeps the linked announcement, archive hash and request details without treating a JSON pointer as a PDF locator',()=>{
+ const ticker='999999.SH',documentUrl='https://example.org/report.pdf';
+ const data:FactSeriesResponse={...disclosureFixture,ticker,market:'CN',
+  filings:{filing:{...disclosureFixture.filings.filing,citation:'linked',source:'tushare',url:null,documentUrl}},
+  evidence:{b:{...evidence,grade:'file',snapshot:{...evidence.snapshot,source:'tushare',api:'sample',params:{page:1},download:null}}}};
+ const input=disclosureDrawerInput({ticker,key,data,selected:drawerRows(data,6)[1],scaleExp:6,asOf:null,conceptLabel:'Revenue',text:t});
+ if(input.variant!=='ok')throw Error('expected evidence');
+ expect(input.payload.source).toMatchObject({locator:null,url:documentUrl,evidence_sha256:'hash',adapter:'tushare · sample'});
+ expect(input.extras?.rows?.source).toContainEqual({key:'params',label:'sample',value:'{"page":1}'});
+});

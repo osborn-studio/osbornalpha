@@ -10,7 +10,7 @@
 // range checks only, so a real crisis value (UNRATE 14.8, WTI −36.98) is never quarantined.
 import {jumpRule,rangeRule,unitRule} from '../dq/rules';
 import type {RuleResult} from '../dq/rules';
-import type {MacroSeriesDef,SeriesType} from './types';
+import type {MacroSeriesDef,SeriesType} from './current-types';
 
 export const MACRO_RULES_VERSION='macro-rules/1';
 export const KNOWN_UNITS=['pct','index','index_1982_84_100','index_2009_11_100','index_prev_year_100','cny_per_100usd','usd_per_bbl','usd_mn','usd_bn'] as const;

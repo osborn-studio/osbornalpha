@@ -66,7 +66,7 @@ it.each([
 
 it('pairs each source with its own count and date, and shows when one is unavailable', async () => {
   const markup = await renderAbout('en');
-  expect(markup).toMatch(/Macro — FRED[^<]*<\/[^>]+><p[^>]*>[^<]*111[^<]*2026-12-01/);
+  expect(markup).toMatch(/Macro — Federal Reserve[^<]*<\/[^>]+><p[^>]*>[^<]*111[^<]*2026-12-01/);
   expect(markup).toMatch(/Company — SEC EDGAR[^<]*<\/[^>]+><p[^>]*>[^<]*222[^<]*2026-12-02/);
   expect(markup).toMatch(/Industry — Aggregated[^<]*<\/[^>]+><p[^>]*>[^<]*123 US SIC industries · 210 China Shenwan industries[^<]*2026-12-03/);
   const partial = await renderAbout('en', false);

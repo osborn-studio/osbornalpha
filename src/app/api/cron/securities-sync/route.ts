@@ -1,6 +1,8 @@
 import { secEnabled, quarterStart } from '@/lib/securities/us-scopes';
-import { getAdminSupabase } from '@/lib/supabase/admin';
 import { timingSafeEqual } from 'node:crypto';
+import { supabaseTableClient } from '@/lib/db/table-client';
+import { recordEntityMasterDrift } from '@/lib/ontology/drift';
+import { getAdminSupabase } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import type { SecurityUniverse } from '@/lib/securities/model';
 import { syncSecurityScopes } from '@/lib/securities/sync/service';
@@ -42,7 +44,14 @@ async function run(request: Request): Promise<NextResponse> {
   }
   const results = await syncSecurityScopes({ scopes, dryRun: false, asOf });
   const ok = results.every((result) => result.status === 'success');
-  return NextResponse.json({ ok, region, as_of: asOf, results }, { status: 200 });
+  let drift = null;
+  try {
+    drift = await recordEntityMasterDrift({ tables: supabaseTableClient(getAdminSupabase()) });
+  } catch (error) {
+    console.error('Entity master drift unavailable', error);
+  }
+  const drift_ok = drift === null ? null : drift.total === (drift.byCategory.unknown_exchange ?? 0);
+  return NextResponse.json({ ok, region, as_of: asOf, results, drift, drift_ok }, { status: 200 });
 }
 
 export async function GET(request: Request) {

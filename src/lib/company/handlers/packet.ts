@@ -20,11 +20,11 @@ export const PACKET_PARAMS=['annualPeriods','recentPeriods'] as const;
 export const PACKET_METRICS=['gross_margin','net_margin','fcf','revenue_yoy','net_income_yoy','roe'] as const;
 export const PACKET_MAX_BYTES=32*1024;
 const STATEMENTS:StatementKind[]=['IS','BS','CF'];
-export type PacketValue=({value:string;factId:string;availableDate:string}|{withheld:WithheldReason;factId:string})&{issuerId?:string};
+export type PacketValue=({grade?:'file';value:string;factId:string;availableDate:string}|{withheld:WithheldReason;factId:string})&{issuerId?:string};
 export interface PacketRow{concept:string;unit:string|null;values:Record<string,PacketValue>}
 export interface PacketSection{periods:PeriodCol[];IS:PacketRow[];BS:PacketRow[];CF:PacketRow[]}
 export interface PacketInput{issuerId?:string;factId:string;availableDate:string;quarter?:[string,string];ytdRule?:'a'|'b'}
-export type PacketMetric={metric:string;periodKey:string;unit:string;basis:string;factIds:string[];availableDate:string}&({value:string;inputUnit:string;inputs:PacketInput[]}|{withheld:WithheldReason;factId:string});
+export type PacketMetric={metric:string;periodKey:string;unit:string;basis:string;factIds:string[];availableDate:string}&({grade?:'file';value:string;inputUnit:string;inputs:PacketInput[]}|{withheld:WithheldReason;factId:string});
 export interface PacketDto{
  issuerId:string;ticker:string;market:Market;asOf:string;truncated:boolean;
  provenance:{mappingGen:number;formulaVersion:string;stateRev:number;lineage?:string[];stateRevs?:LineageRev[];conflicts?:number};
@@ -37,7 +37,7 @@ type OwnerLookup=(id:string)=>{issuerId?:string};
 function valueOf(c:Cell,owner?:OwnerLookup):PacketValue|null{
  if(!c)return null;
  if(c.kind==='withheld')return {withheld:c.reason,factId:c.factId,...owner?.(c.factId)};
- if(c.kind==='fact')return {value:c.value,factId:c.factId,availableDate:c.availableDate,...owner?.(c.factId)};
+ if(c.kind==='fact')return {...(c.grade?{grade:c.grade}:{}),value:c.value,factId:c.factId,availableDate:c.availableDate,...owner?.(c.factId)};
  return null;   // annual/disclosed grids carry fact cells only
 }
 interface Built{sections:Record<'annual'|'recent',Record<StatementKind,{periods:PeriodCol[];rows:{concept:string;unit:string|null;cells:Record<string,Cell>}[]}>>;metrics:MetricRow[]}
@@ -66,7 +66,7 @@ function metricsOf(ms:MetricRow[],ends:Set<string>,g:Gated,owner?:OwnerLookup):P
   const availableDate=d.inputs.reduce((x,i)=>i.availableDate>x?i.availableDate:x,'');
   const base={metric:m.metric,periodKey:periodKeyOf(m),unit:m.unit,basis:m.basis,factIds,availableDate};
   if(gated&&gated.kind==='withheld')return {...base,withheld:gated.reason,factId:gated.factId};
-  return {...base,value:d.value,inputUnit:d.inputUnit,inputs:d.inputs.map(i=>({factId:i.factId,availableDate:i.availableDate,...owner?.(i.factId),...(i.quarter?{quarter:i.quarter}:{}),...(i.ytdRule?{ytdRule:i.ytdRule}:{})}))};
+  return {...base,...(gated?.kind==='derived'&&gated.grade?{grade:gated.grade}:{}),value:d.value,inputUnit:d.inputUnit,inputs:d.inputs.map(i=>({factId:i.factId,availableDate:i.availableDate,...owner?.(i.factId),...(i.quarter?{quarter:i.quarter}:{}),...(i.ytdRule?{ytdRule:i.ytdRule}:{})}))};
  });
 }
 export const packetHandler:Handler=async(ctx)=>{

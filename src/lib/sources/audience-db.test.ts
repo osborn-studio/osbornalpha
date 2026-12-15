@@ -6,11 +6,13 @@ it('seeds every source and alias exactly once with the catalog audience', () => 
   const directory = 'supabase/migrations';
   const files = readdirSync(directory).filter(file => file.endsWith('_source_audience.sql')).sort();
   expect(files.length).toBeGreaterThan(0);
-  // Each replacement migration supplies a complete VALUES list.
-  const sql = readFileSync(directory + '/' + files.at(-1), 'utf8');
-  const seed = sql.match(/insert into public\.source_audience\s*\(source, audience\) values([\s\S]+?)on conflict/i)?.[1];
-  expect(seed).toBeDefined();
-  const rows = Array.from(seed!.matchAll(/\('([^']+)', '([^']+)'\)/g), m => [m[1], m[2]]);
+  // The baseline is followed by additive publisher migrations.
+  const rows = [...files.slice(-1), ...readdirSync(directory).filter(f=>f.endsWith('_macro_official_us.sql'))].flatMap(file=>{
+    const sql=readFileSync(directory+'/'+file,'utf8');
+    const seed=sql.match(/insert into public\.source_audience\s*\(source,\s*audience\) values([\s\S]+?)on conflict/i)?.[1];
+    expect(seed).toBeDefined();
+    return Array.from(seed!.matchAll(/\('([^']+)',\s*'([^']+)'\)/g), m => [m[1], m[2]]);
+  });
   const expected = SOURCE_CATALOG.flatMap(s => [s.id, ...s.aliases].map(name => [name, s.audience]));
   expect(rows.sort()).toEqual(expected.sort());
   expect(new Set(rows.map(([name]) => name)).size).toBe(rows.length);

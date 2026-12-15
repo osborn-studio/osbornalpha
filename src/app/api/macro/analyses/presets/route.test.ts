@@ -23,7 +23,7 @@ beforeEach(()=>{
 describe('GET analysis presets',()=>{
  it('withholds restricted inputs before computation for a member',async()=>{
   audienceViewer.mockResolvedValueOnce('signed_in');
-  expect(await (await get()).json()).toMatchObject({restricted:true,cards:expect.arrayContaining([{preset_id:expect.any(String),restricted:true}])});expect(db.activeSnapshot).not.toHaveBeenCalled();
+  expect(await (await get('region=CN')).json()).toMatchObject({restricted:true,cards:expect.arrayContaining([{preset_id:expect.any(String),restricted:true}])});expect(db.activeSnapshot).not.toHaveBeenCalled();
  });
  it('matches direct shared-service output, includes failures, never creates runs or calls a quota RPC',async()=>{
   const before=Object.keys(db); // memory db exposes no analysis persistence operations

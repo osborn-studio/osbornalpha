@@ -3,7 +3,7 @@ import React, {act} from 'react';
 import {create, type ReactTestRenderer} from 'react-test-renderer';
 import {afterEach,expect,it,vi} from 'vitest';
 import {IndicatorDetail} from './IndicatorDetail';
-import {catalogById} from '@/lib/macro/catalog';
+import {catalogById} from '@/lib/macro/current-catalog';
 vi.mock('./use-macro-t',()=>({useMacroT:()=>({locale:'en',t:(k:string,v?:object)=>k+JSON.stringify(v??{})})}));
 vi.mock('./charts/MacroLineChart',()=>({MacroLineChart:(p:object)=>React.createElement('mock-chart',p)}));
 vi.mock('./SourceDrawer',()=>({SourceDrawer:()=>null}));

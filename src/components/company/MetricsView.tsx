@@ -1,4 +1,5 @@
 'use client';
+import {FileValue,FileNotice} from './FileGrade';
 // Metrics view + valuation-model area (plan 2026-11-06 Task 13; spec §5.4, §5.10; canvas Metrics).
 // Reads only the company metrics proxy; stale → "pending recomputation", never "not produced" or old values.
 import { StateCell } from '@/components/research-ui';
@@ -50,6 +51,7 @@ export function MetricsView({ ticker, market, asOf }: { ticker: string; market: 
     if (g.cols.length === 0) return <Callout>{asOf ? ts('beforeFirst') : tst('empty')}</Callout>;
     return (
       <>
+        <FileNotice visible={Object.values(r.evidence ?? {}).some(e=>!!e.grade)} />
         {(r.withheld.citationPending > 0 || r.withheld.evidenceIncomplete > 0) && (
           <div className="rounded-md border border-[var(--border)] px-3 py-2 text-xs">
             {r.withheld.citationPending > 0 && <div>{tst('withheldPending', { n: r.withheld.citationPending })}</div>}
@@ -83,8 +85,8 @@ export function MetricsView({ ticker, market, asOf }: { ticker: string; market: 
                       return (
                         <td key={c.key} className="num whitespace-nowrap px-3 py-1.5 text-right">
                           <button type="button" onClick={() => open(e, c)} title={text === null ? (pending ? tst('cellPendingTitle') : tst('cellIncompleteTitle')) : undefined}
-                            className={`min-h-11 sm:min-h-0 ${text === null ? 'text-[var(--text-dim)]' : 'underline decoration-dotted underline-offset-4 hover:text-[var(--accent)]'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]`}>
-                            {e.cell.kind === 'withheld' ? <StateCell state="withheld" detail={pending ? tst('cellPending') : tst('cellIncomplete')} /> : text}
+                            className={`min-h-11 sm:min-h-0 ${text === null ? 'text-[var(--text-dim)]' : e.cell.kind==='derived' && e.cell.grade ? 'hover:text-[var(--accent)]' : 'underline decoration-dotted underline-offset-4 hover:text-[var(--accent)]'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]`}>
+                            {e.cell.kind === 'withheld' ? <StateCell state="withheld" detail={pending ? tst('cellPending') : tst('cellIncomplete')} /> : <FileValue grade={e.cell.grade}>{text}</FileValue>}
                           </button>
                         </td>
                       );

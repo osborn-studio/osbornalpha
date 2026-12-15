@@ -4,7 +4,7 @@
 // MacroDb.seriesHistory, which pages to completion and throws `truncated` beyond maxRows; a partial series is never
 // segmented. With asOf, every read is limited to rows available at asOf.
 import type {AnySeriesDef} from './display-catalog';
-import {MACRO_CATALOG} from './catalog';
+import {MACRO_CATALOG} from './current-catalog';
 import {CYCLES_VERSION,assetChangeOverCycle,lastCompleteMonthEnd,policyCycles,seriesCycles,type AssetCycleChange,type Cycle,type InsufficientSegment} from './cycles';
 import type {MacroDb} from './db';
 import {EVENTS_VERSION,QUOTE_EVENTS_VERSION,US_TARGET_LOWER_ID,US_TARGET_UPPER_ID,derivePolicyEvents,deriveRateQuoteEvents,type PolicyEvent,type RateQuoteEvent} from './events';

@@ -430,11 +430,23 @@
       "sha256": "82aa884e754f487a5b4e8ab38a1fd57b5a31a30803ec56e4fc17c85a90a6a824"
     },
     {
-      "file": "20261227101000_sec_universes.sql",
+      "file": "20261227110000_macro_official_us.sql",
+      "sha256": "e0a42326b23a3df50c9931fef2b4c41530c8eb5711cd3ff050f7e637a907011f"
+    },
+    {
+      "file": "20261228090000_entity_master.sql",
+      "sha256": "446d6dd3d21f7d850788473c60ac14667a4816b71ff03143e072ad5d584e3a43"
+    },
+    {
+      "file": "20261228091000_entity_master_backfill.sql",
+      "sha256": "ff5c01cf82a07fe775f65b0f9e93d58ec9eae3ba3c61e9a2ebce4281a75582d3"
+    },
+    {
+      "file": "20261229100000_sec_universes.sql",
       "sha256": "f284f2092094a00e513ccb74f43bf713864f7eaa336b6bd96b6d3282b2974215"
     },
     {
-      "file": "20261227102000_security_master_audience.sql",
+      "file": "20261229101000_security_master_audience.sql",
       "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
     }
   ]

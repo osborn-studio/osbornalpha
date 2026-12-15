@@ -13,6 +13,9 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
+vi.mock('@/lib/ontology/drift', () => ({ recordEntityMasterDrift: vi.fn(async () => null) }));
+
+import { recordEntityMasterDrift } from '@/lib/ontology/drift';
 import { syncSecurityScopes } from '@/lib/securities/sync/service';
 import { GET } from './route';
 
@@ -53,11 +56,28 @@ describe('securities sync cron', () => {
     expect(syncSecurityScopes).toHaveBeenLastCalledWith(expect.objectContaining({ scopes: ['us_sec_listed'] }));
   });
 
-  it('runs the approved regional scope with a bearer secret', async () => {
+  it('keeps a failed sync visible when reconciliation is clean', async () => {
+    process.env.CRON_SECRET = 'cron-secret';
+    vi.mocked(syncSecurityScopes).mockResolvedValueOnce([{ scope: 'sp500', status: 'failed', dry_run: false }]);
+    vi.mocked(recordEntityMasterDrift).mockResolvedValueOnce({ total: 0, byCategory: {} });
+    const response = await GET(new Request('https://example.com/api/cron/securities-sync?region=us', {
+      headers: { authorization: 'Bearer cron-secret' },
+    }));
+    expect(await response.json()).toMatchObject({ ok: false, drift_ok: true });
+  });
+
+  it.each([
+    [{ total: 0, byCategory: {} }, true],
+    [{ total: 2, byCategory: { unknown_exchange: 2 } }, true],
+    [{ total: 3, byCategory: { unknown_exchange: 2, identifier_mismatch: 1 } }, false],
+    [null, null],
+  ] as const)('keeps sync success independent of drift %j', async (drift, drift_ok) => {
+    vi.mocked(recordEntityMasterDrift).mockResolvedValueOnce(drift);
     process.env.CRON_SECRET = 'cron-secret';
     const response = await GET(new Request('https://example.com/api/cron/securities-sync?region=asia', {
       headers: { authorization: 'Bearer cron-secret' },
     }));
     expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, drift, drift_ok });
   });
 });
