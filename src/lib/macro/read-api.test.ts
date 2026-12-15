@@ -2,7 +2,7 @@
 import {DISPLAY_CATALOG_VERSION} from './display-catalog';
 import {isDisplayOnly} from './series-registry';
 import {describe,expect,it} from 'vitest';
-import {CATALOG_VERSION,catalogById} from './catalog';
+import {CATALOG_VERSION,catalogById} from './current-catalog';
 import {memoryMacroDb} from './memory-db';
 import {MacroUnavailable,macroReadApi,snapshotAvailableAt} from './read-api';
 import {buildRegimeInput,publishRegion} from './snapshots';
@@ -46,7 +46,7 @@ describe('snapshot / snapshotsSince',()=>{
   const b=await publishRegion({db,env:{}},'US',TODAY);
   if(a.status!=='published'||b.status!=='published')throw new Error('setup');
   const row=await api.snapshot(b.snapshot_id);
-  expect(row).toMatchObject({snapshot_id:b.snapshot_id,region:'US',as_of:TODAY,methodology_version:'v1.0',catalog_version:CATALOG_VERSION,status:'active',regime:{primary_state:'overheat'}});
+  expect(row).toMatchObject({snapshot_id:b.snapshot_id,region:'US',as_of:TODAY,methodology_version:'v1.1',catalog_version:CATALOG_VERSION,status:'active',regime:{primary_state:'overheat'}});
   expect(Object.keys(row!).sort()).toEqual(['as_of','catalog_version','created_at','methodology_version','observation_ids','regime','region','snapshot_id','status']);
   expect((await api.snapshot(a.snapshot_id))!.status).toBe('superseded');
   expect(await api.snapshot('00000000-0000-4000-8000-00000000dead')).toBeNull();
@@ -186,7 +186,7 @@ describe('classifyAsOf',()=>{
   const pub=await publishRegion({db,env:{}},'US',TODAY);
   if(pub.status!=='published')throw new Error('setup');
   expect(r.regime).toEqual((await db.regimeOf(pub.snapshot_id))!.regime);
-  expect(r.catalog).toEqual({version:CATALOG_VERSION,weights:{US_DFF:25,US_DGS10:15,US_DTWEXBGS:10,US_CPI_YOY:15,US_UNRATE:10,US_PPI_FD_YOY:5,US_ISM_PMI:15,US_VIX:5},rules_version:'macro-regime-rules/1.0'});
+  expect(r.catalog).toEqual({version:'macro-catalog/30bcaa2a33c5',weights:{US_DFF:25,US_DGS10:15,US_DTWEXBGS:10,US_CPI_YOY:15,US_UNRATE:10,US_PPI_FD_YOY:5,US_ISM_PMI:15,US_VIX:5},rules_version:'macro-regime-rules/1.0'});
   expect(r.observation_refs).toHaveLength(17);
  });
  it('nothing visible at cutoff → regime null, no refs',async()=>{

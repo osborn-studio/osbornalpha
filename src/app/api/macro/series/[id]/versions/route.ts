@@ -1,11 +1,11 @@
-import {viewerLevel} from '@/lib/sources/audience';
-import {seriesAllowed,restrictedSeries} from '@/lib/macro/audience';
+import {mayServe,viewerLevel} from '@/lib/sources/audience';
+import {seriesAllowed} from '@/lib/macro/audience';
 // src/app/api/macro/series/[id]/versions/route.ts
 // GET every ok version of one period of one series with its provenance (spec §3.2 evidence drawer, §3.3 revision
 // history). Each version carries its retrieval receipt, evidence object, locator, transform and code_version; derived
 // versions also list each input with the same fields. An unreadable input is reported as missing, never dropped.
 // Session first, then strict parameters; public reference data (anon RLS reads).
-import {CATALOG_VERSION} from '@/lib/macro/catalog';
+import {CATALOG_VERSION} from '@/lib/macro/current-catalog';
 import {DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
 import {isDisplayOnly,seriesById} from '@/lib/macro/series-registry';
 import type {MacroDb} from '@/lib/macro/db';
@@ -34,8 +34,9 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   periodEnd=v;
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  if(!seriesAllowed(def.id,'signed_in')&&await viewerLevel({session:auth.session,userId:auth.user.id})!=='admin')
-   return okJson(restrictedSeries(def));
+  const viewer=await viewerLevel({session:auth.session,userId:auth.user.id});
+  if(viewer!=='admin'&&!seriesAllowed(def.id,viewer))
+   return Response.json({error:'source_restricted'},{status:403});
   const {db}=macroRouteDeps(auth.session);
   const readId=def.aliasOf??def.id;
   const rows=(await db.versionsOf(readId,periodEnd)).sort((a,b)=>b.version-a.version);
@@ -43,6 +44,12 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   const inputRows=inputIds.length?await db.observationsByIds(inputIds):[];
   const inputs=new Map(await Promise.all(inputRows.map(async r=>[r.observation_id,await provenance(db,r)] as const)));
   const versions=await Promise.all(rows.map(async r=>({...await provenance(db,r),inputs:(r.derived_from??[]).map(i=>inputs.get(i)??{observation_id:i,missing:true as const})})));
-  return okJson({catalogVersion:isDisplayOnly(def.id)?DISPLAY_CATALOG_VERSION:CATALOG_VERSION,series_id:def.id,read_series_id:readId,period_end:periodEnd,versions});
+  // Check actual evidence too. A series can span two adapters after cutover.
+  if(viewer!=='admin'){
+   const allowed=(p:Awaited<ReturnType<typeof provenance>>|undefined)=>!!p?.evidence&&mayServe(p.evidence.adapter,'macro_series',viewer);
+   if(versions.some(v=>v.derived_from?!v.derived_from.every(id=>allowed(inputs.get(id))):!allowed(v)))
+    return Response.json({error:'source_restricted'},{status:403});
+  }
+  return okJson({attribution:def.source?.attribution??null,catalogVersion:isDisplayOnly(def.id)?DISPLAY_CATALOG_VERSION:CATALOG_VERSION,series_id:def.id,read_series_id:readId,period_end:periodEnd,versions});
  }catch(e){return failureResponse(e,'macro-versions');}
 }

@@ -95,7 +95,7 @@
     "link": "查看定价"
   },
   "footer": {
-    "sources": "本页来源：BLS via FRED · <about>关于</about> · <methods>方法</methods>",
+    "sources": "本页来源：BLS · <about>关于</about> · <methods>方法</methods>",
     "disclaimer": "本页内容不构成投资建议。数据可能延迟或修订；每个数字的来源见其抽屉。",
     "links": "<about>关于</about> · <methods>方法</methods>"
   },
@@ -116,7 +116,7 @@
     },
     "sources": {
       "heading": "数据来源与覆盖",
-      "macroSeries": "宏观 — FRED、BLS、国家统计局、中债、外汇局",
+      "macroSeries": "宏观 — 美联储、美国财政部、BLS、国家统计局、中债、外汇局",
       "companies": "公司 — SEC EDGAR（美国公司）",
       "industries": "行业 — 由公司事实汇总；中国行业为持牌数据商数据"
     },

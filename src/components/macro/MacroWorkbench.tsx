@@ -10,7 +10,7 @@ import { FedLiquidity } from './FedLiquidity';
 import { FED_DISPLAY_IDS } from './display-series';
 import { MacroTabs } from './MacroTabs';
 import { PageHeader } from '@/components/research-ui/PageHeader';
-import { MACRO_CATALOG } from '@/lib/macro/catalog';
+import { MACRO_CATALOG } from '@/lib/macro/current-catalog';
 import { CORRELATION_VERSION } from '@/lib/macro/correlation';
 import { CYCLES_VERSION } from '@/lib/macro/cycles';
 import { EVENTS_VERSION } from '@/lib/macro/events';

@@ -10,7 +10,7 @@ import { DATASET_KEYS, isLicensedStatus } from '@/lib/industry/licenses';
 import { ORIGINS } from '@/lib/judgments/origins';
 import { REGISTRY } from '@/lib/judgments/registry';
 import type { LicenseTable } from '@/lib/judgments/methodology-sync';
-import { MACRO_CATALOG } from '@/lib/macro/catalog';
+import { ALL_SERIES as MACRO_CATALOG } from '@/lib/macro/series-registry';
 import type { Market } from '@/lib/supabase/database.types';
 import { SOURCE_CATALOG, sourceByName } from './catalog';
 

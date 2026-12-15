@@ -7,12 +7,13 @@
 // up. Other failures record a failed snapshot; active is untouched. 第 5 稿: an optional publish key makes a repeated
 // publish replay the stored snapshot (replayed:true) — its receipt is read back from the persisted snapshot and regime row
 // (第 6 稿 P2-2); the ingest finish adds its owner fence, and `fenced` propagates.
-import {CATALOG_VERSION,catalogById} from './catalog';
+import {CATALOG_VERSION,catalogById} from './current-catalog';
 import {MacroDbError} from './db';
 import type {MacroDb} from './db';
 import {macroJudgmentsEnabled} from './flags';
-import {METHODOLOGY_VERSION,RULES_VERSION,WEIGHTS_V1,classifyRegime} from './regime';
-import type {CatalogCounts,MacroSeriesDef,Region,SnapshotRecord} from './types';
+import {CURRENT_METHOD as METHODOLOGY_VERSION} from './current-catalog';
+import {RULES_VERSION,WEIGHTS_V1,classifyRegime} from './regime';
+import type {CatalogCounts,MacroSeriesDef,Region,SnapshotRecord} from './current-types';
 import {buildRegimeInputFromRows} from './regime-selection';
 import type {BuiltRegimeInput} from './regime-selection';
 export {HISTORY_MONTHS,SPARK_POINTS} from './regime-selection';

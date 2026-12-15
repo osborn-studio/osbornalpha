@@ -4,7 +4,7 @@ import type { KlineAdjustment } from '@/lib/data/kline/types';
 export type SourceId = 'eastmoney' | 'sina' | 'tencent' | 'twse' | 'tpex' | 'eodhd'
   | 'datagateway' | 'tushare' | 'gildata' | 'sec' | 'cninfo' | 'hkexnews' | 'fred' | 'akshare'
   | 'openfigi' | 'gleif' | 'hkex' | 'nasdaq' | 'sp-global' | 'nbs' | 'chinabond'
-  | 'safe' | 'pboc' | 'cfets' | 'federalreserve' | 'opm';
+  | 'safe' | 'pboc' | 'cfets' | 'federalreserve' | 'opm' | 'treasury' | 'bls' | 'eia' | 'nyfed';
 export type DataDomain = 'quote' | 'kline_intraday' | 'kline_daily' | 'kline_weekly_monthly'
   | 'financial_facts' | 'filings' | 'documents' | 'entity_identifiers' | 'security_master'
   | 'industry_classification' | 'industry_aggregates' | 'industry_marks' | 'macro_series' | 'filing_calendar' | 'company_snapshot';
@@ -166,10 +166,7 @@ export const SOURCE_CATALOG: readonly SourceEntry[] = [
   {
     ...defaults, id: 'fred', audience: 'admin', name: { zh: '圣路易斯联储经济数据', en: 'FRED' }, aliases: ['fred_csv'],
     hosts: ['fred.stlouisfed.org'], capabilities: [capability('macro_series', ['US'])],
-    licence: rights(['US_FEDFUNDS_EFF_D', 'US_DFF', 'US_FED_TARGET_UPPER_D', 'US_FED_TARGET_LOWER_D',
-      'US_FED_TARGET_D', 'US_DGS10_D', 'US_DGS10', 'US_DTWEXBGS_D', 'US_DTWEXBGS', 'US_CPI_INDEX',
-      'US_CPI_YOY', 'US_UNRATE', 'US_PPI_FD_INDEX', 'US_PPI_FD_YOY', 'US_VIX_D', 'US_VIX',
-      'US_WTI_D', 'US_WTI', 'US_UST10Y', 'US_SP500', 'US_NASDAQCOM', 'US_DJIA']),
+    licence: rights(['US_VIX_D','US_VIX','US_SP500','US_NASDAQCOM','US_DJIA']),
   },
   {
     ...defaults, id: 'akshare', audience: 'admin', name: { zh: 'AKShare 宏观数据接口', en: 'AKShare' },
@@ -199,6 +196,23 @@ export const SOURCE_CATALOG: readonly SourceEntry[] = [
   {
     ...defaults, id: 'federalreserve', audience: 'public', name: { zh: '美国联邦储备委员会', en: 'Federal Reserve Board' },
     hosts: ['www.federalreserve.gov'], capabilities: [capability('macro_series', ['US'])],
+    licence: rights(['US_FEDFUNDS_EFF_D','US_DFF','US_FED_TARGET_UPPER_D','US_FED_TARGET_LOWER_D','US_FED_TARGET_D','US_DTWEXBGS_D','US_DTWEXBGS','US_WALCL_W','US_WALCL','US_WTREGEN_W','US_WTREGEN']),
+  },
+  {
+    ...defaults, id: 'treasury', audience: 'public', name: { zh: '美国财政部', en: 'U.S. Treasury' },
+    hosts: ['home.treasury.gov'], capabilities: [capability('macro_series', ['US'])], licence: rights(['US_DGS10_D', 'US_DGS10', 'US_UST10Y']),
+  },
+  {
+    ...defaults, id: 'bls', audience: 'public', name: { zh: '美国劳工统计局', en: 'Bureau of Labor Statistics' },
+    hosts: ['api.bls.gov'], capabilities: [capability('macro_series', ['US'])], licence: rights(['US_CPI_INDEX', 'US_CPI_YOY', 'US_PPI_FD_INDEX', 'US_PPI_FD_YOY', 'US_UNRATE']),
+  },
+  {
+    ...defaults, id: 'eia', audience: 'admin', name: { zh: '美国能源信息署', en: 'Energy Information Administration' },
+    hosts: ['www.eia.gov'], capabilities: [capability('macro_series', ['US'])], licence: rights(['US_WTI_D', 'US_WTI']),
+  },
+  {
+    ...defaults, id: 'nyfed', audience: 'admin', name: { zh: '纽约联储', en: 'Federal Reserve Bank of New York' },
+    hosts: ['markets.newyorkfed.org'], capabilities: [capability('macro_series', ['US'])], licence: rights(['US_RRPONTSYD_D', 'US_RRPONTSYD']),
   },
   {
     ...defaults, id: 'opm', audience: 'admin', name: { zh: '美国人事管理局', en: 'Office of Personnel Management' },

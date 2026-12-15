@@ -109,7 +109,7 @@ describe('GET /api/macro/series/[id]',()=>{
   expect(body).toMatchObject({transform:'raw',seriesRead:'US_DGS10',eventsVersion:'macro-events/1',cyclesVersion:'macro-cycles/1'});
   for(const k of ['cycles','insufficient','events','calendar','assetsByCycle'])expect(Array.isArray(body[k]),k).toBe(true);
   expect(body.def.id).toBe('US_DGS10');
-  expect(body.provenance).toMatchObject({adapter:'fred_csv'});
+  expect(body.provenance).toMatchObject({adapter:'treasury',attribution:expect.objectContaining({zh:expect.stringContaining('美国财政部')})});
  });
  it('whitelists catalog ids; validates from/to/asOf/transform',async()=>{
   expect((await get('NOT_A_SERIES')).status).toBe(404);
@@ -232,18 +232,19 @@ it('reads display definitions under their own catalog version and still rejects 
  expect((await series(req('/series/UNKNOWN'),{params:Promise.resolve({id:'UNKNOWN'})})).status).toBe(404);
 });
 
-it('returns catalog metadata and receipts without reading values or signing for a member',async()=>{
+it('serves official indicators but denies restricted series before reading or signing',async()=>{
  const deps=state.deps as MacroRouteDeps;
  const sign=vi.spyOn(deps,'signedUrl');
- const reads=[vi.spyOn(db,'seriesHistory'),vi.spyOn(db,'activeSnapshot'),vi.spyOn(db,'snapshot')];
+ const reads=[vi.spyOn(db,'seriesHistory'),vi.spyOn(db,'snapshot')];
  audienceViewer.mockResolvedValueOnce('signed_in');
  const overviewBody=await (await overview(req('/overview?region=US'))).json();
- expect(overviewBody.regions.US.indicators).toContainEqual({id:'US_DGS10',restricted:true,name:expect.any(Object),publisher:expect.any(Object)});
+ expect(overviewBody.regions.US.indicators).toContainEqual(expect.objectContaining({series_id:'US_DGS10',publisher:expect.objectContaining({zh:'美国财政部'})}));
  audienceViewer.mockResolvedValueOnce('signed_in');
- expect(await (await series(req('/series/US_DGS10'),{params:Promise.resolve({id:'US_DGS10'})})).json()).toEqual({id:'US_DGS10',restricted:true,name:expect.any(Object),publisher:expect.any(Object)});
+ const denied=await series(req('/series/US_WTI'),{params:Promise.resolve({id:'US_WTI'})});expect(denied.status).toBe(403);expect(await denied.json()).toEqual({error:'source_restricted'});
  audienceViewer.mockResolvedValueOnce('signed_in');
  expect(await (await snapshot(req('/snapshots'),{params:Promise.resolve({id:snapshotId})})).json()).toMatchObject({restricted:true});
  audienceViewer.mockResolvedValueOnce('signed_in');
- expect(await (await evidence(req('/evidence'),{params:Promise.resolve({sha256:seed.sha256})})).json()).toEqual({restricted:true,source:'fred_csv',fetched_at:expect.any(String)});
+ const archived=await evidence(req('/evidence'),{params:Promise.resolve({sha256:seed.sha256})});
+ expect(archived.status).toBe(403);expect(await archived.json()).toEqual({error:'source_restricted'});
  for(const read of [...reads,sign])expect(read).not.toHaveBeenCalled();
 });

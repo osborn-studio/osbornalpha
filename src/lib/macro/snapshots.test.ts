@@ -49,7 +49,7 @@ describe('publishRegion',()=>{
   expect(r).toMatchObject({status:'published',region:'US',revision:1,attempts:1,regime:'classified',hook:'skipped',observation_count:17});
   if(r.status!=='published')throw new Error('unreachable');
   const snap=await db.activeSnapshot('US');
-  expect(snap).toMatchObject({snapshot_id:r.snapshot_id,as_of:TODAY,methodology_version:'v1.0',status:'active',catalog_counts:{verified:6,missing:1,restricted:1}});
+  expect(snap).toMatchObject({snapshot_id:r.snapshot_id,as_of:TODAY,methodology_version:'v1.1',status:'active',catalog_counts:{verified:6,missing:1,restricted:1}});
   expect(snap!.observation_ids).toContain(seed.ids.get('US_UNRATE|2026-06-30'));
   // frozen sparkline history: every eligible period of each regime input up to its latest (≤ 24 per input)
   expect(snap!.history_ids).toHaveLength(22);                                                    // 4 × DFF/DGS10/DTWEX/CPI/UNRATE + 2 PPI

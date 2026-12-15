@@ -303,6 +303,40 @@ describe.skipIf(!enabled)('macro workbench migration on real PostgreSQL',()=>{
   expect((await fails(q(`select public.macro_put_retrieval($1,$2,'fred_csv','text/csv',5,'https://fred.stlouisfed.org/x','fred.stlouisfed.org',200,$3,$4,'{}'::jsonb)`,[h,`akshare/${h}.csv`,T1,b]))).message).toMatch(/macro_evidence_path/);
  });
 
+ it('versions equal official observations and dependent rows once, without relabeling archived evidence',async()=>{
+  const {s,b,id}=await seeded();
+  const d=sid('US'),date='2026-09-30';
+  const source={...src(s),adapter:'bls',fetchHost:'api.bls.gov'};
+  await catalog([def(s,{source}),def(d,{source,derive:{kind:'month_end',from:s}})]);
+  expect((await write(b,[derived(d,date,'4.1',[id],T2)])).inserted).toBe(1);
+  const h=sha(randomUUID());
+  const ret=await one(`select public.macro_put_retrieval($1,$2,'bls','application/json',2,'https://api.bls.gov/publicAPI/v1/timeseries/data/','api.bls.gov',200,$3,$4,'{}'::jsonb) v`,[h,`bls/${h}.json`,T3,b]);
+  const direct=native(s,date,'4.1',ret,T3,false);
+  expect((await write(b,[direct])).versioned).toBe(1);
+  const [old,latest]=await rows(s,date);
+  expect(old.observation_id).toBe(id);
+  const next=derived(d,date,'4.1',[latest.observation_id],T3);
+  expect((await write(b,[next])).versioned).toBe(1);
+  expect((await write(b,[direct,next])).duplicates).toBe(2);
+  await finish(b);
+  const c=await admin.connect();
+  try{
+   await c.query('begin; set local role anon');
+   const visible=await c.query('select series_id,version from public.macro_observations where series_id=any($1) order by series_id',[[s,d]]);
+   expect(visible.rows).toEqual([s,d].sort().map(series_id=>({series_id,version:2})));
+  }finally{await c.query('rollback');c.release();}
+ });
+ it('reserves BLS v1 quota atomically, enforcing spacing and the daily cap',async()=>{
+  const c=await admin.connect();
+  try{
+   await c.query('begin');
+   const reserve=async()=> (await c.query('select public.macro_reserve_bls() ok')).rows[0].ok;
+   expect(await reserve()).toBe(true);
+   expect(await reserve()).toBe(false);
+   await c.query("update public.macro_bls_budget set last_call=now()-interval '1 minute', calls=20");
+   expect(await reserve()).toBe(false);
+  }finally{await c.query('rollback');c.release();}
+ });
  it('catalog: append-only versions, mirror upsert, a version never names two catalogs',async()=>{
   const s=sid();const v=await catalog([def(s)]);
   expect(await one(`select catalog_version v from public.macro_series where id=$1`,[s])).toBe(v);

@@ -98,7 +98,7 @@ export async function readLanding(deps: LandingDeps): Promise<LandingPayload> {
 async function readFigure(seriesId: typeof SERIES_ID): Promise<FigureRead | null> {
   const definition = seriesById(seriesId);
   if (seriesId !== SERIES_ID || definition?.status !== 'active' || definition.unit !== 'pct'
-    || definition.source?.rights !== 'public_domain' || definition.derive?.kind !== 'yoy_from_index') return null;
+    || definition.source?.adapter !== 'bls' || definition.derive?.kind !== 'yoy_from_index') return null;
 
   // These methods all use the RLS-backed side of the adapter. Do not supply a privileged client.
   const anon = getAnonSupabase();
@@ -115,13 +115,12 @@ async function readFigure(seriesId: typeof SERIES_ID): Promise<FigureRead | null
   if (!receipt || !/^[a-f0-9]{64}$/.test(receipt.sha256) || !Number.isFinite(Date.parse(receipt.fetched_at))) return null;
   const url = new URL(receipt.fetch_url);
   if (url.protocol !== 'https:' || url.host !== definition.source.fetchHost || url.username || url.password
-    || url.pathname !== '/graph/fredgraph.csv' || url.searchParams.get('id') !== definition.source.seriesKey
-    || [...url.searchParams.keys()].some(key => key !== 'id' && key !== 'cosd') || url.hash) return null;
+    || url.pathname !== '/publicAPI/v1/timeseries/data/' || url.search || url.hash) return null;
 
   return {
     seriesId, value: Number(observation.value_text), unit: 'percent',
-    observationPeriod: observation.period_end.slice(0, 7), publisher: 'BLS via FRED',
-    fetchedAt: receipt.fetched_at, contentHash: receipt.sha256, sourceUrl: url.href,
+    observationPeriod: observation.period_end.slice(0, 7), publisher: definition.source.publisher.en,
+    fetchedAt: receipt.fetched_at, contentHash: receipt.sha256, sourceUrl: new URL(definition.source.seriesKey, url).href,
   };
 }
 

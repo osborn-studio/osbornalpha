@@ -3,7 +3,7 @@ import {headers} from 'next/headers';
 import {callApi} from '@/lib/agent/data-client';
 import type {AgentTool} from '@/lib/agent/tools';
 import {renderDossierNote} from '@/components/topics/dossier/dossier-model';
-import {catalogById} from '@/lib/macro/catalog';
+import {catalogById} from '@/lib/macro/current-catalog';
 import {renderFact,type Locale} from '@/lib/macro/strategy/explain-render';
 import en from '../../../messages/en/topics.json';
 import zh from '../../../messages/zh/topics.json';
