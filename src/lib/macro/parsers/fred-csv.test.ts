@@ -2,7 +2,9 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe,expect,it} from 'vitest';
-import {ALL_SERIES} from '../series-registry';
+import {MACRO_CATALOG} from '../catalog';
+import {DISPLAY_CATALOG} from '../display-catalog';
+const ALL_SERIES=[...MACRO_CATALOG,...DISPLAY_CATALOG.map(d=>({...d,source:{adapter:'fred_csv',seriesKey:d.id.slice(3,-2)}}))];
 import {canonical} from '../decimal';
 import {FredParseError,parseFredCsv} from './fred-csv';
 

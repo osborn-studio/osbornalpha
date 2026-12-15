@@ -29,7 +29,7 @@ const methodHref=(id:string,version:string)=>`/intel/methods/${encodeURIComponen
 export function selectF4Mark(a:{card:F4CardLite|null;detail:F4JudgmentDetail|null;snapshotId:string|null}):{mark:F4Mark;summary:F4Summary}|null{
  const c=a.card;
  if(!c)return null;
- if(c.methodology.id!=='macro_regime'||c.methodology.version!=='v2')return null;
+ if(c.methodology.id!=='macro_regime'||!['v2','v3'].includes(c.methodology.version))return null;
  if(!MARKABLE_LIFECYCLES.has(c.lifecycle))return null;
  const match=a.snapshotId!==null&&a.detail!==null&&a.detail.judgment_id===c.judgment_id
   &&a.detail.inputs.some(i=>i.kind==='macro_snapshot'&&i.ref.snapshot_id===a.snapshotId);

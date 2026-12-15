@@ -1,3 +1,11 @@
+import {OFFICIAL} from '@/lib/macro/current-types';
+import {codeOf} from '@/lib/macro/testing/synthetic-official';
+vi.mock('@/lib/macro/providers/official',async original=>({
+ ...await original<typeof import('@/lib/macro/providers/official')>(),
+ officialFetcher:(await import('@/lib/macro/testing/synthetic-official')).officialFetcher,
+ OfficialError:(await import('@/lib/macro/providers/fred')).FredFetchError,
+}));
+vi.mock('@/lib/macro/parsers/official',()=>import('@/lib/macro/testing/synthetic-official'));
 // src/app/api/cron/macro-sync/route.test.ts
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -6,17 +14,17 @@ import {collectableSeriesOf as collectableOf} from '@/lib/macro/series-registry'
 import {DISPLAY_CATALOG,DISPLAY_CATALOG_VERSION} from '@/lib/macro/display-catalog';
 import {parseFredCsv} from '@/lib/macro/parsers/fred-csv';
 import {monthEnd} from '@/lib/macro/periods';
-import {CATALOG_VERSION} from '@/lib/macro/catalog';
+import {CATALOG_VERSION} from '@/lib/macro/current-catalog';
 import type {MacroDeps} from '@/lib/macro/deps';
 import {memoryMacroDb} from '@/lib/macro/memory-db';
-import type {EvidenceInput} from '@/lib/macro/types';
+import type {EvidenceInput} from '@/lib/macro/current-types';
 
-const mocks=vi.hoisted(()=>({deps:vi.fn(),codeVersion:vi.fn(),laterFirstPeriod:false,withDisplay:true}));
+const mocks=vi.hoisted(()=>({deps:vi.fn(),codeVersion:vi.fn(),withDisplay:true}));
 vi.mock('@/lib/macro/deps',()=>({productionMacroDeps:mocks.deps}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:mocks.codeVersion}));
 vi.mock('@/lib/macro/series-registry',async(importOriginal)=>{
  const actual=await importOriginal<typeof import('@/lib/macro/series-registry')>();
- return {...actual,collectableSeriesOf:(adapter:Parameters<typeof actual.collectableSeriesOf>[0])=>actual.collectableSeriesOf(adapter).filter(d=>mocks.withDisplay||!d.id.match(/^US_(WALCL|RRPONTSYD|WTREGEN)/)).map(d=>mocks.laterFirstPeriod&&d.source?.seriesKey==='DFF'?{...d,firstPeriod:'2002-12-18'}:d)};
+ return {...actual,collectableSeriesOf:(adapter:Parameters<typeof actual.collectableSeriesOf>[0])=>actual.collectableSeriesOf(adapter).filter(d=>mocks.withDisplay||!d.id.match(/^US_(WALCL|RRPONTSYD|WTREGEN)/))};
 });
 // Typed loosely (Record) so cases can resolve other receipts (stale / failed) or reject (fenced); 4 params like publishRegion.
 const publishMock=vi.hoisted(()=>vi.fn(async(_deps:unknown,region:string,_today?:string,_opts?:unknown):Promise<Record<string,unknown>>=>({status:'published',region,snapshot_id:'s-1',revision:1,observation_count:0,regime:'null',uncovered_weight:0,attempts:1,hook:'skipped',replayed:false})));
@@ -27,23 +35,22 @@ import {GET,POST} from './route';
 const AUTH={authorization:'Bearer cron-secret'};
 const req=(qs='',headers:Record<string,string>=AUTH)=>new Request(`https://alpha.example/api/cron/macro-sync${qs?`?${qs}`:''}`,{headers});
 const original=process.env.CRON_SECRET;
-const FRED=collectableOf('fred_csv');
+const NATIVES=OFFICIAL.flatMap(a=>collectableOf(a));
 const codeOfUrl=(url:string)=>new URL(url).searchParams.get('id')!;
 /** Tiny valid CSV per series: two daily points (Sep 30, Oct 1) or two monthly points a year apart. */
-let early=false;   // true: one extra row in Jan 2000 so the persisted history reaches the start of the full backfill window
+
 function csvFor(code:string){
- const def=FRED.find(d=>d.source!.seriesKey===code)!;
- if(early)return def.period==='day'?`observation_date,${code}\n2000-01-03,4.0\n2026-09-30,4.1\n2026-10-01,4.2\n`:`observation_date,${code}\n2000-01-01,50\n2025-09-01,50\n2026-09-01,51\n`;
+ const def=NATIVES.find(d=>codeOf(d)===code)!;
  return def.period==='day'?`observation_date,${code}\n2026-09-30,4.1\n2026-10-01,4.2\n`:`observation_date,${code}\n2025-09-01,50\n2026-09-01,51\n`;
 }
 /** A deps member that fails the test on any use: preview must not touch it. */
 const trap=(name:string)=>new Proxy({},{get:(_t,k)=>{throw new Error(`preview touched ${name}.${String(k)}`);}});
-function fakeEvidence(){const puts:EvidenceInput[]=[];return {puts,async put(e:EvidenceInput){puts.push(e);return {objectPath:`fred_csv/${e.sha256}.csv`,status:'stored' as const};}};}
+function fakeEvidence(){const puts:EvidenceInput[]=[];return {puts,async put(e:EvidenceInput){puts.push(e);return {objectPath:`${e.adapter}/${e.sha256}.csv`,status:'stored' as const};}};}
 
 let fetchCalls:string[],failCodes:Set<string>,overrides:Map<string,string>,deps:MacroDeps,tables:ReturnType<typeof memoryTableClient>,evidence:ReturnType<typeof fakeEvidence>;
 beforeEach(()=>{
  vi.clearAllMocks();process.env.CRON_SECRET='cron-secret';
- early=false;mocks.laterFirstPeriod=false;mocks.withDisplay=true;fetchCalls=[];failCodes=new Set();overrides=new Map();
+ mocks.withDisplay=true;fetchCalls=[];failCodes=new Set();overrides=new Map();
  tables=memoryTableClient({ingest_batches:['batch_id'],dq_quarantine:['id'],dq_freshness:['dataset']});evidence=fakeEvidence();
  const fetch=(async(input:string|URL|Request)=>{
   const url=String(input);fetchCalls.push(url);const code=codeOfUrl(url);
@@ -71,16 +78,16 @@ describe('macro-sync cron',()=>{
   expect(res.status).toBe(503);expect((await res.json()).error.code).toBe('code_version_unavailable');
   expect(mocks.deps).not.toHaveBeenCalled();
  });
- it('preview=1 fetches and parses every FRED series with ZERO database writes and ZERO uploads',async()=>{
+ it('preview=1 fetches and parses every native series with ZERO database writes and ZERO uploads',async()=>{
   mocks.codeVersion.mockReturnValue(null);   // preview needs no code version
   deps={...deps,db:trap('db') as MacroDeps['db'],evidence:trap('evidence') as MacroDeps['evidence'],tables:trap('tables') as MacroDeps['tables']};
   const res=await GET(req('preview=1'));
   expect(res.status).toBe(200);
   const body=await res.json();
   expect(body.preview).toBe(true);expect(body.ok).toBe(true);
-  expect(fetchCalls.map(codeOfUrl).sort()).toEqual(FRED.map(d=>d.source!.seriesKey).sort());
-  expect(fetchCalls.filter(u=>!['WALCL','RRPONTSYD','WTREGEN'].includes(codeOfUrl(u))).every(u=>u.includes('cosd=2000-01-01'))).toBe(true);
-  expect(body.counts.fetched).toBe(2*FRED.length);
+  expect(fetchCalls.map(codeOfUrl).sort()).toEqual(NATIVES.map(d=>codeOf(d)).sort());
+  expect(fetchCalls.find(u=>codeOfUrl(u)==='UNRATE')).toContain('cosd=2020-01-01');
+  expect(body.counts.fetched).toBe(2*NATIVES.length);
   const dgs=body.series.find((s:{series_id:string})=>s.series_id==='US_DGS10_D');
   expect(dgs).toMatchObject({points:2,first:'2026-09-30',last:'2026-10-01',sample:[{period_end:'2026-09-30',value_text:'4.1'},{period_end:'2026-10-01',value_text:'4.2'}]});
  });
@@ -90,8 +97,8 @@ describe('macro-sync cron',()=>{
   const body=await res.json();
   expect(body).toMatchObject({ok:true,status:'success',date:'2026-11-06'});
   expect(body.counts.failed).toBe(0);
-  expect(body.counts.inserted).toBeGreaterThanOrEqual(2*FRED.length);   // natives plus derived rows
-  expect(evidence.puts).toHaveLength(FRED.length);
+  expect(body.counts.inserted).toBeGreaterThanOrEqual(2*NATIVES.length);   // natives plus derived rows
+  expect(evidence.puts).toHaveLength(NATIVES.length);
   const [batch]=tables.rows('ingest_batches');
   expect(batch).toMatchObject({batch_id:body.batchId,producer:'ts-fred',dataset:'macro.fred',status:'success',triggered_by:'cron',code_version:'a'.repeat(40)});
   expect(tables.rows('dq_freshness')).toEqual([expect.objectContaining({dataset:'macro.fred',expected_cadence:'daily',consecutive_errors:0})]);
@@ -111,49 +118,33 @@ describe('macro-sync cron',()=>{
   expect((await GET(req('preview=1'))).status).toBe(200);
   expect(publishMock).not.toHaveBeenCalled();
   mocks.codeVersion.mockReturnValue('a'.repeat(40));
-  for(const d of FRED)failCodes.add(d.source!.seriesKey);
+  for(const d of NATIVES)failCodes.add(codeOf(d));
   const failed=await (await GET(req())).json();
   expect(failed.publish).toEqual({status:'skipped',region:'US',reason:'no_native_outcomes'});
   expect(publishMock).not.toHaveBeenCalled();
- });
- it('asks for a recent window once a series has data',async()=>{
-  early=true;
-  await GET(req());fetchCalls=[];
-  await GET(req());
-  const dff=fetchCalls.find(u=>codeOfUrl(u)==='DFF')!,cpi=fetchCalls.find(u=>codeOfUrl(u)==='CPIAUCSL')!;
-  expect(dff).toContain('cosd=2025-10-02');expect(cpi).toContain('cosd=2020-11-01');
- });
- it('uses a series firstPeriod to decide when its backfill is complete',async()=>{
-  mocks.laterFirstPeriod=true;
-  overrides.set('DFF','observation_date,DFF\n2003-01-03,4.0\n2026-09-30,4.1\n2026-10-01,4.2\n');
-  await GET(req());
-  expect(fetchCalls.find(u=>codeOfUrl(u)==='DFF')).toContain('cosd=2002-12-18');
-  fetchCalls=[];
-  await GET(req());
-  expect(fetchCalls.find(u=>codeOfUrl(u)==='DFF')).toContain('cosd=2025-10-02');
  });
  it('a failing series makes the batch partial; the rest is written and freshness stays ok',async()=>{
   failCodes.add('DFF');
   const body=await (await GET(req())).json();
   expect(body.status).toBe('partial');expect(body.ok).toBe(false);
-  expect(body.errors).toContainEqual({code:'fetch_http_5xx',key:'US_FEDFUNDS_EFF_D'});
+  expect(body.errors).toContainEqual({code:'fetch_http_5xx:503',key:'US_FEDFUNDS_EFF_D'});
   expect(body.counts.failed).toBe(1);expect(body.native_counts.failed).toBe(1);
   expect(tables.rows('ingest_batches')[0]).toMatchObject({status:'partial',counts:{failed:1}});
   expect(fetchCalls.filter(u=>codeOfUrl(u)==='DFF')).toHaveLength(4);   // 1 try + 3 retries
   expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:0});
  });
  it('all series failing → failed batch, one more consecutive error, no observations',async()=>{
-  for(const d of FRED)failCodes.add(d.source!.seriesKey);
+  for(const d of NATIVES)failCodes.add(codeOf(d));
   const body=await (await GET(req())).json();
   expect(body.status).toBe('failed');
-  expect(body.counts.failed).toBe(FRED.length);expect(body.native_counts.failed).toBe(FRED.length);
-  expect(tables.rows('ingest_batches')[0]).toMatchObject({status:'failed',counts:{failed:FRED.length}});
+  expect(body.counts.failed).toBe(NATIVES.length);expect(body.native_counts.failed).toBe(NATIVES.length);
+  expect(tables.rows('ingest_batches')[0]).toMatchObject({status:'failed',counts:{failed:NATIVES.length}});
   expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'macro.fred',consecutive_errors:1,last_ok_at:null});
   expect(await deps.db.seriesHistory('US_DGS10_D',{maxRows:10})).toEqual([]);
  });
  it('all series failing AFTER a populated run is still failed: no derivation, no duplicate inflation, freshness not refreshed (第 5 稿 P2-2)',async()=>{
   expect((await (await GET(req())).json()).status).toBe('success');
-  for(const d of FRED)failCodes.add(d.source!.seriesKey);
+  for(const d of NATIVES)failCodes.add(codeOf(d));
   const body=await (await GET(req())).json();
   expect(body.status).toBe('failed');                                                              // derived duplicates no longer count as landed work
   expect(body.native_counts).toMatchObject({inserted:0,duplicates:0,versioned:0});
@@ -171,16 +162,16 @@ describe('macro-sync cron',()=>{
   const res=await GET(req());
   expect(res.status).toBe(500);expect((await res.json()).error.code).toBe('sync_failed');
   const [batch]=tables.rows('ingest_batches');
-  expect(batch).toMatchObject({status:'failed',counts:{inserted:2*FRED.length,quarantined:1,failed:0}});   // native writes + the aborted derivation's committed outcome — not 'partial'
+  expect(batch).toMatchObject({status:'failed',counts:{inserted:2*NATIVES.length,quarantined:1,failed:0}});   // native writes + the aborted derivation's committed outcome — not 'partial'
   expect(batch.errors).toContainEqual(expect.objectContaining({code:'quarantine_link_failed'}));
   expect(await deps.db.latestEligible(['US_DGS10_D'])).toEqual([]);                                // a failed batch's rows never publish
   expect((deps.db as ReturnType<typeof memoryMacroDb>).allObservations().filter(o=>o.series_id==='US_DGS10_D'&&o.batch_id===batch.batch_id).length).toBe(2);                  // written (ok) but ineligible
   expect(tables.rows('dq_freshness')[0]).toMatchObject({dataset:'macro.fred',consecutive_errors:1});
  });
  it('a native abort after a committed retrieval (四轮 P2-2): stored counters equal the committed rows, batch failed',async()=>{
-  const [a,b]=FRED;expect([a.period,b.period]).toEqual(['day','day']);
+  const [a,b]=NATIVES;expect([a.period,b.period]).toEqual(['day','day']);
   expect((await (await GET(req())).json()).status).toBe('success');
-  const code=(d:typeof a)=>d.source!.seriesKey;
+  const code=(d:typeof a)=>codeOf(d);
   overrides.set(code(a),`observation_date,${code(a)}\n2026-10-02,4.3\n2026-10-05,4.4\n`);                    // two new periods: inserted 2
   overrides.set(code(b),`observation_date,${code(b)}\n2026-09-30,4.1\n2026-10-01,4.15\n`);                   // duplicate + an older-dated different value
   deps.now=()=>new Date('2026-11-05T05:30:00Z');                                                     // fetched before run 1 → stale_delivery, stored quarantined; its item cannot be bound
@@ -194,30 +185,13 @@ describe('macro-sync cron',()=>{
   expect(batch.errors).toContainEqual(expect.objectContaining({code:'quarantine_link_failed'}));
   expect(tables.rows('dq_freshness')[0]).toMatchObject({consecutive_errors:1});
  });
- it('keeps the full window until the backfill reaches 2000: a series with only recent rows is refetched in full',async()=>{
-  await GET(req());fetchCalls=[];
-  await GET(req());
-  expect(fetchCalls.filter(u=>!['WALCL','RRPONTSYD','WTREGEN'].includes(codeOfUrl(u))).every(u=>u.includes('cosd=2000-01-01'))).toBe(true);
- });
- it('a failed backfill write keeps the full window next run (T7-2)',async()=>{
-  early=true;
-  const mem=deps.db as ReturnType<typeof memoryMacroDb>;
-  const write=mem.writeObservations.bind(mem);let failed=0;
-  mem.writeObservations=async(b,c,rows,t)=>{if(rows.some(r=>r.series_id==='US_FEDFUNDS_EFF_D')&&failed===0){failed++;throw new Error('boom');}return write(b,c,rows,t);};
-  const body=await (await GET(req())).json();
-  expect(body.status).toBe('partial');expect(body.counts.failed).toBe(3);
-  fetchCalls=[];
-  await GET(req());
-  const dff=fetchCalls.find(u=>codeOfUrl(u)==='DFF')!,dgs=fetchCalls.find(u=>codeOfUrl(u)==='DGS10')!;
-  expect(dff).toContain('cosd=2000-01-01');expect(dgs).toContain('cosd=2025-10-02');
- });
  it('a parse failure keeps the evidence and retrieval id in the batch error and counts one failed series (T7-1/T7-3)',async()=>{
   overrides.set('DFF','not,a\nvalid csv');
   const body=await (await GET(req())).json();
   const stored=tables.rows('ingest_batches')[0].errors as {code:string;key?:string;message?:string}[];
   const e=stored.find(x=>x.key==='US_FEDFUNDS_EFF_D')!;
   expect(e.code.startsWith('parse_')).toBe(true);expect(e.message).toMatch(/^retrieval [0-9a-f-]{36}: /);
-  expect(evidence.puts).toHaveLength(FRED.length);                                                 // the bad bytes were stored too
+  expect(evidence.puts).toHaveLength(NATIVES.length);                                                 // the bad bytes were stored too
   expect(body.counts.failed).toBe(1);expect(body.errors.find((x:{key?:string})=>x.key==='US_FEDFUNDS_EFF_D')).toEqual({code:e.code,key:'US_FEDFUNDS_EFF_D'});
  });
  it('is scheduled daily at 05:30 UTC in vercel.json',()=>{
@@ -226,7 +200,7 @@ describe('macro-sync cron',()=>{
  });
 });
 
-it('fetches display fixtures at their first periods, mirrors both versions, and preserves the published regime manifest',async()=>{
+it('fetches display fixtures with synthetic transport, mirrors both versions, and preserves the published regime manifest',async()=>{
  const {publishRegion}=await vi.importActual<typeof import('@/lib/macro/snapshots')>('@/lib/macro/snapshots');
  const upsert=vi.spyOn(deps.db,'upsertCatalog');
  mocks.withDisplay=false;await GET(req());mocks.withDisplay=true;
@@ -237,8 +211,8 @@ it('fetches display fixtures at their first periods, mirrors both versions, and 
  fetchCalls=[];const response=await GET(req());expect(response.status).toBe(200);
  const body=await response.json();let fixtureRows=0;
  for(const d of DISPLAY_CATALOG.filter(d=>!d.derive)){
-  expect(fetchCalls.find(u=>codeOfUrl(u)===d.source!.seriesKey)).toContain(`cosd=${d.firstPeriod}`);
-  const code=d.source!.seriesKey;
+  expect(fetchCalls.find(u=>codeOfUrl(u)===codeOf(d))).toBeDefined();
+  const code=codeOf(d);
   const points=parseFredCsv(new TextEncoder().encode(overrides.get(code)!),{seriesId:d.id,code,period:d.period});
   fixtureRows+=points.length;
   const history=await deps.db.seriesHistory(d.id,{maxRows:20000});
@@ -261,4 +235,23 @@ it('fetches display fixtures at their first periods, mirrors both versions, and 
  const after=await deps.db.snapshot(second.snapshot_id),afterRegime=await deps.db.regimeOf(second.snapshot_id);
  expect(after?.catalog_version).toBe(CATALOG_VERSION);expect(after?.observation_ids).toEqual(before?.observation_ids);
  expect(afterRegime&&{...afterRegime,snapshot_id:''}).toEqual(regime&&{...regime,snapshot_id:''});
+});
+
+it('resumes a partial annual backfill without publishing or refreshing the daily heartbeat',async()=>{
+ for(const y of ['1999','2027','2024&backfillYear=2025','2024-01'])expect((await GET(req('backfillYear='+y))).status).toBe(400);
+ failCodes.add('UNRATE');
+ const run=async()=> (await POST(req('backfillYear=2025'))).json();
+ expect(await run()).toMatchObject({status:'partial',nextYear:2025,publish:{reason:'backfill'}});
+ failCodes.clear();
+ expect(await run()).toMatchObject({status:'success',nextYear:2026,native_counts:{duplicates:expect.any(Number)}});
+ expect(fetchCalls.every(url=>url.includes('cosd=2025-01-01'))).toBe(true);
+ expect(tables.rows('dq_freshness')).toEqual([]);
+ expect(publishMock).not.toHaveBeenCalled();
+});
+
+it('supports a BLS-only annual retry without fetching other publishers',async()=>{
+ expect((await GET(req('backfillSource=bls'))).status).toBe(400);
+ const body=await (await POST(req('backfillYear=2025&backfillSource=bls'))).json();
+ expect(body).toMatchObject({ok:true,nextYear:2026,publish:{reason:'backfill'}});
+ expect(evidence.puts.map(e=>e.adapter)).toEqual(['bls','bls','bls']);
 });

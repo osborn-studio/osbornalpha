@@ -1,6 +1,6 @@
 import {renderFact,type Locale} from '@/lib/macro/strategy/explain-render';
 import type {EvidenceRef} from '@/lib/evidence/ref';
-import {catalogById} from '@/lib/macro/catalog';
+import {catalogById} from '@/lib/macro/current-catalog';
 import type {Fact} from '@/lib/macro/strategy/contract';
 import {typedChange} from '@/lib/macro/strategy/facts';
 import type {TopicSnapshot} from '../types';

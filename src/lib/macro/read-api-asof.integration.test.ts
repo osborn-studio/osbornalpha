@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Pool,type PoolClient} from 'pg';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {typeParsers} from '../db/pg-table-client';
-import {catalogById} from './catalog';
+import {catalogById} from './current-catalog';
 import {observationFromRow,selectEligibleHistoryAsOf} from './db';
 import {memoryMacroDb} from './memory-db';
 import {macroReadApi} from './read-api';

@@ -1,6 +1,6 @@
 // Series detail extras (spec §3.3, §6): US policy events, CN quote events, cycles and same-region assets.
 import {describe,expect,it} from 'vitest';
-import {catalogById} from './catalog';
+import {catalogById} from './current-catalog';
 import {MacroDbError,type MacroDb} from './db';
 import {seriesExtras} from './series-extras';
 import type {ObservationRow} from './types';

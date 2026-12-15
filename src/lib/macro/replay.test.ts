@@ -89,9 +89,14 @@ export async function evidenceShasOf(db:MacroDb,row:ObservationRow,depth=0):Prom
 
 // ── independent evidence reader (deliberately NOT the parsers): reads a value back from raw bytes at a locator ──
 function splitCsvLine(l:string):string[]{return l.split(',');}   // fixture CSVs have no quoted commas
+const linesByFile=new WeakMap<Uint8Array,string[]>();
 function readBack(bytes:Uint8Array,loc:Locator):string{
+ if(loc.kind==='csv_row'){
+  const lines=linesByFile.get(bytes)??new TextDecoder().decode(bytes).split(/\r?\n/);
+  linesByFile.set(bytes,lines);
+  return splitCsvLine(lines[loc.line-1])[loc.column].trim();
+ }
  const text=new TextDecoder().decode(bytes);
- if(loc.kind==='csv_row')return splitCsvLine(text.split(/\r?\n/)[loc.line-1])[loc.column].trim();
  if(loc.kind==='json_pointer'){
   let cur:unknown=JSON.parse(text);
   for(const raw of loc.pointer.split('/').slice(1)){

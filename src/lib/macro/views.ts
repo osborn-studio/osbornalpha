@@ -5,14 +5,14 @@
 // snapshot's manifest for "changes"), then ancestors are resolved one batched read per derivation level and
 // their retrievals in one call. Never a per-indicator history query. compact skips history and provenance.
 import type {TableClient} from '../db/table-client';
-import {CATALOG_VERSION} from './catalog';
+import {CATALOG_VERSION} from './current-catalog';
 import type {MacroDb} from './db';
 import type {OverviewFacts,OverviewFactsStore} from './overview-facts-cache';
 import {canonical,compare,subtract,yoyPct} from './decimal';
 import {collectionStatus,datasetOf,releaseTimeliness} from './freshness';
 import type {CollectionStatus} from './freshness';
 import {catalogItemsOf} from './snapshots';
-import type {Bilingual,CatalogCounts,ChangeKind,MacroSeriesDef,ObservationRow,Region,SnapshotRecord,Timeliness} from './types';
+import type {Bilingual,CatalogCounts,ChangeKind,MacroSeriesDef,ObservationRow,Region,SnapshotRecord,Timeliness} from './current-types';
 
 export interface IndicatorRow{
  /** The exact manifest version shown (the drawer selects it); null without data. */

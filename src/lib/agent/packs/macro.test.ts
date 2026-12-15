@@ -9,7 +9,7 @@ it('checks series access before reading, then selects the newest requested obser
  seed.macro!.rows=rows;
  const read=vi.fn(async()=>rows.map(r=>({...r,archive:seed.macro!.retrievals![0]})));
  const args={series_id:'US_UNRATE',periods:2};
- for(const series_id of ['unknown','US_UNRATE','US_VIX']){
+ for(const series_id of ['unknown','US_WTI','US_VIX']){
   expect(await macroPack({...args,series_id},{origin:''},read)).toMatchObject({rows:[],note:expect.any(String)});
  }
  expect(read).not.toHaveBeenCalled();

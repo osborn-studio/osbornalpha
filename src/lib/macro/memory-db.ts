@@ -18,10 +18,10 @@ import type {AnySeriesDef} from './display-catalog';
 import {randomUUID} from 'node:crypto';
 import {recordAttempt} from '../dq/freshness';
 import type {TableClient} from '../db/table-client';
-import {canonicalJson} from './catalog';
+import {canonicalJson} from './current-catalog';
 import {MacroDbError,highestPerPeriod,selectEligibleHistoryAsOf} from './db';
 import type {MacroDb} from './db';
-import type {ChunkCounts,ChunkRecord,EvidenceObject,FinalizeResult,FinishFence,FinishProgress,IngestRunState,ObservationRow,ObservationWrite,QuarantineMember,Region,RegimeRecord,Retrieval,SnapshotRecord,WriteResult} from './types';
+import type {ChunkCounts,ChunkRecord,EvidenceObject,FinalizeResult,FinishFence,FinishProgress,IngestRunState,ObservationRow,ObservationWrite,QuarantineMember,Region,RegimeRecord,Retrieval,SnapshotRecord,WriteResult} from './current-types';
 
 const VALUE=/^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -335,9 +335,17 @@ const publicRow=(o:ObservationRow)=>o.status==='ok'&&batchOk(o.batch_id,null);
    const res:WriteResult={inserted:0,duplicates:0,versioned:0,quarantined:0,conflicts:[]};
    const groups=new Map<string,ObservationWrite[]>();
    for(const r of rows){const k=`${r.series_id}|${r.period_end}`;const g=groups.get(k);if(g)g.push(r);else groups.set(k,[r]);}
+   // Each natural key occurs in exactly one group. Index pre-call vintages
+   // once to avoid rescanning years of daily history for each new day.
+   const prior=new Map<string,ObservationRow[]>();
+   for(const row of obs){
+    const key=row.series_id+'|'+row.period_end;
+    if(!groups.has(key))continue;
+    const versions=prior.get(key)??[];versions.push(row);prior.set(key,versions);
+   }
    for(const g of groups.values()){
     const {series_id,period_end}=g[0];const s=series.get(series_id)!;
-    const same=obs.filter(o=>o.series_id===series_id&&o.period_end===period_end);
+    const same=prior.get(series_id+'|'+period_end)??[];
     // cur: highest ok version whose batch is eligible or this call's batch (rows of abandoned batches are invisible)
     const cur=same.filter(o=>o.status==='ok'&&batchOk(o.batch_id,batchId)).sort((a,b)=>b.version-a.version)[0];
     const conflict=(reason:WriteResult['conflicts'][number]['reason'],value_text:string,observation_id:string|null=null)=>res.conflicts.push({series_id,period_end,reason,value_text,current_value_text:cur?.value_text??null,observation_id});
@@ -362,7 +370,13 @@ const publicRow=(o:ObservationRow)=>o.status==='ok'&&batchOk(o.batch_id,null);
     let action:'inserted'|'duplicate'|'versioned'|'stale_delivery'|'unexpected_revision';
     if(cur&&cur.value_text!==e.value_text&&msOf(avail)<msOf(cur.available_at))action='stale_delivery';
     else if(!cur)action='inserted';
-    else if(cur.value_text===e.value_text)action='duplicate';
+    else if(cur.value_text===e.value_text){
+     const adapterOf=(id:string|null)=>evidence.get(retrievals.get(id??'')?.sha256??'')?.adapter;
+     const changed='retrieval_id' in e
+      ?adapterOf(cur.retrieval_id)==='fred_csv'&&['federalreserve','treasury','bls','eia','nyfed'].includes(adapterOf(e.retrieval_id)??'')
+      :series_id.startsWith('US_')&&JSON.stringify(cur.derived_from)!==JSON.stringify(e.derived_from);
+     action=changed&&msOf(avail)>=msOf(cur.available_at)?'versioned':'duplicate';
+    }
     else if(e.revisable)action='versioned';
     else action='unexpected_revision';
     if(action==='duplicate'){res.duplicates++;continue;}
