@@ -1,6 +1,7 @@
 import {livePack} from './packs/live';
 import {industryPack} from './packs/industry';
 import {SIC_METRICS} from '@/lib/industry/read';
+import {secEnabled} from '@/lib/securities/us-scopes';
 import {SOURCE_CATALOG} from '@/lib/sources/catalog';
 import type {ViewerLevel} from '@/lib/sources/audience';
 import {macroPack} from './packs/macro';
@@ -44,7 +45,7 @@ export const TOOLS: AgentTool[] = [
     description: '财报质量候选：读取有来源的两期全年事实JSON，确定性计算现金转化、净利率、变动和前置数值Thesis条件。与OsbornModel同一固定内核。不是ticker取数、PDF抽取、完整研报或投资建议；缺事实不得编造；返回来源与不可比原因。不联网、不保存、不交易。',
     inputSchema: {type:'object',additionalProperties:false,properties:{input_json:{type:'string',maxLength:131072,description:'完整QualityInput JSON：schemaVersion="1",entity,asOf,periods{current/prior:{start,end}},sources[{id,title,url,filedAt}],facts[{id,metric(revenue|net_income|operating_cash_flow|capex),role(actual|estimate),value,entity,period,currency,unit(ones|thousands|millions),basis,sourceId,locator}],thesis[{id,text,createdAt,rule?:{metric(cash_conversion|net_margin),operator(gte|lte),threshold}}]。不自动补缺值。'}},required:['input_json']},
     handler: async (a)=>reviewEarningsQuality(a.input_json) },
-  { name: 'search', sources: using('security_master','tushare','nasdaq','sp-global','eastmoney','twse','tpex'), category: '行情',
+  { name: 'search', sources: secEnabled() ? using('security_master','sec','tushare','eastmoney','twse','tpex') : using('security_master','tushare','nasdaq','sp-global','eastmoney','twse','tpex'), category: '行情',
     description: '按名称或代码解析股票 → ticker。当 ticker 不确定时先调用。',
     inputSchema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
     handler: async (a, c) => livePack('search',await callApi(c, `/api/search?q=${enc(a.q)}`),c.handles) },

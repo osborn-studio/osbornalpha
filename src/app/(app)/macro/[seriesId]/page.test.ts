@@ -33,6 +33,7 @@ describe('macro series page resolution', () => {
   it('does not mount a detail viewer for a restricted series', async () => {
     viewer.level = 'signed_in';
     try {
+      expect((await page('US_DFF')).props.children[1].props.seriesId).toBe('US_DFF');
       expect((await page('US_WTI')).props).toMatchObject({ ids: ['US_WTI'], region: 'US' });
     } finally { viewer.level = 'admin'; }
   });

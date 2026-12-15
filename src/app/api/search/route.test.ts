@@ -56,3 +56,9 @@ describe('GET /api/search', () => {
     expect(legacySearchGET).toHaveBeenCalledWith(request);
   });
 });
+
+it('keeps caller-specific RLS results out of shared caches', async () => {
+  delete process.env.SECURITY_MASTER_SEARCH_ENABLED;
+  const response = await GET(new Request('https://example.invalid/api/search?q=ZZQ'));
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+});

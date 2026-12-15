@@ -3,7 +3,7 @@
 // from the sources, marks rows that vanished with priority 0, and hands everything to
 // FactsDb.reconcileScope (SQL reconcile_fact_sync_scope), which only touches reasons/priority/
 // fetch_key and never the scheduling or lease columns.
-//  US: active tickers of universes sp500/nasdaq_top500/us_china → the issuer currently owning the
+//  US: active tickers of the configured lists → the issuer currently owning the
 //      ticker (issuer_securities row current at `today` by the landed predicate of
 //      entities/resolve.ts — a scheduled future end keeps the owner current, round-1 #22) that has
 //      a CIK; fetch_key = 10-digit CIK; priority 10.
@@ -19,9 +19,9 @@
 import {MAX_PAGE,selectAll} from '../db/table-client';
 import type {RangeOptions,Row,TableClient} from '../db/table-client';
 import {isCurrentSecurity} from '../entities/resolve';
+import {usUniverses,usMembershipFilter} from '../securities/us-scopes';
 import type {FactsDb,Market} from './types';
 
-export const US_UNIVERSES=['sp500','nasdaq_top500','us_china'] as const;
 export const CN_UNIVERSES=['csi300','star50'] as const;
 export const SCOPE_PRIORITY=10;
 const CN_TICKER=/\.(SH|SZ|BJ)$/;
@@ -87,8 +87,8 @@ export async function currentSecurities(tables:TableClient,today:string):Promise
 
 async function desiredUs(tables:TableClient,today:string,skipped:Record<string,number>):Promise<DesiredRow[]>{
  const reasonsByTicker=new Map<string,Set<string>>();
- for(const u of US_UNIVERSES){
-  for(const m of await selectAll(tables,'security_universe_memberships',{universe:u,is_active:true},'ticker')){
+ for(const u of usUniverses()){
+  for(const m of await selectAll(tables,'security_universe_memberships',usMembershipFilter(u),'ticker')){
    const t=normTicker(String(m.ticker));
    (reasonsByTicker.get(t)??reasonsByTicker.set(t,new Set()).get(t)!).add(`universe:${u}`);
   }
