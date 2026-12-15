@@ -37,6 +37,7 @@ export async function getRequestLocale(): Promise<AppLocale> {
 export type ApiMessageKey =
   | 'quotaExhausted'
   | 'providerNotConfigured'
+  | 'personalKeyFailed'
   | 'providerFailed'
   | 'providerFallback'
   | 'dailyCostExhausted'
@@ -53,6 +54,10 @@ const API_MESSAGES: Record<ApiMessageKey, Record<AppLocale, string>> = {
   providerNotConfigured: {
     zh: '未配置 AI Provider。请在「设置 → AI 模型」中选择提供商并填入 API Key。',
     en: 'No AI provider configured. Please choose a provider and enter an API key under "Settings → AI Model".',
+  },
+  personalKeyFailed: {
+    zh: '自带密钥调用失败，未切换到平台模型。请在「设置 → AI 模型」检查密钥和模型后重试。',
+    en: 'Your personal API key request failed. No platform model was used. Check your key and model in Settings → AI Model and retry.',
   },
   providerFailed: {
     zh: 'AI 分析暂时失败，请稍后重试。',

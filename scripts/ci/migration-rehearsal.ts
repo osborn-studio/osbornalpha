@@ -66,6 +66,10 @@ async function main() {
   try {
     states.push(await startLocalDatabase({ rehearsalDefaultTableGrants: true }));
     states.push(await startLocalDatabase({ rehearsalDefaultTableGrants: true, beforeMigration: async (db, file) => {
+      if (file === '20261229090000_llm_fallback_consent.sql') {
+        await db.query(`insert into public.llm_settings(user_id,provider,model,api_key_cipher)
+          values ('00000000-0000-4000-8000-000000000001','synthetic','example','fixture')`);
+      }
       if (file !== recoveredMigration.file) return;
       await db.query(`insert into auth.users(id,email) values('00000000-0000-4000-8000-000000000001','migration@example.test');
         insert into public.stocks_universe(ticker,name,market,exchange,currency) values('SYNTH','Synthetic','US','NYSE','USD');
@@ -106,6 +110,12 @@ async function main() {
       const existingProfile = (await db.query("select onboarding_dismissed_at::text as dismissed_at from public.profiles where id='00000000-0000-4000-8000-000000000001'")).rows[0];
       if (!existingProfile?.dismissed_at) throw new Error('Onboarding migration did not backfill an existing profile');
       await db.query("insert into auth.users(id,email) values('00000000-0000-4000-8000-000000000006','onboarding@example.test')");
+      await db.query(`insert into public.llm_settings(user_id,provider,model,api_key_cipher)
+        values ('00000000-0000-4000-8000-000000000006','synthetic','example','fixture')`);
+      const consent = await db.query("select allow_platform_fallback from public.llm_settings where provider='synthetic'");
+      if (consent.rowCount !== 2 || consent.rows.some(row => row.allow_platform_fallback !== false)) {
+        throw new Error('Existing and new personal settings must default to no platform fallback');
+      }
       const readNewProfile = async () => (await db.query("select onboarding_dismissed_at from public.profiles where id='00000000-0000-4000-8000-000000000006'")).rows[0];
       if ((await readNewProfile())?.onboarding_dismissed_at !== null) throw new Error('New profile must start with onboarding undismissed');
       await db.query(readFileSync(join('supabase/migrations', onboardingMigration), 'utf8'));

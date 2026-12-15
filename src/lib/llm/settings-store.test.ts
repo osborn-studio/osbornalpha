@@ -29,12 +29,12 @@ describe('readUserLlm / getUserLlm', () => {
   it('returns the row with its version', async () => {
     mocks.from.mockReturnValue(chain({ data: { provider: 'ark', model: 'm', api_key_cipher: 'c', updated_at: '2026-10-18T01:00:00.391+00:00' }, error: null }));
     // PostgREST's +00:00 form is normalized to the same ISO Z form the save functions return
-    expect(await readUserLlm()).toEqual({ provider: 'ark', model: 'm', apiKeyCipher: 'c', updatedAt: '2026-10-18T01:00:00.391Z' });
+    expect(await readUserLlm()).toEqual({ provider: 'ark', model: 'm', apiKeyCipher: 'c', allowPlatformFallback: false, updatedAt: '2026-10-18T01:00:00.391Z' });
   });
-  it('readUserLlm throws typed errors; getUserLlm folds them into null (resolve.ts contract)', async () => {
+  it('propagates store failures and treats signed-out callers as having no row', async () => {
     mocks.from.mockReturnValue(chain({ data: null, error: { message: 'boom' } }));
     await expect(readUserLlm()).rejects.toMatchObject({ kind: 'store_unavailable' });
-    expect(await getUserLlm()).toBeNull();
+    await expect(getUserLlm()).rejects.toMatchObject({ kind: 'store_unavailable' });
     mocks.getUser.mockResolvedValue({ data: { user: null } });
     await expect(readUserLlm()).rejects.toBeInstanceOf(LlmStoreError);
     expect(await getUserLlm()).toBeNull();
@@ -74,4 +74,13 @@ describe('updateUserLlmModel', () => {
     mocks.from.mockReturnValue(chain({ data: null, error: { message: 'boom' } }));
     await expect(updateUserLlmModel({ storageId: 'deepseek', providerCandidates: ['deepseek'], model: 'm' })).rejects.toMatchObject({ kind: 'store_unavailable' });
   });
+});
+
+it('stores explicit consent and revocation without changing the key', async () => {
+  for (const allowPlatformFallback of [true, false]) {
+    const c = chain({ data: [{ updated_at: 'x' }], error: null });
+    mocks.from.mockReturnValue(c);
+    await updateUserLlmModel({ storageId: 'ark', providerCandidates: ['ark'], model: 'example', allowPlatformFallback });
+    expect(c.update).toHaveBeenCalledWith(expect.objectContaining({ allow_platform_fallback: allowPlatformFallback }));
+  }
 });

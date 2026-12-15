@@ -60,7 +60,8 @@ export async function GET(request: Request) {
   try {
     const client = await getServerSupabase();
     const results = await searchSecurities(client as any, query, rawLimit);
-    return NextResponse.json({ source: 'security-master', results });
+    // The invoker RPC applies RLS to identities and aliases before ranking.
+    return privateResponse(NextResponse.json({ source: 'security-master', results }));
   } catch {
     return NextResponse.json({ error: 'security_master_unavailable' }, { status: 503 });
   }

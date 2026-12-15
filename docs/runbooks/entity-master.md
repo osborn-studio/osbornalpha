@@ -6,7 +6,7 @@
 
 1. 执行 `20261228090000_entity_master.sql`（本地实测约 12 毫秒；生产库上若有长事务占着这些表，等锁的时间另计），创建表、函数和触发器。为 `stocks_universe` 添加 `listing_id` 时短暂持有 `ACCESS EXCLUSIVE`，会阻塞读写。在 `stocks_universe`、`issuers`、`issuer_securities`、`security_aliases`、`security_universe_memberships` 上安装触发器需要 `SHARE ROW EXCLUSIVE`，其中第一张表已持有更强的锁。提交即释放。
 2. 执行 `20261228091000_entity_master_backfill.sql`（本地在生产规模数据上实测约 21 秒），调用 `public.entity_master_backfill()`。回填对旧表的写入冲突限于行级锁，普通查询不会被阻塞。常规读写仍会取得兼容普通查询的表锁，`ANALYZE` 也会在三张新表上取得 `SHARE UPDATE EXCLUSIVE`。[PostgreSQL 锁模式说明](https://www.postgresql.org/docs/17/explicit-locking.html)
-3. 执行 `20261228092000_entity_master_shared_instrument.sql`，只更新函数及其权限，不改数据。
+3. 执行 `20261229102000_entity_master_shared_instrument.sql`，只更新函数及其权限，不改数据。
 4. 用 `service_role` 执行 `select * from public.entity_master_drift();`，预期返回零行。有差异时按下文排查，确认对账为空后恢复定时任务。
 
 ### 上线前核对权限
@@ -60,7 +60,7 @@ order by category, key;
 
 若只回滚第三份迁移，在同一事务中重新执行第一份迁移里的 `project_security`、`project_retire_listing`、`project_link_codes`、`project_index_membership` 和 `entity_master_drift` 五个函数定义，再执行 `drop function public.merge_dual_counter(text,text,uuid,uuid,uuid,uuid);` 和 `drop function public.instrument_lead_listing(uuid);`。只清除第三份迁移的历史记录。此操作不会拆开已合并的柜台，旧版对账会再次报告共享工具的差异。
 
-回滚全部三份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000', '20261228092000')` 的三条迁移历史记录，以便按原顺序重新应用。
+回滚全部三份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000', '20261229102000')` 的三条迁移历史记录，以便按原顺序重新应用。
 
 <!-- entity-master-rollback:start -->
 ```sql

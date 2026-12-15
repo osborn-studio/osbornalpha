@@ -51,12 +51,12 @@ describe('getActiveProvider', () => {
     expect(getActiveProvider()).toBe('none');
   });
 
-  it('honors a valid explicit provider even when another provider is configured', () => {
+  it('ignores a forbidden explicit provider', () => {
     process.env.LLM_PROVIDER = 'anthropic';
     process.env.DEEPSEEK_API_KEY = 'deepseek-key';
     process.env.ANTHROPIC_API_KEY = 'anthropic-key';
 
-    expect(getActiveProvider()).toBe('anthropic');
+    expect(getActiveProvider()).toBe('deepseek');
   });
 
   it('prefers configured DeepSeek deterministically when no provider is pinned', () => {

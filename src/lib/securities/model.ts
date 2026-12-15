@@ -8,6 +8,8 @@ export type SecurityUniverse =
   | 'a_cb'
   | 'hk_main'
   | 'sp500'
+  | 'us_sec_listed'
+  | 'us_sec_revenue_top500'
   | 'nasdaq_top500'
   | 'us_china';
 

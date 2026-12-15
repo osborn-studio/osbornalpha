@@ -14,6 +14,8 @@ export const SECURITY_SCOPE_THRESHOLDS: Record<SecurityUniverse, SecurityScopeTh
   a_cb: { minimum: 300, relativeMinimum: 0.8, maximumMembershipChurn: 0.05, maximumIdentityDeactivation: 0.05 },
   hk_main: { minimum: 2200, relativeMinimum: 0.8, maximumMembershipChurn: 0.05, maximumIdentityDeactivation: 0.05 },
   sp500: { minimum: 490, maximum: 510, relativeMinimum: 0.8, maximumMembershipChurn: 0.05, maximumIdentityDeactivation: 0.05 },
+  us_sec_listed: { minimum: 5000, relativeMinimum: 0.8, maximumMembershipChurn: 0.05, maximumIdentityDeactivation: 0.05 },
+  us_sec_revenue_top500: { minimum: 500, maximum: 500, relativeMinimum: 1, maximumMembershipChurn: 0.15, maximumIdentityDeactivation: 0.15 },
   nasdaq_top500: { minimum: 500, maximum: 500, relativeMinimum: 0.8, maximumMembershipChurn: 0.15, maximumIdentityDeactivation: 0.05 },
   us_china: { minimum: 200, relativeMinimum: 0.8, maximumMembershipChurn: 0.05, maximumIdentityDeactivation: 0.05 },
 };

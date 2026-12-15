@@ -54,7 +54,7 @@ criticalSuites.push('src/lib/copilot/trace.integration.test.ts');
 // Manual trades and Feishu fills must agree on currency.
 criticalSuites.push('src/lib/portfolio/trade-currency.integration.test.ts');
 
-criticalSuites.push('src/lib/sources/audience-db.integration.test.ts');
+criticalSuites.push('src/lib/sources/audience-db.integration.test.ts', 'src/lib/securities/sec-universes.integration.test.ts');
 
 criticalSuites.push('src/lib/ontology/conformance.integration.test.ts');
 criticalSuites.push('src/lib/ontology/projection.integration.test.ts');
