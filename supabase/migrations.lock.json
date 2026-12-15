@@ -446,7 +446,15 @@
       "sha256": "b58a86a3875f546a027d1e990c95c3d546bc824a9b5993d452e0e4cb60270ba3"
     },
     {
-      "file": "20261229091000_admin_assurance.sql",
+      "file": "20261229100000_sec_universes.sql",
+      "sha256": "f284f2092094a00e513ccb74f43bf713864f7eaa336b6bd96b6d3282b2974215"
+    },
+    {
+      "file": "20261229101000_security_master_audience.sql",
+      "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
+    },
+    {
+      "file": "20261229102000_admin_assurance.sql",
       "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
     }
   ]
