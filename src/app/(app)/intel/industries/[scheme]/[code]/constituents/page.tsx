@@ -15,6 +15,10 @@ import {INDUSTRIES_PATH,constituentsPath,flatSearch,hrefWith,industryPath,issuer
 import {formatMoney} from '@/lib/industry/display';
 import {SOURCES,constituentsView} from '@/lib/industry/read';
 
+import { Unavailable } from '@/components/DataRights';
+import {viewerLevel} from '@/lib/sources/audience';
+import {displayRights} from '@/lib/sources/display';
+
 export const dynamic='force-dynamic';
 
 /** "FY2024" or "FY2022–FY2024" from the period ends of the shown revenue facts; null when none. */
@@ -25,6 +29,8 @@ function fiscalYearLabel(periodEnds:(string|undefined)[]):string|null{
 
 export default async function ConstituentsPage({params,searchParams}:{params:Promise<{scheme:string;code:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const raw=await params;
+  const access=displayRights(await viewerLevel()).scheme;
+  if(raw.scheme==='sw2021' && !access.allowed)return <Unavailable kind="scheme" access={access} />;
   if(raw.scheme==='sw2021')return (await import('../../../cn-load')).loadCnConstituents(raw.code,flatSearch(await searchParams));
   const {codeOfPath,constituentsQueryFromSearch,loadView,schemeOfPath}=await import('@/lib/industry/page-data');
   const scheme=schemeOfPath(raw.scheme),code=codeOfPath(raw.code);
