@@ -136,7 +136,6 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `data_type` | CHECK，取值等于 `ConceptDataType`：`monetary`、`per_share`、`pure`、`ratio`、`shares` |
 | `balance` | CHECK，取值等于 `BalanceType`；可空。快照词表没有给出，本期全部为空，不编 |
 | `definition` | 可空。本期全部为空，不编 |
-| `origin` | 本地扩展：`core` 或 `local`（§8.3）。本期 35 行全部是 `core` |
 | `notes` | 本地扩展：代码常量里的备注（如封面日期口径、银行口径、货币资金口径），原样保留 |
 | `created_at`、`updated_at` | 本地扩展 |
 
@@ -155,11 +154,10 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `concept` | 外键指向 `concepts(code)` |
 | `taxonomy` | CHECK，取值等于 `DisclosureTaxonomy`：`cas`、`ifrs-full`、`us-gaap`、`vendor` |
 | `element` | 元素名或字段标识，非空。供应商字段写成 `接口.字段`；带 `dei:` 前缀的元素原样保留（§14 第 6 条） |
-| `vendor` | 来源代码，`taxonomy = 'vendor'` 时必填，其余为空。取值是数据源目录的来源代码 |
+| `vendor` | 来源代码，`taxonomy = 'vendor'` 时必填，其余为空。取值是数据源目录的来源代码。本期存文本、不加外键；第四期建立来源表 `sources` 后，改为引用它是第四期之后的一个迁移 |
 | `priority` | 同一概念、同一分类标准、同一适用条件内的回退顺序，从 1 起 |
 | `match` | CHECK，取值等于 `MatchLevel`：`exact`、`close`、`narrow`、`broad`、`none`；可空 |
 | `mapping_version` | 映射版本，如 `facts-map/2` |
-| `origin` | 本地扩展：`core` 或 `local` |
 | `derivation` | 本地扩展：`element`（直接取一个元素）或 `sum`（多个元素求和） |
 | `components` | 本地扩展：文本数组，`derivation = 'sum'` 时列出各加项，否则为空 |
 | `is_derived_value` | 本地扩展：布尔。为真表示按这一行得到的值是推算值，不是披露文件里的一个数 |
@@ -194,14 +192,14 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 
 **本期灌入的行**：
 
-| 组 | 行数（按当前代码常量） | `origin` | 说明 |
+| 组 | 行数（按当前代码常量） | 登记 | 说明 |
 |---|---|---|---|
-| us-gaap 元素 | 每个概念按回退顺序各一行 | `core` | 第一顺位 `exact`，其余 `close` |
-| ifrs-full 元素 | 每个概念各一行 | `core` | `exact`，依据同上 |
-| 供应商字段，单字段 | 每个概念一行 | `core` | `exact`，依据同上；`served_publicly = false` |
-| 供应商字段，求和（`sga_expense` 的两个费用字段相加） | 1 行 | `core` | `derivation = 'sum'`，`components` 两项，`match` 为空 |
-| 银行营收，净额元素 | 每个适用类别一行 | `local` | `revenue ← us-gaap:RevenuesNetOfInterestExpense`，`applies_key` 为 `us_bank` 或 `us_bank_holding`，`derivation = 'element'` |
-| 银行营收，推算 | 每个适用类别一行 | `local` | `revenue ← InterestIncomeExpenseNet + NoninterestIncome`，`derivation = 'sum'`，`is_derived_value = true`，优先级排在净额元素之后 |
+| us-gaap 元素 | 每个概念按回退顺序各一行 | 来自快照 | 第一顺位 `exact`，其余 `close` |
+| ifrs-full 元素 | 每个概念各一行 | 来自快照 | `exact`，依据同上 |
+| 供应商字段，单字段 | 每个概念一行 | 来自快照 | `exact`，依据同上；`served_publicly = false` |
+| 供应商字段，求和（`sga_expense` 的两个费用字段相加） | 1 行 | 来自快照 | `derivation = 'sum'`，`components` 两项，`match` 为空 |
+| 银行营收，净额元素 | 每个适用类别一行 | 本地行 | `revenue ← us-gaap:RevenuesNetOfInterestExpense`，`applies_key` 为 `us_bank` 或 `us_bank_holding`，`derivation = 'element'` |
+| 银行营收，推算 | 每个适用类别一行 | 本地行 | `revenue ← InterestIncomeExpenseNet + NoninterestIncome`，`derivation = 'sum'`，`is_derived_value = true`，优先级排在净额元素之后 |
 
 推算行在目录里与直接取元素的行分开，`is_derived_value` 为真；按它写入的事实在 `financial_facts.source_concept` 里以 `derived:` 开头，两边可以互相核对。任何读取入口展示这类映射时，名称和说明里必须写明"推算"。
 
@@ -237,7 +235,7 @@ git grep -n -w stock_signals -- . ':!docs' ':!src/lib/supabase/database.types.ts
 | `name_zh`、`name_en` | 名称。供应商度量的名称是本库自己的叫法，不抄供应商的字段名 |
 | `description_zh`、`description_en` | 给人看的公式说明，可空。公司级派生指标取自现有的文字目录，供读取切换的一致性测试核对 |
 | `origin_kind` | 来源：`own`（自算）、`vendor`（供应商给的值）、`extracted`（从文件提取的他人口径） |
-| `source` | 来源代码，`origin_kind = 'vendor'` 时必填。取值是数据源目录的来源代码 |
+| `source` | 来源代码，`origin_kind = 'vendor'` 时必填。取值是数据源目录的来源代码，处理同 `concept_mappings.vendor` |
 | `unit_kind` | 单位类别：`monetary`、`per_share`、`shares`、`ratio`、`count`、`price`、`multiple`、`score`、`text`、`date`、`unknown` |
 | `is_percent` | 是否以百分数存储（38.2 表示 38.2%）；比率类必填，其余为空。未知时 `unit_kind` 记 `unknown`，不猜 |
 | `scale` | 存储值相对基本单位的倍数，文本十进制，如 `1`、`10000`（万元）；未知为空 |
@@ -376,33 +374,48 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 档 | 范围 | 断言 |
 |---|---|---|
 | 第一档：三方 | 35 个概念及其普适映射 | 快照词表、`FACT_CONCEPTS`、库表三者逐字段相同：概念代码集合、报表、期间类型、计量形式（经 §5.2 的固定对应）、各分类标准的元素及顺序、供应商字段及求和项 |
-| 第二档：两方 | 带适用条件的映射（当前是银行营收） | 代码（`bank-revenue.ts` 的导出）与库表相同；这些行必须是 `origin = 'local'` 并登记在本地行清单里（§8.3） |
+| 第二档：两方 | 带适用条件的映射（当前是银行营收） | 代码（`bank-revenue.ts` 的导出）与库表相同；这些行必须登记在本地行清单里（§8.3） |
 
-第二档的行一旦出现在快照词表里，测试失败并提示"已被核心收录"，届时按 §8.3 的步骤切换，之后自动归入第一档。
+第二档的行一旦出现在快照词表里，测试失败并提示"已被核心收录"，届时按 §8.3 的步骤切换，之后归入第一档。
 
-版本标签单独一条断言：库表 `concept_mappings.mapping_version` 等于代码的 `MAPPING_VERSION`。快照词表的版本标签目前落后一个版本（§2.1），这一差异登记在 `table-map.json` 的已知差异清单里并附原因，来源仓库更新后（§14 第 1 条）从清单删除；清单之外的版本差异使测试失败。
+版本标签单独一条断言：库表 `concept_mappings.mapping_version` 等于代码的 `MAPPING_VERSION`。快照词表的版本标签目前落后一个版本（§2.1），这一差异登记在本期对应文件的已知差异清单里（§8.2）并附原因，来源仓库更新后（§14 第 1 条）从清单删除；清单之外的版本差异使测试失败。
 
 测试分两层：不需要数据库的单元测试比较快照词表、代码常量和迁移文件里由生成脚本产生的语句；数据库集成测试比较库表与快照。生成脚本 `scripts/ontology/gen-concept-sql.ts` 与第二期的词表生成脚本同一做法。
 
-### 8.2 `table-map.json`
+### 8.2 两份对应文件
 
-沿用第二期的对应文件 `src/lib/ontology/table-map.json`：
+第二期的对应文件 `src/lib/ontology/table-map.json` 的格式是"一个类对一张表"，三期都会碰它。为避免三期同时改同一个文件，本期只往里加两个类，其余登记在本期自己的文件里。第四期的做法相同（它只加一个类，其余进它自己的文件）。
 
-- `classes` 增加 `Concept → concepts`、`ConceptMapping → concept_mappings`，列出属性与列的对应、未实现的属性及原因、本地扩展列。第二期一致性测试的六条断言（类与表存在、属性对应到列或登记为未实现、必填属性非空、枚举与 CHECK 相同、多余的列登记为本地扩展、词表行与快照相符）对这两张表同样适用。
-- 新增 `local_objects`：列出本体暂无对应类的本地表（五张度量表）及原因。一致性测试断言这些表存在、且快照里确实没有同名的类；来源仓库补了类之后（§14 第 2 条）测试失败并提示改为投影。
-- 新增 `pending_retirement`：`financial_history`、`stock_signals`，附 §2.4 的核实日期和"是否删除由 owner 决定"。
-- 新增 `known_differences`：当前只有一条（快照词表版本标签落后）。
+**进 `table-map.json` 的**（格式不变，只在 `classes` 下加两项）：
 
-### 8.3 本地行过渡机制（与第二期、第四期共用）
+- `Concept → concepts`、`ConceptMapping → concept_mappings`：属性与列的对应、未实现的属性及原因、本地扩展列。第二期一致性测试的六条断言（类与表存在、属性对应到列或登记为未实现、必填属性非空、枚举与 CHECK 相同、多余的列登记为本地扩展、词表行与快照相符）对这两张表同样适用。
 
-本体的词表会晚于产品代码。第二期已经遇到一次（本产品自己的代码体系不在快照词表里），做法是 `table-map.json` 里的 `local_schemes` 清单。本期把它一般化成一种机制，第四期（出处与数据源目录）也用同一种：
+**进本期自己的 `src/lib/ontology/catalogue/catalogue-map.json` 的**：
 
-1. 每张由快照词表灌入的表有一列 `origin`，取值 `core`（来自快照）或 `local`（快照里没有，本产品先行登记）。
-2. `table-map.json` 里有 `local_rows`：按表列出每个本地行的键和先行登记的原因。
-3. 一致性测试对每张这样的表断言：`origin = 'core'` 的行与快照词表完全相同；`origin = 'local'` 的行都在 `local_rows` 里；`local_rows` 里的键不在快照词表里。
-4. 来源仓库收录后的切换是一个小 PR：拷入新快照并更新哈希锁；一个只改 `origin` 的迁移；从 `local_rows` 删除该键。切换前第 3 条的最后一项会失败，所以不会被遗漏。
+- `local_rows`：`concept_mappings` 里快照词表没有的行（当前是银行营收那一组），每行带键和先行登记的原因。
+- `local_objects`：本体暂无对应类的五张度量表及原因。测试断言这些表存在、且快照里确实没有对应的类；来源仓库补了类之后（§14 第 3 条）测试失败并提示改为由快照灌入。
+- `pending_retirement`：`financial_history`、`stock_signals`，附 §2.4 的核实日期和"是否删除由 owner 决定"。
+- `known_differences`：当前只有一条（快照词表版本标签落后）。清单里的每一条在测试运行时必须仍然成立，差异消失后必须删除。
 
-第二期的 `local_schemes` 并入 `local_rows.identifier_schemes`，`identifier_schemes` 表是否补 `origin` 列由第二期会话决定；并入的时机见实施计划的依赖一节。在并入之前两种写法并存，互不影响。
+读这份文件的断言放在本期自己的测试文件里，不改第二期的一致性测试文件。
+
+### 8.3 本地行的过渡（与第二期、第四期同一机制）
+
+本体的词表会晚于产品代码。第二期遇到过一次（本产品自己的代码体系不在快照词表里，登记为本地体系），第四期也有一张本地词表。三期用同一种做法：
+
+- 库表里不为"来自快照还是本地先行"单设一列。本地行只登记在对应文件的本地清单里。
+- 一致性测试断言：清单之外的行与快照词表完全相同；清单里的行在库里存在、在快照词表里不存在（否则测试失败，提示"已被核心收录"）。
+
+来源仓库收录后的切换步骤，与第四期规格写的一致：
+
+1. 引入新快照，更新哈希锁。
+2. 生成脚本改为从快照读这些行（不再从代码里的本地定义读）。
+3. 一致性测试改为断言这些行与快照词表相同。
+4. 从本地清单删除这些行。
+
+整个过程表名和取值不变，不需要迁移。切换前第 2 条断言的后半句会失败，所以不会被遗漏。
+
+第二期的 `local_schemes` 清单留在 `table-map.json` 里不动，本期不改它。
 
 ### 8.4 类型文件
 
@@ -489,6 +502,8 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 
 每个 PR 可以单独合并和回滚。与第二期 PR 3–5、第四期的先后依赖写在实施计划里。
 
+**迁移版本号段**（本体指挥会话分配）：第二期及其 PR 3–5 用 `20261228……`，本期用 `20261229……`，第四期用 `20261230……`。本期四个迁移依次为 `20261229090000_concept_catalogue.sql`、`20261229100000_measure_catalogue.sql`、`20261229110000_concept_catalogue_drift.sql`、`20261229120000_measure_relations_seed.sql`。三期都会改迁移锁文件 `supabase/migrations.lock.json`，冲突按"后合并者重新生成锁"处理。
+
 ### 需要 owner 本人同意的步骤
 
 代答不覆盖以下各项，每一项在执行会话里单独征得 owner 同意：
@@ -527,8 +542,8 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | # | 任务 | 完成标准 | 本仓库随后的动作 |
 |---|---|---|---|
 | 1 | 概念词表更新到映射版本 `facts-map/2` | 词表的版本标签为 `facts-map/2`；35 个概念内容不变 | 从 `known_differences` 删除版本差异一条 |
-| 2 | 词表能表达"带适用条件的映射"和"多元素求和的映射"，并收录银行营收的两组映射 | 每条映射可带结构化的适用条件（行业代码集合、发行人类别）和求和项列表；推算得到的值有明确标记 | 按 §8.3 把银行映射行从 `local` 切到 `core`；`applies_when`、`components`、`is_derived_value` 若成为类的属性则从本地扩展列改为属性 |
-| 3 | 增加"度量定义"类 | 至少有：代码、命名空间、来源（自算、供应商、提取）、单位类别、是否百分数、期间口径、公式形态、公式版本、输入（概念或度量，带角色和口径）；以及度量间关系（匹配程度、依据、核对人、日期） | 本地度量表改为投影，`local_objects` 清空 |
+| 2 | 词表能表达"带适用条件的映射"和"多元素求和的映射"，并收录银行营收的两组映射 | 每条映射可带结构化的适用条件（行业代码集合、发行人类别）和求和项列表；推算得到的值有明确标记 | 按 §8.3 的四步把银行映射行从本地清单切到快照；`applies_when`、`components`、`is_derived_value` 若成为类的属性则从本地扩展列改为属性 |
+| 3 | 增加"度量定义"类 | 至少有：代码、命名空间、来源（自算、供应商、提取）、单位类别、是否百分数、期间口径、公式形态、公式版本、输入（概念或度量，带角色和口径）；以及度量间关系（匹配程度、依据、核对人、日期） | 本地度量表改为由快照灌入，`local_objects` 清空 |
 | 4 | 修订 `FinancialStatement` 枚举里 `METRIC` 的说明 | 写明它只用于披露文件里本身披露的比率或指标（发行人自己报的数）；派生指标属于度量，不属于概念 | 无 |
 | 5 | 词表字段与类对齐 | 词表用 `data_type` 及其枚举取值，或类的文档写明 `unit_kind` 到 `data_type` 的对应；补 `balance`、`definition`（有可靠依据的才填，没有的留空） | 删除生成脚本里写死的对应 |
 | 6 | `DisclosureTaxonomy` 是否增加 `dei` | 给出决定。现在带 `dei:` 前缀的元素记在 `us-gaap` 下 | 若增加，一个数据迁移改这一行的 `taxonomy` |
@@ -574,6 +589,7 @@ SQL 函数 `concept_catalogue_drift(p_scan_large boolean default false)` 返回�
 | 读取切换后名称或格式有细微差别 | 页面文字变化 | 一致性测试逐字符比较；读不到目录时回落到旧常量；开关可随时切回 |
 | 本体来源仓库补类后形状与本地表不同 | 需要再迁移一次 | 本地表的列按"本体类可能需要的属性"取名（§14 第 3 条列出的就是本地表的列）；本地对象清单使切换不会被遗漏 |
 | 第二期 PR 2 的评审改动了 `table-map.json` 的结构 | PR 1 需要跟着调整 | PR 1 在 #399 合并后才开始，以合并后的结构为准 |
+| 三期同时改 `table-map.json` 和迁移锁文件 | 合并冲突 | 本期只往 `table-map.json` 加两个类，其余登记在自己的文件里；迁移按分配的号段；锁文件由后合并者重新生成 |
 
 ## 17. 回滚
 

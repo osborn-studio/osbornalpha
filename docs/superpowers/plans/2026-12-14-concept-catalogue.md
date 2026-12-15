@@ -28,7 +28,7 @@
 - 重任务一次只跑一个，都用 `~/.local/bin/ssd-run`。外置盘未挂载就停。机器内存 16 GB，全量数据库测试与其他会话错开。
 - `git commit` 单独一条命令执行。
 - 每个任务结束时的固定验收：`npm run lint`、`npm run typecheck`、`npm run ontology:verify`、`npx vitest run <本任务的测试文件>`、闸门测试（见下）；涉及数据库的任务另加 `LC_ALL=C npm run test:db`；涉及迁移的任务另加 `LC_ALL=C npm run test:migrations`。
-- 迁移文件名里的时间戳取开 PR 当时 `supabase/migrations/` 里最大值之后的下一个整点。下文用 `<T1>`、`<T2>`、`<T3>`、`<T5>` 代指各 PR 的时间戳。
+- 迁移版本号段由本体指挥会话分配：第二期及其 PR 3–5 用 `20261228……`，本期用 `20261229……`，第四期用 `20261230……`。本期四个迁移的文件名已在 §1 写定。三期都会改迁移锁文件 `supabase/migrations.lock.json`：每个含迁移的 PR 按仓库现有方式更新锁；合并时冲突按"后合并者重新生成锁"处理，不手工合并锁文件。
 - **不许改动的文件**（两类哈希闸门，任何字节改动都会触发）：
   - `src/lib/facts/concepts.ts`、`src/lib/facts/units.ts`、`src/lib/facts/rules.ts`（评测冻结回放的配置哈希）。
   - `src/lib/facts/types.ts`、`classify.ts`、`derive.ts`、`json-numbers.ts`、`src/lib/dq/raw-store.ts`、`src/lib/dq/reconcile/types.ts`、`src/lib/industry/types.ts`、`src/lib/industry/judgment-input.ts`、`src/lib/supabase/database.types.ts`，以及 `src/lib/judgments/methodologies/macro-regime.v2.test.ts` 里闭包清单列出的其他文件（判断方法的公式闭包）。
@@ -47,20 +47,22 @@
 
 | 路径 | 职责 | PR |
 |---|---|---|
-| `supabase/migrations/<T1>_concept_catalogue.sql` | `concepts`、`concept_mappings`：表、约束、权限、种子行 | 1 |
+| `supabase/migrations/20261229090000_concept_catalogue.sql` | `concepts`、`concept_mappings`：表、约束、权限、种子行 | 1 |
 | `scripts/ontology/gen-concept-sql.ts` | 从快照词表和代码里的带条件映射生成种子语句 | 1 |
 | `src/lib/ontology/catalogue/types.ts` | 七张新表的手写行类型和枚举 | 1、2 |
 | `src/lib/ontology/catalogue/seed.ts` | 种子的纯函数：词表行到概念行、映射行的转换；被生成脚本和测试共用 | 1 |
 | `src/lib/ontology/catalogue/seed.test.ts` | 三方一致性的单元测试层（不需要数据库） | 1 |
 | `src/lib/ontology/catalogue/concepts.integration.test.ts` | 三方一致性的数据库层、适用条件、权限 | 1 |
-| `src/lib/ontology/table-map.json` | 增加 `Concept`、`ConceptMapping`、`local_rows`、`local_objects`、`pending_retirement`、`known_differences` | 1、2 |
-| `src/lib/ontology/conformance.integration.test.ts` | 第二期的一致性测试，扩展到新节 | 1、2 |
-| `supabase/migrations/<T2>_measure_catalogue.sql` | 五张度量表：表、约束、权限、种子行 | 2 |
+| `src/lib/ontology/table-map.json` | 只在 `classes` 下增加 `Concept`、`ConceptMapping` 两项，格式不变 | 1 |
+| `src/lib/ontology/catalogue/catalogue-map.json` | 本期自己的对应文件：`local_rows`、`local_objects`、`pending_retirement`、`known_differences` | 1、2 |
+| `src/lib/ontology/catalogue/catalogue-map.integration.test.ts` | 读上面这份文件的断言 | 1、2 |
+| `supabase/migrations.lock.json` | 迁移锁，每个含迁移的 PR 更新 | 1、2、3、5 |
+| `supabase/migrations/20261229100000_measure_catalogue.sql` | 五张度量表：表、约束、权限、种子行 | 2 |
 | `src/lib/ontology/catalogue/measure-seed.ts` | 度量、输入、绑定种子的数据定义（一个数据文件，不含逻辑） | 2 |
 | `scripts/ontology/gen-measure-sql.ts` | 从数据定义生成种子语句 | 2 |
 | `src/lib/ontology/catalogue/measure-seed.test.ts` | 种子与代码常量一致（不需要数据库） | 2 |
 | `src/lib/ontology/catalogue/measures.integration.test.ts` | 种子与库里的 CHECK 一致、约束、权限 | 2 |
-| `supabase/migrations/<T3>_concept_catalogue_drift.sql` | 对账函数及其权限 | 3 |
+| `supabase/migrations/20261229110000_concept_catalogue_drift.sql` | 对账函数及其权限 | 3 |
 | `src/lib/ontology/catalogue/drift.ts`、`drift.test.ts` | 调用对账函数、按频率跳过、写入新鲜度表 | 3 |
 | `src/lib/ontology/catalogue/drift.integration.test.ts` | 对账能发现各类不一致 | 3 |
 | `src/app/api/cron/dq-digest/route.ts` | 增加一次对账入口的调用（开关关闭时不执行） | 3 |
@@ -70,7 +72,7 @@
 | `src/lib/ontology/catalogue/format.ts`、`format.test.ts` | 由口径推出显示格式 | 4 |
 | `src/lib/ontology/catalogue/parity.integration.test.ts` | 三个入口新旧路径一致 | 4 |
 | 三个入口的使用方文件（任务 8–10 各自列出） | 增加新读取路径 | 4 |
-| `supabase/migrations/<T5>_measure_relations_seed.sql` | 经确认的同义关系行 | 5 |
+| `supabase/migrations/20261229120000_measure_relations_seed.sql` | 经确认的同义关系行 | 5 |
 | `docs/runbooks/concept-catalogue.md` | 运行手册：回退 SQL、对账、上线步骤、测量记录 | 1 起 |
 | `scripts/ci/research-checks.ts` | 把新的集成测试加入不得跳过的清单 | 1、2、3、4 |
 
@@ -94,23 +96,23 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 | 第二期 PR | 与本期的关系 | 结论 |
 |---|---|---|
-| PR 2（#399，未合并） | 本期 PR 1 要改 `src/lib/ontology/table-map.json` 和 `conformance.integration.test.ts`，要仿照 `scripts/ontology/gen-vocab-sql.ts`，要在 `scripts/ci/research-checks.ts` 的清单里追加。这三个文件目前只在 #399 的分支上 | **必须等** #399 合并。此前只能做任务 1 的 1.1–1.2（不碰这些文件的纯函数和单元测试） |
+| PR 2（#399，未合并） | 本期 PR 1 要往 `src/lib/ontology/table-map.json` 加两个类（第二期的一致性测试自动覆盖它们），要仿照 `scripts/ontology/gen-vocab-sql.ts`，要在 `scripts/ci/research-checks.ts` 的清单里追加。这些文件目前只在 #399 的分支上 | **必须等** #399 合并。此前只能做任务 1（不碰这些文件的纯函数和单元测试） |
 | PR 3（历史回填脚本） | 无共享文件，无共享表 | 可并行 |
 | PR 4（三个读取入口） | 无共享文件。它的读开关是 `ENTITY_MASTER_READ`，本期是 `CONCEPT_CATALOGUE_READ`，两个开关独立 | 可并行 |
-| PR 5（用户侧外键列） | 它给 `financial_history`、`stock_signals` 等表加 `listing_id` 列。本期不改这些表，只在 `table-map.json` 的 `pending_retirement` 里登记前两张 | 可并行。两边都改 `table-map.json` 时按合并先后变基，改的是不同的节 |
+| PR 5（用户侧外键列） | 它给 `financial_history`、`stock_signals` 等表加 `listing_id` 列。本期不改这些表，只在自己的对应文件里登记前两张为待退役 | 可并行，没有共享文件 |
 
 共同的约束：
 
-- 迁移时间戳：本期每个迁移的时间戳取开 PR 当时的最大值之后，自然排在已合并的第二期迁移之后。若第二期的某个 PR 在本期 PR 开出后才合并且时间戳更大，不需要调整——两边的迁移互不依赖。
-- `scripts/ci/research-checks.ts` 和 `table-map.json` 是两期都追加的文件，冲突靠变基解决，不靠等待。
+- 迁移版本号：按 §0 的号段，三期互不交叠；两边的迁移互不依赖，合并先后不影响重放顺序的正确性。
+- 三期都会追加的文件只有 `scripts/ci/research-checks.ts`、`supabase/migrations.lock.json`，以及 `table-map.json` 的 `classes` 一节（本期加两项，第四期加一项）。前者靠变基解决，锁文件由后合并者重新生成。其余登记都在各期自己的文件里，不会互相冲突。
 - 机器一次只跑一个重任务：全量数据库测试与第二期会话错开。
-- 本地行机制（规格 §8.3）：第二期的 `local_schemes` 并入 `local_rows.identifier_schemes`。**并入由本期 PR 1 完成**（任务 2），因为届时 #399 已合并；并入只改 `table-map.json` 的键名和读取它的那一处测试，不改 `identifier_schemes` 表。若第二期会话在 #399 合并前自己先改成 `local_rows`，本期任务 2 的这一步取消。
+- 第二期的 `local_schemes` 清单留在 `table-map.json` 里，本期不动它。
 
 ### 2.3 与第四期（出处与数据源目录）
 
-- **共用本地行机制**。第四期的数据源目录同样会遇到"产品里有、快照词表里还没有"的来源。两期用同一种机制：表上的 `origin` 列、`table-map.json` 的 `local_rows`、一致性测试的三条断言、收录后的切换步骤（规格 §8.3）。本期 PR 1 把这套断言写成 `conformance.integration.test.ts` 里的一个通用函数，以表名、键列、快照词表为参数，第四期直接调用，不另造。
-- **来源代码**。本期在 `concept_mappings.vendor`、`measures.source` 里存来源代码的文本，取值与 `source_audience.source` 相同，不加外键；对账的 `unknown_source` 类别检查它们存在。第四期建立数据源目录表后，把这两列改为外键是第四期的一个迁移。
-- **先后**：两期互不阻塞。谁先合并 PR 1 谁写通用断言函数，另一方复用；指挥会话在两个会话之间转告。
+- **同一种本地行过渡机制**（规格 §8.3）。库表不设"来自快照还是本地"的列；本地行只登记在各期自己对应文件的本地清单里；来源仓库收录后的切换是同样的四步：引入新快照，生成脚本改为从快照读，一致性测试改为断言与快照相同，删除本地清单，表名和取值不变。两期各自在自己的测试文件里实现断言，不共用代码，也就没有先后依赖。
+- **来源代码**。本期在 `concept_mappings.vendor`、`measures.source` 里存来源代码的文本，取值与 `source_audience.source` 相同，不加外键；对账的 `unknown_source` 类别检查它们存在。第四期建立来源表 `sources`（及别名表）后，把这两列改为引用它是第四期合并之后的一个独立迁移，用当时可用的号段。
+- **先后**：两期互不阻塞，没有共享的表；共享的文件见 §2.2 的共同约束。
 - 若第四期改变 `source_audience` 的表名或键，本期 PR 3 的对账函数需要跟着改一处，这一点写进第四期的依赖清单。
 
 ### 2.4 与本体来源仓库
@@ -129,7 +131,7 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 **接口**（`seed.ts`，都是纯函数，不读文件系统以外的东西）：
 
-- `conceptRows(vocab) → ConceptRow[]`：快照词表的每一项变成一行。`unit_kind` 到 `data_type` 的对应写死为 `money→monetary`、`per_share→per_share`、`shares→shares`，遇到其他取值抛错。`balance`、`definition` 为空。`origin` 为 `core`。
+- `conceptRows(vocab) → ConceptRow[]`：快照词表的每一项变成一行。`unit_kind` 到 `data_type` 的对应写死为 `money→monetary`、`per_share→per_share`、`shares→shares`，遇到其他取值抛错。`balance`、`definition` 为空。
 - `coreMappingRows(vocab, mappingVersion) → MappingRow[]`：按规格 §5.3 的表生成普适映射。us-gaap 和 ifrs-full 的元素按词表里的顺序给 `priority`（从 1 起）。供应商字段：单字段写成 `接口.字段`，`vendor` 取词表里供应商键名对应的来源代码；求和的写一行，`derivation = 'sum'`，`components` 为各字段，`element` 为各字段用加号连接的稳定标签。`match`、`match_basis` 按规格 §5.3 的填法表。us-gaap 与 ifrs-full 的行 `served_publicly = true`，供应商行为 `false`。
 - `localMappingRows(mappingVersion) → MappingRow[]`：银行营收的本地行。元素取自 `src/lib/facts/bank-revenue.ts` 的导出常量（导入，不复制字符串）；`applies_when` 的行业代码集合在本文件里列出，由测试与 `bankKind()` 核对。净额元素行 `derivation = 'element'`；推算行 `derivation = 'sum'`、`is_derived_value = true`、`priority` 排在净额元素之后。
 - `types.ts` 导出 `ConceptRow`、`MappingRow` 及各枚举的字面量联合类型。枚举取值不手写第二份：测试断言它们等于快照 `fin.schema.json` 里的枚举。
@@ -142,8 +144,8 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 2. 三方第一档：`coreMappingRows` 按概念和分类标准分组后的元素序列，等于 `FACT_CONCEPTS` 里对应的 us-gaap、ifrs-full 列表（含顺序）；供应商行与代码里的字段或求和项相同。
 3. 填法：每个概念每个分类标准下只有第一顺位是 `exact`；求和行的 `match` 为空且 `match_basis = 'derived_sum'`；没有任何一行的 `match_basis` 为 `reviewed`。
 4. 第二档：`localMappingRows` 的元素集合等于 `BANK_TAGS`；对 `applies_when.sic_in` 的每个代码，`bankKind()` 返回与 `issuer_kind` 对应的类别；集合之外抽几个行业代码，`bankKind()` 返回空。
-5. 推算行与直接取元素的行分开：`is_derived_value` 为真的行都是 `derivation = 'sum'` 且 `origin = 'local'`。
-6. 版本：行上的 `mapping_version` 等于代码的 `MAPPING_VERSION`；快照词表的版本标签与它不同这一事实，只有在 `table-map.json` 的 `known_differences` 里登记时才允许（任务 2 加上这个文件后本条才完整；本任务先断言两者当前的取值）。
+5. 推算行与直接取元素的行分开：`is_derived_value` 为真的行都是 `derivation = 'sum'`，且都出自 `localMappingRows`。
+6. 版本：行上的 `mapping_version` 等于代码的 `MAPPING_VERSION`；快照词表的版本标签与它不同这一事实，只有在本期对应文件的 `known_differences` 里登记时才允许（任务 2 加上这个文件后本条才完整；本任务先断言两者当前的取值）。
 7. 反例：把词表的一项改掉报表组后传入，第 1 条的比较函数返回不一致。
 8. 枚举：`types.ts` 的每个枚举等于快照 JSON Schema 里的同名枚举。
 
@@ -157,30 +159,36 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 **前置**：第二期 PR 2（#399）已合并进 `main`，本分支已变基。
 
-**文件**：新建 `supabase/migrations/<T1>_concept_catalogue.sql`、`scripts/ontology/gen-concept-sql.ts`、`src/lib/ontology/catalogue/concepts.integration.test.ts`；修改 `src/lib/ontology/table-map.json`、`src/lib/ontology/conformance.integration.test.ts`、`scripts/ci/research-checks.ts`。
+**文件**：新建 `supabase/migrations/20261229090000_concept_catalogue.sql`、`scripts/ontology/gen-concept-sql.ts`、`src/lib/ontology/catalogue/concepts.integration.test.ts`、`src/lib/ontology/catalogue/catalogue-map.json`、`src/lib/ontology/catalogue/catalogue-map.integration.test.ts`；修改 `src/lib/ontology/table-map.json`（只加两个类）、`scripts/ci/research-checks.ts`、`supabase/migrations.lock.json`。不改第二期的 `conformance.integration.test.ts`。
 
 **表**（列和约束按规格 §5.2、§5.3）：
 
-- `concepts`：主键 `code`；`statement`、`period_type`、`data_type`、`balance` 用 CHECK，取值与快照枚举相同；`origin` CHECK `('core','local')`。
+- `concepts`：主键 `code`；`statement`、`period_type`、`data_type`、`balance` 用 CHECK，取值与快照枚举相同。
 - `concept_mappings`：外键 `concept`；`taxonomy`、`match` 用 CHECK，取值与快照枚举相同；`derivation` CHECK `('element','sum')`；`match_basis` CHECK 四个取值；`vendor` 在 `taxonomy = 'vendor'` 时非空、否则为空（CHECK）；`components` 在 `derivation = 'sum'` 时非空且至少两项、否则为空（CHECK）；`applies_key` 非空默认空串，`applies_when` 与它同空同非空（CHECK）；唯一索引 `(concept, taxonomy, coalesce(vendor,''), element, applies_key)`；索引 `(concept)`。
 - 权限：两张表开启行级安全；先 `revoke all ... from public, anon, authenticated, service_role`；`concepts` 对匿名和登录角色只读全部行；`concept_mappings` 对匿名和登录角色只读 `served_publicly` 为真的行；服务角色可读写。写法沿用第二期迁移里 `identifiers` 的策略。
 - 种子：`gen-concept-sql.ts` 调用任务 1 的三个函数，把结果打印成 insert 语句，直接写在迁移里，带 `on conflict do nothing` 以便重放。脚本不在迁移时运行。
 - 迁移可重放：`create table if not exists`、先删后建策略。
 
-**`table-map.json`**：
+**`table-map.json`**（只加两项，格式不变）：
 
-- `classes.Concept`：`table: "concepts"`，属性一一对应；`local_columns` 为 `origin`、`notes`、`created_at`、`updated_at`。
-- `classes.ConceptMapping`：`table: "concept_mappings"`；`local_columns` 为 `origin`、`derivation`、`components`、`is_derived_value`、`applies_key`、`applies_when`、`match_basis`、`served_publicly`、`created_at`、`updated_at`。
-- `local_rows`：`{"concept_mappings": [ {键, 原因} … ], "identifier_schemes": [ … ]}`。`concept_mappings` 的键是 `(concept, taxonomy, element, applies_key)`。把第二期的 `local_schemes` 并入 `identifier_schemes` 一节并删除旧键，同时改读取它的那一处测试（见 §2.2）。
+- `classes.Concept`：`table: "concepts"`，属性一一对应；`local_columns` 为 `notes`、`created_at`、`updated_at`。
+- `classes.ConceptMapping`：`table: "concept_mappings"`；`local_columns` 为 `derivation`、`components`、`is_derived_value`、`applies_key`、`applies_when`、`match_basis`、`served_publicly`、`created_at`、`updated_at`。
+- 第二期的一致性测试对 `classes` 下的每一项都执行六条断言，所以新增的两项自动被覆盖，不需要改那个测试文件。若第二期测试里"词表行与快照相符"一条是按表名写死的，则本期的对应断言放在 `concepts.integration.test.ts` 里（下面的用例 1、2 已经覆盖）。
+
+**`catalogue-map.json`**（本期自己的对应文件）：
+
+- `format: 1`。
+- `local_rows.concept_mappings`：银行营收的各行，键是 `(concept, taxonomy, element, applies_key)`，每行带先行登记的原因和对应的来源仓库任务编号（规格 §14 第 2 条）。
 - `known_differences`：一条，快照概念词表的版本标签落后于代码，原因和对应的来源仓库任务编号（规格 §14 第 1 条）。
 - `pending_retirement`：`financial_history`、`stock_signals`，各带核实日期 `2026-12-14`、规格 §2.4 的引用、"是否删除由 owner 决定；第二期 PR 5 计划为其增加一列"。
+- `local_objects`：本任务留空数组，任务 5 填。
 
-**`conformance.integration.test.ts` 的扩展**：
+**`catalogue-map.integration.test.ts`**：
 
-- 第二期的六条断言自动覆盖新增的两个类。
-- 新增通用函数 `assertLocalRows(table, keyColumns, vocabKeys)`：`origin = 'core'` 的行与快照词表相同；`origin = 'local'` 的行都在 `local_rows` 里；`local_rows` 里的键不在快照词表里（否则报"已被核心收录"）。本期对 `concept_mappings` 调用它；函数签名保持通用，供第四期复用。
+- 本地行：`concept_mappings` 里不在 `local_rows` 清单中的行，与 `coreMappingRows(快照词表)` 完全相同；清单里的每一行在库里存在，并且不在快照词表里（否则失败，提示"已被核心收录，按规格 §8.3 的四步切换"）。
 - `pending_retirement` 里的表在库里存在。
 - `known_differences` 里的每一条在测试运行时确实仍然成立（差异消失后必须从清单删除，否则失败）。
+- 反例：在测试里往清单加一个快照词表里已有的键，断言失败并带上述提示。
 
 **测试用例**（`concepts.integration.test.ts`）：
 
@@ -193,7 +201,7 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 **验收**：固定验收命令加 `test:db`、`test:migrations`。
 
-- [ ] 2.1 Codex：写数据库测试和 `table-map.json` 的新节，确认因表不存在而失败
+- [ ] 2.1 Codex：写数据库测试和两份对应文件，确认因表不存在而失败
 - [ ] 2.2 Codex：写生成脚本和迁移；跑不需要数据库的验收和闸门测试
 - [ ] 2.3 指挥会话跑 `test:db`、`test:migrations`，失败则把输出交回 Codex 修
 - [ ] 2.4 提交
@@ -270,7 +278,7 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 ### 任务 5：度量表的迁移
 
-**文件**：新建 `supabase/migrations/<T2>_measure_catalogue.sql`、`scripts/ontology/gen-measure-sql.ts`、`src/lib/ontology/catalogue/measures.integration.test.ts`；修改 `table-map.json`、`conformance.integration.test.ts`、`scripts/ci/research-checks.ts`、`docs/runbooks/concept-catalogue.md`。
+**文件**：新建 `supabase/migrations/20261229100000_measure_catalogue.sql`、`scripts/ontology/gen-measure-sql.ts`、`src/lib/ontology/catalogue/measures.integration.test.ts`；修改 `src/lib/ontology/catalogue/catalogue-map.json`、`catalogue-map.integration.test.ts`、`scripts/ci/research-checks.ts`、`supabase/migrations.lock.json`、`docs/runbooks/concept-catalogue.md`。不改 `table-map.json`。
 
 **表**（列和约束按规格 §6.1–§6.5）：
 
@@ -282,9 +290,9 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 - 权限：五张表开启行级安全，先全部收回。`measure_namespaces`、`measures` 对匿名和登录角色只读 `served_publicly` 为真的行；`measure_inputs` 只读所属度量公开的行；`measure_bindings`、`measure_relations` 对匿名和登录角色不可读。服务角色可读写。
 - 种子：`gen-measure-sql.ts` 从任务 4 的数据文件生成 insert 语句写进迁移。
 
-**`table-map.json`**：新增 `local_objects`，列出五张表，原因为"本体暂无度量定义类，见规格 §14 第 3 条"。
+**`catalogue-map.json`**：填 `local_objects`，列出五张表，原因为"本体暂无度量定义类，见规格 §14 第 3 条"。
 
-**`conformance.integration.test.ts` 的扩展**：`local_objects` 里的表在库里存在；快照的 JSON Schema 里没有与之对应的类（来源仓库补类后本条失败，提示改为投影）。
+**`catalogue-map.integration.test.ts` 的扩展**：`local_objects` 里的表在库里存在；快照的 JSON Schema 里没有与之对应的类（来源仓库补类后本条失败，提示改为由快照灌入）。
 
 **测试用例**（`measures.integration.test.ts`）：
 
@@ -309,7 +317,7 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 ### 任务 6：对账函数
 
-**文件**：新建 `supabase/migrations/<T3>_concept_catalogue_drift.sql`、`src/lib/ontology/catalogue/drift.integration.test.ts`；修改 `scripts/ci/research-checks.ts`、`docs/runbooks/concept-catalogue.md`。
+**文件**：新建 `supabase/migrations/20261229110000_concept_catalogue_drift.sql`、`src/lib/ontology/catalogue/drift.integration.test.ts`；修改 `scripts/ci/research-checks.ts`、`supabase/migrations.lock.json`、`docs/runbooks/concept-catalogue.md`。
 
 **接口**：`concept_catalogue_drift(p_scan_large boolean default false) returns table(category text, key text, detail jsonb)`，以及 `concept_catalogue_drift_summary(p_scan_large boolean default false) returns jsonb`（各类别的计数）。`language sql`（或 `plpgsql`）、`stable`、`security definer`、`set search_path = ''`。
 
@@ -457,7 +465,7 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 
 **前置**：owner 或他指定的人逐行确认了规格附录 A（可以改、可以删、可以补依据）。没有确认就没有这个 PR。
 
-**文件**：新建 `supabase/migrations/<T5>_measure_relations_seed.sql`；修改 `src/lib/ontology/catalogue/measures.integration.test.ts`、`docs/runbooks/concept-catalogue.md`。
+**文件**：新建 `supabase/migrations/20261229120000_measure_relations_seed.sql`；修改 `src/lib/ontology/catalogue/measures.integration.test.ts`、`supabase/migrations.lock.json`、`docs/runbooks/concept-catalogue.md`。
 
 **内容**：只把确认过的行写入 `measure_relations`。每行的 `reviewed_by` 是确认者，`reviewed_on` 是确认日期，`evidence` 写明对照的代码位置或来源文档。附录 A 里标为"待核对""不登记""推测"而未被确认的行不写。附录里的 `market.*` 名称按规格 §6.4 换成实际的度量代码。
 
@@ -495,8 +503,8 @@ PR 1 → PR 2 → PR 3 → PR 4；PR 5 在 PR 2 合并且 owner 确认同义关�
 | §6.5 `measure_relations` | 5（表）、12（行） |
 | §7 对账 | 6、7 |
 | §8.1 三方一致性 | 1、2 |
-| §8.2 `table-map.json` | 2、5 |
-| §8.3 本地行机制 | 2 |
+| §8.2 两份对应文件 | 2、5 |
+| §8.3 本地行的过渡 | 2 |
 | §8.4 手写类型 | 1、4 |
 | §9 数据权利 | 2、5（权限与可见性测试） |
 | §10 哈希闸门 | §0 的约定；每个任务的闸门测试 |
