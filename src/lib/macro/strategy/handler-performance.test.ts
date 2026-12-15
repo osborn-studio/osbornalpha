@@ -8,7 +8,7 @@ vi.hoisted(()=>{Object.assign(globalThis,{AsyncLocalStorage:require('node:async_
 const deps=vi.hoisted(()=>({user:vi.fn(),port:null as unknown,db:null as unknown}));
 vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({
  from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{bump('profile');return {data:{role:'admin'},error:null};}})})}),
- auth:{getUser:deps.user}})}));
+ auth:{getClaims:async()=>({data:{claims:{sub:(await deps.user.mock.results.at(-1)?.value).data.user.id,aal:'aal2'}}}),getUser:deps.user}})}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({})}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({})}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:()=> 'fixture-benchmark-v1'}));
@@ -42,7 +42,7 @@ beforeEach(()=>{
   get:async(key:string)=>{bump('shared.get');return entries.get(key)??null;},
   set:async(key:string,value:unknown)=>{bump('shared.set');entries.set(key,{value,isStale:false});},
  });
- deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-a'}},error:null};});
+ deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-a',factors:[{status:'verified',factor_type:'totp'}]}},error:null};});
  const observations=[...fedTargetFixture(),...FIXTURE_CATALOG.filter(d=>d.status==='active'&&d.period==='month')
   .flatMap(d=>monthly(d.id,'2023-01',Array.from({length:42},(_,i)=>String(100+i))))];
  const base=memoryStrategyPort(fixture({observations,snapshots:[snap('US','2026-11-03T00:00:00Z',[]),snap('CN','2026-11-03T00:00:00Z',[])],
@@ -93,7 +93,7 @@ it('measures authenticated real handlers, cache work budgets and cold concurrenc
   expect(counts.seriesHistory??0).toBe(0);
   expect(batch.filter(s=>s.memo==='miss')).toHaveLength(1);expect(batch.filter(s=>s.memo==='coalesced')).toHaveLength(7);
   expect(batch.every(s=>s.hash===cold.hash)).toBe(true);
-  deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-b'}},error:null};});
+  deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-b',factors:[{status:'verified',factor_type:'totp'}]}},error:null};});
   const [other]=await phase('other-account-warm',1);expect(other.hash).toBe(cold.hash);expect(counts.putManifest??0).toBe(0);
   const port=deps.port as StrategyReadPort;
   const originalState=port.publishState;
@@ -102,7 +102,7 @@ it('measures authenticated real handlers, cache work budgets and cold concurrenc
   deps.port=port;
   deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:null},error:null};});counts={};
   await call('signed-out-after-warm',401);expect(counts).toEqual({auth:1});
-  deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-a'}},error:null};});
+  deps.user.mockImplementation(async()=>{bump('auth');return {data:{user:{id:'fixture-account-a',factors:[{status:'verified',factor_type:'totp'}]}},error:null};});
  }
  expect(fetch).not.toHaveBeenCalled();
  const summaries=phases.map(phase=>{

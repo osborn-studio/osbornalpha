@@ -454,7 +454,11 @@
       "sha256": "7210c55e44eeada71af6e9185a8e921f0264f75228199559cfb7491fac285b8a"
     },
     {
-      "file": "20261229102000_entity_master_shared_instrument.sql",
+      "file": "20261229102000_admin_assurance.sql",
+      "sha256": "57e7eb08fba8132073388e9f5716a4acd271550080e7166feb4fe0885513eedc"
+    },
+    {
+      "file": "20261229103000_entity_master_shared_instrument.sql",
       "sha256": "ff260125e48964818b02c65af3d5210fb7a3a9ea2a17fe3822ef8c1966249162"
     }
   ]

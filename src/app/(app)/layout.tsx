@@ -26,11 +26,13 @@ import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/se
 // app still runs without env vars.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   let viewer: ViewerLevel = 'anon';
+  let shared = false;
   if (serverIsSupabaseConfigured()) {
     const sb = await getServerSupabase();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) redirect('/login');
-    viewer = await viewerLevel({ session: sb as unknown as SupabaseClient, userId: user.id });
+    shared = user.id.toLowerCase() === process.env.FEISHU_SIMULATION_OWNER_ID?.toLowerCase();
+    viewer = await viewerLevel({ session: sb as unknown as SupabaseClient, userId: user.id, user });
   }
   // TOPICS ↓
   const availability = {...DEFAULT_CHAIN_AVAILABILITY, foreign: await readForeignPublicEnabled(), topic: await readTopicsPublicEnabled()};
@@ -40,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TimezoneProvider>
         <FirstLoginTracker />
         {/* // FOREIGN ↓ */}
-        <TopBar />
+        <TopBar shared={shared} />
         <ResearchChain availability={availability} />
         {/* // FOREIGN ↑ */}
         <TrackRecordProvider enabled={trackRecordEnabled()}>

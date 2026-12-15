@@ -10,7 +10,7 @@ vi.hoisted(()=>{Object.assign(globalThis,{AsyncLocalStorage:require('node:async_
 const deps=vi.hoisted(()=>({port:null as unknown,db:null as unknown}));
 vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({
  from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{return {data:{role:'admin'},error:null};}})})}),
- auth:{getUser:async()=>({data:{user:{id:'fixture-user'}},error:null})}})}));
+ auth:{getClaims:async()=>({data:{claims:{sub:'fixture-user',aal:'aal2'}}}),getUser:async()=>({data:{user:{id:'fixture-user',factors:[{status:'verified',factor_type:'totp'}]}},error:null})}})}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({})}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({})}));
 vi.mock('@/lib/facts/deps',()=>({resolveCodeVersion:()=> 'fixture-full-path-v1'}));

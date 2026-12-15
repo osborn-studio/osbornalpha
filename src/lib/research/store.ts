@@ -1,3 +1,4 @@
+import {mfaError} from '@/lib/admin/mfa';
 /**
  * Research OS Supabase store (Phase 5 — production Postgres).
  *
@@ -35,8 +36,8 @@ export interface ResearchCtx {
 
 /** Thrown when a signed-in user without profiles.role === 'admin' hits Research OS (API → 403). */
 export class ResearchForbidden extends Error {
-  constructor() {
-    super('research os requires admin role');
+  constructor(message = 'research os requires admin role') {
+    super(message);
     this.name = 'ResearchForbidden';
   }
 }
@@ -63,6 +64,8 @@ export async function requireResearchUser(): Promise<ResearchCtx> {
   if (!profile || (profile as { role: string }).role !== 'admin') {
     throw new ResearchForbidden();
   }
+  const reason = await mfaError(supabase.auth, data.user);
+  if (reason) throw new ResearchForbidden(reason);
   return { supabase: supabase as unknown as ResearchSupabase, userId: data.user.id };
 }
 

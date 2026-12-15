@@ -5,9 +5,9 @@ vi.mock('@/lib/supabase/server',()=>({getServerSupabase:vi.fn()}));
 const userId='10000000-0000-4000-8000-000000000001';
 const getUser=vi.fn(),getSession=vi.fn(),maybeSingle=vi.fn(),eq=vi.fn(),select=vi.fn(),from=vi.fn();
 beforeEach(()=>{
- vi.resetAllMocks();getUser.mockResolvedValue({data:{user:{id:userId}},error:null});maybeSingle.mockResolvedValue({data:{role:'admin'},error:null});
+ vi.resetAllMocks();getUser.mockResolvedValue({data:{user:{id:userId,factors:[{status:'verified',factor_type:'totp'}]}},error:null});maybeSingle.mockResolvedValue({data:{role:'admin'},error:null});
  eq.mockReturnValue({maybeSingle});select.mockReturnValue({eq});from.mockReturnValue({select});
- vi.mocked(getServerSupabase).mockResolvedValue({auth:{getUser,getSession},from} as unknown as Awaited<ReturnType<typeof getServerSupabase>>);
+ vi.mocked(getServerSupabase).mockResolvedValue({auth:{getUser,getSession,getClaims:async()=>({data:{claims:{sub:userId,aal:'aal2'}}})},from} as unknown as Awaited<ReturnType<typeof getServerSupabase>>);
 });
 it('uses server-verified identity then its profile, never a cached session claim',async()=>{
  expect((await requireResearchUser()).userId).toBe(userId);expect(getUser).toHaveBeenCalledOnce();expect(getSession).not.toHaveBeenCalled();expect(from).toHaveBeenCalledWith('profiles');expect(eq).toHaveBeenCalledWith('id',userId);

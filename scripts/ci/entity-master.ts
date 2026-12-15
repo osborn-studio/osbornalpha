@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 
 export const schemaFile = '20261228090000_entity_master.sql';
 export const backfillFile = '20261228091000_entity_master_backfill.sql';
-export const sharedFile = '20261229102000_entity_master_shared_instrument.sql';
+export const sharedFile = '20261229103000_entity_master_shared_instrument.sql';
 export const entityMigrations = [schemaFile, backfillFile, sharedFile];
 
 // Apply only around entity master. Direct grants survive REVOKE ... FROM PUBLIC.
