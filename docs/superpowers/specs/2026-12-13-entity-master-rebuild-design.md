@@ -132,7 +132,7 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 | `valid_from`、`valid_to` | 闭开区间，`valid_from` 可空表示起点未知 |
 | `is_primary` | 同一对象同一体系下的主标识 |
 | `source` | 来源代码 |
-| `valid_from_method`、`valid_to_method` | `Identifier` 的本地扩展，记录起止日的认定方法，沿用 `issuer_securities` 的取值。指数成分的同名起日列映射到 `IndexMembership.evidence`（§5.6） |
+| `valid_from_method`、`valid_to_method` | 本地扩展：起止日的认定方法，沿用 `issuer_securities` 的取值 |
 | `provenance` | 本地扩展：jsonb 对象 |
 | `created_at`、`updated_at` | 本地扩展 |
 
@@ -149,7 +149,9 @@ G7 涉及的表在生产库里几乎都是空表或很小的表（`watchlist_ite
 
 `indexes`：`id`、`name_zh`、`name_en`、`index_kind`、`currency`、`provider`。本期只有三行：沪深 300、科创 50、标普 500。
 
-`index_memberships` 包含 `id`、`index_id`、`instrument_id`、`valid_from`、`valid_to`、`weight`、`source`、`available_at` 和 `valid_from_method`。按 12 月 13 日与 fin-ontology 的约定，`valid_from_method` 映射到 `IndexMembership.evidence`，记录成分起日的认定依据（如 `first_observed`）。同一指数同一工具的有效期不重叠。
+`index_memberships`：`id`、`index_id`、`instrument_id`、`valid_from`、`valid_to`、`weight`、`source`、`available_at`，加本地扩展 `valid_from_method`。同一指数同一工具的有效期不重叠。
+
+2026-12-15 记录：曾有一次改动把 `valid_from_method` 登记为本体 `IndexMembership.evidence` 的实现，已按 owner 决定回退。`evidence` 指的是证据引用还是认定方法，作为问题提给本体来源仓库；结论出来前，`evidence` 保持未实现，`valid_from_method` 保持本地扩展。
 
 `security_universe_memberships` 里的其余取值（`a_stock`、`a_exchange_fund`、`a_cb`、`hk_main`、`nasdaq_top500`、`us_china`）是产品自己的选股范围，不是指数，留在原表，不投影。
 
@@ -360,7 +362,7 @@ B3 使新表里出现旧表没有的行。对账函数对"只在新表、状态�
 
 | # | 事项 | 建议 |
 |---|---|---|
-| 1 | `OSA_TICKER` 作为本地体系处理，不改本体。2026-12-14 更正：本体的核心分发包有意不含产品专属体系，初稿要在本体里加一项的前提不成立。代答，待 owner 确认 | 同意。指数成分沿用 §5.6 的约定，将 `index_memberships.valid_from_method` 映射到 `IndexMembership.evidence` |
+| 1 | `OSA_TICKER` 作为本地体系处理，不改本体。2026-12-14 更正：本体的核心分发包有意不含产品专属体系，初稿要在本体里加一项的前提不成立。代答，待 owner 确认 | 同意 |
 | 2 | B6 为约 2,500 只港股新建法人。未被硬匹配发现的 A+H 公司会暂时出现两个法人，直到待审队列处理 | 接受，用现有合并机制收尾 |
 | 3 | 触发器遇到数据不符合预期时不抛错、交给对账（§11） | 同意。条件：对账结果进日常检查，每次证券同步后写入新鲜度表并出现在同步任务的返回里，不为空时可见 |
 | 4 | 已退市 A 股只进新表，不进 `stocks_universe`（§9 B3） | 同意。进旧表会让搜索和选股范围出现已退市证券 |
