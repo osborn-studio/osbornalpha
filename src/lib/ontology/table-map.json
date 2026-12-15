@@ -142,7 +142,6 @@
       "table": "index_memberships",
       "slots": {
         "available_at": "available_at",
-        "evidence": "valid_from_method",
         "id": "id",
         "index": "index_id",
         "instrument": "instrument_id",
@@ -151,8 +150,12 @@
         "valid_to": "valid_to",
         "weight": "weight"
       },
-      "not_implemented": {},
-      "local_columns": [],
+      "not_implemented": {
+        "evidence": "Membership records carry the source without a separate evidence reference."
+      },
+      "local_columns": [
+        "valid_from_method"
+      ],
       "legacy_columns": []
     }
   }
