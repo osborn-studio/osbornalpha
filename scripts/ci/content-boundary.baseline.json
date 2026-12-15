@@ -1,7 +1,4 @@
 {
-  "docs/research/anthropic-financial-services-analysis.md": {
-    "B1": 17
-  },
   "src/lib/data/sources/datagateway-quote.test.ts": {
     "B2": 7
   },

@@ -1,6 +1,6 @@
 ---
 title: "anthropics/financial-services 深度调研报告"
-subtitle: "对 Stock Monitor 与大道寰球 dao-portal 的双视角战略评估"
+subtitle: "Stock Monitor 与基金投研门户的应用评估"
 author: "Claude Opus 4.7 · 三 Agent 并行作业"
 date: "2026-05-17"
 toc: true
@@ -26,14 +26,14 @@ CJKmainfont: "PingFang SC"
 
 ## 关键发现一句话
 
-> Anthropic 把投行、股票研究、私募股权、财富管理、基金运营**整个华尔街工作流**封装成了官方 reference implementation。对 Stock Monitor 是**功能加速器**（5 个 skill 可直接复用），对大道 dao-portal 是**第一年实施清单的半成品交付物**（≥50% 工时可省）。
+> Anthropic 的参考实现覆盖投行、股票研究、私募股权、财富管理和基金运营。Stock Monitor 可直接复用其中的 5 个 skill，基金投研门户可借用现成模板制作市场周报、月报和会议材料。
 
 ## 两个产品的关键判决
 
 | 产品 | 推荐 | 时间窗 | 预期收益 |
 |------|----|------|---------|
 | **Stock Monitor** | **采纳 `earnings-reviewer` 整套 + `idea-generation`** | v0.7 / v1.0（4-6 周） | 产品从「自选股监控」升级为「主动选股」+ 机构级 morning note + 估值修正史 |
-| **dao-portal（大道）** | **采纳 `market-researcher` + `pitch-agent` + `meeting-prep-agent`** | 30/60/90 天 | P0-1 市场周报、P0-2 月报 PPT 双替换；LP 增值服务化年增收入潜力 **¥290-420 万** |
+| **基金投研门户** | **采纳 `market-researcher` + `pitch-agent` + `meeting-prep-agent`** | 30/60/90 天 | 先试点市场周报和月报 PPT，再评估 LP 服务 |
 
 ---
 
@@ -234,21 +234,21 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 
 \newpage
 
-# Part II · 大道寰球 dao-portal 视角分析
+# Part II · 基金投研门户视角分析
 
 > **作者**：Subagent B（dispatched via Task tool · general-purpose · 71,955 tokens · 270s）
 >
-> **服务对象**：dao-portal（大道寰球基金 AI Portal · 持牌 PE Fund · 中港双办公室）
+> **应用场景**：基金团队通过投研门户准备研究报告和投资者沟通材料。
 
-## 1. 仓库设计哲学（对大道极为重要）
+## 1. 仓库设计哲学
 
 这个仓库是 Anthropic 官方对金融服务（IB / Equity Research / **Private Equity** / Wealth Management / Fund Admin）的"参考实现"。三个关键设计哲学：
 
-1. **"两种形态、一个源头"（Two ways from one source）**。每个 agent 既是 Cowork 插件（分析师即装即用），也是 Managed Agent 模板（通过 `POST /v1/agents` 部署给后台工作流）。`managed-agent-cookbooks/<slug>/agent.yaml` 通过 `system: {file: ../../plugins/agent-plugins/<slug>/agents/<slug>.md}` 直接引用插件目录的系统提示和 skills——**这意味着大道可以用同一份 prompt 同时给分析师工作台和后端定时任务用，不再维护两份**。
+1. **"两种形态、一个源头"（Two ways from one source）**。每个 agent 既是 Cowork 插件（分析师即装即用），也是 Managed Agent 模板（通过 `POST /v1/agents` 部署给后台工作流）。`managed-agent-cookbooks/<slug>/agent.yaml` 通过 `system: {file: ../../plugins/agent-plugins/<slug>/agents/<slug>.md}` 直接引用插件目录的系统提示和 skills——**这意味着基金团队可以用同一份 prompt 同时给分析师工作台和后端定时任务用，不再维护两份**。
 
-2. **三层安全隔离架构**（Tier-isolation pattern）。每个 agent 把"读不可信文件 / 调外部 MCP / 写产出"切成三个 leaf worker，**只有一个 worker 持有 `Write` 工具**（README 中加粗标注）。这与大道"三域安全"的设计哲学**天然对齐**——这是写给受监管金融机构的，不是给玩具 demo 的。
+2. **三层安全隔离架构**（Tier-isolation pattern）。每个 agent 将读取不可信文件、调用外部 MCP 和写入产出分配给三个独立的 worker，只有负责写入的 worker 持有 `Write` 权限。
 
-3. **不做投资决策，只做"分析师初稿"**。仓库 README 头部用 `[!IMPORTANT]` 明确：所有 agent 产出"为合格专业人士审阅而生（drafts for review）"，不执行交易、不绑定风险、不批准 onboarding。**这条免责声明可以一字不改写进大道的合规手册**。
+3. **由专业人员审阅初稿**。仓库 README 将 agent 产出定位为供专业人员审阅的草稿。基金团队可在操作手册中明确审阅人和使用范围。
 
 **核心目录**：
 - `plugins/agent-plugins/` — **10 个 named agent**
@@ -256,11 +256,11 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 - `plugins/vertical-plugins/financial-analysis/.mcp.json` — **集中 11 个机构级数据 MCP**：Daloopa / Morningstar / S&P Kensho / FactSet / Moody's / MT Newswires / Aiera / LSEG / **PitchBook** / **Chronograph** / Egnyte（PitchBook 和 Chronograph 是 PE 命脉数据源）
 - `managed-agent-cookbooks/` — 每个 agent 的 `agent.yaml` + 子 agent 配置 + steering 事件样例
 
-**对大道的价值定位**：这不是"AI 工具集"，这是 **Anthropic 给私募基金的官方 reference implementation**。大道 P0 三件套全部能在这里找到对应方案，且代码可商用（Apache-2.0）。
+**对基金团队的价值**：市场周报和月报可直接参考现有模板，合规检索可借鉴规则引用的做法。
 
-## 2. 10 个 Agent Plugin → 大道业务映射表
+## 2. 10 个 Agent Plugin 与基金业务的对应关系
 
-| # | Agent | 对应大道业务环节 | 优先级 | 集成难度 | 价值（人时/年） |
+| # | Agent | 对应业务环节 | 优先级 | 集成难度 | 价值（人时/年） |
 |---|------|----------------|------|--------|-------------|
 | 1 | **market-researcher** | **P0-1 市场周报** + 内研究院深度报告 + LP 季报市场段 | ★★★★★ | 低 | 节省 800h |
 | 2 | **meeting-prep-agent** | LP 季度会议 brief + GP 投资团队周会 brief | ★★★★★ | 低 | 节省 300h |
@@ -273,21 +273,21 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 | 9 | **gl-reconciler** | 基金账务对账（外包给 fund admin 则不必） | ★★ | 高 | 视外包模式而定 |
 | 10 | **month-end-closer** | 月末结账（同 9，多为外包） | ★ | 高 | 通常不自建 |
 
-**关键观察**：私募基金的"全栈"在仓库里被切成了 10 块，**大道至少 7 块直接可用**。剩下 3 块（gl-reconciler / month-end-closer / statement-auditor 中的部分）取决于大道是否自建 fund admin，国内私募大多外包给恒生 / 中信资本，所以这 3 个优先级最低。
+**关键观察**：10 个插件中至少 7 个适用于基金投研场景。其余 3 个（gl-reconciler / month-end-closer / statement-auditor）更贴近财务核算和审计。
 
 ## 3. P0 三件套 vs 仓库已有方案：详细比对
 
 ### P0-1 市场周报自动化 ⟷ `market-researcher`
 
-大道当前设计：人工/半自动汇总美股、A 股、港股、宏观、行业事件，每周一发邮件给团队和 LP。
+周报示例：汇总美股、A 股、港股、宏观和行业事件，按周整理成面向团队和 LP 的邮件。
 
 `market-researcher` 给出的是**更高维度**的实现：
 - **5 个 skill**：`sector-overview`（行业景观）/ `competitive-analysis`（10-20 页竞争 deck）/ `comps-analysis`（机构级可比公司表）/ `idea-generation`（量化筛选+主题扫描）/ `pptx-author`（无头生成 .pptx）
 - **数据源默认就是 S&P Kensho / FactSet / Daloopa MCP，明令禁止 web search 作为主源**（comps-analysis 的 "CRITICAL Data Source Priority" 段落）
 - managed-agent 模式下三层隔离：`sector-reader`（读不可信报告）→ `comps-spreader`（调 MCP）→ `note-writer`（唯一 Write 持有者）→ 产出 `./out/primer-<sector>.docx`
-- **可通过 steering event 编排成"每周一 9:00 触发，按行业 fan-out"**——这正是大道周报的工作流
+- 可通过 steering event 每周触发一次，按行业并行汇总，生成周报草稿。
 
-**结论**：大道 P0-1 的方案应**直接采用 market-researcher**，不要自研。我们把"市场周报"从"单一模板"升级为"5 个 skill 的 reference implementation"，**实施费用可立省 3-5 万**（不用写自己的 prompt 模板），且交付质量提升至机构级。
+**结论**：P0-1 可直接采用 `market-researcher`，将市场周报拆成可单独检查和复用的研究步骤。
 
 ### P0-2 月报 PPT 数据更新 ⟷ `pitch-agent/deck-refresh` + `pptx-author`
 
@@ -295,7 +295,7 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 - 四阶段：拿数据 → 全 deck 扫描每种变体（`$485M / $0.485B / $485,000,000 / 485 million`）→ 列计划给用户审批 → 改 deck
 - "派生数字"逻辑被显式处理：revenue 改了，"+15% YoY" 要不要重算由用户决定，不擅自动手
 
-大道月报 PPT 的痛点（数字四处散落、汇率换算、上月对比公式）**100% 命中**这个 skill 的设计。
+月报 PPT 常见的难点包括数字分散、汇率换算和环比公式，这些都适合用该 skill 处理。
 
 **结论**：P0-2 用 `pitch-agent` 的 deck-refresh + ib-check-deck（Number consistency / Data-narrative alignment / Language polish / Visual QC）组合，**比从零写一个"PPT 数据更新脚本"成熟太多**。建议同步引入 `ib-check-deck`——发布前 QC 检查，对 LP 发送材料是合规保险。
 
@@ -303,25 +303,25 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 
 仓库**没有**专门的"合规法规库 RAG" agent。`kyc-screener/kyc-rules` 最接近——它的设计是"规则库（trusted firm source）+ 申请人记录（untrusted）→ 出 disposition + rule_outcomes"——这个 schema 可以**反过来用**：把中基协 / 证监会 / SFC 法规作为 trusted rules，业务问题作为待评估对象。
 
-**结论**：P0-3 需要大道自建（vector store + 法规清单 + 检索 prompt），仓库未覆盖。但可借鉴 `kyc-rules` 的"每条结论必须 cite rule_id"模式——监管溯源要求。
+**结论**：P0-3 仍需自行建立法规清单和检索流程。可借鉴 `kyc-rules` 的做法，要求每条结论引用对应的 `rule_id`。
 
 ## 4. P1 扩展机会：LP / 募资 / 投后 / KYC
 
 ### LP 服务（meeting-prep-agent + valuation-reviewer + statement-auditor）
 
-大道 LP 季度会议目前是合伙人手工准备，平均 1.5 人天/LP。`meeting-prep-agent` 三个 skill 直接 cover：`client-review`（业绩归因+talking points）/ `client-report`（QTD/YTD/1Y/3Y/5Y/ITD 完整表）/ `investment-proposal`（新 LP 提案）。叠加 `valuation-reviewer/portfolio-monitoring`（红黄绿三色 KPI 偏差 + covenant），大道**可对 LP 输出"PE 行业标准格式"的季度包**，从"基金通讯"升级到"机构级 LP reporting"。**这是从合规交付到品牌资产的质变。**
+准备 LP 季度会议时，可用 `meeting-prep-agent` 汇总业绩归因、整理讨论要点并起草议程，交由负责人复核。
 
 ### 募资（pitch-agent 全栈）
 
-`pitch-agent` 是"end to end"：研究 + 建模 + 出 deck，三个 leaf worker 并行（researcher/modeler/deck-writer，只有 deck-writer 持 Write）。对大道香港子公司接 family office、新基金募资，**这是把"募资材料制作"从 4 周缩到 1 周的杠杆**。
+`pitch-agent` 可将募资材料制作拆成研究、建模和制作演示文稿三个环节，由 researcher、modeler 和 deck-writer 分工，只有 deck-writer 持有写权限。
 
 ### 投后（valuation-reviewer + earnings-reviewer）
 
-`valuation-reviewer` 的 `portfolio-monitoring` skill 设计了"接收 portco 月报 Excel/PDF → 抽取 KPI → 红黄绿 → 输出 covenant 状态 + 给管理层的提问列表"——这正是大道直投或母基金底层基金的投后流程。`ic-memo` skill 直接给出 PE 标准 IC memo 8 章结构。
+`valuation-reviewer` 的 `portfolio-monitoring` skill 设计了"接收 portco 月报 Excel/PDF → 抽取 KPI → 红黄绿 → 输出 covenant 状态 + 给管理层的提问列表"——这正是基金团队直投或母基金底层基金的投后流程。`ic-memo` skill 直接给出 PE 标准 IC memo 8 章结构。
 
 ### KYC（kyc-screener）
 
-两个 skill 已经很完整：`kyc-doc-parse`（unsafe-input handling、`<untrusted_document>` 隔离、null 而非猜测）+ `kyc-rules`（风险评级 + 必备文件检查 + 每条规则有 evidence cite）。**最后明确 "this skill never approves；the compliance officer does"**——这正是大道合规官保留终审权的设计。
+两个 skill 已经很完整：`kyc-doc-parse`（unsafe-input handling、`<untrusted_document>` 隔离、null 而非猜测）+ `kyc-rules`（风险评级 + 必备文件检查 + 每条规则有 evidence cite）。**最后明确 "this skill never approves；the compliance officer does"**——这正是基金团队合规官保留终审权的设计。
 
 ## 5. 三域架构下的部署建议
 
@@ -331,15 +331,15 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 | **研究与内容域**（AI 工作台）| market-researcher / earnings-reviewer / model-builder / pitch-agent | **是**（Claude API + Daloopa / FactSet 等海外 MCP） |
 | **办公域**（基础）| meeting-prep-agent / statement-auditor / kyc-screener / valuation-reviewer | 部分（CRM/PitchBook MCP 需翻墙；规则库本地化） |
 
-**关键设计**：仓库的 leaf-tier 隔离（"只有一个 worker 持 Write"）**对应到大道的实施层**就是 Mac Mini Agent Host 上的子进程权限隔离。`scripts/orchestrate.py` 已经给了带 allowlist 和 schema validation 的 reference event loop——这正是大道"AI Gateway 路由 + Authentik SSO 授权"架构需要的桥接代码。
+**关键设计**：将 leaf-tier 隔离落实到子进程权限。负责读取和分析的进程无需写权限，只有交付文档的进程能写入指定目录。
 
 **LiteLLM 兼容性**：Managed Agent 是 Anthropic 原生 API（`POST /v1/agents`），LiteLLM 不能代理；但 Cowork 插件形态走标准 Claude API，可走 LiteLLM。**建议研究域用 Cowork 形态 + LiteLLM 路由，办公域定时任务用 Managed Agent 直连**（更稳定、可观测性更好）。
 
-**GFW**：海外 MCP（CapIQ / FactSet / PitchBook / Chronograph）必须经 Solar VPN 美国固定 IP + Tailscale 出口。大道现有基础设施已就绪，无新增成本。
+**外部数据访问**：接入 MCP 前，先核实数据授权范围、网络可达性和合规要求。
 
 ## 6. 商业化路径：LP 增值服务化
 
-按大道现有报价（¥24 万实施 + ¥2 万/月维护）反推增值定价：
+评估增值服务定价时，应分别估算一次性实施成本、持续维护费用和人工复核工时。
 
 1. **LP 季度智能简报包**（meeting-prep-agent 输出）：现行 LP 服务上叠加，定价 **¥5-8 万/年/LP**，对 30+ LP 的池子年增量收入 **¥150-240 万**。差异化卖点：每季准时、机构级格式、portco 红黄绿监控。
 
@@ -355,22 +355,22 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 
 1. **数据出境**：CapIQ / FactSet / Daloopa MCP 全部位于海外。**研究域可接受**（市场数据非敏感）；**LP 数据、portco 财报数据必须留中国/香港境内**——meeting-prep / valuation-reviewer 必须改 MCP 为境内数据源或本地文件。
 
-2. **私募合规**：中基协对"AI 输出客户材料"无明文禁止，但《私募投资基金监督管理办法》要求"投资决策由专业人员作出"。仓库免责声明（"agents do not make investment recommendations"）**应原文照搬到大道每份 AI 产出页脚**。
+2. **私募合规**：基金团队可在材料中标明 AI 辅助起草的范围，并在对外使用前交由合规人员审核。
 
 3. **跨境 LLM 调用**：Claude API 走美国，**LP 数据切勿在 prompt 中明文传递**。建议：LP 真实姓名 → 哈希 ID；金额 → 标准化后传入；机构名 → 代号。
 
-4. **AI 出错责任**：仓库每个 cookbook README 都有 "Not guaranteed: requires [角色] sign-off"——大道需要在合规手册里**显式定义"哪些 AI 产出需要哪一级人签字"的矩阵**（建议：LP 材料合伙人签字，IC memo 投委会签字，市场周报研究总监签字）。
+4. **AI 出错责任**：仓库每个 cookbook README 都有 "Not guaranteed: requires [角色] sign-off"——基金团队需要在合规手册里**显式定义"哪些 AI 产出需要哪一级人签字"的矩阵**（建议：LP 材料合伙人签字，IC memo 投委会签字，市场周报研究总监签字）。
 
 5. **License**：Apache-2.0，商用无虞，但**必须保留 LICENSE 文件和 NOTICE**，二次分发需附改动声明。
 
-## 8. 大道行动清单（30/60/90 天）
+## 8. 基金投研门户行动清单（30/60/90 天）
 
 ### 30 天（M1，已有基础设施前提）
 
 - [ ] Mac Mini Agent Host 上 `claude plugin install` 装 `market-researcher` + `pitch-agent` + `financial-analysis`
 - [ ] 用 `market-researcher` 跑通**首份内部市场周报**，与现有版本 A/B 评审
 - [ ] 配置 LiteLLM 代理 + Authentik SSO，研究域 3 个分析师试用
-- [ ] 跑 `python3 scripts/check.py` 验证所有 manifest，写《大道 AI Skill 开发规范》fork 自仓库规范
+- [ ] 跑 `python3 scripts/check.py` 验证所有 manifest，并参考仓库规范编写团队的 AI Skill 开发指南
 - [ ] 起草《AI 输出合规免责模板》和《人工签字矩阵》
 
 ### 60 天（M2）
@@ -385,9 +385,9 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 - [ ] `kyc-screener` 接入下一批 LP 准入流程（与现有合规外包并跑对比）
 - [ ] 香港子公司启动 `pitch-agent` 双语模板（中英），首单 family office demo
 - [ ] 把 LP 季报包包装为正式增值服务，给 3 个目标 LP 出报价单
-- [ ] `earnings-reviewer` 接入大道二级持仓 30 只票的财报跟踪，发布"AI Morning Note"内测版给投研团队
+- [ ] 用公开样例测试 `earnings-reviewer` 的财报跟踪功能，向投研团队提供晨报内测版
 
-**底线结论**：这个仓库是**大道 dao-portal 第一年的"半成品交付物清单"**。原计划 ¥24 万实施费里至少有 50% 的工作（写 prompt、设计 schema、做隔离架构）已经被 Anthropic 免费做完了。大道实施重心应从"造工具"转向"接业务、改 MCP 源、做合规适配、卖 LP 增值服务"——**省下的工时直接转化为商业化收入**。
+**结论**：基金投研门户可复用已有的提示词、数据结构和权限隔离设计。实施时应优先验证业务流程、数据授权和合规复核，再评估 LP 服务的可行性。
 
 ---
 
@@ -397,9 +397,9 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 
 ## 1. 两个产品共享的 4 大基础工程
 
-无论 Stock Monitor 还是 dao-portal，都需要先做这 4 件事：
+Stock Monitor 和基金投研门户都需要先做以下 4 件事：
 
-| # | 共享基础工程 | 给 Stock Monitor 的价值 | 给 dao-portal 的价值 |
+| # | 共享基础工程 | 给 Stock Monitor 的价值 | 给基金投研门户的价值 |
 |---|------------|--------------------|-----------------|
 | 1 | **Tushare / Wind 数据缓存层**（Supabase 镜像 + 每日 Vercel Cron 同步）| 痛点 ① 解决，0 积分浪费 | market-researcher 跑 comps 必备 |
 | 2 | **MCP > Web Search 数据 hierarchy 写进 system prompt** | DeepSeek 不再编数据 | LP 材料防错的合规保险 |
@@ -414,12 +414,12 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 | 2 | 把 `competitive-analysis` Step 0 industry metrics 表注入 9 视角 prompt | Stock Monitor | 1h | 极低 | 高 |
 | 3 | 给所有 LLM 调用加日期 guardrail + MCP-only data hierarchy | 两者 | 1h | 极低 | 高 |
 | 4 | `earnings-preview` 三档场景表注入 `/api/perspectives` | Stock Monitor | 4h | 低 | 高 |
-| 5 | Mac Mini 装 market-researcher plugin + 内测周报 | dao-portal | 8h | 低 | 极高 |
-| 6 | 起草 AI 合规免责模板 + 签字矩阵 | dao-portal | 1d | 低 | 监管刚需 |
-| 7 | `pitch-agent/deck-refresh` 跑大道月报 PPT 数据更新 | dao-portal | 2d | 中 | 极高 |
+| 5 | 安装 market-researcher 插件，内测市场周报 | 基金投研门户 | 8h | 低 | 极高 |
+| 6 | 起草 AI 合规免责模板 + 签字矩阵 | 基金投研门户 | 1d | 低 | 监管刚需 |
+| 7 | 用 `pitch-agent/deck-refresh` 更新月报 PPT 示例数据 | 基金投研门户 | 2d | 中 | 极高 |
 | 8 | Tushare → Supabase 镜像同步脚本（v0.7 数据缓存）| 两者 | 3d | 中 | 极高 |
 | 9 | 新 tab「财报点评」+ `/api/earnings-update` | Stock Monitor | 5d | 中 | 高 |
-| 10 | LP 季报包内测 + 找 1 位友好 LP 收反馈 | dao-portal | 2d + 沟通 | 低 | 商业转化 |
+| 10 | 内测 LP 季报包，收集试用反馈 | 基金投研门户 | 2d + 沟通 | 低 | 商业转化 |
 
 ## 3. 决策建议（按时间顺序）
 
@@ -428,13 +428,13 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 - 准备 #5 的 Mac Mini 环境
 
 ### Week 2-3
-- 完成 #4, #5, #6 — Stock Monitor 财报预览上线 + 大道首份机构级周报内测
+- 完成 #4, #5, #6 — Stock Monitor 财报预览上线，基金投研门户内测首份周报
 
 ### Week 4-6
-- #7, #8, #9 — 大道 P0-2 完成 + Stock Monitor 缓存层落地 + 财报点评 tab 上线
+- #7, #8, #9 — 基金投研门户完成月报试点，Stock Monitor 缓存层落地，财报点评 tab 上线
 
 ### Week 7-12
-- #10 + 商业化推进 — 大道 LP 季报包正式服务化
+- #10 + 商业化推进 — 评估基金投研门户的 LP 季报服务
 
 ## 4. 资源与预算
 
@@ -443,7 +443,7 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 - 工时：约 30 人日（个人项目 1.5 月）
 - 预期：v1.0 上线，新增 3 个核心 tab（财报点评 / Estimate Tracker / 今日 Idea）
 
-**dao-portal**：
+**基金投研门户**：
 - 新增成本：Anthropic API 月预算 ¥5,000-8,000（按使用量）；可选 PitchBook MCP 订阅
 - 工时：约 60 人日（合伙人 + 1-2 名工程师 + 合规支持）
 - 预期：P0-1 / P0-2 替换完成，P1 LP 服务包内测；**年增量收入潜力 ¥290-420 万**
@@ -493,6 +493,6 @@ note-writer 是**唯一拥有 Write 权限的 leaf**——多 agent 编排时严
 ---
 
 > **报告交付**：2026-05-17
-> **三 Agent 协同作业**：Claude Opus 4.7 (orchestrator) · Subagent A (Stock Monitor lens) · Subagent B (dao-portal lens)
+> **三 Agent 协同作业**：Claude Opus 4.7（统筹）· Subagent A（Stock Monitor 视角）· Subagent B（基金投研门户视角）
 > **总 tokens 消耗**：~150K
 > **总工时**：约 9 分钟（并行）
