@@ -18,7 +18,7 @@ const boundary = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/supabase/server', () => ({
   getServerSupabase: async () => ({
-    auth: {getUser: boundary.auth},
+    auth: {getUser: boundary.auth, getClaims: async () => ({data: {claims: {sub: 'fixture-session-5', aal: 'aal2'}}})},
     from: (table: string) => ({
       select: () => ({
         eq: (column: string, id: string) => ({
@@ -98,7 +98,7 @@ function withDb(overrides: Partial<MacroDb>) {
 
 beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(() => {throw new Error('network forbidden in audit fixtures');}));
-  boundary.auth.mockResolvedValue({data: {user: {id: 'fixture-session-5'}}, error: null});
+  boundary.auth.mockResolvedValue({data: {user: {id: 'fixture-session-5', factors: [{status:'verified', factor_type:'totp'}]}}, error: null});
   boundary.profile.mockResolvedValue({data: {role: 'admin'}, error: null});
   db = memoryMacroDb();
   db.setNow(OLD_AT);
