@@ -5,6 +5,7 @@
 import { getServerSupabase } from '@/lib/supabase/server';
 import type { AnalystProfile, Decision, DecisionStatus, Position, Recommendation, Trade } from '@/lib/supabase/database.types';
 import { computePositions } from './positions';
+import {isUuid} from './validate';
 import type { DecisionInput, TradeInput } from './validate';
 
 // PostgREST serializes Postgres `numeric` as JSON strings; coerce at the read
@@ -47,8 +48,16 @@ export async function listDecisions(opts: { ticker?: string; status?: DecisionSt
   return ((data ?? []) as Record<string, unknown>[]).map(coerceDecisionRow);
 }
 
-export async function createDecision(input: DecisionInput): Promise<Decision> {
+export async function createDecision(input: DecisionInput, confirmed = false): Promise<Decision> {
   const { supabase, userId } = await requireUser();
+  if (input.source_type === 'copilot') {
+    const ref = input.source_ref;
+    if (!confirmed || !isUuid(ref?.run_id) || !isUuid(ref?.confirmation)) throw new Error('proposal_expired');
+    const run = await supabase.from('ai_runs').select('id').eq('id',ref.run_id)
+      .eq('user_id',userId).eq('origin','user').gt('created_at',new Date(Date.now()-15*60_000).toISOString()).maybeSingle();
+    if (run.error) throw new Error('run_unavailable');
+    if (!run.data) throw new Error('proposal_expired');
+  }
   // Adoption link: the recommendation must be the caller's and still open.
   // RLS already hides other users' rows, so "not found" covers both cases.
   if (input.recommendation_id) {
@@ -65,6 +74,11 @@ export async function createDecision(input: DecisionInput): Promise<Decision> {
     .insert({ ...input, user_id: userId })
     .select('*')
     .single();
+  if (error?.code === '23505' && input.source_type === 'copilot') {
+    const existing = await supabase.from('decisions').select('*').eq('user_id',userId)
+      .eq('source_type','copilot').eq('source_ref->>confirmation',String(input.source_ref?.confirmation)).single<Record<string, unknown>>();
+    if (!existing.error && existing.data) return coerceDecisionRow(existing.data);
+  }
   if (error) throw new Error(error.message);
   return coerceDecisionRow(data);
 }

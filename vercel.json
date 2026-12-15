@@ -3,6 +3,10 @@
   "regions": ["hnd1"],
   "crons": [
     {
+      "path": "/api/cron/assistant-retention",
+      "schedule": "25 3 * * *"
+    },
+    {
       "path": "/api/cron/alerts/ai",
       "schedule": "15 16 * * *"
     },

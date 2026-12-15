@@ -9,6 +9,7 @@ import { sanitizeAiText } from '@/lib/llm/sanitize';
 export type CopilotEvent =
   | { type: 'run'; run_id: string }
   | { type: 'notice'; code: 'provider_fallback'; message: string }
+  | { type: 'pending_decision'; draft: unknown }
   | { type: 'token'; text: string }
   | { type: 'tool_call'; name: string; args: unknown }
   | { type: 'tool_result'; name: string; ok: boolean; summary: string }
@@ -102,6 +103,12 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
         let result: unknown; let ok = true;
         try { result = await o.runTool(tc.name, tc.arguments); }
         catch (e) { ok = false; result = { error: String(e) }; }
+        if (tc.name === 'record_decision') {
+          ok = !!result && typeof result === 'object' && 'draft' in result;
+          if (result && typeof result === 'object' && 'draft' in result) {
+            o.onEvent({ type: 'pending_decision', draft: result.draft });
+          }
+        }
         o.onEvent({ type: 'tool_result', name: tc.name, ok, summary: ok ? '完成' : '失败' });
         return { tc, ok, result };
       }));

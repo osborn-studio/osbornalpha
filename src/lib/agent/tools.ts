@@ -9,7 +9,7 @@ import type {HandleRegistry} from '@/lib/copilot/evidence-pack';
 import {factsPack} from './packs/facts';
 import type {DataDomain,SourceId} from '@/lib/sources/catalog';
 import { callApi } from './data-client';
-import { createDecision, getPortfolio, listDecisions } from '@/lib/portfolio/store';
+import { getPortfolio, listDecisions } from '@/lib/portfolio/store';
 import { parseDecisionInput } from '@/lib/portfolio/validate';
 import { classifyMarket } from '@/lib/utils';
 import { createArtifact } from '@/lib/portfolio/artifacts-store';
@@ -92,7 +92,7 @@ export const TOOLS: AgentTool[] = [
     handler: async (a, c) => factsPack('dcf',await callApi(c, `/api/dcf/${enc(a.ticker)}`, {
       method: 'POST', body: JSON.stringify({ overrides: a.overrides ?? {} }) }),c.handles) },
   { name: 'record_decision', sources: [], category: '研究',
-    description: '把一次买卖判断写入决策记录，用于归因复盘。须先向用户口头确认再调用——不要在用户未明确同意前记录。',
+    description: '只生成待确认的决策草稿。未写入决策记录，用户必须在卡片上确认，不得声称已记录。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -117,8 +117,7 @@ export const TOOLS: AgentTool[] = [
         source_type: 'copilot',
       });
       if (!parsed.ok) return { error: parsed.error };
-      const decision = await createDecision(parsed.value);
-      return { ok: true, decision_id: decision.id, summary: `${decision.ticker} ${decision.action} 已记录` };
+      return { status: 'pending_confirmation', draft: parsed.value };
     } },
   { name: 'get_portfolio', sources: [], category: '研究',
     description: '查看当前持仓与未平仓决策，用于判断集中度/是否已持仓。',
