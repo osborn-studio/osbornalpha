@@ -19,10 +19,16 @@ import {ValuationSnapshot} from '@/components/industries/ValuationSnapshot';
 import {INDUSTRIES_PATH,constituentsPath,flatSearch,hrefWith,industryPath,nodeName} from '@/components/industries/hrefs';
 import {durationsForScheme,SOURCES,industryListView} from '@/lib/industry/read';
 
+import { Unavailable } from '@/components/DataRights';
+import {viewerLevel} from '@/lib/sources/audience';
+import {displayRights} from '@/lib/sources/display';
+
 export const dynamic='force-dynamic';
 
 export default async function IndustriesPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const search=flatSearch(await searchParams);
+  const access=displayRights(await viewerLevel()).scheme;
+  if(search.scheme==='sw2021' && !access.allowed)return <Unavailable kind="scheme" access={access} />;
   if(search.scheme==='sw2021')return (await import('./cn-load')).loadCnList(search);
   const {publicReadDeps}=await import('@/lib/industry/public-deps');
   const {listQueryFromSearch,loadView}=await import('@/lib/industry/page-data');
@@ -32,7 +38,7 @@ export default async function IndustriesPage({searchParams}:{searchParams:Promis
   const t=await getTranslations('industries');
   const locale=(await getLocale())==='en'?'en':'zh';
   const v=load.view;
-  const swPublic=await Promise.resolve().then(()=>publicReadDeps(new Date()).db.isDatasetPublic('scheme:sw2021:2021')).catch(()=>false);
+  const swPublic=access.allowed && await Promise.resolve().then(()=>publicReadDeps(new Date()).db.isDatasetPublic('scheme:sw2021:2021')).catch(()=>false);
   const header=v?.state==='ok'&&v.kind==='aggregate'?v.header:null;
   const navigationNodes=v?.state==='empty'||v?.state==='ok'&&v.kind==='navigation'?v.nodes:v?.state==='ok'&&v.kind==='aggregate'?v.navigationNodes??[]:[];
   const aggregateNodes=v?.state==='ok'&&v.kind==='aggregate'?v.nodes.filter(n=>!v.navigationNodes?.some(x=>x.code===n.code)):[];
@@ -44,7 +50,7 @@ export default async function IndustriesPage({searchParams}:{searchParams:Promis
         <div className="text-xs text-text-dim"><Link href="/intel">{t('page.breadcrumbResearch')}</Link> / {t('page.breadcrumbIndustries')}</div>
         <PageHeader title={t('page.title')} scope={t(q.scheme==='sic'?'page.scopeSic':'page.scopeSw')} legend={false}
           freshness={{asOf:header?.factsAsOf,status:v&&'freshness' in v?v.freshness:'missing'}}
-          scopeSwitch={<SchemeSwitch path={INDUSTRIES_PATH} search={search} scheme={q.scheme} swPublic={swPublic} />} />
+          scopeSwitch={<SchemeSwitch access={access} path={INDUSTRIES_PATH} search={search} scheme={q.scheme} swPublic={swPublic} />} />
         {!header&&<SchemeLevelSwitch path={INDUSTRIES_PATH} search={search} scheme={q.scheme} level={q.level}/>}
         {load.error&&(
           <StateNotice kind="error" body={load.staleAt?t('states.error.body',{at:load.staleAt.replace('T',' ').slice(0,16)}):t('states.error.bodyNoCache')}>

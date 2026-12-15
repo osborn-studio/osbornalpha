@@ -1,4 +1,23 @@
 {
+  "rights": {
+    "sic": "View US SIC industries",
+    "unavailable": "Not available",
+    "quotes": "Quotes not available",
+    "market": "Data for this market is not available",
+    "marketDetail": "Financial facts for this market are currently unavailable to the public.",
+    "schemeDetail": "This classification is not available.",
+    "sources": "About data sources",
+    "login": "Sign in to view",
+    "admin": "Admins only",
+    "audience": "Source audience: {audience}",
+    "macro": "Macro data is unavailable while we switch to official sources.",
+    "assistant": "AI-generated; may contain errors; not investment advice.",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "event": "Event-based"
+  },
   "meta": {
     "title": "osbornalpha · AI Investment Monitoring Workbench",
     "description": "AI investment monitoring workbench · Daily AI monitoring for your personal watchlist · A-shares / HK / US"

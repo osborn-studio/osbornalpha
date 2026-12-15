@@ -1,5 +1,6 @@
 'use client';
 
+import { useRights } from '@/components/DataRights';
 import { useEffect, useState, useRef } from 'react';
 import type { Market } from '@/lib/supabase/database.types';
 import { klineBarLimit, type KlineBar, type KlineMeta, type KlineRange } from '@/lib/chart/kline';
@@ -168,9 +169,11 @@ async function fetchQuoteBatchChunk(url: string): Promise<QuoteBatchPayload<Live
 }
 
 export function useBatchQuotes(
-  tickers: string[],
+  requestedTickers: string[],
   opts?: { refreshIntervalMs?: number }
 ): BatchState & { refetch: () => void } {
+  const blocked = useRights()?.quotes.allowed === false;
+  const tickers = blocked ? [] : requestedTickers;
   const [state, setState] = useState<BatchState>({ quotes: {}, loading: tickers.length > 0, loadedAt: null, meta: null });
   // `bump` lets callers trigger a manual refetch without changing tickers
   const [bump, setBump] = useState(0);
@@ -292,6 +295,7 @@ export function useBatchQuotes(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, refreshMs, bump]);
 
+  if (blocked) return { quotes: {}, loading: false, loadedAt: null, meta: null, refetch: () => {} };
   return { ...state, refetch: () => setBump((b) => b + 1) };
 }
 

@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   eq: vi.fn(),
   maybeSingle: vi.fn(),
 }));
+vi.mock('@/lib/sources/audience', async original => ({
+  ...await original<typeof import('@/lib/sources/audience')>(), viewerLevel: async () => 'signed_in',
+}));
 vi.mock('@/lib/supabase/server', () => ({
   serverIsSupabaseConfigured: () => true,
   getServerSupabase: async () => ({ auth: { getUser: mocks.getUser }, from: mocks.from }),
