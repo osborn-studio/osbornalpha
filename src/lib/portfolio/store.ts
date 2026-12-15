@@ -76,7 +76,7 @@ export async function createDecision(input: DecisionInput, confirmed = false): P
     .single();
   if (error?.code === '23505' && input.source_type === 'copilot') {
     const existing = await supabase.from('decisions').select('*').eq('user_id',userId)
-      .eq('source_type','copilot').eq('source_ref->>confirmation',String(input.source_ref?.confirmation)).single();
+      .eq('source_type','copilot').eq('source_ref->>confirmation',String(input.source_ref?.confirmation)).single<Record<string, unknown>>();
     if (!existing.error && existing.data) return coerceDecisionRow(existing.data);
   }
   if (error) throw new Error(error.message);
