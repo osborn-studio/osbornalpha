@@ -30,10 +30,16 @@ describe('macro series page resolution', () => {
       }
     }
   });
+  it('opens the public US_DFF detail viewer for anonymous visitors', async () => {
+    viewer.level = 'anon';
+    try {
+      expect((await page('US_DFF')).props.children[1].props.seriesId).toBe('US_DFF');
+    } finally { viewer.level = 'admin'; }
+  });
   it('does not mount a detail viewer for a restricted series', async () => {
     viewer.level = 'signed_in';
     try {
-      expect((await page('US_DFF')).props).toMatchObject({ ids: ['US_DFF'], region: 'US' });
+      expect((await page('US_WTI_D')).props).toMatchObject({ ids: ['US_WTI_D'], region: 'US' });
     } finally { viewer.level = 'admin'; }
   });
   it('still returns 404 for an unknown series', async () => {
