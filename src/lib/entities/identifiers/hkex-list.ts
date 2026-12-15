@@ -34,7 +34,7 @@ const PLACEHOLDER_ISIN=new Set(['','not available','n/a','na','-','--','nil']);
 const ISIN_SHAPE=/^[A-Z]{2}[A-Z0-9]{9}\d$/;
 const text=(v:unknown)=>v==null||String(v).trim()===''?null:String(v).trim();
 
-export function parseHkexList(bytes:Uint8Array,file:HkexFileId):HkexListParse{
+function readList(bytes:Uint8Array){
  let grid:unknown[][];
  try{
   // nodim: the live HKEX file declares a stale <dimension> (A1:R8 for 17k rows), which would truncate the grid.
@@ -53,6 +53,11 @@ export function parseHkexList(bytes:Uint8Array,file:HkexFileId):HkexListParse{
   category:find(h=>h==='category'),
   isin:find(h=>h.startsWith('isin')),
  };
+ return {grid,headerIdx,columns,currency:find(h=>h==='trading currency'),counter:find(h=>h==='rmb counter')};
+}
+
+export function parseHkexList(bytes:Uint8Array,file:HkexFileId):HkexListParse{
+ const {grid,headerIdx,columns}=readList(bytes);
  const rows:HkexListRow[]=[];
  const rejected:HkexListParse['rejected']=[];
  const skipped:HkexListParse['skipped']=[];
@@ -95,4 +100,55 @@ export function mergeHkexIsins(parses:readonly HkexListParse[]):{byCode:Map<stri
  }
  const conflicts=[...seen].filter(([,l])=>l.length>1).map(([stockCode,isins])=>({stockCode,isins})).sort((a,b)=>a.stockCode<b.stockCode?-1:1);
  return {byCode,dropped,conflicts,hasIsinColumn:parses.some(p=>p.columns.isin!==null)};
+}
+
+export type DualCounterPair = Omit<HkexListRow,'stockCode'> & { hkdCode:string; rmbCode:string };
+
+export function parseDualCounters(bytes: Uint8Array) {
+  const { grid, headerIdx, columns, currency, counter } = readList(bytes);
+  if (counter === null) throw new Error('invalid_schema');
+  const pairs: DualCounterPair[] = [];
+  const issues: { code: string; reason: string; row: number }[] = [];
+  const otherCurrencyRefs: { code: string; currency: string; rmbCode: string; row: number }[] = [];
+  const rows = new Map<string, number>();
+  const candidates: { hkdCode: string; rmbCode: string; row: number }[] = [];
+  const uses = new Map<string, number>();
+  const cell = (row: number, col: number | null) => col === null ? null : text(grid[row-1][col]);
+  const isin = (row: number) => {
+    const value = cell(row, columns.isin);
+    return PLACEHOLDER_ISIN.has(norm(value)) ? null : value?.toUpperCase() ?? null;
+  };
+  // Count both ends before accepting any pair, including references to later rows.
+  for (let row = headerIdx + 2; row <= grid.length; row++) {
+    const raw = cell(row, columns.stockCode) ?? '';
+    if (isCodeHeader(norm(raw))) continue;
+    const hkdCode = /^\d{1,5}$/.test(raw) ? raw.padStart(5,'0') : raw;
+    const tradingCurrency = cell(row, currency);
+    if (!rows.has(hkdCode) || norm(tradingCurrency) === 'rmb') rows.set(hkdCode, row);
+    const rmbCode = cell(row, counter);
+    if (!rmbCode) continue;
+    if (tradingCurrency && norm(tradingCurrency) !== 'hkd') {
+      otherCurrencyRefs.push({ code:hkdCode, currency:tradingCurrency, rmbCode, row });
+      continue;
+    }
+    if (!tradingCurrency) {
+      issues.push({ code:hkdCode, reason:'invalid_hkd_row', row });
+      continue;
+    }
+    candidates.push({ hkdCode, rmbCode, row });
+    for (const code of new Set([hkdCode, rmbCode])) uses.set(code, (uses.get(code) ?? 0) + 1);
+  }
+  for (const { hkdCode, rmbCode, row } of candidates) {
+    const other = rows.get(rmbCode);
+    const duplicate = [hkdCode, rmbCode].find(code => (uses.get(code) ?? 0) > 1);
+    if (!/^\d{5}$/.test(rmbCode)) issues.push({ code:rmbCode, reason:'invalid_rmb_code', row });
+    else if (!/^\d{5}$/.test(hkdCode))
+      issues.push({ code:hkdCode, reason:'invalid_hkd_row', row });
+    else if (duplicate) issues.push({ code:duplicate, reason:'duplicate_code', row });
+    else if (!other) issues.push({ code:rmbCode, reason:'missing_rmb_row', row });
+    else if (norm(cell(other,currency)) !== 'rmb') issues.push({ code:rmbCode, reason:'invalid_rmb_currency', row });
+    else if (isin(row) !== isin(other)) issues.push({ code:rmbCode, reason:'isin_mismatch', row });
+    else pairs.push({ hkdCode, rmbCode, row, category:cell(row,columns.category), name:cell(row,columns.name), isin:isin(row) });
+  }
+  return { sha256:createHash('sha256').update(bytes).digest('hex'), pairs, issues, otherCurrencyRefs };
 }

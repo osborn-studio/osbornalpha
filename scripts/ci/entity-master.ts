@@ -3,16 +3,18 @@ import type { Pool, PoolClient } from 'pg';
 
 export const schemaFile = '20261228090000_entity_master.sql';
 export const backfillFile = '20261228091000_entity_master_backfill.sql';
+export const sharedFile = '20261229103000_entity_master_shared_instrument.sql';
+export const entityMigrations = [schemaFile, backfillFile, sharedFile];
 
 // Apply only around entity master. Direct grants survive REVOKE ... FROM PUBLIC.
 export const hostedFunctionGrants =
   'alter default privileges in schema public grant execute on functions to anon, authenticated';
 
-export const entityFunctions = Array.from(
-  readFileSync('supabase/migrations/' + schemaFile, 'utf8')
+export const entityFunctions = [...new Set(entityMigrations.flatMap(file => Array.from(
+  readFileSync('supabase/migrations/' + file, 'utf8')
     .matchAll(/^create\s+(?:or\s+replace\s+)?function\s+public\.(\w+)\s*\(/gim),
   match => match[1],
-);
+)))];
 
 export async function checkEntityFunctionAccess(db: Pool | PoolClient) {
   const { rows } = await db.query(`select proname, prosecdef,

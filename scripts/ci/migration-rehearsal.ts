@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { startLocalDatabase, stopLocalDatabase, ownedPool } from '../s4/local-db';
 import { migrationInventory, recoveredMigration } from './research-checks';
-import { backfillFile, checkEntityFunctionAccess, entityFunctions, hostedFunctionGrants, schemaFile } from './entity-master';
+import { entityMigrations, checkEntityFunctionAccess, entityFunctions, hostedFunctionGrants, schemaFile } from './entity-master';
 
 const onboardingMigration = '20261220090000_profiles_onboarding.sql';
 
@@ -49,7 +49,7 @@ async function rehearseEntityMasterRollback(db: ReturnType<typeof ownedPool>) {
   await db.query(readFileSync(join('supabase/migrations', schemaFile), 'utf8'));
   const pending = await db.query("select listing_id from public.stocks_universe where ticker='SYNTH'");
   if (pending.rows[0]?.listing_id !== null) throw new Error('Expected SYNTH to await backfill');
-  await db.query(readFileSync(join('supabase/migrations', backfillFile), 'utf8'));
+  for (const file of entityMigrations.slice(1)) await db.query(readFileSync(join('supabase/migrations', file), 'utf8'));
   await checkEntityFunctionAccess(db);
   const drift = await db.query('select * from public.entity_master_drift() limit 1');
   if (drift.rows.length) throw new Error(`Entity master drift after replay: ${JSON.stringify(drift.rows[0])}`);

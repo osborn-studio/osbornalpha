@@ -2,7 +2,7 @@
 import * as XLSX from 'xlsx';
 import {describe,it,expect} from 'vitest';
 import {readFileSync,existsSync} from 'node:fs';
-import {HKEX_LIST_FILES,XLSX_MIME,XLS_MIME,mergeHkexIsins,parseHkexList} from './hkex-list';
+import {HKEX_LIST_FILES,XLSX_MIME,XLS_MIME,parseDualCounters,mergeHkexIsins,parseHkexList} from './hkex-list';
 
 /** Builds an in-memory .xlsx so no binary fixture is committed. */
 const book=(rows:unknown[][])=>{
@@ -109,5 +109,44 @@ describe('HKEX_LIST_FILES content types',()=>{
   const magic=(f:string)=>readFileSync(`${dir}/${f}`).subarray(0,4).toString('hex');
   expect(magic('ListOfSecurities.xlsx')).toBe('504b0304');
   expect(magic('isinsehk.xls')).toBe('d0cf11e0');expect(magic('isino.xls')).toBe('d0cf11e0');
+ });
+});
+
+describe('parseDualCounters',()=>{
+ const header=['Trading\nCurrency','RMB Counter','Stock Code','ISIN','Category','Name'];
+ const hkd=['HKD','87811','07811','HK0000781111','Equity','FIXTURE HOLDINGS'];
+ const rmb=['RMB',null,'87811','HK0000781111'];
+ it('joins by code across arbitrary row order and preserves the source row',()=>{
+  expect(parseDualCounters(book([[],header,rmb,hkd]))).toEqual({
+   sha256:expect.stringMatching(/^[a-f0-9]{64}$/),issues:[],otherCurrencyRefs:[],
+   pairs:[{hkdCode:'07811',rmbCode:'87811',isin:hkd[3],category:'Equity',name:hkd[5],row:4}],
+  });
+  expect(()=>parseDualCounters(LIST)).toThrow('invalid_schema');
+ });
+ it('quarantines malformed, missing, wrong-currency and conflicting counters',()=>{
+  const result=parseDualCounters(book([header,['HKD','1234','07812'],['HKD','87813','07813'],
+   ['HKD','87814','07814'],['USD',null,'87814'],hkd,['RMB',null,'87811','HK0000781122']]));
+  expect(result.pairs).toEqual([]);
+  expect(result.issues.map(i=>[i.row,i.reason])).toEqual([
+   [2,'invalid_rmb_code'],[3,'missing_rmb_row'],[4,'invalid_rmb_currency'],[6,'isin_mismatch']]);
+ });
+ it('counts USD references separately without disqualifying the HKD pair',()=>{
+  const result=parseDualCounters(book([header,['USD','87811','97811'],hkd,rmb,['USD','87812','97812']]));
+  expect(result.otherCurrencyRefs).toEqual([
+   {code:'97811',currency:'USD',rmbCode:'87811',row:2},
+   {code:'97812',currency:'USD',rmbCode:'87812',row:5},
+  ]);
+  expect(result.issues).toEqual([]);
+  expect(result.pairs).toMatchObject([{hkdCode:'07811',rmbCode:'87811'}]);
+ });
+ it('counts uses across pairs, not repeated rows without references',()=>{
+  expect(parseDualCounters(book([header,hkd,rmb,rmb])).pairs).toHaveLength(1);
+  const result=parseDualCounters(book([header,hkd,rmb,['HKD','87812','07811']]));
+  expect(result.issues.map(i=>i.reason)).toEqual(['duplicate_code','duplicate_code']);
+ });
+ it('excludes every competing pair, including the first',()=>{
+  const result=parseDualCounters(book([header,hkd,rmb,['HKD','87811','07812',hkd[3]]]));
+  expect(result.pairs).toEqual([]);
+  expect(result.issues.map(i=>i.code)).toEqual(['87811','87811']);
  });
 });

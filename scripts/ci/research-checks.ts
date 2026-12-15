@@ -59,6 +59,9 @@ criticalSuites.push('src/lib/sources/audience-db.integration.test.ts', 'src/lib/
 criticalSuites.push('src/lib/ontology/conformance.integration.test.ts');
 criticalSuites.push('src/lib/ontology/projection.integration.test.ts');
 criticalSuites.push('src/lib/ontology/resolve.integration.test.ts');
+criticalSuites.push('src/lib/ontology/backfill/delistings.integration.test.ts');
+criticalSuites.push('src/lib/ontology/backfill/hk-issuers.integration.test.ts');
+criticalSuites.push('src/lib/ontology/backfill/dual-counter.integration.test.ts');
 
 export function migrationInventory(root = process.cwd()) {
   const directory = join(root, 'supabase/migrations');
