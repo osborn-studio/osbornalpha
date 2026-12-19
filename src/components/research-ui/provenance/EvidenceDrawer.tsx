@@ -6,7 +6,7 @@ import {SourceDrawer,SourceDrawerShell} from '@/components/research-ui/source-dr
 import type {SourceDrawerInput} from '@/components/research-ui/source-drawer/types';
 import type {PackRow} from '@/lib/copilot/evidence-pack';
 
-export function EvidenceDrawer({source,onClose}:{source:Pick<PackRow,'label'|'ref'|'value_text'|'unit'>;onClose:()=>void}){
+export function EvidenceDrawer({source,onClose,raw=false}:{raw?:boolean;source:Pick<PackRow,'label'|'ref'|'value_text'|'unit'>;onClose:()=>void}){
   const locale=useLocale();
   const t=useTranslations('market.copilot.citation');
   const [input,setInput]=useState<SourceDrawerInput|null>(null);
@@ -21,9 +21,9 @@ export function EvidenceDrawer({source,onClose}:{source:Pick<PackRow,'label'|'re
       const {state,drawer,display}=await response.json();
       if(state!=='ok'||!drawer?.source)throw Error('unavailable');
       const current=display?.fact?.slots?.value;
-      const value=source.value_text+' '+source.unit;
+      const value=raw&&current?current.value_text+' '+current.unit:source.value_text+' '+source.unit;
       const extras={title:source.label,as_of:source.ref?.as_of,value};
-      if(current&&current.value_text!==source.value_text){
+      if(!raw&&current&&current.value_text!==source.value_text){
         setInput({variant:'revised',payload:drawer,extras,revised:{
           frozen:{value,available_at:source.ref!.as_of},
           current:{value:current.value_text+' '+current.unit,available_at:display.available_at},
@@ -32,7 +32,7 @@ export function EvidenceDrawer({source,onClose}:{source:Pick<PackRow,'label'|'re
     }
     load().catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return ()=>controller.abort();
-  },[source,locale]);
+  },[source,locale,raw]);
   return input?<SourceDrawer input={input} onClose={onClose}/>:<SourceDrawerShell title={source.label} mark="fact" onClose={onClose}>
     <p role="status" className="p-4 text-sm">{t(failed?'unavailable':'loading')}</p>
   </SourceDrawerShell>;
