@@ -201,7 +201,7 @@ export function methodRows(items:MethodologyListItem[],kind:Kind|'all',domain:Do
  return items.filter(({methodology:row})=>(kind==='all'||row.kind===kind)&&(domain==='all'||domainOf(row.subject_types)===domain)).map(({methodology:row,calibration})=>({
   id:row.methodology_id,version:row.version,href:methodHref(row.methodology_id,row.version),title:{zh:row.title_zh,en:row.title_en},kind:row.kind,
   domain:domainOf(row.subject_types),status:row.status,publishable:row.publishable,state:methodState(calibration),
-  nIndependent:calibration?calibration.n_independent:0,thresholdN:calibration?calibration.threshold_n:Number(row.params.threshold_n??100),
+  hasCalibration:!!calibration,nIndependent:calibration?calibration.n_independent:0,thresholdN:calibration?calibration.threshold_n:Number(row.params.threshold_n??100),
   brier:row.kind==='probability'?num(calibration?.metrics,'brier'):null,validUntil:calibration?.valid?day(calibration.valid_until):null}));
 }
 /** Two gates of spec §8.2 / §8.4 as displayed on the method page (gate 2's verdict is the stored state, not recomputed). */
