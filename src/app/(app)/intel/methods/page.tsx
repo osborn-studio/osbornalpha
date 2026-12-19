@@ -82,8 +82,8 @@ export default function MethodsPage() {
                   <td className={td}>{t(`ui.domain.${r.domain}`)}</td>
                   <td className={td}>{t(`ui.status.${r.status}`)} · {r.publishable ? t('ui.methods.publishable') : t('ui.methods.unpublished')}</td>
                   <td className={td}><CalibrationBadge state={r.state} /></td>
-                  <td className={`${td} num text-right`}>{r.kind === 'score' ? r.nIndependent : `${r.nIndependent} / ${r.thresholdN}`}</td>
-                  <td className={`${td} num text-right`}>{fmt(r.brier, 3)}</td>
+                  <td className={`${td} num text-right`}>{r.hasCalibration?<Link className={LINK} href={r.href} data-prov="value">{r.nIndependent}</Link>:'—'}{r.kind!=='score'&&<span data-prov-scope="ui"> / {r.thresholdN}</span>}</td>
+                  <td className={`${td} num text-right`}>{r.brier==null?'—':<Link className={LINK} data-prov="derived" href={r.href}>={fmt(r.brier, 3)}</Link>}</td>
                   <td className={`${td} num text-[var(--text-dim)]`}>{r.validUntil ?? '—'}</td>
                 </tr>
               ))}

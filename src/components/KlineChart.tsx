@@ -1,5 +1,7 @@
 'use client';
 
+import {LiveRegion} from './research-ui/provenance/LiveRegion';
+import {Unavailable} from './DataRights';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { IChartApi, UTCTimestamp } from 'lightweight-charts';
@@ -260,7 +262,9 @@ export function KlineChart({ ticker }: { ticker: string }) {
     };
   }, [hoverPoint]);
 
+  if(errorCode==='source_restricted')return <Unavailable kind="quotes"/>;
   return (
+    <LiveRegion source={displayMeta?t(sourceTranslationKey(displayMeta)):undefined} fetchedAt={displayMeta?.fetchedAt}>
     <div data-testid="kline-chart">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-text-muted">{t('rangeLabel')}</div>
@@ -347,5 +351,6 @@ export function KlineChart({ ticker }: { ticker: string }) {
         </> : loading ? <span>{t('loading')}</span> : null}
       </div>
     </div>
+    </LiveRegion>
   );
 }

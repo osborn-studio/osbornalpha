@@ -1,4 +1,19 @@
 {
+  "pageEvidence": {
+    "threshold": "Threshold", "hits": "Hits", "rate": "Hit rate",
+    "open": "Open source",
+    "live": "Live · Unarchived · {source} · Read at {time}",
+    "unknown": "Source not recorded",
+    "mixed": "Quantity and cost are your entries. Market value and unrealized P&L use live prices.",
+    "price": "Last",
+    "cap": "Market cap",
+    "user": "Your entry",
+    "assumption": "Assumption · No source",
+    "ev": "Enterprise value",
+    "relative": "vs. last price",
+    "sample": "Calibration sample",
+    "defaults": "Assumptions · Defaults until edited"
+  },
   "watchlist": {
     "heading": "📋 Watchlist",
     "hintKanban": "Drag cards between boards · drag column headers to reorder",

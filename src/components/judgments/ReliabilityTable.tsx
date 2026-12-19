@@ -2,6 +2,11 @@
 
 // Reliability bins (spec §8.1, §9.5; canvas boards 4b and 7): the table is always rendered (table equivalent of the chart);
 // the chart is opt-in through a real toggle, so narrow screens show the table first (canvas: "< 640px 先显示分箱表").
+import {CalibrationEvidence} from './CalibrationEvidence';
+import {Num} from '../research-ui/provenance/Num';
+import {Calculation} from '../research-ui/provenance/ResearchNumber';
+import {SourceDrawerShell} from '../research-ui/source-drawer/SourceDrawer';
+import type {CalibrationRow} from '@/lib/judgments/types';
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ReliabilityBin } from '@/lib/judgments/types';
@@ -23,11 +28,14 @@ function ReliabilityChart({ bins, label }: { bins: ReliabilityBin[]; label: stri
   );
 }
 
-export function ReliabilityTable({ bins, metrics }: { bins: ReliabilityBin[]; metrics?: Record<string, unknown> }) {
+export function ReliabilityTable({ bins, metrics, calibration }: { calibration?:CalibrationRow; bins: ReliabilityBin[]; metrics?: Record<string, unknown> }) {
   const t = useTranslations('judgments');
   const [chart, setChart] = useState(false);
+  const [selected,setSelected]=useState<number|null>(null);
+  const label=useTranslations('market.pageEvidence');
   const headingId = useId();
   const rows = reliabilityRows(bins);
+  const evidence=(index:number)=>calibration&&<CalibrationEvidence cal={calibration} bin={bins[index]}/>;
   const th = 'px-2 py-1 font-normal';
   return (
     <section aria-labelledby={headingId} className="space-y-3">
@@ -52,18 +60,21 @@ export function ReliabilityTable({ bins, metrics }: { bins: ReliabilityBin[]; me
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r,index) => (
               <tr key={r.range} className="border-t border-[var(--border)]">
-                <td className="px-2 py-1">{r.range}</td>
-                <td className="px-2 py-1 text-right">{r.n}</td>
-                <td className="px-2 py-1 text-right">{r.meanP}</td>
-                <td className="px-2 py-1 text-right">{r.hitRate}</td>
-                <td className="px-2 py-1 text-right">{r.wilson}</td>
+                <td className="px-2 py-1" data-prov-scope="ui">{r.range}</td>
+                <td className="px-2 py-1 text-right">{calibration&&r.n>0?<Num prov={{kind:'value',record:{kind:'calibration',id:calibration.calibration_id}}} onOpen={()=>setSelected(index)}>{r.n}</Num>:r.n}</td>
+                <td className="px-2 py-1 text-right">{r.meanP==='—'||!calibration?r.meanP:<Calculation judgment expr="Σ p / n" details={evidence(index)} inputs={[{handle:'n',label:r.range,valueText:String(r.n),unit:''}]}>{r.meanP}</Calculation>}</td>
+                <td className="px-2 py-1 text-right">{r.hitRate==='—'||!calibration?r.hitRate:<Calculation judgment expr="hit / n" details={evidence(index)} inputs={[{handle:'n',label:r.range,valueText:String(r.n),unit:''}]}>{r.hitRate}</Calculation>}</td>
+                <td className="px-2 py-1 text-right">{r.wilson==='—'||!calibration?r.wilson:<Calculation judgment expr="Wilson 95%" details={evidence(index)} inputs={[{handle:'n',label:r.range,valueText:String(r.n),unit:''}]}>{r.wilson}</Calculation>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {selected!==null&&rows[selected]&&<SourceDrawerShell mark="judgment" title={label('sample')} onClose={()=>setSelected(null)}>
+        <div className="p-3">{rows[selected].range} · n = {rows[selected].n}</div>{evidence(selected)}
+      </SourceDrawerShell>}
       {metrics && (
         <p className="num text-[11px] text-[var(--text-dim)]">
           {t('ui.reliability.summary', { brier: fmt(num(metrics, 'brier'), 3), skill: signed(num(metrics, 'brier_skill')), ece: fmt(num(metricObject(metrics, 'temporal_split'), 'ece_raw_holdout'), 3) })}

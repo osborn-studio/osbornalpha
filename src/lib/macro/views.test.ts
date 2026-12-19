@@ -57,6 +57,7 @@ describe('overviewEnvelope',()=>{
    status:'A',presence:'present',retrieval_id:seed.retrievalId,evidence:[{retrieval_id:seed.retrievalId,sha256:seed.sha256}],publisher:def.source!.publisher,sparkline:['2.7','2.7','2.6','2.9'],
    timeliness:releaseTimeliness(def,'2026-09-30',TODAY)});   // derived: provenance = the index rows' retrieval
   expect(cpi.change).toEqual(changeOf(def.changeKind,'2.9','2.6'));
+  expect(cpi.previous).toMatchObject({value_text:'2.6',observation_id:seed.ids.get('US_CPI_YOY|2026-08-31'),period_end:'2026-08-31'});
   const ism=env.indicators.find(r=>r.series_id==='US_ISM_PMI')!;
   expect(ism).toMatchObject({status:'M',presence:'missing',observation_id:null,value_text:null,change:null,timeliness:'missing',sparkline:[],evidence:[]});
   expect(ism.reason).toEqual(catalogById('US_ISM_PMI')!.reason);

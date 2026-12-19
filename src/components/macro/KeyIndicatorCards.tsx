@@ -1,4 +1,5 @@
 'use client';
+import {ObservationNumber,ChangeNumber} from './ObservationNumber';
 import { AudienceMarker } from '@/components/DataRights';
 import type {DisplayAccess} from '@/lib/sources/display';
 import {MacroStateValue} from './MacroState';
@@ -26,9 +27,9 @@ export function KeyIndicatorCards({env, region, snapshotTime, access}: {access?:
      {access?.[row.series_id]?.marker && <AudienceMarker access={access[row.series_id]} />}
     </button>
     <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-     <div><dt className="text-text-dim">{t('keyCards.snapshot')}</dt><dd className="font-mono tabular-nums"><MacroStateValue status={view.muted ? view.status==='active'?'missing':view.status : view.timeliness} value={`${view.value}${view.unit}`} detail={view.reason??undefined}/></dd></div>
+     <div><dt className="text-text-dim">{t('keyCards.snapshot')}</dt><dd className="font-mono tabular-nums"><MacroStateValue status={view.muted ? view.status==='active'?'missing':view.status : view.timeliness} value={<ObservationNumber view={view}/>} detail={view.reason??undefined}/></dd></div>
      <div><dt className="text-text-dim">{t('detail.period')}</dt><dd className="font-mono">{view.period}</dd></div>
-     <div><dt className="text-text-dim">{t('detail.change')}</dt><dd className="font-mono">{view.change?`${view.change.arrow} ${view.change.text}`:'—'}</dd></div>
+     <div><dt className="text-text-dim">{t('detail.change')}</dt><dd className="font-mono"><ChangeNumber view={view}/></dd></div>
     </dl>
     <div id={`key-card-${row.series_id}`}>
      {open ? (!view.muted && (createdAt

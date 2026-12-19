@@ -15,6 +15,7 @@ import {catalogItemsOf} from './snapshots';
 import type {Bilingual,CatalogCounts,ChangeKind,MacroSeriesDef,ObservationRow,Region,SnapshotRecord,Timeliness} from './current-types';
 
 export interface IndicatorRow{
+ previous?:Pick<ObservationRow,'observation_id'|'value_text'|'period_end'|'available_at'>;
  /** The exact manifest version shown (the drawer selects it); null without data. */
  observation_id:string|null;
  series_id:string;name:Bilingual;value_text:string|null;unit:string;change:{kind:ChangeKind;value_text:string}|null;
@@ -146,7 +147,9 @@ async function buildOverviewFacts(db:MacroDb,region:Region,today:string,opts:{co
   }
   const sparkline=(history.get(def.id)??[]).sort((a,b)=>a.period_end<b.period_end?-1:a.period_end>b.period_end?1:0).slice(-SPARK_POINTS).map(h=>h.value_text);
   const prov=provenance.get(latest.observation_id);
-  rows.push({observation_id:latest.observation_id,series_id:def.id,name:def.name,value_text:latest.value_text,unit:def.unit,change:prev?changeOf(def.changeKind,latest.value_text,prev.value_text):null,
+  rows.push({
+   ...(prev?{previous:{observation_id:prev.observation_id,value_text:prev.value_text,period_end:prev.period_end,available_at:prev.available_at}}:{}),
+   observation_id:latest.observation_id,series_id:def.id,name:def.name,value_text:latest.value_text,unit:def.unit,change:prev?changeOf(def.changeKind,latest.value_text,prev.value_text):null,
    period_end:latest.period_end,available_at:latest.available_at,availability_basis:latest.availability_basis,timeliness,presence:'present',status:STATUS_LETTER[def.status],
    ...(def.reason?{reason:def.reason}:{}),publisher:def.source?.publisher??null,via:def.source?.via??null,
    retrieval_id:prov?prov.retrieval_ids[0]??null:latest.retrieval_id,evidence:prov?.evidence??[],sparkline});

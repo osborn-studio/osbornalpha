@@ -53,7 +53,7 @@ describe('overview pieces',()=>{
    indicators:[row({}),row({series_id:'US_CPI_YOY',name:{zh:'美国 CPI 同比',en:'US CPI YoY'},value_text:'3',period_end:'2026-10-31'})]});
   expect(changeCounts(e)).toEqual({new_release:1,revised:1,late:0,missing:1});
   const lines=changeLines(e,'zh',t);
-  expect(lines[0]).toEqual({kind:'revised',seriesId:'US_UNRATE',name:'失业率',value:'4.2%',previous:null,period:'2026-09'});
+  expect(lines[0]).toMatchObject({kind:'revised',seriesId:'US_UNRATE',name:'失业率',value:'4.2%',previous:null,period:'2026-09'});
   expect(lines[1]).toMatchObject({kind:'new_release',name:'美国 CPI 同比',value:'3%',period:'2026-10'});
   expect(lines[2]).toMatchObject({kind:'missing',name:'US_ISM_PMI',value:MISSING,period:MISSING});
  });

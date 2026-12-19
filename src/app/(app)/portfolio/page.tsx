@@ -26,7 +26,7 @@ function CockpitInner() {
     () => [...new Set([...openPositions.map((p) => p.ticker), ...watchTickers])],
     [openPositions, watchTickers],
   );
-  const { quotes } = useBatchQuotes(allTickers, { refreshIntervalMs: 60_000 });
+  const { quotes,loadedAt } = useBatchQuotes(allTickers, { refreshIntervalMs: 60_000 });
 
   const focus = params.get('s') || openPositions[0]?.ticker || watchTickers[0] || null;
   const setFocus = (t: string) => router.replace(`/portfolio?s=${encodeURIComponent(t)}`, { scroll: false });
@@ -44,9 +44,9 @@ function CockpitInner() {
         <Link href="/analyst" className="text-[var(--text-dim)] hover:text-[var(--text)]">{t('nav.analyst')}</Link>
       </nav>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)_320px]">
-      <PositionsRail positions={positions} quotes={quotes} watchTickers={watchTickers} focus={focus} onFocus={setFocus} />
+      <PositionsRail loadedAt={loadedAt} positions={positions} quotes={quotes} watchTickers={watchTickers} focus={focus} onFocus={setFocus} />
       {focus ? (
-        <FocusPanel
+        <FocusPanel loadedAt={loadedAt}
           ticker={focus}
           quote={quotes[focus] ?? null}
           position={openPositions.find((p) => p.ticker === focus) ?? null}
