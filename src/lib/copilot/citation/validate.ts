@@ -113,3 +113,20 @@ export function splitVerdict(text:string){
   }
   return {body:text,verdict:null};
 }
+
+export function annotatedOutput({clean,citations,summary}:ReturnType<typeof validateAnswer>,handles:Registry):import('./events').AnnotatedOutput {
+  const sources=new Map<string,PackRow>();
+  const annotations=citations.map(row=>{
+    const inputs=Array.isArray(row.inputs)?row.inputs as string[]:undefined;
+    for(const handle of row.handle?[row.handle]:inputs??[]){
+      const source=handles.get(handle);
+      if(source)sources.set(handle,source);
+    }
+    return {
+      ordinal:row.ordinal,start:row.char_start!,end:row.char_end!,class:row.class,check:row.check_result,
+      handle:row.handle??undefined,expr:row.expr??undefined,inputs,grade:row.grade,
+      result:row.source_value_text??undefined,unit:row.source_unit??undefined,
+    };
+  });
+  return {answer:{text:clean,citations:annotations},provenance:{summary,sources:[...sources.values()]}};
+}

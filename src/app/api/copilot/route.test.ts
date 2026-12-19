@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   failStaleAiRuns: vi.fn(),
   radarHandler: vi.fn(),
   createTraceWriter: vi.fn(),
+  writeCitations: vi.fn(),
+  writeProvenanceSummary: vi.fn(),
   step: vi.fn(),
   flush: vi.fn(),
 }));
@@ -77,7 +79,9 @@ vi.mock('@/lib/copilot/runs', async (importOriginal) => {
     failStaleAiRuns: mocks.failStaleAiRuns,
   };
 });
-vi.mock('@/lib/copilot/trace', () => ({ createTraceWriter: mocks.createTraceWriter }));
+vi.mock('@/lib/copilot/trace', () => ({ createTraceWriter: mocks.createTraceWriter, writeCitations:mocks.writeCitations,writeProvenanceSummary:mocks.writeProvenanceSummary }));
+import * as contract from '@/lib/copilot/citation/prompt';
+import * as validation from '@/lib/copilot/citation/validate';
 vi.mock('@/lib/agent/tools', () => ({
   OPENAI_TOOL_DEFS: [{ name:'quote', description:'quote', parameters:{} },{ name: 'radar', description: 'radar', parameters: {} }],
   TOOLS_BY_NAME: { quote:{name:'quote',sources:[{source:'sina',domain:'quote'}]}, radar: { name:'radar',sources:[],handler: mocks.radarHandler } },
@@ -276,6 +280,40 @@ describe('Copilot platform cost budget', () => {
       mocks.createAiRun.mockResolvedValue('r');
       mocks.resolveLlm.mockResolvedValue(BYO);
       mocks.toolChat.mockResolvedValue({ content: 'ok', toolCalls: [], finishReason: 'stop', usage: usage(2, 0, 1) });
+    });
+
+    it('keeps the contract off by default',async()=>{
+      expect(sseEvents((await runRoute()).text).map(e=>e.type)).toEqual(['steps','run','token','done']);
+      expect(mocks.toolChat.mock.calls[0][1].system).not.toContain(contract.CONTRACT);
+    });
+
+    it.each(['success','validation','storage'])('delivers the final answer despite %s',async mode=>{
+      const enabled=vi.spyOn(contract,'citationsEnabled').mockReturnValue(true);
+      const validate=vi.spyOn(validation,'validateAnswer');
+      if(mode==='validation')validate.mockImplementationOnce(()=>{throw Error('unavailable');});
+      if(mode==='storage')mocks.writeCitations.mockRejectedValueOnce(Error('storage'));
+      else mocks.writeCitations.mockResolvedValue({failed:false,written:1});
+      const content='Price 42{{ev:L1}}\n```json\n{"rating":"neutral","score":2}\n```';
+      mocks.toolChat.mockResolvedValueOnce({content:'reading',toolCalls:[{id:'a',name:'radar',arguments:{}}],finishReason:'tool_calls',usage:usage(2,0,1)})
+        .mockResolvedValueOnce({content,toolCalls:[],finishReason:'stop',usage:usage(2,0,1)});
+      mocks.radarHandler.mockImplementationOnce(async(_,ctx)=>{
+        const rows=['42','99'].map(value_text=>ctx.handles.assign('L',{label:'price',period:null,unit:'USD',value_text,grade:null,ref:null,live:{source:'demo',fetched_at:'2026-01-01T00:00:00Z'}}));
+        return {tool:'radar',rows,omitted:0};
+      });
+      try{
+        const events=sseEvents((await runRoute()).text);
+        expect(mocks.toolChat.mock.calls[0][1].system).toContain(contract.CONTRACT);
+        expect(events.map(e=>e.type)).toEqual(['steps','run','token','tool_call','tool_result','token',
+          ...(mode==='validation'?['notice']:['answer','provenance']),'verdict','done']);
+        expect(mocks.completeAiRun.mock.calls[0][2].contentMd).toBe(content);
+        if(mode==='validation')expect(events[6].code).toBe('provenance_unavailable');
+        else{
+          expect(events[6]).toMatchObject({text:'Price 42',citations:[{class:'live',handle:'L1'}]});
+          expect(events[7]).toMatchObject({summary:{total:1,live:1},sources:[{handle:'L1'}]});
+          expect(mocks.writeCitations).toHaveBeenCalledOnce();
+          expect(mocks.writeProvenanceSummary).toHaveBeenCalledTimes(mode==='success'?1:0);
+        }
+      }finally{enabled.mockRestore();validate.mockRestore();}
     });
 
     it('closes the response while after waits for the trace flush', async () => {
