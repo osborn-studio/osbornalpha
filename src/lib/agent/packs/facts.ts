@@ -53,7 +53,7 @@ export async function factsPack(tool:'financials'|'dcf',data:FactResponse,handle
         continue;
       }
       const label=[display.label.zh,slots.concept,slots.duration].join(' · ');
-      pack.rows.push(handles.assign('F',{ref,label,...value,period:display.period,grade:fileIds.has(ref.id)?'file':grade}));
+      pack.rows.push(handles.assign('F',{ref,label,publisher:drawer&&'source' in drawer?drawer.source.publisher:undefined,...value,period:display.period,grade:fileIds.has(ref.id)?'file':grade}));
     }
   }
   const notes=[];

@@ -34,3 +34,16 @@ it('binds once per endpoint, downgrades file inputs and excludes the verdict',()
  expect(out.citations[1]).toMatchObject({grade:'file',inputs:['F2']});
  for(const c of out.citations)expect(out.clean.slice(c.char_start!,c.char_end!)).toBe(c.number_text);
 });
+
+it('keeps units inside annotated spans and excludes a trailing JSON object even after marks',()=>{
+ const out=validate('营收 128.4 亿美元{{ev:F1}}\n{"target":37}');
+ expect(out.citations).toMatchObject([{number_text:'128.4 亿美元',class:'sourced'}]);
+ expect(out.clean).toBe('营收 128.4 亿美元');
+});
+it('rejects cross-currency amounts and conversions disguised as percentages',()=>{
+ expect(validate('EUR 1.01{{ev:F4}}').summary.mismatch).toBe(1);
+ expect(validate('1.01%{{ev:F4}}').summary.mismatch).toBe(1);
+});
+it('does not accept a mark across punctuation',()=>{
+ expect(validate('42。\n{{ev:F1}}').summary.unsourced).toBe(1);
+});

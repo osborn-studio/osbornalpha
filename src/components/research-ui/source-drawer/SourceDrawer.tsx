@@ -31,8 +31,8 @@ function externalLinkProps(href: string, newTab = false) {
   return (newTab || /^https?:\/\//.test(href)) ? {target: '_blank', rel: 'noopener noreferrer'} : {};
 }
 
-export function SourceDrawerShell({title,mark,kind,onClose,children,footer}:{
-  title:string;mark:'fact'|'judgment';kind?:string;onClose:()=>void;children:ReactNode;footer?:ReactNode;
+export function SourceDrawerShell({title,mark,kind,onClose,children,footer,mobileTitle}:{
+  mobileTitle?:string;title:string;mark:'fact'|'judgment';kind?:string;onClose:()=>void;children:ReactNode;footer?:ReactNode;
 }) {
   const t=useTranslations('research.drawer');
   const panel = useRef<HTMLDivElement>(null);
@@ -54,11 +54,11 @@ export function SourceDrawerShell({title,mark,kind,onClose,children,footer}:{
   }
   return <div className="fixed inset-0 z-[60] flex sm:justify-end" onKeyDown={onKeyDown}>
     <div aria-hidden="true" className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_70%,transparent)]" onClick={onClose} />
-    <div ref={panel} role="dialog" aria-modal="true" data-drawer-kind={kind} aria-label={`${t('title')} · ${title}`} className="relative flex h-[100dvh] w-full flex-col border-l border-border bg-bg-elevated sm:h-full sm:w-[min(520px,100vw)]">
+    <div ref={panel} role="dialog" aria-modal="true" data-drawer-kind={kind} aria-label={mobileTitle??`${t('title')} · ${title}`} className="relative flex h-[100dvh] w-full flex-col border-l border-border bg-bg-elevated sm:h-full sm:w-[min(520px,100vw)]">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-2 sm:justify-end">
         <button ref={closeButton} type="button" onClick={onClose} aria-label={t('close')} className="flex h-11 w-11 items-center justify-center rounded text-text-dim hover:bg-[var(--accent-wash)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-        <span className="text-sm sm:hidden">{t('title')}</span>
-        <span className="ml-auto sm:hidden"><MarkTag kind={mark} /></span>
+        <span className="text-sm sm:hidden">{mobileTitle??t('title')}</span>
+        {!mobileTitle&&<span className="ml-auto sm:hidden"><MarkTag kind={mark} /></span>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {children}

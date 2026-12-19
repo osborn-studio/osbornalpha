@@ -55,6 +55,7 @@ function check(span:NumberSpan,ordinal:number,marker:Marker|undefined,unit:strin
   if(sources.some(s=>!s?.live&&(!s?.ref||!s.grade)))return fail('unresolved');
   const result=evalExact(marker.expr,h=>decimal(handles.get(h)?.value_text??''));
   if(!result.ok)return fail(result.reason==='div_zero'?'bad_expr':result.reason);
+  row.source_unit=span.percent?'%':'';
   const {n,d}=result.value;
   row.source_value_text=String(rounded({n,d},12)).replace(/^(-?)(\d+)$/,(_,sign,digits)=>{
     const padded=digits.padStart(13,'0');
@@ -67,7 +68,6 @@ function check(span:NumberSpan,ordinal:number,marker:Marker|undefined,unit:strin
   const code=currency(unit);
   if(codes.size>1||(code&&codes.size&&!codes.has(code)))return fail('mismatch');
   // Expressions operate on the exact displayed tool decimals. A percent expression already includes *100.
-  row.source_unit=span.percent?'%':'';
   if(!matches(span,result.value,row.source_unit,unit))return fail('mismatch');
   return {...row,class:'derived',check_result:'ok'};
 }
@@ -85,11 +85,15 @@ export function validateAnswer({text,handles}:{text:string;handles:Registry}){
     if(next&&next.cleanPos<=(spans[i+1]?.start??clean.length)){
       unit=clean.slice(span.end,next.cleanPos).trim();
       if(/^(?:(?:美元|人民币|港元|港币|欧元|日元|元|股|份|倍|点|人|家|次|天|USD|CNY|RMB|HKD|JPY|EUR|shares?|points?|[¥$€])\s*)*$/i.test(unit)){
+        if(unit){
+          span.end=next.cleanPos-clean.slice(span.end,next.cleanPos).match(/\s*$/)![0].length;
+          span.text=clean.slice(span.start,span.end);
+        }
         marker=next;
         cursor++;
       }
     }
-    unit=(clean.slice(0,span.start).match(/(?:USD|CNY|RMB|HKD|EUR|JPY|[¥$€])\s*$/i)?.[0]??'')+unit;
+    unit=(clean.slice(Math.max(0,span.start-12),span.start).match(/(?:USD|CNY|RMB|HKD|EUR|JPY|[¥$€])\s*$/i)?.[0]??'')+unit;
     const row=check(span,i,marker,unit,handles);
     summary.total++;
     summary[row.class]++;

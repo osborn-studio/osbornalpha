@@ -1,3 +1,4 @@
+import { parseMarkers } from '@/lib/copilot/citation/markers';
 import { citationPrompt, citationsEnabled, CONTRACT } from '@/lib/copilot/citation/prompt';
 import { validateAnswer, annotatedOutput } from '@/lib/copilot/citation/validate';
 import {createHandleRegistry} from '@/lib/copilot/evidence-pack';
@@ -633,7 +634,7 @@ export async function POST(req: Request) {
               skill_id: resolvedMethod.id,
               ticker: ticker || null,
               title: `${label} ${resolvedMethod.name} ${new Date().toISOString().slice(0, 10)}`,
-              content_md: output?.answer.text ?? archivedText,
+              content_md: output?.answer.text ?? (withCitations ? parseMarkers(archivedText).clean : archivedText),
               params: { question, verdict: archivedVerdict, ...(output ? { citations: output } : {}) },
             });
           } catch {

@@ -38,7 +38,7 @@ export async function industryPack(args:{scheme:string;code:string;metric:string
     });
     if(grade==='incomplete'||c.value===null)return [];
     return [handles.assign('I',{
-      label:`SIC ${args.code} · ${metric}`,period:c.periodEnd,value_text:c.value,unit:c.unit,grade,
+      publisher:"OsbornAlpha · SIC",label:`SIC ${args.code} · ${metric}`,period:c.periodEnd,value_text:c.value,unit:c.unit,grade,
       ref:{v:1,kind:'industry_metric',id:[c.runId,args.code,metric,c.periodStart,c.periodEnd].join(':'),as_of},
     })];
   });

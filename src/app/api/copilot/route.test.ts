@@ -305,6 +305,7 @@ describe('Copilot platform cost budget', () => {
         expect(mocks.toolChat.mock.calls[0][1].system).toContain(contract.CONTRACT);
         expect(events.map(e=>e.type)).toEqual(['steps','run','token','tool_call','tool_result','token',
           ...(mode==='validation'?['notice']:['answer','provenance']),'verdict','done']);
+        expect(events[5]).toMatchObject({text:'Price 42{{ev:L1}}',final:true});
         expect(mocks.completeAiRun.mock.calls[0][2].contentMd).toBe(content);
         if(mode==='validation')expect(events[6].code).toBe('provenance_unavailable');
         else{
@@ -314,6 +315,22 @@ describe('Copilot platform cost budget', () => {
           expect(mocks.writeProvenanceSummary).toHaveBeenCalledTimes(mode==='success'?1:0);
         }
       }finally{enabled.mockRestore();validate.mockRestore();}
+    });
+
+    it('archives the same clean answer and evidence shown to the user',async()=>{
+      const enabled=vi.spyOn(contract,'citationsEnabled').mockReturnValue(true);
+      const content='Synthetic question. '.repeat(15)+' 7{{ev:F8}}';
+      mocks.toolChat.mockResolvedValueOnce({content,toolCalls:[],finishReason:'stop',usage:usage(2,0,1)});
+      mocks.writeCitations.mockResolvedValueOnce({failed:false,written:1});
+      try{
+        const response=await POST(new Request('https://example.test/api/copilot',{method:'POST',
+          body:JSON.stringify({methodId:'general-qa',question:'Test'})}));
+        const events=sseEvents(await response.text());
+        const output=mocks.createArtifact.mock.calls[0][0];
+        expect(output.content_md).toBe(events.find(e=>e.type==='answer')?.text);
+        expect(output.content_md).not.toContain('{{ev:');
+        expect(output.params.citations.provenance.summary.mismatch).toBe(1);
+      }finally{enabled.mockRestore();}
     });
 
     it('closes the response while after waits for the trace flush', async () => {

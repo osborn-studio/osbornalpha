@@ -12,7 +12,7 @@ export type CopilotEvent =
   | CitationEvent
   | { type: 'run'; run_id: string }
   | { type: 'notice'; code: 'provider_fallback'; message: string }
-  | { type: 'token'; text: string }
+  | { type: 'token'; text: string; final?:boolean }
   | { type: 'tool_call'; name: string; args: unknown; id?:string }
   | { type: 'tool_result'; name: string; ok: boolean; summary: string; id?:string; handles?:string[] }
   | { type: 'verdict'; data: any }
@@ -81,7 +81,10 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
       finish_reason: turn.finishReason,
     });
     const cleanedContent = sanitizeAiText(turn.content);
-    if (cleanedContent) o.onEvent({ type: 'token', text: cleanedContent });
+    const final = o.onFinal && !turn.toolCalls.length ? splitVerdict(cleanedContent) : null;
+    if (cleanedContent) o.onEvent(final
+      ? { type: 'token', text: final.body, final:true }
+      : { type: 'token', text: cleanedContent });
 
     if (turn.toolCalls.length > 0) {
       // Append the assistant turn carrying the tool calls (OpenAI requires the
@@ -107,7 +110,7 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
         try { result = await o.runTool(tc.name, tc.arguments); }
         catch (e) { ok = false; result = { error: String(e) }; }
         o.onEvent({ type: 'tool_result', name: tc.name, ok, summary: ok ? '完成' : '失败',
-          ...(o.onFinal?{id:tc.id,handles:isEvidencePack(result)?result.rows.map(r=>r.handle):[]}:{}),
+          ...(o.onFinal?{id:tc.id,handles:isEvidencePack(result)?result.rows.map(r=>r.handle):undefined}:{}),
         });
         return { tc, ok, result };
       }));
@@ -135,7 +138,7 @@ export async function runCopilotLoop(o: LoopOpts): Promise<void> {
       throw new Error(`provider empty response (finish_reason=${turn.finishReason || 'unknown'})`);
     }
     o.onFinal?.(cleanedContent);
-    const verdict = o.onFinal ? splitVerdict(cleanedContent).verdict : safeJson(turn.content);
+    const verdict = final ? final.verdict : safeJson(turn.content);
     if (verdict) o.onEvent({ type: 'verdict', data: verdict });
     finalResponseReceived = true;
     break;

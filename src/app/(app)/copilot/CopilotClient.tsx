@@ -12,7 +12,10 @@ import { trackEvent } from '@/lib/analytics/client';
 import { aiEventMetadata } from '@/lib/copilot/runs';
 import { classifyAiStreamOutcome } from '@/lib/copilot/client-outcome';
 import { RecentOutputs } from './RecentOutputs';
-import { SourceNotice } from './SourceNotice';
+import {AnswerWithProvenance,copyAnnotated} from './AnswerWithProvenance';
+import {ProvenanceSummary} from './ProvenanceSummary';
+import {parseMarkers} from '@/lib/copilot/citation/markers';
+import type {Answer,Provenance} from '@/lib/copilot/citation/events';
 import { HIPHON_PM_DEEPDIVE } from '@/lib/agent/methods/hiphon-pm-deepdive';
 
 const HISTORY_KEY = 'osbornalpha:copilot:history:v1';
@@ -21,7 +24,18 @@ const HISTORY_MAX = 20;
 // Keep the compact launcher and legacy ticker links on the existing default.
 const LEGACY_DEFAULT_METHOD_ID = 'john-cameron-5step';
 
-interface ToolCall { name: string; args: unknown; ok?: boolean; summary?: string; }
+interface ToolCall { id?:string; handles?:string[]; name: string; args: unknown; ok?: boolean; summary?: string; }
+function handleRanges(handles:string[]){
+  const sorted=Array.from(new Set(handles)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  const ranges:string[]=[];
+  for(let i=0;i<sorted.length;i++){
+    const first=sorted[i];
+    while(sorted[i+1]===first[0]+(Number(sorted[i].slice(1))+1))i++;
+    ranges.push(first===sorted[i]?first:first+'–'+sorted[i]);
+  }
+  return ranges.join(', ');
+}
+
 interface Verdict {
   ticker?: string; name?: string; rating?: string; thesis?: string;
   positionPct?: number; stop?: string; compliance?: string;
@@ -47,13 +61,14 @@ interface CopilotClientProps {
   autoStart?: boolean;
   methodId?: string;
   showRecentOutputs?: boolean;
+  withCitations?: boolean;
 }
 
 const panelClass = 'rounded-md border border-border bg-bg-elevated p-4';
 const fieldClass = 'w-full rounded-md border border-border bg-bg-card px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 export function CopilotClient({
-  initialTicker = '', initialQuestion = '', autoStart = true, methodId, showRecentOutputs = false,
+  initialTicker = '', initialQuestion = '', autoStart = true, methodId, showRecentOutputs = false, withCitations = false,
 }: CopilotClientProps) {
   const t = useTranslations('market.copilot');
   const locale = useLocale();
@@ -70,7 +85,11 @@ export function CopilotClient({
   const [runMethodId, setRunMethodId] = useState(selectedId);
   const [outputRevision, setOutputRevision] = useState(0);
   const [running, setRunning] = useState(false);
+  const [processText,setProcessText]=useState('');
   const [text, setText] = useState('');
+  const [answer,setAnswer]=useState<Answer|null>(null);
+  const [provenance,setProvenance]=useState<Provenance|null>(null);
+  const [checkFailed,setCheckFailed]=useState(false);
   const [calls, setCalls] = useState<ToolCall[]>([]);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [err, setErr] = useState('');
@@ -129,11 +148,13 @@ export function CopilotClient({
     if ((!tk && !q) || running) return;
     const activeMethodId = chosenMethod ?? (tk && !q ? LEGACY_DEFAULT_METHOD_ID : defaultMethod);
     setRunMethodId(activeMethodId);
+    setProcessText(''); setAnswer(null); setProvenance(null); setCheckFailed(false);
     setRunning(true); setText(''); setCalls([]); setVerdict(null); setErr(''); setNotice(''); setQuota(null); setAdopted(''); setAdopting(false); setRunId(null); setCopyState('idle');
     const startedAt = Date.now();
     let currentRunId: string | null = null;
     let failureMessage = '';
     let failureCode: string | null = null;
+    let processPreview='';
     let streamStarted = false;
     let doneReceived = false;
     try {
@@ -176,13 +197,24 @@ export function CopilotClient({
               methodId: activeMethodId,
             }));
           }
+          else if (e.type === 'answer') setAnswer(e);
+          else if (e.type === 'provenance') setProvenance(e);
+          else if (e.type === 'notice' && e.code==='provenance_unavailable') setCheckFailed(true);
           else if (e.type === 'notice') setNotice(e.message || '');
-          else if (e.type === 'token') setText((s) => s + e.text);
-          else if (e.type === 'tool_call') setCalls((c) => [...c, { name: e.name, args: e.args }]);
+          else if (e.type === 'token') {
+            if(e.final) {
+              setProcessText(processPreview);
+              setText(e.text);
+            } else {
+              processPreview+=e.text+'\n';
+              setText(s=>s+e.text);
+            }
+          }
+          else if (e.type === 'tool_call') setCalls((c) => [...c, { id:e.id, name: e.name, args: e.args }]);
           else if (e.type === 'tool_result') setCalls((c) => {
             const u = [...c];
             for (let i = u.length - 1; i >= 0; i--) {
-              if (u[i].name === e.name && u[i].ok === undefined) { u[i] = { ...u[i], ok: e.ok, summary: e.summary }; break; }
+              if ((!e.id || u[i].id===e.id) && u[i].name === e.name && u[i].ok === undefined) { u[i] = { ...u[i], ok: e.ok, summary: e.summary, handles:e.handles }; break; }
             }
             return u;
           });
@@ -239,7 +271,10 @@ export function CopilotClient({
   }, [autoStart, initialTicker, initialQuestion, run]);
 
   const disclaimer = useTranslations('common.rights')('assistant');
-  const report = displayMethodReport(runMethodId, text);
+  const annotated = answer && provenance ? {answer,provenance} : null;
+  const preview = parseMarkers(text).clean;
+  const report = annotated ? copyAnnotated(annotated.answer,key=>t(`citation.${key}`)) : displayMethodReport(runMethodId, preview);
+  const failedTools=calls.filter(c=>c.ok===false||c.handles?.length===0).map(c=>c.name);
 
   const copyAnalysis = useCallback(async () => {
     if (!report) return;
@@ -289,6 +324,46 @@ export function CopilotClient({
       setAdopting(false);
     }
   }, [verdict, ticker, runMethodId, adopting]);
+
+  const verdictCard=verdict && (
+        <div className={`${panelClass} border-accent-dim`}>
+          <span className="mb-2 inline-block rounded border border-accent-dim px-2 py-0.5 text-xs text-accent">{t('citation.judgment')}</span>
+          <div className="mb-1 text-sm font-semibold">{t('verdictHeading', { name: verdict.name ?? verdict.ticker ?? '' })}</div>
+          <div className="text-lg font-bold text-accent">{verdict.rating}</div>
+          {verdict.thesis && <div className="mt-2 whitespace-pre-wrap text-sm">{verdict.thesis}</div>}
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+            {verdict.positionPct != null && <div>{t('position')}<b>{verdict.positionPct}%</b></div>}
+            {verdict.stop && <div>{t('stopLoss')}{verdict.stop}</div>}
+          </div>
+          {verdict.confidence != null && (
+            <div className="mt-1 text-xs text-text-dim">
+              {typeof verdict.confidence === 'number'
+                ? t('confidence', { score: verdict.confidence })
+                : t('confidenceWithNote', { score: verdict.confidence.score, n: verdict.confidence.n, note: verdict.confidence.note })}
+            </div>
+          )}
+          {verdict.compliance && <div className="mt-2 text-[11px] text-text-muted">{verdict.compliance}</div>}
+
+          {/* Adopt-as-decision only makes sense for a rated verdict. Wizard runs
+              (bottleneck/industry-chain) carry no single ticker, and the
+              company-diligence brief is deliberately rating-less (a brief, not a
+              recommendation) — both hide the CTA instead of a dead-end adopt. */}
+          {verdict.rating && (verdict.ticker || ticker) ? (
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={adoptVerdict}
+                disabled={adopting || adopted === 'ok'}
+                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+              >
+                {adopting ? t('adopting') : t('adopt')}
+              </button>
+              {adopted === 'ok' && <span className="text-xs text-up">{t('adopted')}</span>}
+              {adopted.startsWith('error:') && <span className="text-xs text-down">{adopted.slice(6)}</span>}
+            </div>
+          ) : null}
+        </div>
+      );
 
   const analysis = (
     <div className="min-w-0 space-y-3">
@@ -392,76 +467,37 @@ export function CopilotClient({
       {err && (quota ? <QuotaNotice {...quota} /> : <div className={`${panelClass} text-sm text-down`}>⚠️ {err}</div>)}
       {notice && <div className={`${panelClass} border-warn/40 text-sm text-warn`}>{notice}</div>}
 
-      {(text || calls.length > 0) && (
+      {(text || annotated || calls.length > 0) && (
         <div className={panelClass}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="text-sm font-semibold text-text-dim">{t('reasoning')}</div>
+            <div className="text-sm font-semibold text-text-dim">{t(annotated?'citation.answer':'reasoning')}</div>
             {text && (
               <button
                 type="button"
                 onClick={copyAnalysis}
                 className="shrink-0 rounded px-2 py-1 text-xs text-text-dim hover:bg-bg-card hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                title={t('copyAnalysis')}
+                title={t(annotated?'citation.copy':'copyAnalysis')}
               >
-                ⧉ {copyState === 'copied' ? t('copied') : t('copyAnalysis')}
+                ⧉ {copyState === 'copied' ? t('copied') : t(annotated?'citation.copy':'copyAnalysis')}
               </button>
             )}
           </div>
           {copyState === 'failed' && <div className="mb-2 text-xs text-down">{t('copyFailed')}</div>}
-          <div className="whitespace-pre-wrap text-sm leading-relaxed">{report}</div>
-          {calls.length > 0 && (
-            <div className="mt-3 space-y-1">
-              {calls.map((c, i) => (
-                <details key={i} className="rounded bg-bg-card px-2 py-1 text-xs">
-                  <summary className="cursor-pointer">
-                    {c.ok === undefined ? '⏳' : c.ok ? '✅' : '❌'} {t('tool')} <b>{c.name}</b>
-                    {c.summary ? ` — ${c.summary}` : ''}
-                  </summary>
-                </details>
-              ))}
-            </div>
-          )}
+          {annotated ? <AnswerWithProvenance {...annotated} failedTools={failedTools}>{verdictCard}</AnswerWithProvenance> : <>
+            {(withCitations||checkFailed)&&<ProvenanceSummary failed={checkFailed||!running}/>}
+            <div className="whitespace-pre-wrap text-sm leading-relaxed">{report}</div>
+          </>}
+          {(calls.length>0||processText)&&<details className="mt-4 rounded border border-border px-3 text-xs text-text-dim">
+            <summary className="cursor-pointer py-3">{t('citation.process',{count:calls.length})}</summary>
+            {processText&&<p className="whitespace-pre-wrap break-words">{parseMarkers(processText).clean}</p>}
+            {calls.map((c,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t border-border py-2">
+              <b>{c.name}</b><span className="font-mono">{c.handles?.length?handleRanges(c.handles):c.summary}</span>
+            </div>)}
+          </details>}
         </div>
       )}
 
-      {verdict && (
-        <div className={`${panelClass} border-accent-dim`}>
-          <div className="mb-1 text-sm font-semibold">{t('verdictHeading', { name: verdict.name ?? verdict.ticker ?? '' })}</div>
-          <div className="text-lg font-bold text-accent">{verdict.rating}</div>
-          {verdict.thesis && <div className="mt-2 whitespace-pre-wrap text-sm">{verdict.thesis}</div>}
-          <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            {verdict.positionPct != null && <div>{t('position')}<b>{verdict.positionPct}%</b></div>}
-            {verdict.stop && <div>{t('stopLoss')}{verdict.stop}</div>}
-          </div>
-          {verdict.confidence != null && (
-            <div className="mt-1 text-xs text-text-dim">
-              {typeof verdict.confidence === 'number'
-                ? t('confidence', { score: verdict.confidence })
-                : t('confidenceWithNote', { score: verdict.confidence.score, n: verdict.confidence.n, note: verdict.confidence.note })}
-            </div>
-          )}
-          {verdict.compliance && <div className="mt-2 text-[11px] text-text-muted">{verdict.compliance}</div>}
-
-          {/* Adopt-as-decision only makes sense for a rated verdict. Wizard runs
-              (bottleneck/industry-chain) carry no single ticker, and the
-              company-diligence brief is deliberately rating-less (a brief, not a
-              recommendation) — both hide the CTA instead of a dead-end adopt. */}
-          {verdict.rating && (verdict.ticker || ticker) ? (
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={adoptVerdict}
-                disabled={adopting || adopted === 'ok'}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-              >
-                {adopting ? t('adopting') : t('adopt')}
-              </button>
-              {adopted === 'ok' && <span className="text-xs text-up">{t('adopted')}</span>}
-              {adopted.startsWith('error:') && <span className="text-xs text-down">{adopted.slice(6)}</span>}
-            </div>
-          ) : null}
-        </div>
-      )}
+      {!annotated && verdictCard}
       {(report || verdict) && <p className="border-t border-border pt-2 text-xs text-text-dim">{disclaimer}</p>}
     </div>
   );
@@ -475,10 +511,10 @@ export function CopilotClient({
           <UsageToday revision={outputRevision} />
         </div>
       </header>
-      <SourceNotice />
+      <p role="note" className="text-sm text-text-dim">{t(withCitations?'citation.guide':'citation.disabled')}</p>
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-8">{analysis}</div>
-        <div className="min-w-0 lg:col-span-4"><RecentOutputs revision={outputRevision} /></div>
+        <div className="min-w-0 lg:col-span-4"><RecentOutputs revision={outputRevision} withCitations={withCitations} /></div>
       </div>
     </div>
   ) : analysis;

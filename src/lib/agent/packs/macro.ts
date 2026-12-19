@@ -38,7 +38,7 @@ export async function macroPack({series_id,periods}:{series_id:string;periods?:n
     });
     if(grade==='incomplete')return [];
     return [handles.assign('M',{
-      label:source.id+' · '+source.name.zh,value_text:r.value_text,unit:source.unit,period:r.period_end,
+      publisher:source.source?.publisher.zh,label:source.id+' · '+source.name.zh,value_text:r.value_text,unit:source.unit,period:r.period_end,
       grade,ref:{v:1,kind:'macro_observation',id:r.observation_id,as_of},
     })];
   });
