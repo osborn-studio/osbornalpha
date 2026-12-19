@@ -1,5 +1,6 @@
 'use client';
 
+import {LiveRegion} from '@/components/research-ui/provenance/LiveRegion';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 // F4: + Fragment (row expansion)
@@ -26,6 +27,7 @@ const RECS_CAP = 500;
 
 export default function AnalystDetailPage() {
   const t = useTranslations('analyst');
+  const [readAt,setReadAt]=useState<string>();
   const locale = useLocale() === 'en' ? 'en' : 'zh';
   const { analystId } = useParams<{ analystId: string }>();
   const router = useRouter();
@@ -43,6 +45,7 @@ export default function AnalystDetailPage() {
   const load = useCallback(async () => {
     try {
       const [b, r] = await Promise.all([fetchBook(analystId), fetchRecommendations({ analyst: analystId })]);
+      setReadAt(new Date().toISOString());
       setProfile(b.profile); setBook(b.book); setRecs(r.recommendations); setError(null);
       // F4: GET /api/analyst/book now also returns self_assessment (fetchBook's declared type predates it)
       setSelfAssessment((b as typeof b & { self_assessment?: SelfAssessment }).self_assessment ?? null);
@@ -113,7 +116,10 @@ export default function AnalystDetailPage() {
               </span>
             )}
           </header>
-          <BookSummaryPanel book={book} />
+          <LiveRegion fetchedAt={readAt} source={[...new Set(recs.flatMap(row=>{
+            const source=(row.score as {price_source?:string}|null)?.price_source;
+            return source&&row.score?.base_close!=null?[source]:[];
+          }))].join(' / ')}><BookSummaryPanel book={book} />
           {/* F4: 自评：Brier、n（不可审计） */}
           {selfAssessment && <SelfAssessmentPanel assessment={selfAssessment} />}
           {/* /F4 */}
@@ -150,9 +156,9 @@ export default function AnalystDetailPage() {
                         <td className="whitespace-nowrap py-1"><time dateTime={r.recommended_at}>{formatDateTimeLocale(r.recommended_at, locale, BEIJING_TIME_ZONE)}</time></td>
                         <td className="py-1"><Link href={`/stock/${encodeURIComponent(r.ticker)}`} className="text-accent hover:underline">{r.ticker}</Link></td>
                         <td className="py-1">{t(`action.${r.action}`)}</td>
-                        <td className="py-1">{r.reference_price === null ? '--' : formatFill(r.reference_price, r.market)}</td>
+                        <td data-prov-scope="user" className="py-1">{r.reference_price === null ? '—' : formatFill(r.reference_price, r.market)}</td>
                         {/* Shows the frozen first-score fill; when the latest refresh restated it on a new price basis (qfq / split) the title carries both. */}
-                        <td className="py-1" title={r.fill_price !== null && r.score?.base_close !== null && r.score?.base_close !== undefined && r.score.base_close !== r.fill_price ? `${formatFill(r.fill_price, r.market)} → ${formatFill(r.score.base_close, r.market)} (${r.score.base_date ?? ''})` : undefined}>{r.fill_price === null ? <span className="text-[var(--text-dim)]">{t('scores.pending')}</span> : formatFill(r.fill_price, r.market)}</td>
+                        <td className="py-1" title={r.fill_price != null && r.score?.base_close !== null && r.score?.base_close !== undefined && r.score.base_close !== r.fill_price ? `${formatFill(r.fill_price, r.market)} → ${formatFill(r.score.base_close, r.market)} (${r.score.base_date ?? ''})` : undefined}>{r.fill_price === undefined ? '—' : r.fill_price === null ? <span className="text-[var(--text-dim)]">{t('scores.pending')}</span> : formatFill(r.fill_price, r.market)}</td>
                         {/* F4: band + 未校准, never a percent; the registered value is in the expansion row */}
                         <td className="py-1"><ConfidenceCell card={(r as RecommendationWithCard).judgment_card ?? null} expanded={expandedId === r.id} controls={`rec-detail-${r.id}`} onToggle={() => setExpandedId((id) => (id === r.id ? null : r.id))} /></td>
                         {/* /F4 */}
@@ -162,9 +168,9 @@ export default function AnalystDetailPage() {
                         <td className="py-1">
                           {r.score?.hit === true ? <span role="img" aria-label={`${t('timeline.columns.hit')}: ${t('timeline.hitYes')}`} title={`${t('timeline.columns.hit')}: ${t('timeline.hitYes')}`} className="text-[var(--up)]">{t('timeline.hitYes')}</span>
                             : r.score?.hit === false ? <span role="img" aria-label={`${t('timeline.columns.hit')}: ${t('timeline.hitNo')}`} title={`${t('timeline.columns.hit')}: ${t('timeline.hitNo')}`} className="text-[var(--down)]">{t('timeline.hitNo')}</span>
-                            : '--'}
+                            : '—'}
                         </td>
-                        <td className="py-1">{r.score?.score === null || r.score?.score === undefined ? '--' : r.score.score.toFixed(1)}</td>
+                        <td className="py-1">{r.score?.score === null || r.score?.score === undefined ? '—' : r.score.score.toFixed(1)}</td>
                         <td className="py-1">
                           <span className="flex gap-1">
                             <Tag tone="neutral">{r.withdrawn_at ? t('timeline.withdrawn') : t('timeline.open')}</Tag>
@@ -191,7 +197,7 @@ export default function AnalystDetailPage() {
                 </table>
               </div>
             )}
-          </Panel>
+          </Panel></LiveRegion>
         </>
       )}
       <AnalystDisclaimer />

@@ -26,7 +26,7 @@ export function Num({prov,children,onOpen,className=''}:{
   const {dataProv,open,tag,prefix}=numModel(prov);
   const base=`font-mono tabular-nums ${className}`;
   const badge=tag && <span className={`ml-1 rounded-[4px] border px-1 font-sans text-[10px] text-text-dim ${tagStyle[tag]}`}>{t(`tag.${tag}`)}</span>;
-  if(!open)return <span data-prov={dataProv} className={`${base} ${dataProv==='none'?'text-text-muted':''}`}>{children}{badge}</span>;
+  if(!open)return <span title={prov.kind==='live'?prov.source+' · '+prov.fetchedAt:undefined} data-prov={dataProv} className={`${base} ${dataProv==='none'?'text-text-muted':''}`}>{children}{badge}</span>;
 
   const line=open==='file'?'border-b border-solid border-text-dim':'border-b border-dotted border-accent';
   return <button type="button" data-prov={dataProv} aria-label={t(`open.${open}`,{text:numberText(children)})}

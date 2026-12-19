@@ -1,5 +1,6 @@
 'use client';
 
+import {LiveRegion} from '@/components/research-ui/provenance/LiveRegion';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -13,6 +14,7 @@ import { RecommendationForm } from '@/components/analyst/RecommendationForm';
 
 export function AnalystOverviewClient({ canViewGroupReport }: { canViewGroupReport: boolean }) {
   const t = useTranslations('analyst');
+  const [readAt,setReadAt]=useState<string>();
   const [profiles, setProfiles] = useState<ProfileWithSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -21,6 +23,7 @@ export function AnalystOverviewClient({ canViewGroupReport }: { canViewGroupRepo
   const load = useCallback(async () => {
     try {
       const { profiles } = await fetchProfiles();
+      setReadAt(new Date().toISOString());
       setProfiles(profiles);
       setError(null);
     } catch (e) {
@@ -71,7 +74,7 @@ export function AnalystOverviewClient({ canViewGroupReport }: { canViewGroupRepo
           {profiles.length === 0 ? (
             <p className="text-sm text-[var(--text-dim)]">{t('profiles.empty')}</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <LiveRegion fetchedAt={readAt}><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {profiles.map((p) => (
                 <Link key={p.id} href={`/analyst/${p.id}`} className="rounded-md border border-[var(--border)] p-3 hover:border-[var(--accent)]">
                   <div className="flex items-center justify-between">
@@ -80,14 +83,14 @@ export function AnalystOverviewClient({ canViewGroupReport }: { canViewGroupRepo
                   </div>
                   <dl className="num mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     <dt className="text-[var(--text-dim)]">{t('profiles.recommendations')}</dt><dd>{p.summary.recommendations}</dd>
-                    <dt className="text-[var(--text-dim)]">{t('profiles.hitRate')}</dt><dd>{p.summary.hit_rate === null ? '--' : `${formatPct(p.summary.hit_rate, false)} · ${t('common.n', { n: p.summary.scorable })}`}</dd>
-                    <dt className="text-[var(--text-dim)]">{t('profiles.avgScore')}</dt><dd>{p.summary.avg_score === null ? '--' : p.summary.avg_score.toFixed(1)}</dd>
+                    <dt className="text-[var(--text-dim)]">{t('profiles.hitRate')}</dt><dd>{p.summary.hit_rate === null ? '—' : `${formatPct(p.summary.hit_rate, false)} · ${t('common.n', { n: p.summary.scorable })}`}</dd>
+                    <dt className="text-[var(--text-dim)]">{t('profiles.avgScore')}</dt><dd>{p.summary.avg_score === null ? '—' : p.summary.avg_score.toFixed(1)}</dd>
                     <dt className="text-[var(--text-dim)]">{t('profiles.openPositions')}</dt><dd>{p.summary.open_positions}</dd>
                   </dl>
                   <div className="mt-2 text-xs text-accent">{t('profiles.view')}</div>
                 </Link>
               ))}
-            </div>
+            </div></LiveRegion>
           )}
         </Panel>
       )}

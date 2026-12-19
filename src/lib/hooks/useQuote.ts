@@ -17,6 +17,7 @@ import {
 import { requestQuoteBatch } from '@/lib/quotes/batch-request';
 
 export interface LiveQuote {
+  fetchedAt?: string;
   source: string;
   ticker: string;
   name: string;
@@ -71,7 +72,7 @@ async function fetchQuote(ticker: string): Promise<LiveQuote | null> {
       if (resp.status === 404) return null;
       throw new Error(`HTTP ${resp.status}`);
     }
-    const data: LiveQuote = await resp.json();
+    const data: LiveQuote = {...await resp.json(),fetchedAt:new Date().toISOString()};
     cache.set(ticker, { data, ts: Date.now() });
     return data;
   })();
@@ -219,7 +220,7 @@ export function useBatchQuotes(
         quotesRef.current = merged.quotes;
 
         for (const [ticker, quote] of Object.entries(merged.quotes)) {
-          if (quote) cache.set(ticker, { data: quote, ts: Date.now() });
+          if (quote) cache.set(ticker, { data: {...quote,fetchedAt:new Date().toISOString()}, ts: Date.now() });
         }
 
         const allChunksFailed = chunks.length > 0 && merged.meta.failed_chunks === chunks.length;
