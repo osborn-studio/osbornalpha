@@ -1,6 +1,7 @@
 'use client';
 // CorrelationResult — one stored analysis run (spec §3.4, §7): numbers, the rule-generated sentence, charts with table
 // views (scatter → table below 640px), and the frozen-input receipt (cutoff, catalog version, inputs hash, counts).
+import Link from 'next/link';
 import {Calculation,EvidenceNumber} from '../research-ui/provenance/ResearchNumber';
 import {ProvScope} from '../research-ui/provenance/ProvScope';
 import type {ReactNode} from 'react';
@@ -62,7 +63,10 @@ type Calculate=(expr:string,value:string)=>ReactNode;
 function Rolling({ res, t, calc }: { calc:Calculate; res: RollingResult; t: MacroT }) {
   return (
     <ChartTableSwitch
-      chart={<MacroLineChart points={res.points.map((p) => ({ time: `${p.end}-01`, value: p.r }))} ariaLabel={t('correlation.result.rollingLabel')} height={200} />}
+      chart={<MacroLineChart reading={time=>{
+        const p=res.points.find(point=>point.end===time.slice(0,7));
+        return p&&calc(`r(X, Y) · ${res.window_months}m · ${p.end}`,f(p.r));
+      }} points={res.points.map((p) => ({ time: `${p.end}-01`, value: p.r }))} ariaLabel={t('correlation.result.rollingLabel')} height={200} />}
       table={
         <table className="w-full text-xs">
           <thead><tr className="text-left text-[10px] text-text-dim"><th className={cell}>{t('correlation.result.windowEnd')}</th><th className={`${cell} text-right`}>{t('correlation.result.r')}</th><th className={`${cell} text-right`}>{t('correlation.result.validPairs')}</th></tr></thead>
@@ -73,7 +77,7 @@ function Rolling({ res, t, calc }: { calc:Calculate; res: RollingResult; t: Macr
   );
 }
 
-function Events({ res, t }: { res: EventResult; t: MacroT }) {
+function Events({ res, t, calc }: { calc:Calculate; res: EventResult; t: MacroT }) {
   const u = res.y_unit === 'pct' ? '%' : ` ${res.y_unit}`;
   return (
     <div className="space-y-3">
@@ -85,9 +89,9 @@ function Events({ res, t }: { res: EventResult; t: MacroT }) {
             {(['pre', 'post'] as const).map((k) => (
               <tr key={k} className="border-t border-border">
                 <td className={cell}>{t(`correlation.result.${k}`, { n: res.n_months })}</td>
-                <td className={`${cell} text-right font-mono tabular-nums`}>{f(res.stats![k].median)}{u}</td>
-                <td className={`${cell} text-right font-mono tabular-nums`}>{f(res.stats![k].q1)}{u}</td>
-                <td className={`${cell} text-right font-mono tabular-nums`}>{f(res.stats![k].q3)}{u}</td>
+                <td className={`${cell} text-right font-mono tabular-nums`}>{calc(k+' · median',f(res.stats![k].median)+u)}</td>
+                <td className={`${cell} text-right font-mono tabular-nums`}>{calc(k+' · q1',f(res.stats![k].q1)+u)}</td>
+                <td className={`${cell} text-right font-mono tabular-nums`}>{calc(k+' · q3',f(res.stats![k].q3)+u)}</td>
               </tr>
             ))}
           </tbody>
@@ -96,7 +100,7 @@ function Events({ res, t }: { res: EventResult; t: MacroT }) {
       <div className="text-[10px] uppercase tracking-wider text-text-dim">{t('correlation.result.events')}</div>
       <table className="w-full text-xs">
         <thead><tr className="text-left text-[10px] text-text-dim"><th className={cell}>{t('correlation.result.eventDate')}</th><th className={cell}>{t('correlation.result.anchor')}</th><th className={`${cell} text-right`}>{t('correlation.result.changeBp')}</th><th className={`${cell} text-right`}>{t('correlation.result.pre', { n: res.n_months })}</th><th className={`${cell} text-right`}>{t('correlation.result.post', { n: res.n_months })}</th></tr></thead>
-        <tbody>{res.events.map((e) => <tr key={e.effective_date} className="border-t border-border"><td className={`${cell} font-mono`}>{e.effective_date}</td><td className={`${cell} font-mono`}>{e.anchor}</td><td className={`${cell} text-right font-mono tabular-nums`}>{e.change_bp}</td><td className={`${cell} text-right font-mono tabular-nums`}>{f(e.pre)}{u}</td><td className={`${cell} text-right font-mono tabular-nums`}>{f(e.post)}{u}</td></tr>)}</tbody>
+        <tbody>{res.events.map((e) => <tr key={e.effective_date} className="border-t border-border"><td className={`${cell} font-mono`}>{e.effective_date}</td><td className={`${cell} font-mono`}>{e.anchor}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(e.effective_date+' · bp',String(e.change_bp))}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(e.anchor+' · pre',f(e.pre)+u)}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(e.anchor+' · post',f(e.post)+u)}</td></tr>)}</tbody>
       </table>
       {res.dropped.length > 0 && <ul className="text-[11px] text-text-dim">{res.dropped.map((d) => <li key={d.effective_date}>{t('correlation.result.dropped', { date: d.effective_date, reason: t(`correlation.result.droppedReasons.${d.reason}`) })}</li>)}</ul>}
     </div>
@@ -114,23 +118,23 @@ function Body({ res, t, locale, run }: { run:RunJson|PresetCard; res: AnalysisRe
     <div className="space-y-3">
       {(res.kind === 'change' || res.kind === 'level') && (
         <>
-          <ProvScope scope="ui" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-density="data">
             <Stat label={t('correlation.result.r')} value={calc("r(X, Y)",f(res.r))} />
             <Stat label={t('correlation.result.r2')} value={calc("r(X, Y)²",f(res.r2))} />
-            <Stat label={t('correlation.result.n')} value={String(res.n)} />
+            <Stat label={t('correlation.result.n')} value={<ProvScope scope="ui">{res.n}</ProvScope>} />
             <Stat label={t('correlation.result.sample')} value={`${res.from} → ${res.to}`} />
             <Stat label={t('correlation.result.transform')} value={t(`correlation.modes.${res.kind}`)} />
-            <Stat label={t('correlation.result.lag')} value={String(res.lag)} />
-            <Stat label={t('correlation.result.method')} value={res.method_version} />
+            <Stat label={t('correlation.result.lag')} value={<ProvScope scope="ui">{res.lag}</ProvScope>} />
+            <Stat label={t('correlation.result.method')} value={<Link className="text-accent" href="/macro?tab=methodology#correlation-version">{res.method_version}</Link>} />
             <Stat label={t('correlation.result.code')} value={res.code_version.slice(0, 12)} />
-          </ProvScope>
+          </div>
           {res.exploratory && <div className="rounded-md border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] px-3 py-2 text-xs">{t('correlation.result.exploratory')}</div>}
         </>
       )}
       <p className="text-sm">{pick(res.explanation, locale)}</p>
       {(res.kind === 'change' || res.kind === 'level') && <Pairs calc={calc} res={res} t={t} />}
       {res.kind === 'rolling' && <Rolling calc={calc} res={res} t={t} />}
-      {res.kind === 'event_window' && <Events res={res} t={t} />}
+      {res.kind === 'event_window' && <Events calc={calc} res={res} t={t} />}
     </div>
   );
 }

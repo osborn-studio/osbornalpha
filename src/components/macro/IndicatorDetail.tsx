@@ -11,7 +11,8 @@ import { PageHeader } from '@/components/research-ui/PageHeader';
 import { seriesById } from '@/lib/macro/series-registry';
 import { AssetBars } from './charts/AssetBars';
 import { ChartTableSwitch } from '@/components/research-ui/ChartTableSwitch';
-import {Calculation} from "../research-ui/provenance/ResearchNumber";
+import {Calculation} from '../research-ui/provenance/ResearchNumber';
+import {Num} from '../research-ui/provenance/Num';
 import { ChartReading, MacroLineChart } from './charts/MacroLineChart';
 import { assetChangeView, bandsOf, chartPoints, cycleKey, defaultWindow, diffByPeriod, fetchSeriesWindow, markersOf, recentEvents, sourceJsonOf, transformLabel, windowFrom, windowsFor, yoyOf, type DetailWindow, type Transform } from './detail-model';
 import { MISSING, formatInstant, formatPeriod, formatValueText, typedChange, unitSuffix } from './macro-format';
@@ -23,7 +24,7 @@ type Mode = 'level' | 'diff' | 'yoy';
 type Load = { data: SeriesJson | null; error: string | null };
 const cell = 'py-1 pr-3';
 
-function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
+function Fact({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return (
     <div>
       <dt className="text-[10px] uppercase tracking-wider text-text-dim">{label}</dt>
@@ -91,6 +92,10 @@ export function IndicatorDetail({ seriesId, compact = false, asOf, snapshotObser
   const change = cur && prev ? typedChange(cur.value_text, prev.value_text, readDef.changeKind, t) : null;
   const source = sourceJsonOf(readDef);
   const open = (observationId: string | null, periodEnd: string, valueText: string) => setDrawer({ seriesId: readDef.id, observationId, name, periodEnd, display: `${formatValueText(valueText)}${unit}`, unit: readDef.unit, source });
+  const operands=[cur,prev].flatMap(o=>o?[{
+    handle:o.period_end,label:o.period_end,valueText:o.value_text,unit,
+    ref:o.observation_id?{v:1 as const,kind:'macro_observation' as const,id:o.observation_id,as_of:o.available_at}:undefined,
+  }]:[]);
   const method = def.derive ? t(`detail.derive.${def.derive.kind}`, { from: def.derive.from }) : def.aliasOf ? t('detail.alias', { from: def.aliasOf }) : t('detail.native');
   const btn = (active: boolean) => `rounded border border-border px-2 py-0.5 text-[11px] ${active ? 'bg-[var(--accent-wash)] text-accent' : 'text-text-dim'}`;
   const modes: Mode[] = yoy && !yoy.self ? ['level', 'diff', 'yoy'] : ['level', 'diff'];
@@ -144,8 +149,8 @@ export function IndicatorDetail({ seriesId, compact = false, asOf, snapshotObser
           {def.status !== 'active' && <span className="rounded border border-border px-1.5 text-[11px] text-text-dim"><MacroStateLabel status={def.status}>{t(`status.${def.status}`)}</MacroStateLabel>{def.reason ? `：${pick(def.reason, locale)}` : ''}</span>}
         </div>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-density="data">
-          <Fact label={t('detail.current')} value={def.status === 'active' && cur ? `${formatValueText(cur.value_text)}${unit}` : MISSING} />
-          <Fact label={t('detail.change')} value={change ? `${change.arrow} ${change.text}` : MISSING} />
+          <Fact label={t('detail.current')} value={def.status === 'active' && cur && operands[0]?.ref ? <Num prov={{kind:'value',ref:operands[0].ref}} onOpen={()=>open(cur.observation_id,cur.period_end,cur.value_text)}>{formatValueText(cur.value_text)}{unit}</Num> : MISSING} />
+          <Fact label={t('detail.change')} value={change ? <Calculation expr={name+' · Δ · '+change.kind} inputs={operands}>{change.arrow} {change.text}</Calculation> : MISSING} />
           <Fact label={t('detail.period')} value={cur ? formatPeriod(cur.period_end, def.period) : MISSING} />
           <Fact label={t('detail.available')} value={cur ? formatInstant(cur.available_at) : MISSING} note={t('detail.basis')} />
         </dl>

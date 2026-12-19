@@ -3,6 +3,7 @@
 // (spec §3.3). Band tokens stay neutral and distinguishable: up/hiking = --warn (amber) wash, down/cutting = --text-dim
 // (grey) wash, plateau = --text-muted at a faint alpha. Axis text uses Geist Mono (--font-mono).
 // Derived events are arrows above the line; calendar entries are circles below it.
+import {useTranslations} from 'next-intl';
 import { lineSegments } from '@/components/research-ui/chart-gaps';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { IChartApi, SeriesMarker, Time } from 'lightweight-charts';
@@ -17,8 +18,6 @@ function cssVariable(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
 }
-
-import {useTranslations} from 'next-intl';
 
 export function ChartReading({time,value,onOpen}:{time:string;value:string;onOpen:()=>void}){
   const t=useTranslations('market.pageEvidence');

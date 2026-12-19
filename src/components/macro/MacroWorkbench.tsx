@@ -57,7 +57,7 @@ function Methodology({ env, rows, t, judgmentsEnabled, locale }: { env: Overview
           {env && <li>{t('methodology.methodologyVersion', { v: env.methodologyVersion ?? '—' })}</li>}
           <li>{t('methodology.eventsVersion', { v: EVENTS_VERSION })}</li>
           <li>{t('methodology.cyclesVersion', { v: CYCLES_VERSION })}</li>
-          <li>{t('methodology.correlationVersion', { v: CORRELATION_VERSION })}</li>
+          <li id="correlation-version">{t('methodology.correlationVersion', { v: CORRELATION_VERSION })}</li>
         </ul>
         {!judgmentsEnabled && <p className="text-[11px] text-text-dim">{t('methodology.judgmentsOff')}</p>}
       </section>

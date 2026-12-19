@@ -9,6 +9,7 @@ const chart = vi.hoisted(() => ({
 vi.mock('lightweight-charts', () => ({
  CrosshairMode: {Normal: 0},
  createChart: () => ({
+  subscribeCrosshairMove: vi.fn(),
   addLineSeries: () => chart,
   timeScale: () => ({fitContent: vi.fn()}),
   remove: chart.remove,
