@@ -1,6 +1,9 @@
 'use client';
 // CorrelationResult — one stored analysis run (spec §3.4, §7): numbers, the rule-generated sentence, charts with table
 // views (scatter → table below 640px), and the frozen-input receipt (cutoff, catalog version, inputs hash, counts).
+import {Calculation,EvidenceNumber} from '../research-ui/provenance/ResearchNumber';
+import {ProvScope} from '../research-ui/provenance/ProvScope';
+import type {ReactNode} from 'react';
 import type { AnalysisResult, AnalysisSpec, EventResult, FrozenInputs, PairResult, RollingResult } from '@/lib/macro/correlation';
 import type { PresetCard } from '@/lib/macro/preset-contract';
 import type { AnalysisKind, Bilingual } from '@/lib/macro/types';
@@ -19,11 +22,11 @@ export interface RunJson {
 const f = (v: number, d = 2) => v.toFixed(d);
 const cell = 'py-1 pr-3';
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: ReactNode }) {
   return <div><div className="text-[10px] uppercase tracking-wider text-text-dim">{label}</div><div className="font-mono tabular-nums">{value}</div></div>;
 }
 
-function Pairs({ res, t }: { res: PairResult; t: MacroT }) {
+function Pairs({ res, t, calc }: { calc:Calculate; res: PairResult; t: MacroT }) {
   const x = sparklinePoints(res.pairs.map((p) => String(p.x)), 480, 110, 4);
   const y = sparklinePoints(res.pairs.map((p) => String(p.y)), 480, 110, 4);
   return (
@@ -47,7 +50,7 @@ function Pairs({ res, t }: { res: PairResult; t: MacroT }) {
         <div className="max-h-80 overflow-y-auto">
           <table className="w-full text-xs">
             <thead><tr className="text-left text-[10px] text-text-dim"><th className={cell}>{t('correlation.result.t')}</th><th className={cell}>{t('correlation.result.s')}</th><th className={`${cell} text-right`}>{t('correlation.result.x')}</th><th className={`${cell} text-right`}>{t('correlation.result.y')}</th></tr></thead>
-            <tbody>{res.pairs.map((p) => <tr key={p.t} className="border-t border-border"><td className={`${cell} font-mono`}>{p.t}</td><td className={`${cell} font-mono`}>{p.s}</td><td className={`${cell} text-right font-mono tabular-nums`}>{f(p.x, 4)}</td><td className={`${cell} text-right font-mono tabular-nums`}>{f(p.y, 4)}</td></tr>)}</tbody>
+            <tbody>{res.pairs.map((p) => <tr key={p.t} className="border-t border-border"><td className={`${cell} font-mono`}>{p.t}</td><td className={`${cell} font-mono`}>{p.s}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(`X · ${res.kind} · ${p.t}`,f(p.x, 4))}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(`Y · ${res.kind} · ${p.s}`,f(p.y, 4))}</td></tr>)}</tbody>
           </table>
         </div>
       }
@@ -55,14 +58,15 @@ function Pairs({ res, t }: { res: PairResult; t: MacroT }) {
   );
 }
 
-function Rolling({ res, t }: { res: RollingResult; t: MacroT }) {
+type Calculate=(expr:string,value:string)=>ReactNode;
+function Rolling({ res, t, calc }: { calc:Calculate; res: RollingResult; t: MacroT }) {
   return (
     <ChartTableSwitch
       chart={<MacroLineChart points={res.points.map((p) => ({ time: `${p.end}-01`, value: p.r }))} ariaLabel={t('correlation.result.rollingLabel')} height={200} />}
       table={
         <table className="w-full text-xs">
           <thead><tr className="text-left text-[10px] text-text-dim"><th className={cell}>{t('correlation.result.windowEnd')}</th><th className={`${cell} text-right`}>{t('correlation.result.r')}</th><th className={`${cell} text-right`}>{t('correlation.result.validPairs')}</th></tr></thead>
-          <tbody>{res.points.map((p) => <tr key={p.end} className="border-t border-border"><td className={`${cell} font-mono`}>{p.end}</td><td className={`${cell} text-right font-mono tabular-nums`}>{f(p.r)}</td><td className={`${cell} text-right font-mono tabular-nums`}>{p.n}</td></tr>)}</tbody>
+          <tbody>{res.points.map((p) => <tr key={p.end} className="border-t border-border"><td className={`${cell} font-mono`}>{p.end}</td><td className={`${cell} text-right font-mono tabular-nums`}>{calc(`r(X, Y) · ${res.window_months}m · ${p.end}`,f(p.r))}</td><td className={`${cell} text-right font-mono tabular-nums`}>{p.n}</td></tr>)}</tbody>
         </table>
       }
     />
@@ -99,27 +103,33 @@ function Events({ res, t }: { res: EventResult; t: MacroT }) {
   );
 }
 
-function Body({ res, t, locale }: { res: AnalysisResult & { explanation: Bilingual }; t: MacroT; locale: Locale }) {
+function Body({ res, t, locale, run }: { run:RunJson|PresetCard; res: AnalysisResult & { explanation: Bilingual }; t: MacroT; locale: Locale }) {
+  const series=[run.inputs.indicator,run.inputs.asset];
+  const inputs=series.map((s,index)=>({handle:index?'Y':'X',label:index?'Y':'X',valueText:s.series_id,unit:s.source_series_id}));
+  inputs.push({handle:'window',label:t('correlation.result.sample'),valueText:run.spec.window,unit:run.method_version},
+    {handle:'lag',label:t('correlation.result.lag'),valueText:String(run.spec.lag),unit:''},
+    {handle:'hash',label:t('correlation.result.hash'),valueText:run.inputs_hash,unit:''});
+  const calc=(expr:string,value:string)=><Calculation expr={expr} inputs={inputs}>{value}</Calculation>;
   return (
     <div className="space-y-3">
       {(res.kind === 'change' || res.kind === 'level') && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-density="data">
-            <Stat label={t('correlation.result.r')} value={f(res.r)} />
-            <Stat label={t('correlation.result.r2')} value={f(res.r2)} />
+          <ProvScope scope="ui" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label={t('correlation.result.r')} value={calc("r(X, Y)",f(res.r))} />
+            <Stat label={t('correlation.result.r2')} value={calc("r(X, Y)²",f(res.r2))} />
             <Stat label={t('correlation.result.n')} value={String(res.n)} />
             <Stat label={t('correlation.result.sample')} value={`${res.from} → ${res.to}`} />
             <Stat label={t('correlation.result.transform')} value={t(`correlation.modes.${res.kind}`)} />
             <Stat label={t('correlation.result.lag')} value={String(res.lag)} />
             <Stat label={t('correlation.result.method')} value={res.method_version} />
             <Stat label={t('correlation.result.code')} value={res.code_version.slice(0, 12)} />
-          </div>
+          </ProvScope>
           {res.exploratory && <div className="rounded-md border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] px-3 py-2 text-xs">{t('correlation.result.exploratory')}</div>}
         </>
       )}
       <p className="text-sm">{pick(res.explanation, locale)}</p>
-      {(res.kind === 'change' || res.kind === 'level') && <Pairs res={res} t={t} />}
-      {res.kind === 'rolling' && <Rolling res={res} t={t} />}
+      {(res.kind === 'change' || res.kind === 'level') && <Pairs calc={calc} res={res} t={t} />}
+      {res.kind === 'rolling' && <Rolling calc={calc} res={res} t={t} />}
       {res.kind === 'event_window' && <Events res={res} t={t} />}
     </div>
   );
@@ -135,15 +145,26 @@ export function CorrelationResult({ run, mode = 'saved' }: { run: RunJson | Pres
       </div>
       {run.status === 'failed' || !run.results
         ? <div className="text-xs text-warn">{t('correlation.result.failed', { code: run.error ?? 'unknown' })}</div>
-        : <Body res={run.results} t={t} locale={locale} />}
+        : <Body run={run} res={run.results} t={t} locale={locale} />}
       <div className="border-t border-border pt-2 text-[11px] text-text-dim">
         <div className="mb-1 uppercase tracking-wider">{t('correlation.result.inputs')}</div>
-        <div className="grid gap-1 font-mono sm:grid-cols-2">
+        <ProvScope scope="ui" className="grid gap-1 font-mono sm:grid-cols-2">
           <span>{t('correlation.result.cutoff')} {formatInstant(run.inputs.cutoff)}</span>
           <span>{t('correlation.result.catalog')} {run.inputs.catalog_version}</span>
           <span className="break-all">{t('correlation.result.hash')} {run.inputs_hash}</span>
           <span>{t('correlation.result.observations', { ind: run.inputs.indicator.observations.length, asset: run.inputs.asset.observations.length })}</span>
-        </div>
+        </ProvScope>
+        {run.status==='ok'&&[run.inputs.indicator,run.inputs.asset].map((s,index)=>
+          <details key={index} className="mt-2">
+            <summary className="cursor-pointer">{s.series_id} · {s.source_series_id}</summary>
+            <div className="max-h-52 overflow-y-auto">
+              {s.observations.map(o=><div key={o.observation_id} className="flex justify-between">
+                {o.period_end}
+                <EvidenceNumber input={{handle:o.observation_id,label:s.series_id,valueText:o.value_text,unit:'',
+                  ref:{v:1,kind:'macro_observation',id:o.observation_id,as_of:run.inputs.cutoff}}}>{o.value_text}</EvidenceNumber>
+              </div>)}
+            </div>
+          </details>)}
       </div>
     </div>
   );

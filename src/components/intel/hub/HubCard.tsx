@@ -1,3 +1,4 @@
+import {ProvScope} from '../../research-ui/provenance/ProvScope';
 import type {ReactNode} from 'react';
 import Link from 'next/link';
 import {useTranslations} from 'next-intl';
@@ -16,7 +17,7 @@ export function HubCard({id,no,title,titleEn,state,href,enterLabel,children,test
   className="card-base flex min-w-0 flex-col gap-3 break-words">
   <header className="flex flex-wrap items-baseline gap-2">
    {/* TOPICS ↓ */}
-   <span data-hub-step={no} className="font-mono tabular-nums text-xs text-text-dim">{no}</span>
+   <ProvScope scope="ui"><span data-hub-step={no} className="font-mono tabular-nums text-xs text-text-dim">{no}</span></ProvScope>
    {/* TOPICS ↑ */}
    <h2 className="min-w-0 flex-1 text-sm font-semibold">{title} <span className="text-xs font-normal text-text-dim">{titleEn}</span></h2>
    {state==='notServed'&&<StateBadge state="notServed"/>}

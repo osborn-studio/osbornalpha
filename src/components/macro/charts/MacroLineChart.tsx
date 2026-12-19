@@ -4,7 +4,7 @@
 // (grey) wash, plateau = --text-muted at a faint alpha. Axis text uses Geist Mono (--font-mono).
 // Derived events are arrows above the line; calendar entries are circles below it.
 import { lineSegments } from '@/components/research-ui/chart-gaps';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { IChartApi, SeriesMarker, Time } from 'lightweight-charts';
 import { bandPoints, snapMarkers, withAlpha } from './chart-geometry';
 
@@ -18,9 +18,21 @@ function cssVariable(name: string, fallback: string): string {
   return value || fallback;
 }
 
-export function MacroLineChart({ points, bands = [], markers = [], height = 260, layers, ariaLabel }: {
-  points: LinePoint[]; bands?: ChartBand[]; markers?: ChartMarker[]; height?: number; layers?: MarkerLayers; ariaLabel: string;
+import {useTranslations} from 'next-intl';
+
+export function ChartReading({time,value,onOpen}:{time:string;value:string;onOpen:()=>void}){
+  const t=useTranslations('market.pageEvidence');
+  return <button type="button" className="text-xs text-accent" onClick={onOpen}>
+    {time} · <span data-prov="value" className="font-mono">{value}</span> · {t('open')}
+  </button>;
+}
+
+const EMPTY_BANDS:ChartBand[]=[];
+const EMPTY_MARKERS:ChartMarker[]=[];
+export function MacroLineChart({ points, reading, bands = EMPTY_BANDS, markers = EMPTY_MARKERS, height = 260, layers, ariaLabel }: {
+  reading?:(time:string)=>ReactNode; points: LinePoint[]; bands?: ChartBand[]; markers?: ChartMarker[]; height?: number; layers?: MarkerLayers; ariaLabel: string;
 }) {
+  const [time,setTime]=useState<string>();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let chart: IChartApi | null = null;
@@ -74,6 +86,14 @@ export function MacroLineChart({ points, bands = [], markers = [], height = 260,
       })));
       }
       chart.timeScale().fitContent();
+      // Keep the last valid observation visible when the pointer moves to the action.
+      chart.subscribeCrosshairMove(event=>{
+        if(typeof event.time==='string')setTime(event.time);
+        else if(event.time&&typeof event.time==='object'){
+          const {year,month,day}=event.time;
+          setTime(new Date(Date.UTC(year,month-1,day)).toISOString().slice(0,10));
+        }
+      });
       observer = new ResizeObserver(([entry]) => {
         const width = Math.floor(entry.contentRect.width);
         if (width > 0) chart?.applyOptions({ width });
@@ -86,5 +106,5 @@ export function MacroLineChart({ points, bands = [], markers = [], height = 260,
       chart?.remove();
     };
   }, [points, bands, markers, height, layers?.derived, layers?.calendar]);
-  return <div ref={ref} role="img" aria-label={ariaLabel} style={{ height }} className="w-full" />;
+  return <><div ref={ref} role="img" aria-label={ariaLabel} style={{ height }} className="w-full" />{reading&&time&&reading(time)}</>;
 }

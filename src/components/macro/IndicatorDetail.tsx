@@ -11,7 +11,8 @@ import { PageHeader } from '@/components/research-ui/PageHeader';
 import { seriesById } from '@/lib/macro/series-registry';
 import { AssetBars } from './charts/AssetBars';
 import { ChartTableSwitch } from '@/components/research-ui/ChartTableSwitch';
-import { MacroLineChart } from './charts/MacroLineChart';
+import {Calculation} from "../research-ui/provenance/ResearchNumber";
+import { ChartReading, MacroLineChart } from './charts/MacroLineChart';
 import { assetChangeView, bandsOf, chartPoints, cycleKey, defaultWindow, diffByPeriod, fetchSeriesWindow, markersOf, recentEvents, sourceJsonOf, transformLabel, windowFrom, windowsFor, yoyOf, type DetailWindow, type Transform } from './detail-model';
 import { MISSING, formatInstant, formatPeriod, formatValueText, typedChange, unitSuffix } from './macro-format';
 import { SourceDrawer, type DrawerTarget } from './SourceDrawer';
@@ -97,6 +98,18 @@ export function IndicatorDetail({ seriesId, compact = false, asOf, snapshotObser
   const error = base.error ?? (wantDiff ? diffLoad.error : null);
   const loading = !error && (!d || (wantDiff && !diffLoad.data));
 
+  function reading(time:string) {
+    const row=(wantDiff?diffRowsJson:obs)?.find(o=>o.period_end===time);
+    if(!row)return null;
+    if(!row.computed)return <ChartReading time={time} value={formatValueText(row.value_text)+unit} onOpen={()=>open(row.observation_id,time,row.value_text)}/>;
+    const inputs=row.computed.inputs.map(id=>{
+      const o=obs.find(input=>input.observation_id===id);
+      return {handle:id,label:o?.period_end??id,valueText:o?.value_text??'—',unit,
+        ref:{v:1 as const,kind:'macro_observation' as const,id,as_of:row.available_at}};
+    });
+    return <Calculation expr={name+' · Δ · '+time} inputs={inputs}>{formatValueText(row.value_text)}{diffUnit}</Calculation>;
+  }
+
   const obsTable = (
     <div className="max-h-80 overflow-y-auto">
       {tLabel && <div className="mb-1 text-[11px] text-text-dim">{t('detail.transformId', { id: tLabel })}</div>}
@@ -110,8 +123,8 @@ export function IndicatorDetail({ seriesId, compact = false, asOf, snapshotObser
           {[...obs].reverse().map((o) => (
             <tr key={`${o.period_end}-${o.observation_id}`} className="border-t border-border">
               <td className={`${cell} font-mono`}>{formatPeriod(o.period_end, def.period)}</td>
-              <td className={`${cell} text-right`}><button type="button" onClick={() => open(o.observation_id, o.period_end, o.value_text)} className="border-b border-dotted border-accent font-mono tabular-nums">{formatValueText(o.value_text)}{unit}</button></td>
-              {wantDiff && <td className={`${cell} text-right font-mono tabular-nums`}>{diffMap.has(o.period_end) ? `${formatValueText(diffMap.get(o.period_end) as string)}${diffUnit}` : MISSING}</td>}
+              <td className={`${cell} text-right`}><button type="button" data-prov="value" onClick={() => open(o.observation_id, o.period_end, o.value_text)} className="border-b border-dotted border-accent font-mono tabular-nums">{formatValueText(o.value_text)}{unit}</button></td>
+              {wantDiff && <td className={`${cell} text-right font-mono tabular-nums`}>{diffMap.has(o.period_end) ? reading(o.period_end) : MISSING}</td>}
               <td className={`${cell} font-mono tabular-nums`}>{formatInstant(o.available_at)}</td>
               <td className={`${cell} font-mono`}>{o.version === null ? MISSING : `v${o.version}`}</td>
             </tr>
@@ -153,7 +166,7 @@ export function IndicatorDetail({ seriesId, compact = false, asOf, snapshotObser
         {loading && <div className="text-xs text-text-dim">{t('states.loading')}</div>}
         {!error && !loading && (points.length === 0
           ? <MacroStateLabel status={def.status === 'restricted' ? 'restricted' : 'missing'} detail={t('detail.empty')} />
-          : <ChartTableSwitch chart={<MacroLineChart points={points} bands={bands} markers={markers} layers={layers} ariaLabel={t('detail.chartLabel', { name })} />} table={obsTable} />)}
+          : <ChartTableSwitch chart={<MacroLineChart reading={reading} points={points} bands={bands} markers={markers} layers={layers} ariaLabel={t('detail.chartLabel', { name })} />} table={obsTable} />)}
         {d && d.cycles.length > 0 && <div className="text-[11px] text-text-dim">{t('detail.confirmNote')}</div>}
       </section>
 

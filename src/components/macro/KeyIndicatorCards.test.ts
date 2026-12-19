@@ -15,12 +15,12 @@ it('renders envelope headers, first two expanded with cached snapshot created_at
  const fetcher=vi.fn(async()=>({ok:true,json:async()=>({snapshot:{snapshot_id:'snap',created_at:'2026-10-02T12:00:00Z'}})}));vi.stubGlobal('fetch',fetcher);
  await act(async()=>{tree=create(React.createElement(KeyIndicatorCards,{region:"US",env}));});
  expect(fetcher).toHaveBeenCalledTimes(1);
- expect(tree.root.findAllByType('button').map(b=>b.props['aria-expanded'])).toEqual([true,true,false,false]);
+ expect(tree.root.findAllByType('button').filter(b=>b.props['aria-expanded']!==undefined).map(b=>b.props['aria-expanded'])).toEqual([true,true,false,false]);
  const details=tree.root.findAllByType('mock-detail' as never);
  expect(details).toHaveLength(2);expect(details[0].props).toMatchObject({compact:true,asOf:'2026-10-02T12:00:00Z',snapshotObservationId:'US_DFF'});
  expect(JSON.stringify(tree.toJSON())).toContain('4.2');expect(JSON.stringify(tree.toJSON())).toContain('keyCards.snapshot');
  expect(tree.root.findAllByType('svg')).toHaveLength(2);
- await act(async()=>{tree.root.findAllByType('button')[2].props.onClick();});
+ await act(async()=>{tree.root.findAllByType('button').filter(b=>b.props['aria-expanded']!==undefined)[2].props.onClick();});
  expect(tree.root.findAllByType('mock-detail' as never)).toHaveLength(3);expect(fetcher).toHaveBeenCalledTimes(1);
 });
 it('does not load live history when timestamp lookup fails; missing and restricted stay labelled',async()=>{
