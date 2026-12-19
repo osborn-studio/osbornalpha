@@ -2,18 +2,19 @@ import { act, createElement } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
+import research from '../../../../messages/en/research.json';
 import en from '../../../../messages/en/market.json';
 import zh from '../../../../messages/zh/market.json';
 import { RecentOutputs } from './RecentOutputs';
 
-async function render(locale: string, market: typeof en, response: Response) {
+async function render(locale: string, market: typeof en, response: Response,withCitations=false) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const fetch = vi.fn().mockResolvedValue(response);
   vi.stubGlobal('fetch', fetch);
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(NextIntlClientProvider, {
-      locale, timeZone: 'UTC', messages: { market }, children: createElement(RecentOutputs),
+      locale, timeZone: 'UTC', messages: { market, research }, children: createElement(RecentOutputs,{withCitations}),
     }));
   });
   const output = JSON.stringify(renderer.toJSON());
@@ -48,4 +49,13 @@ it('distinguishes fetch failures from an empty archive', async () => {
   const output = await render('en', en, new Response(null, { status: 500 }));
   expect(output).toContain('Could not load recent outputs.');
   expect(output).not.toContain('No outputs yet.');
+});
+
+it('reuses archived annotations and falls back for invalid spans',async()=>{
+ const citations={answer:{text:'42',citations:[{start:0,end:2,ordinal:0,class:'unsourced',check:'unmarked'}]},
+   provenance:{sources:[],summary:{total:1,sourced:0,derived:0,live:0,unsourced:1,mismatch:0}}};
+ const response=()=>Response.json({artifacts:[{id:'demo',skill_id:'general-qa',title:'Title',content_md:'42',created_at:'2026-12-01',params:{citations}}]});
+ expect(await render('en',en,response(),true)).toContain('data-prov');
+ citations.answer.citations[0].end=5;
+ expect(await render('en',en,response(),true)).not.toContain('data-prov');
 });

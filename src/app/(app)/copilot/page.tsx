@@ -1,3 +1,4 @@
+import {citationsEnabled} from '@/lib/copilot/citation/prompt';
 import { getTranslations } from 'next-intl/server';
 import { CopilotClient } from './CopilotClient';
 import { MethodsAndTools } from './MethodsAndTools';
@@ -27,6 +28,7 @@ export default async function CopilotPage({ searchParams }: { searchParams: Prom
         initialTicker={ticker ?? ''}
         initialQuestion={question ?? ''}
         methodId={method}
+        withCitations={citationsEnabled()}
         showRecentOutputs
       />
       <MethodsAndTools />

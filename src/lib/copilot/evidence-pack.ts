@@ -4,6 +4,7 @@ export type HandlePrefix='F'|'M'|'I'|'L';
 export interface PackRow {
   handle:string;
   label:string;
+  publisher?:string;
   value_text:string;
   unit:string;
   period:string|null;

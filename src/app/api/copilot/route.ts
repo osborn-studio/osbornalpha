@@ -1,3 +1,6 @@
+import { parseMarkers } from '@/lib/copilot/citation/markers';
+import { citationPrompt, citationsEnabled, CONTRACT } from '@/lib/copilot/citation/prompt';
+import { validateAnswer, annotatedOutput } from '@/lib/copilot/citation/validate';
 import {createHandleRegistry} from '@/lib/copilot/evidence-pack';
 import { viewerLevel } from '@/lib/sources/audience';
 import { availabilityLine, toolsForViewer } from '@/lib/agent/selection';
@@ -44,7 +47,7 @@ import {
   failStaleAiRuns,
   stableAiErrorCode,
 } from '@/lib/copilot/runs';
-import { createTraceWriter } from '@/lib/copilot/trace';
+import { createTraceWriter, writeCitations, writeProvenanceSummary } from '@/lib/copilot/trace';
 import { createModelInvoker } from '@/lib/copilot/provider-fallback';
 import { normalizeCopilotTicker, resolveCopilotTicker } from '@/lib/copilot/request';
 import { searchSecurities } from '@/lib/securities/search';
@@ -167,9 +170,10 @@ export async function POST(req: Request) {
   // Keep the request's model and trace inputs scoped to the same audience.
   const OPENAI_TOOL_DEFS = ALL_TOOL_DEFS.filter(t => allowed.has(t.name));
   const cookie = req.headers.get('cookie');
+  const withCitations = citationsEnabled();
   const systemPrompt = (locale === 'en'
     ? resolvedMethod.systemPrompt + EN_OUTPUT_DIRECTIVE
-    : resolvedMethod.systemPrompt) + availabilityLine(dropped, locale);
+    : resolvedMethod.systemPrompt) + availabilityLine(dropped, locale) + (withCitations ? citationPrompt(locale) : '');
 
   // Resolve the user's (or env) LLM provider config.
   const region = requestRegion(req.headers);
@@ -255,9 +259,16 @@ export async function POST(req: Request) {
       console.warn('ai run trace unavailable', { run_id: runId, code: 'trace_unavailable' });
     }
   }
+  let checked: ReturnType<typeof validateAnswer> | undefined;
+  let output: ReturnType<typeof annotatedOutput> | undefined;
   const flushTrace = async () => {
     try {
-      await writer?.flush();
+      const flushed = await writer?.flush();
+      if (checked && output && runId && authenticatedUserId && flushed?.failed === 0) {
+        const db = getAdminSupabase();
+        const saved = await writeCitations(db, { runId, userId: authenticatedUserId }, checked.citations);
+        if (!saved.failed) await writeProvenanceSummary(db, runId, checked.summary, CONTRACT);
+      }
     } catch {
       console.warn('ai run trace write failed', { run_id: runId, code: 'storage_unavailable' });
     }
@@ -594,6 +605,18 @@ export async function POST(req: Request) {
         await runCopilotLoop({
           ticker: ticker || undefined, question, maxHops: resolvedMethod.maxHops ?? 12, onEvent,
           model: invokeModel,
+          onFinal: withCitations ? content => {
+            archivedText = content;
+            try {
+              checked = validateAnswer({text: content, handles});
+              output = annotatedOutput(checked, handles);
+            } catch {
+              send({type:'notice',code:'provenance_unavailable'});
+              return;
+            }
+            send({type:'answer',...output.answer});
+            send({type:'provenance',...output.provenance});
+          } : undefined,
           onStep: (kind, name, payload) => writer?.step(kind, name, payload),
           runTool: (name, args) => {
             const tool = allowed.get(name);
@@ -611,8 +634,8 @@ export async function POST(req: Request) {
               skill_id: resolvedMethod.id,
               ticker: ticker || null,
               title: `${label} ${resolvedMethod.name} ${new Date().toISOString().slice(0, 10)}`,
-              content_md: archivedText,
-              params: { question, verdict: archivedVerdict },
+              content_md: output?.answer.text ?? (withCitations ? parseMarkers(archivedText).clean : archivedText),
+              params: { question, verdict: archivedVerdict, ...(output ? { citations: output } : {}) },
             });
           } catch {
             // Archiving is best-effort — a failure here must not prevent the stream from closing below.
