@@ -1,12 +1,12 @@
 {
   "format": 1,
   "model_version": "0.1.0",
-  "source_commit": "69130a985eb23fe6ccce1997c967eb30dab0f9a2",
+  "source_commit": "f4e7dbeca5ea4adfa7b54df17f1c5f9e0b449de6",
   "fibo_release": "master_2026Q3",
   "files": [
     {
       "path": "VERSION.json",
-      "sha256": "a2a8d55663b3f2d97e6cdf8a0c9e19f90e53bfc80a69b60abb170346069a5d2e"
+      "sha256": "26a05bd1d0355f7152557877d61f533cc9f276add1eac5327bb89fe2b039d720"
     },
     {
       "path": "docs/buyside.md",
@@ -46,7 +46,7 @@
     },
     {
       "path": "vocab/classification_scheme.json",
-      "sha256": "0c44f5734ad9853e9ab3ba165f8e1ac969709ee18bb95a4c96ec69618ec38f50"
+      "sha256": "1a32863fd4bc30331e0eacb40261415211961c8b21aece63255efcb16a7b2bfb"
     },
     {
       "path": "vocab/concept.json",
@@ -62,7 +62,7 @@
     },
     {
       "path": "vocab/mic.json",
-      "sha256": "63225091ebbe729aaf70519d305fc0f1b53b8b5b575007b660ad13b348d9d264"
+      "sha256": "5b1df4cd93301d53b78debffc8d2e36b125555adb6351019d7f3df6b503d7f4f"
     },
     {
       "path": "vocab/unit.json",
