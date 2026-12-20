@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "model_version": "0.1.0",
-  "source_commit": "f4e7dbeca5ea4adfa7b54df17f1c5f9e0b449de6",
+  "model_version": "0.2.0",
+  "source_commit": "52b91478b22d40fc6cb6eef76b2b8a8afc4e4fb4",
   "fibo_release": "master_2026Q3",
   "files": [
     {
       "path": "VERSION.json",
-      "sha256": "26a05bd1d0355f7152557877d61f533cc9f276add1eac5327bb89fe2b039d720"
+      "sha256": "c22ea26b41a367e1e4c92a9224d4497c807b066ce8a1a48780a7016f9945e27a"
     },
     {
       "path": "docs/buyside.md",
@@ -14,11 +14,11 @@
     },
     {
       "path": "docs/common.md",
-      "sha256": "2b089113cbfba8e390b894493db61c3a489eaa43964282cd03a4e53427b8a471"
+      "sha256": "78408781572b470730e7ba97d792eac317bc0f08aa3787e761ac859694e532d1"
     },
     {
       "path": "docs/disclosure.md",
-      "sha256": "3ec49570dae49172fa5fe98d0e50af70d8e90eaf3fd7f7649fa60ad89a109e7b"
+      "sha256": "9a3f64d228ac7812c71fbc7ccc328911eaf49f6cecc81aee794f28b09a60b252"
     },
     {
       "path": "docs/index.md",
@@ -26,11 +26,11 @@
     },
     {
       "path": "docs/macro.md",
-      "sha256": "e60d19bbd95c9347a8175dde6f5bc9d70d2c9591418bef5ea71ae9682926f6b9"
+      "sha256": "123b99f0a18c53e2238d0e79b5cb61d165c7f3446a7be2d04007872100e6f2f7"
     },
     {
       "path": "docs/reference.md",
-      "sha256": "df0ae7b2f7a3d8c68c154473ca5b24f833ee46799d5aa8ebf6400670c77351dc"
+      "sha256": "7fbfe8cf98b2782ae269af1783f5563da5af487047495ac6dadbaff12a344c67"
     },
     {
       "path": "docs/research.md",
@@ -38,11 +38,15 @@
     },
     {
       "path": "fin.d.ts",
-      "sha256": "6764a55b2968679103a0542b91815b452d764a8b88b7cf29345f8cf267781400"
+      "sha256": "626160cb98de8e1c59ba4c53a1eaed4c4b3490fac909c0135d2a6cd5a6cc400c"
     },
     {
       "path": "fin.schema.json",
-      "sha256": "177638f257c212c5eab92ba32dac3ea2b1bc1b30a8fa4b5f644962340964c5e3"
+      "sha256": "e686f0c6e6b6cdf0df93fd6cd5c0c23b450c3f5ecc193f0ccfe398ef4fdc3b30"
+    },
+    {
+      "path": "vocab/availability_basis.json",
+      "sha256": "2ec2113afdf0ca3962e2103debae7399fdc375ea0365edf45449de81d0a7d8bc"
     },
     {
       "path": "vocab/classification_scheme.json",
