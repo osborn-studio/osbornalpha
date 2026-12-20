@@ -50,7 +50,7 @@ Inputs: ADR 2026-10-18 §4 and §7, plan 02 §3 (interface shape, identity, reco
 
 ## Measured capacity tiers
 
-Mac mini (arm64, Node 26.5.0, owned PostgreSQL 17 on loopback, APFS on the external SSD), `LC_ALL=C`. One owner; the tier rows are bulk-inserted synthetic ControlEvents with a journal built to match, the last 500 left pending. Numbers are wall-clock from one run of the suite on its own disposable cluster with nothing else running; they are evidence for the Mac, not for the Lighthouse disk, where the ADR's p99 < 2 s lock-hold threshold must be measured again.
+Mac mini (arm64, Node 26.5.0, owned PostgreSQL 17 on loopback, APFS on the external SSD), `LC_ALL=C`. One owner; the tier rows are bulk-inserted synthetic ControlEvents with a journal built to match, the last 500 left pending. Numbers are wall-clock from one run of the suite on its own disposable cluster with nothing else running; they are evidence for the Mac, not for the disk on the company’s cloud host, where the ADR's p99 < 2 s lock-hold threshold must be measured again.
 
 | Tier | Journal | `store.verify()` | Phase A under a foreign owner lock | Phase A inside the drain | Phase B lock hold (500 rows, fsync, 500 ACKs, COMMIT) | Attempts |
 |---|---|---|---|---|---|---|

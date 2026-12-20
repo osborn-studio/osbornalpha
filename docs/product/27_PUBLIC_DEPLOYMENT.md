@@ -35,7 +35,7 @@ CRON_SECRET=...                                 # cron 鉴权（建议）
 ## 2. 域名 + DNS（osbornalpha.com via 阿里云 → Vercel）
 
 1. Vercel → Project → Settings → Domains 添加 `osbornalpha.com` 与 `www.osbornalpha.com`（建议主用 `www`，根域 301 到 `www` 或反之，与 Supabase Site URL 保持一致）。
-2. 阿里云 DNS 按 Vercel 提示加记录：根域 `A` 记录指向 Vercel 提供的 IP（如 `76.76.21.21`），`www` 用 `CNAME` 指向 `cname.vercel-dns.com`（以 Vercel 控制台实际显示为准）。
+2. 阿里云 DNS 按 Vercel 提示加记录：根域 `A` 记录指向 Vercel 提供的 IP，`www` 用 `CNAME` 指向 `cname.vercel-dns.com`（以 Vercel 控制台实际显示为准）。
 3. Vercel 验证域名归属后自动签发 HTTPS。
 
 ---

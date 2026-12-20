@@ -11,7 +11,7 @@ First installation of the I1b runner and its independent checkpoint registry, au
 | Direct database host | Session pooler | The host required IPv4. |
 | B1 backup key | Reuse `/etc/osborn-brain/backup-recipient.pem` | Owner's choice; private key stays on the owner's Mac. |
 
-## Shared host
+## Company cloud host shared by several services
 
 All host actions ran as root through Tencent TAT from the operator's Mac (`tccli`), never SSH. Created: user `alpha-anchor`, `/var/lib/alpha-anchor/store` (0700), `/etc/alpha-anchor` (manifest 0600 owned by the runner user; `runner.env` 0640 root:alpha-anchor; `registry-ca.pem` from the ledger release; `supabase-ca.pem` pinned, see below), `/opt/alpha-anchor` (Node and the esbuild bundle of `scripts/anchor/runner.ts`, 545 KB, built from `main` at the #98 merge), `alpha-anchor-runner.service` (enabled, `--watch` every 60 s, exit status 2 not auto-restarted), `alpha-anchor-export.{service,timer}` (daily 03:40 host time; first export `anchor-20261019T231013Z.cms`, 1080 bytes). The operator maintains the manifest and deployment identities privately.
 

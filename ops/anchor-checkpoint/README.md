@@ -4,7 +4,7 @@ Owner-only installation on the Shanghai managed PostgreSQL instance, per ADR `do
 
 ## What it must survive
 
-A rollback of the Alpha database (Supabase) **and** of the journal on the Lighthouse host. Therefore it lives on a different provider and region, outside both of those backup boundaries, and is never restored together with them. Its own backup can still lose confirmed rows; the runner then pauses (`registry_behind_cache`) rather than trusting the database.
+A rollback of the Alpha database (Supabase) **and** of the journal on the company’s cloud host. Therefore it lives on a different provider and region, outside both of those backup boundaries, and is never restored together with them. Its own backup can still lose confirmed rows; the runner then pauses (`registry_behind_cache`) rather than trusting the database.
 
 ## Install (once, as instance administrator)
 
@@ -27,7 +27,7 @@ A rollback of the Alpha database (Supabase) **and** of the journal on the Lighth
    select anchor_private.register_identity('<database_identity>', '<store_id>', 1);
    ```
 
-4. Create the runner's login and keep its credential only on the Lighthouse host (0600, systemd `EnvironmentFile`):
+4. Create the runner's login and keep its credential only on the runner host (0600, systemd `EnvironmentFile`):
 
    ```sql
    create role alpha_checkpoint_app login password '<random, >= 32 chars>' nosuperuser nobypassrls inherit;
@@ -36,7 +36,7 @@ A rollback of the Alpha database (Supabase) **and** of the journal on the Lighth
 
    The login can execute `identity_state`, `latest_checkpoint` and `confirm_checkpoint` and nothing else. Verify with `\dp anchor_private.*` that no table privilege exists for the client role.
 
-5. Open the instance security group for the Lighthouse host's public `/32` on 5432 only, TLS required. Record the server certificate chain the host must verify.
+5. Open the instance security group for the runner host’s public `/32` on 5432 only, TLS required. Record the server certificate chain the host must verify.
 
 ## Runner environment
 
@@ -61,4 +61,4 @@ select anchor_private.advance_generation('<database_identity>', 2, 'host rebuild
 
 ## Measured latency
 
-From the Singapore host to this instance, the deletion-ledger diagnostic saw 2.5–4.5 s per request (Brain `docs/deployment/deletion-ledger/SINGAPORE-LATENCY.md`). The runner therefore confirms checkpoints **after** the SQL acknowledgement commit and outside the owner lock; evaluation of the newly anchored sequences stays pending until the confirmation returns.
+From the company’s cloud host in Singapore to this instance, the deletion-ledger diagnostic saw 2.5–4.5 s per request (Brain `docs/deployment/deletion-ledger/SINGAPORE-LATENCY.md`). The runner therefore confirms checkpoints **after** the SQL acknowledgement commit and outside the owner lock; evaluation of the newly anchored sequences stays pending until the confirmation returns.

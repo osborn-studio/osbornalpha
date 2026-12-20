@@ -1,6 +1,6 @@
 # Alpha anchor runner (R1 + S1 + B1)
 
-Owner-only installation on the Tencent Lighthouse host per ADR `docs/adr/2026-10-18-anchor-runner-and-checkpoint.md` §4 and §8 items 1, 3 and 4. Status: **installed on the shared Lighthouse host on 2026-10-19 and running in disabled state** (production S4/S6 closed, so every cycle drains zero rows). Record: `docs/verification/2026-10-19-anchor-runner-installation.md`. The registry side is `ops/anchor-checkpoint/README.md`.
+Owner-only installation on the company’s cloud host in Singapore per ADR `docs/adr/2026-10-18-anchor-runner-and-checkpoint.md` §4 and §8 items 1, 3 and 4. Status: **installed alongside other services on that host on 2026-10-19 and running in disabled state** (production S4/S6 closed, so every cycle drains zero rows). Record: `docs/verification/2026-10-19-anchor-runner-installation.md`. The registry side is `ops/anchor-checkpoint/README.md`.
 
 ## What the process does
 
