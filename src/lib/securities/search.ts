@@ -1,8 +1,9 @@
+import { entityMasterReadMode } from '../ontology/read-mode';
 import type { SecuritySearchRow } from '@/lib/supabase/database.types';
 
 interface SecuritySearchClient {
   rpc: (
-    fn: 'search_securities',
+    fn: 'search_securities' | 'search_securities_v2',
     args: { p_query: string; p_limit: number },
   ) => PromiseLike<{ data: SecuritySearchRow[] | null; error: unknown }>;
 }
@@ -21,7 +22,8 @@ export async function searchSecurities(
   query: string,
   limit: number,
 ): Promise<SecuritySearchRow[]> {
-  const { data, error } = await client.rpc('search_securities', {
+  const fn = entityMasterReadMode() === 'ontology' ? 'search_securities_v2' : 'search_securities';
+  const { data, error } = await client.rpc(fn, {
     p_query: query,
     p_limit: limit,
   });

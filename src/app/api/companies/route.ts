@@ -4,8 +4,8 @@
 import {getAnonSupabase} from '@/lib/supabase/anon';
 import {CURRENT_COMPANY_CACHE_CONTROL} from '@/lib/company/cache-policy';
 import {supabaseCompanyDb} from '@/lib/company/db';
-import {DIRECTORY_DEFAULT_PAGE_SIZE,DIRECTORY_MAX_PAGE_SIZE,DIRECTORY_Q_RE,DIRECTORY_SORTS,issuerIdsByPrefix,toDirectoryRows,type DirectorySort,type PrefixClient} from '@/lib/company/directory';
-import {loadIssuerLites,type SelectInClient} from '@/lib/company/tracking-issuers';
+import {DIRECTORY_DEFAULT_PAGE_SIZE,DIRECTORY_MAX_PAGE_SIZE,DIRECTORY_Q_RE,DIRECTORY_SORTS,issuerIdsByPrefix,loadDirectoryLites,toDirectoryRows,type DirectorySort,type PrefixClient} from '@/lib/company/directory';
+import type {SelectInClient} from '@/lib/company/tracking-issuers';
 import type {Market} from '@/lib/company/types';
 import {FACT_CONCEPTS} from '@/lib/facts/concepts';
 import {QueryError,failureResponse,intParam,paramErrorResponse,readParams,successHeaders,utcDate} from '@/lib/facts/public-route';
@@ -41,7 +41,7 @@ export async function GET(request:Request){
    if(issuerIds.length===0)return NextResponse.json(empty,{headers:successHeaders(now,undefined,true)});
   }
   const {rows,total}=await supabaseCompanyDb(sb).listCoverage({market,issuerIds},sort,{offset:(page-1)*pageSize,limit:pageSize});
-  const lites=await loadIssuerLites(sb as unknown as SelectInClient,[...new Set(rows.map(r=>r.issuer_id))]);
+  const lites=await loadDirectoryLites(sb as unknown as SelectInClient,[...new Set(rows.map(r=>r.issuer_id))]);
   const body={total,conceptsTotal:FACT_CONCEPTS.length,rows:toDirectoryRows(rows,lites,today)};
   return NextResponse.json(body,{headers:rows.length===0?successHeaders(now,undefined,true):{'Cache-Control':CURRENT_COMPANY_CACHE_CONTROL}});
  }catch(e){

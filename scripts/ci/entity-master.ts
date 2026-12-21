@@ -4,7 +4,8 @@ import type { Pool, PoolClient } from 'pg';
 export const schemaFile = '20261228090000_entity_master.sql';
 export const backfillFile = '20261228091000_entity_master_backfill.sql';
 export const sharedFile = '20261229103000_entity_master_shared_instrument.sql';
-export const entityMigrations = [schemaFile, backfillFile, sharedFile];
+export const readMigration = '20261229110000_search_securities_v2.sql';
+export const entityMigrations = [schemaFile, backfillFile, sharedFile, readMigration];
 
 // Apply only around entity master. Direct grants survive REVOKE ... FROM PUBLIC.
 export const hostedFunctionGrants =
@@ -21,7 +22,7 @@ export async function checkEntityFunctionAccess(db: Pool | PoolClient) {
       has_function_privilege('anon',oid,'execute') as anon,
       has_function_privilege('authenticated',oid,'execute') as authenticated
     from pg_proc where pronamespace='public'::regnamespace and proname=any($1::name[])`, [entityFunctions]);
-  const resolvers = ['resolve_identifier', 'ticker_for_listing'];
+  const resolvers = ['resolve_identifier', 'ticker_for_listing', 'search_securities_v2'];
   if (!resolvers.every(name => entityFunctions.includes(name)) || rows.length !== entityFunctions.length) {
     throw new Error('Unexpected entity master function inventory');
   }

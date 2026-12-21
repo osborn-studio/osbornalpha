@@ -18,6 +18,12 @@
 - 投影、校验和回填函数使用 `SECURITY DEFINER`，按函数所有者权限执行。确认所有者能读取完整旧表、锁定相关行并回写 `listing_id`。若表归属不同或强制行级安全，需核对授权和策略，避免回填失败或漏行。对账及解析函数按调用者权限执行。
 - 三份迁移均不停用触发器。下文整库初始导入才由表所有者停用指定的用户触发器，不涉及系统约束触发器。满足上述条件时，三步均无需超级用户权限。
 
+## 读取开关
+
+前三份迁移完成后执行 `20261229110000_search_securities_v2.sql`。新增视图与搜索函数均沿用调用者权限。保持服务端环境变量 `ENTITY_MASTER_READ` 未设置或为 `legacy`，其他未知值也走旧路径。
+
+确认对账为空，按相同权限只读比对两条路径的主体解析、搜索排序和公司目录结果。报告差异并取得 owner 单独批准后，方可将变量改为 `ontology` 并重新发布服务。切换后复查三个入口及响应时间。遇到异常将变量改回 `legacy` 并重新发布，等待原有缓存到期。读取回退无需撤销迁移或停止投影。
+
 ## 每日检查
 
 证券同步任务 `/api/cron/securities-sync` 每次结束后对全库做一次对账。先看响应里的 `ok` 和各同步范围的 `results`，再看 `drift_ok`。
@@ -60,11 +66,14 @@ order by category, key;
 
 若只回滚第三份迁移，在同一事务中重新执行第一份迁移里的 `project_security`、`project_retire_listing`、`project_link_codes`、`project_index_membership` 和 `entity_master_drift` 五个函数定义，再执行 `drop function public.merge_dual_counter(text,text,uuid,uuid,uuid,uuid);` 和 `drop function public.instrument_lead_listing(uuid);`。只清除第三份迁移的历史记录。此操作不会拆开已合并的柜台，旧版对账会再次报告共享工具的差异。
 
-回滚全部三份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000', '20261229103000')` 的三条迁移历史记录，以便按原顺序重新应用。
+回滚全部四份迁移前，先将读取入口切回 `ENTITY_MASTER_READ=legacy`，暂停同步。以下脚本会删除新表及其中的历史数据，保留旧表数据和 `btree_gist` 扩展。第二份迁移只调用回填函数，无需另写回滚 SQL。回滚成功后，托管数据库还必须删除 `supabase_migrations.schema_migrations` 中 `version in ('20261228090000', '20261228091000', '20261229103000', '20261229110000')` 的四条迁移历史记录，以便按原顺序重新应用。
 
 <!-- entity-master-rollback:start -->
 ```sql
 begin;
+
+drop function if exists public.search_securities_v2(text,integer);
+drop view if exists public.entity_master_securities;
 
 drop trigger if exists project_stock on public.stocks_universe;
 drop trigger if exists project_link on public.issuer_securities;
