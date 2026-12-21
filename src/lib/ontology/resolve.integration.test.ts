@@ -52,7 +52,7 @@ describe.skipIf(!process.env.S4_TEST_STATE)('entity master resolution', () => {
       values($1,'600519.SH','A',$2,'curated','fixture')`, [issuer.rows[0].issuer_id, day]);
   };
 
-  it('restricts reader EXECUTE to the two invoker resolvers under hosted grants', async () => {
+  it('restricts reader EXECUTE to invoker resolution and search functions under hosted grants', async () => {
     await expect(checkEntityFunctionAccess(db)).resolves.toBeUndefined();
   });
 

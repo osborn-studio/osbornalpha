@@ -460,6 +460,10 @@
     {
       "file": "20261229103000_entity_master_shared_instrument.sql",
       "sha256": "ff260125e48964818b02c65af3d5210fb7a3a9ea2a17fe3822ef8c1966249162"
+    },
+    {
+      "file": "20261229110000_search_securities_v2.sql",
+      "sha256": "4efe71030032bf8a01e4c7bc06c92e0fc214b2432299efa838c6739755656777"
     }
   ]
 }

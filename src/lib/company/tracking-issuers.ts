@@ -42,11 +42,11 @@ async function selectIn<T>(sb:SelectInClient,table:string,cols:string,col:string
  }
  return out;
 }
-export async function loadIssuerLites(sb:SelectInClient,ids:string[]):Promise<{issuers:IssuerLite[];securities:SecurityLite[]}>{
+export async function loadIssuerLites(sb:SelectInClient,ids:string[],relation:'issuer_securities'|'entity_master_securities'='issuer_securities'):Promise<{issuers:IssuerLite[];securities:SecurityLite[]}>{
  if(ids.length===0)return {issuers:[],securities:[]};
  const [issuers,securities]=await Promise.all([
   selectIn<IssuerLite>(sb,'issuers','issuer_id,canonical_name_zh,canonical_name_en','issuer_id',ids,['issuer_id']),
-  selectIn<SecurityLite>(sb,'issuer_securities','issuer_id,ticker,is_primary,valid_from,valid_to','issuer_id',ids,['issuer_id','ticker','valid_from']),
+  selectIn<SecurityLite>(sb,relation,'issuer_id,ticker,is_primary,valid_from,valid_to','issuer_id',ids,['issuer_id','ticker','valid_from']),
  ]);
  return {issuers,securities};
 }

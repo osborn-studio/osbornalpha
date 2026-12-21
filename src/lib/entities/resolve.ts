@@ -11,6 +11,7 @@
 // Merges: one merged_into hop is followed (result carries redirected_from); a merged target
 // returns null rather than walking a chain, so cycles and stale chains surface as not-found.
 // Provenance (source) and identifier claims are deliberately not part of the response.
+import {issuerSecuritiesRelation} from '../ontology/read-mode';
 import type {Row,TableClient} from '../db/table-client';
 import {inferCoreMarket,normalizeSecurityTicker} from '../securities/ticker';
 import {isValidIsin,isValidLei,normalizeCik} from '../research/entity-keys/identifiers';
@@ -103,19 +104,23 @@ function currentOwner(rows:Row[],today:string):string|null{
 export async function resolveIssuer(client:TableClient,q:ResolveQuery,opts:ResolveOptions={}):Promise<ResolvedIssuer|null>{
  const lookup=parseQuery(q);
  const today=resolveAsOf(opts);
+ const securities=issuerSecuritiesRelation();
  let issuerId:string|null=null;
  if(lookup.column==='lei'||lookup.column==='cik'){
-  issuerId=str((await client.select('issuers',{[lookup.column]:lookup.value},{limit:1}))[0]?.issuer_id);
+  // Legal identifiers name the current issuer even for historical security queries.
+  issuerId=securities==='entity_master_securities'
+   ?str((await client.select('identifiers',{scheme:lookup.column.toUpperCase(),value:lookup.value,target_type:'LegalEntity',valid_to:null},{limit:1}))[0]?.target_id)
+   :str((await client.select('issuers',{[lookup.column]:lookup.value},{limit:1}))[0]?.issuer_id);
  }else if(lookup.column==='ticker'){
   // Fall back to the next candidate only when this one has no rows at all (see tickerCandidates).
   for(const v of lookup.values){
-   const rows=await client.select('issuer_securities',{ticker:v});
+   const rows=await client.select(securities,{ticker:v});
    if(rows.length===0)continue;
    issuerId=currentOwner(rows,today);
    break;
   }
  }else{
-  issuerId=currentOwner(await client.select('issuer_securities',{isin:lookup.value}),today);
+  issuerId=currentOwner(await client.select(securities,{isin:lookup.value}),today);
  }
  if(!issuerId)return null;
  let issuer=(await client.select('issuers',{issuer_id:issuerId},{limit:1}))[0];
@@ -130,7 +135,7 @@ export async function resolveIssuer(client:TableClient,q:ResolveQuery,opts:Resol
  }
  const id=String(issuer.issuer_id);
  // Single page: PostgREST caps responses at 1000 rows, far above any one issuer's listings.
- const secs=await client.select('issuer_securities',{issuer_id:id},{orderBy:'valid_from'});
+ const secs=await client.select(securities,{issuer_id:id},{orderBy:'valid_from'});
  return {
   issuer_id:id,status:String(issuer.status),...(redirectedFrom?{redirected_from:redirectedFrom}:{}),
   names:{zh:str(issuer.canonical_name_zh),en:str(issuer.canonical_name_en)},

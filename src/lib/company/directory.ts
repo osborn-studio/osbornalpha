@@ -4,7 +4,8 @@
 // ratings, no judgment counts, no per-user field.
 import {isCurrentSecurity} from '../entities/resolve';
 import {publicMarketOf} from '../facts/public-route';
-import type {IssuerLite,SecurityLite} from './tracking-issuers';
+import {issuerSecuritiesRelation} from '../ontology/read-mode';
+import {loadIssuerLites,type SelectInClient,type IssuerLite,type SecurityLite} from './tracking-issuers';
 import type {CitationSummary,CoverageRow,Market} from './types';
 
 import {DIRECTORY_Q_RE} from './directory-view';
@@ -49,15 +50,20 @@ async function exhaust<T>(page:(from:number,to:number)=>PromiseLike<Result>):Pro
  * coverage intersection, so expired securities or early name matches cannot crowd out a valid later match. */
 export async function issuerIdsByPrefix(sb:PrefixClient,q:string,today:string):Promise<string[]>{
  if(!DIRECTORY_Q_RE.test(q))throw new Error('invalid_q');
+ const relation=issuerSecuritiesRelation();
  const pat=`"${q}*"`;
  const [names,tickers]=await Promise.all([
   exhaust<{issuer_id:string}>((a,b)=>sb.from('issuers').select('issuer_id').or(`canonical_name_zh.ilike.${pat},canonical_name_en.ilike.${pat}`).order('issuer_id').range(a,b)),
-  exhaust<{issuer_id:string;ticker:string;valid_from:string;valid_to:string|null}>((a,b)=>sb.from('issuer_securities').select('issuer_id,ticker,valid_from,valid_to').ilike('ticker',`${q.toUpperCase()}%`).order('issuer_id').order('ticker').order('valid_from').range(a,b)),
+  exhaust<{issuer_id:string;ticker:string;valid_from:string;valid_to:string|null}>((a,b)=>sb.from(relation).select('issuer_id,ticker,valid_from,valid_to').ilike('ticker',`${q.toUpperCase()}%`).order('issuer_id').order('ticker').order('valid_from').range(a,b)),
  ]);
  const ids=new Set<string>();
  for(const r of names)ids.add(r.issuer_id);
  for(const r of tickers)if(publicMarketOf(String(r.ticker).toUpperCase())!==null&&isCurrentSecurity(r as unknown as Record<string,unknown>,today))ids.add(r.issuer_id);
  return [...ids];
+}
+
+export function loadDirectoryLites(sb:SelectInClient,ids:string[]){
+ return loadIssuerLites(sb,ids,issuerSecuritiesRelation());
 }
 
 export function toDirectoryRows(coverage:CoverageRow[],lites:{issuers:IssuerLite[];securities:SecurityLite[]},today:string):DirectoryRow[]{
