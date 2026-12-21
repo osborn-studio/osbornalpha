@@ -176,6 +176,66 @@ test('a billing-recovery attempt keeps the original deadline, and key rotation c
   assert.equal(mock.calls.length,5);
 });
 
+const freeTierStop=()=>Response.json({error:{code:'AllocationQuota.FreeTierOnly',message:'must not reach chat or logs'}},{status:403});
+
+test('a spent free-tier model passes the same request to the next listed model and is skipped by chat and extraction',async t=>{
+  const settings={...env,FEISHU_LLM_FALLBACK_MODEL:'model-a, model-b ,model-c'};
+  const spent=new Set(['model-a']);
+  const events=[];
+  const mock=modelStub(down,({body})=>spent.has(body.model) ? freeTierStop() :
+    completion(body.messages[0].content.includes('knownFields') ? proposal : {reply:'在。'}));
+  const options={...mock,onFallback:event=>events.push(event)};
+  const chat=createFeishuChatResponder(settings,options);
+  const extract=createFeishuLlmExtractor(settings,options);
+  const models=()=>mock.calls.splice(0).map(call=>call.url===localBase+'/chat/completions' ? 'local' : call.body.model);
+  assert.equal(await chat({text:'在吗？'}),'在。');
+  assert.deepEqual(models(),['local','model-a','model-b']);
+  assert.deepEqual(events.splice(0),[{component:'chat',success:true,reason:'MODEL_HTTP'}]);
+  assert.deepEqual(await extract({text:proposalText,receivedAt}),proposal);
+  assert.deepEqual(models(),['local','model-b']);
+  spent.add('model-b');
+  assert.equal(await chat({text:'还在吗？'}),'在。');
+  assert.deepEqual(models(),['local','model-b','model-c']);
+  // A spent model is offered again after the quota cooldown, for example once the account adds quota.
+  spent.clear();
+  const now=Date.now();
+  t.mock.method(Date,'now',()=>now+6*3600_000+1);
+  assert.equal(await chat({text:'在吗？'}),'在。');
+  assert.deepEqual(models(),['local','model-a']);
+});
+
+test('when every listed model is spent a timed-out read recovers locally and later turns skip the cloud',async()=>{
+  const settings={...env,FEISHU_LLM_FALLBACK_MODEL:'model-a,model-b',FEISHU_LLM_TIMEOUT_MS:'900',FEISHU_LLM_FALLBACK_AFTER_MS:'50'};
+  let locals=0;
+  const mock=modelStub(async()=>{
+    locals++;
+    await delay(locals===1 ? 170 : 20);
+    return completion({read:'pending'});
+  },freeTierStop);
+  const events=[];
+  const chat=createFeishuChatResponder(settings,{...mock,onFallback:event=>events.push(event)});
+  assert.deepEqual(await chat({text:'我的待办'}),{read:'pending'});
+  const models=()=>mock.calls.splice(0).map(call=>call.url===localBase+'/chat/completions' ? 'local' : call.body.model);
+  assert.deepEqual(models(),['local','model-a','model-b','local']);
+  assert.deepEqual(events,[{component:'chat',success:false,reason:'MODEL_QUOTA_EXHAUSTED'}]);
+  assert.deepEqual(await chat({text:'还有待办吗'}),{read:'pending'});
+  assert.deepEqual(models(),['local']);
+});
+
+test('only the Bailian free-tier stop moves to the next model; other 403 answers end the request',async()=>{
+  const settings={...env,FEISHU_LLM_FALLBACK_MODEL:'model-a,model-b'};
+  for (const denied of [()=>new Response(null,{status:403}),()=>Response.json({error:{code:'AccessDenied'}},{status:403}),
+    ()=>Response.json({error:{code:'BadRequest',message:'AllocationQuota.FreeTierOnly'}},{status:403})]) {
+    const mock=modelStub(down,denied);
+    const chat=createFeishuChatResponder(settings,mock);
+    for (let i=0;i<2;i++) await assert.rejects(chat({text:'能看到我吗？'}),{code:'MODEL_HTTP',status:403});
+    assert.deepEqual(mock.calls.map(call=>call.body.model),['local-fixture','model-a','local-fixture','model-a']);
+  }
+  const all=modelStub(down,freeTierStop);
+  await assert.rejects(createFeishuChatResponder(settings,all)({text:'在吗？'}),{code:'MODEL_QUOTA_EXHAUSTED'});
+  assert.deepEqual(all.calls.map(call=>call.body.model),['local-fixture','model-a','model-b']);
+});
+
 test('provider output and model authorization errors fail closed',async()=>{
   for (const [factory,input,unsafe] of [
     [createFeishuChatResponder,{text:'了解了',isApprover:true},'我已经为你登记了这条建议。'],
@@ -257,7 +317,9 @@ test('invalid backup configuration and sensitive current text keep cloud credent
     ...[lookalike,cloudBase.replace('https:','http:'),localBase,cloudBase+'?key=fixture',
       cloudBase.replace('/compatible-mode','/unrelated'),cloudBase.replace('.com/','.com:8443/'),
       cloudBase.replace('https://','https://user@')].map(base=>[{FEISHU_LLM_FALLBACK_BASE_URL:base},query]),
-    [{FEISHU_LLM_FALLBACK_MODEL:''},query],[{FEISHU_LLM_FALLBACK_API_KEY:''},query],
+    [{FEISHU_LLM_FALLBACK_MODEL:''},query],[{FEISHU_LLM_FALLBACK_MODEL:' , '},query],
+    [{FEISHU_LLM_FALLBACK_MODEL:'model-a,model b'},query],[{FEISHU_LLM_FALLBACK_MODEL:Array(9).fill('m').map((m,i)=>m+i).join()},query],
+    [{FEISHU_LLM_FALLBACK_API_KEY:''},query],
     [{FEISHU_LLM_FALLBACK_TIMEOUT_MS:'0'},query],[{FEISHU_LLM_FALLBACK_AFTER_MS:'-1'},query],
     [{},'这个是 fixture-cloud-key'],[{},'Authorization: Bearer fixture-secret-token'],
     [{},'检查一下这个 https://example.invalid/open-apis/bot/v2/hook/fixture'],

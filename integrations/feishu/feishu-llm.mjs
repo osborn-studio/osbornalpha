@@ -108,7 +108,7 @@ class ModelFailure extends Error {
 }
 
 async function readCompletion(response,signal,bailian) {
-  const checkBilling=bailian && response.status===400;
+  const checkBilling=bailian && (response.status===400 || response.status===403);
   const invalidBody=()=>response.ok ? new ModelFailure('MODEL_OUTPUT') : new ModelFailure('MODEL_HTTP',response.status);
   if (!response.ok && !checkBilling) {
     void response.body?.cancel().catch(()=>{});
@@ -141,7 +141,10 @@ async function readCompletion(response,signal,bailian) {
   try { packet = JSON.parse(body + decoder.decode()); }
   catch { throw invalidBody(); }
   if (checkBilling) {
-    if ((packet?.error?.code ?? packet?.code)==='Arrearage') throw new ModelFailure('MODEL_BILLING_ARREARS',400);
+    const code=packet?.error?.code ?? packet?.code;
+    if (response.status===400 && code==='Arrearage') throw new ModelFailure('MODEL_BILLING_ARREARS',400);
+    // With "stop when free quota is used up" on, Model Studio answers a spent or expired model with this code.
+    if (response.status===403 && code==='AllocationQuota.FreeTierOnly') throw new ModelFailure('MODEL_QUOTA_EXHAUSTED',403);
     throw invalidBody();
   }
   const choice=packet?.choices?.[0];
@@ -218,15 +221,21 @@ function modelSettings(env) {
 // Chat and extraction share the same cooldown for a configured account. A rotated key starts fresh.
 const billingByEnv=new WeakMap();
 const billingCooldownMs=5*60_000;
+// A model whose free quota is spent is offered again after this long, for example once quota is added.
+const quotaCooldownMs=6*3600_000;
+const maxBackupModels=8;
 function fallbackSettings(env, primary, allowed) {
   if (env.FEISHU_LLM_FALLBACK_ENABLED !== 'true' || allowed !== true || !primary || primary.bailian) return null;
   try {
-    const backup = modelSettings({
+    // Models are tried in the listed order. All of them use the same Model Studio origin and key.
+    const models=[...new Set(String(env.FEISHU_LLM_FALLBACK_MODEL ?? '').split(',').map(model=>model.trim()).filter(Boolean))];
+    if (!models.length || models.length>maxBackupModels) return null;
+    const [backup] = models.map(model=>modelSettings({
       FEISHU_LLM_BASE_URL:env.FEISHU_LLM_FALLBACK_BASE_URL,
-      FEISHU_LLM_MODEL:env.FEISHU_LLM_FALLBACK_MODEL,
+      FEISHU_LLM_MODEL:model,
       FEISHU_LLM_API_KEY:env.FEISHU_LLM_FALLBACK_API_KEY,
       FEISHU_LLM_TIMEOUT_MS:env.FEISHU_LLM_FALLBACK_TIMEOUT_MS || '10000',
-    });
+    }));
     // Only a specifically configured HTTPS Model Studio origin may receive the backup credential.
     const afterSetting=env.FEISHU_LLM_FALLBACK_AFTER_MS?.trim();
     const afterMs=afterSetting ? Number(afterSetting) : primary.timeoutMs;
@@ -234,10 +243,10 @@ function fallbackSettings(env, primary, allowed) {
     const account=createHash('sha256').update(backup.url.href).update('\0').update(backup.headers.Authorization).digest('hex');
     let billing=billingByEnv.get(env);
     if (billing?.account!==account) {
-      billing={account,pausedUntil:0};
+      billing={account,pausedUntil:0,spent:new Map()};
       billingByEnv.set(env,billing);
     }
-    return {...backup,afterMs,billing};
+    return {...backup,models,afterMs,billing};
   } catch {
     // An incomplete/invalid backup configuration cannot prevent the local model from serving.
     return null;
@@ -274,8 +283,14 @@ function mayFailOver(error) {
   return error.code === 'MODEL_HTTP' && ([404,408,425,429].includes(error.status) || error.status >= 500);
 }
 
+function usableModels(backup) {
+  const now=Date.now();
+  if (backup.billing.pausedUntil>now) return [];
+  return backup.models.filter(model=>!(backup.billing.spent.get(model)>now));
+}
+
 async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
-  if (!makeCloudRequest || backup.billing.pausedUntil>Date.now()) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
+  if (!makeCloudRequest || !usableModels(backup).length) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
   const reserve = Math.min(backup.timeoutMs,Math.floor(primary.timeoutMs/2));
   if (!reserve) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
   const deadline = performance.now() + primary.timeoutMs;
@@ -289,15 +304,28 @@ async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest,
     let success = false;
     let reason=error.code;
     try {
-      const cloudAnswer = requestCompletion({...backup,timeoutMs:Math.min(remaining,backup.timeoutMs)},
-        fetchImpl,makeCloudRequest());
-      onCloudRequest?.();
-      const result = parse(await cloudAnswer,true);
-      success = true;
-      return result;
+      let cloudError;
+      for (const model of usableModels(backup)) {
+        const left=Math.floor(deadline-performance.now());
+        if (left<1) break;
+        try {
+          const cloudAnswer = requestCompletion({...backup,model,timeoutMs:Math.min(left,backup.timeoutMs)},
+            fetchImpl,makeCloudRequest());
+          if (!cloudError) onCloudRequest?.();
+          const result = parse(await cloudAnswer,true);
+          success = true;
+          return result;
+        } catch (failure) {
+          if (!(failure instanceof ModelFailure) || failure.code!=='MODEL_QUOTA_EXHAUSTED') throw failure;
+          // Only this model is spent. The same request moves to the next listed model.
+          backup.billing.spent.set(model,Date.now()+quotaCooldownMs);
+          cloudError=failure;
+        }
+      }
+      throw cloudError ?? error;
     } catch (cloudError) {
-      if (!(cloudError instanceof ModelFailure) || cloudError.code!=='MODEL_BILLING_ARREARS') throw cloudError;
-      backup.billing.pausedUntil=Date.now()+billingCooldownMs;
+      if (!(cloudError instanceof ModelFailure) || !['MODEL_BILLING_ARREARS','MODEL_QUOTA_EXHAUSTED'].includes(cloudError.code)) throw cloudError;
+      if (cloudError.code==='MODEL_BILLING_ARREARS') backup.billing.pausedUntil=Date.now()+billingCooldownMs;
       reason=cloudError.code;
       const localMs=Math.floor(deadline-performance.now());
       if (error.code!=='MODEL_TIMEOUT' || localMs<1) throw cloudError;
