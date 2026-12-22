@@ -1,5 +1,3 @@
-import {datasetAllowed} from './audience';
-import type {ViewerLevel} from '../sources/audience';
 // src/lib/industry/read.ts
 // Read models of the industry pages and public routes (spec §8, §9): list, detail, constituents,
 // an issuer's industries, and replay (original | recompute, spec §5.5). `deps.db` is the anon
@@ -260,10 +258,10 @@ export async function constituentsView(deps:ReadDeps,q:ConstituentsQuery):Promis
 }
 
 /** Industries of one issuer on `on`, public schemes only (spec §7.3: GET /api/entities/[issuerId]/industries). */
-export async function issuerIndustriesView(deps:ReadDeps,q:{issuerId:string;on:string},viewer:ViewerLevel='anon'):Promise<IssuerIndustriesView>{
+export async function issuerIndustriesView(deps:ReadDeps,q:{issuerId:string;on:string},allowed:(key:DatasetKey)=>boolean):Promise<IssuerIndustriesView>{
  const today=utcDate(deps.now);
  if(!(await deps.issuers([q.issuerId],today)).has(q.issuerId))return {state:'unknown_issuer'};
- const schemes=await Promise.all((['sw2021','sic'] as const).map(async scheme=>{const version=SCHEME_VERSION[scheme];const datasetKey=schemeReadKey(scheme,version);return {scheme,version,datasetKey,public:datasetAllowed(datasetKey,viewer)&&await licensed(deps,datasetKey)};}));
+ const schemes=await Promise.all((['sw2021','sic'] as const).map(async scheme=>{const version=SCHEME_VERSION[scheme];const datasetKey=schemeReadKey(scheme,version);return {scheme,version,datasetKey,public:allowed(datasetKey)&&await licensed(deps,datasetKey)};}));
  const industries:IssuerIndustry[]=[];
  for(const s of schemes){
   if(!s.public)continue;

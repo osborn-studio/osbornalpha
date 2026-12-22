@@ -1,3 +1,4 @@
+import {datasetAllowed} from './audience';
 // src/lib/industry/read.test.ts
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {AggregateManifest,FreshnessRow,MembershipRow} from './types-us';
@@ -171,16 +172,16 @@ describe('issuerIndustriesView',()=>{
  const issuers=async(ids:string[])=>new Map(ids.filter(i=>i===ISSUER_A).map(i=>[i,{issuerId:i,nameZh:'贵州茅台',nameEn:null,ticker:'600519.SH'}]));
  const rows=[membershipRow(),membershipRow({membership_id:'l2',level:2,code:'801124.SI',valid_from:'2021-08-01',available_date:'2021-08-01'}),membershipRow({membership_id:'sic',scheme:'sic',version:'sec-current',code:'3674',valid_from:'2026-06-02',available_date:'2026-06-02'})];
  it('unknown issuer → unknown_issuer',async()=>{
-  expect(await issuerIndustriesView(readDepsOf(stubIndustryDb({tree:TREE}),{issuers}),{issuerId:ISSUER_B,on:'2026-11-03'})).toEqual({state:'unknown_issuer'});
+  expect(await issuerIndustriesView(readDepsOf(stubIndustryDb({tree:TREE}),{issuers}),{issuerId:ISSUER_B,on:'2026-11-03'},key=>datasetAllowed(key,'anon'))).toEqual({state:'unknown_issuer'});
  });
  it('public schemes only; the scheme list says which are public',async()=>{
-  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({public:new Set(['tushare:sw2021:2021','scheme:sic:sec-current']),tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'});
+  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({public:new Set(['tushare:sw2021:2021','scheme:sic:sec-current']),tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'},key=>datasetAllowed(key,'anon'));
   if(v.state!=='ok')throw new Error(v.state);
   expect(v.schemes.map(s=>[s.datasetKey,s.public])).toEqual([['tushare:sw2021:2021',false],['scheme:sic:sec-current',true]]);
   expect(v.industries.map(i=>[i.scheme,i.currentOnly,i.path.map(n=>n.code)])).toEqual([['sic',true,['3674']]]);
  });
  it('SW path L1>L2 with since = the deepest level',async()=>{
-  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'},'admin');
+  const v=await issuerIndustriesView(readDepsOf(stubIndustryDb({tree:TREE,memberships:rows}),{issuers}),{issuerId:ISSUER_A,on:'2026-11-03'},key=>datasetAllowed(key,'admin'));
   if(v.state!=='ok')throw new Error(v.state);
   expect(v.industries[0]).toMatchObject({scheme:'sw2021',since:'2021-08-01',membershipId:'l2'});
   expect(v.industries[0].path.map(n=>n.code)).toEqual(['801120.SI','801124.SI']);

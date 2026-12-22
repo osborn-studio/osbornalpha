@@ -1,3 +1,4 @@
+import {datasetAllowed} from '@/lib/industry/audience';
 import {viewerLevel} from '@/lib/sources/audience';
 // src/app/api/entities/[issuerId]/industries/route.ts
 // GET /api/entities/[issuerId]/industries (spec §7.3, §9): the issuer's industries on `on`, public
@@ -19,7 +20,8 @@ export async function GET(req:Request,{params}:{params:Promise<{issuerId:string}
  try{on=onOf(readParams(new URL(req.url),['on']),today);}
  catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const v=await issuerIndustriesView(publicReadDeps(now),{issuerId:issuerId.toLowerCase(),on},await viewerLevel());
+  const viewer=await viewerLevel();
+  const v=await issuerIndustriesView(publicReadDeps(now),{issuerId:issuerId.toLowerCase(),on},key=>datasetAllowed(key,viewer));
   if(v.state==='unknown_issuer')return errorResponse('unknown_issuer','no such issuer',404);
   return NextResponse.json(v,{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){

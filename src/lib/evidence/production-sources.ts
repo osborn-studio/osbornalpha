@@ -1,4 +1,5 @@
 // Topic spec §4.1 production readers: service role throughout; public gates live in resolvers.
+import {observationAllowed} from './audience';
 import {standardPeriod} from '@/lib/facts/period-class';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {selectAll,supabaseTableClient} from '@/lib/db/table-client';
@@ -36,8 +37,15 @@ export function productionSources(clients:{admin:SupabaseClient}):EvidenceSource
  return {
   macro:{
    async rows(ids){return (await Promise.all([...new Set(ids)].map(id=>tables.select('macro_observations',{observation_id:id})))).flat().map(observationFromRow);},
-   async versions(seriesId,periodEnd){return (await selectAll(tables,'macro_observations',{series_id:seriesId,period_end:periodEnd},'observation_id')).map(observationFromRow).sort((a,b)=>a.version-b.version);},
-   async latestPeriodEnd(seriesId){const [r]=await tables.select('macro_observations',{series_id:seriesId,status:'ok'},{orderBy:'period_end',desc:true,limit:1});return r?String(r.period_end):null;},
+   async versions(seriesId,periodEnd){
+    const rows=(await selectAll(tables,'macro_observations',{series_id:seriesId,period_end:periodEnd},'observation_id')).map(observationFromRow);
+    const allowed=await Promise.all(rows.map(r=>observationAllowed(tables,r.observation_id,'signed_in')));
+    return rows.filter((_,i)=>allowed[i]).sort((a,b)=>a.version-b.version);
+   },
+   async latestPeriodEnd(seriesId){
+    const [r]=await tables.select('macro_observations',{series_id:seriesId,status:'ok'},{orderBy:'period_end',desc:true,limit:1});
+    return r&&await observationAllowed(tables,String(r.observation_id),'signed_in')?String(r.period_end):null;
+   },
    series(id){
     const def=seriesById(id);if(!def)return null;
     return {id:def.id,name:def.name,unit:def.unit,status:def.status,rights:def.source?.rights??'public_domain',publisher:def.source?.publisher??{zh:'',en:''},

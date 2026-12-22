@@ -7,7 +7,7 @@ import {parseIndustryId,type EvidenceRef} from './ref';
 
 type Reader=Pick<TableClient,'select'>;
 
-async function observationAllowed(db:Reader,id:string,viewer:ViewerLevel,depth:number):Promise<boolean>{
+export async function observationAllowed(db:Reader,id:string,viewer:ViewerLevel,depth=0):Promise<boolean>{
  if(depth>8)return false;
  const [row]=await db.select('macro_observations',{observation_id:id});
  if(!row||!seriesAllowed(String(row.series_id),viewer))return false;

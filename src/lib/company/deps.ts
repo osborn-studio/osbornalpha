@@ -1,7 +1,4 @@
 import {filterAllowedSources,viewerLevel} from '../sources/audience';
-export async function eventSources(){
- return filterAllowedSources(['edgar','tushare'],'filings',await viewerLevel());
-}
 // src/lib/company/deps.ts
 // Production wiring (plan Task 8). Digest: every dependency service_role (company_digest_state,
 // issuer_events, company_fact_evidence and fact_sync_scope are not readable by anon, §0 #64).
@@ -29,6 +26,10 @@ import type {PdfLocatorSource} from './pdf-locator';
 import {metricsComputedAt} from './metrics-computed-at';
 import type {ComputedAtMap} from './metrics-computed-at';
 import type {CompanyDb,ReadSnapshotOptions,ReadSnapshotResult} from './types';
+
+export async function eventSources(){
+ return filterAllowedSources(['edgar','tushare'],'filings',await viewerLevel());
+}
 
 export interface ProductionDigestOptions{deadline:Date|null;codeVersion:string|null;admin?:SupabaseClient;now?:()=>Date}
 export function productionDigestDeps(opts:ProductionDigestOptions):DigestDeps{
