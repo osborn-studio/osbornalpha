@@ -38,7 +38,7 @@ beforeEach(async()=>{
  licensed=await seedUpload(db,OWNER_A,enc('%PDF-licensed'),{},store);
  ext=await seedExtraction(db,licensed,['𠀋😀 target price 120'],{store});
  cid=await cite(db,{document_id:licensed,extraction_id:ext,page_no:1,char_start:3,char_end:15,created_by:'module',created_ref:'foreign-research'});
- pub=await seedPublicDocument(db,enc('%PDF-public'),{},store);
+ pub=await seedPublicDocument(db,enc('%PDF-public'),{source:'edgar'},store);
  const pubExt=await seedExtraction(db,pub,['public text'],{store});
  internalPublic=await cite(db,{document_id:pub,extraction_id:pubExt,page_no:1,char_start:0,char_end:6,created_by:'extractor',created_ref:'x'});
 });

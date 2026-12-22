@@ -45,3 +45,13 @@ it('masks on a false or missing public permission even when approved',()=>{
  expect(maskedEntries([quote],[{...row,excerpt_allowed:false}])).toEqual([masked]);
  expect(maskedEntries([quote],[row as PublicLicenceStatusRow])).toEqual([masked]);
 });
+
+it('projects snapshot labels and summary with the current audience',()=>{
+ const {snapshot}=maskingFixture();
+ for(const view of ['current','version','replay'] as const){
+  const out=maskSnapshot(snapshot,new Map(),view,new Set([1]));
+  expect(out.evidence[0]).toMatchObject({label:{zh:'',en:''},masked:true,fact:null,period:null,available_at:null,current:null});
+  expect(out.drawers.get(1)).toBeNull();
+  expect(out.summary!.points.map(p=>p.fact_ids)).toEqual([['ev:2']]);
+ }
+});

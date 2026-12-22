@@ -146,3 +146,14 @@ describe('dossier excerpt permission',()=>{
   expect(d.db.publicLicenceStatus).not.toHaveBeenCalled();
  });
 });
+
+it('applies the audience on current and historical reads',async()=>{
+ const d={...deps(publishedFixture()),allowed:async()=>false};
+ for(const view of [{},{version:1},{asOf:'2026-11-08'}]){
+  const dto=await readTopic(d,'rates-and-banks',view);
+  expect(dto.evidence.length).toBeGreaterThan(0);
+  for(const row of dto.evidence)expect(row).toMatchObject({masked:true,label:{zh:'',en:''},fact:null,current:null});
+  expect(dto.attributions).toEqual([]);
+ }
+ expect((await readEvidence(d,'rates-and-banks',1,1)).drawer).toBeNull();
+});

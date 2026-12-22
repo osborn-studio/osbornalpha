@@ -28,7 +28,7 @@ vi.mock('@/lib/company/db',async(orig)=>({...await orig<typeof import('@/lib/com
 vi.mock('@/lib/db/table-client',async(orig)=>({...await orig<typeof import('@/lib/db/table-client')>(),supabaseTableClient:()=>({select:m.selectIssuer})}));
 vi.mock('@/lib/entities/resolve',async(orig)=>({...await orig<typeof import('@/lib/entities/resolve')>(),resolveIssuer:m.resolve}));
 vi.mock('@/lib/company/tracking-issuers',async(orig)=>({...await orig<typeof import('@/lib/company/tracking-issuers')>(),loadIssuerLites:m.loadIssuerLites}));
-vi.mock('@/lib/company/deps',()=>({productionEventGateDeps:()=>({})}));
+vi.mock('@/lib/company/deps',()=>({productionEventGateDeps:()=>({}),eventSources:async()=>['edgar']}));
 vi.mock('@/lib/company/event-dto',()=>({gateEventRows:m.gate}));
 
 import {GET as getWatches,POST as postWatch} from './watches/route';

@@ -67,7 +67,7 @@ const eventsSingle=async(ctx:RouteCtx)=>{
  const gated=await gateEvents(items.map(x=>({e:x.e,eventId:x.eventId,issuerId:issuer.issuerId,market:issuer.market})),deps,{admin:ctx.admin,asOf:ctx.asOfGiven?asOf:undefined,known,filings});
  const rows=gated.events;
  const body:EventsDto={issuerId:issuer.issuerId,ticker:issuer.ticker,market:issuer.market,asOf:ctx.asOfGiven?asOf:null,computed:ctx.asOfGiven?'live':'materialized',stateRev,rows,nextCursor,evidence:gated.evidence,withheld:gated.withheld};
- return {body,empty:rows.length===0};
+ return {body,empty:rows.length===0,cacheControl:ctx.asOfGiven?undefined:'private, no-store'};
 };
 const eventsLineage=async(ctx:RouteCtx)=>{
  const {params:p,asOf}=ctx;

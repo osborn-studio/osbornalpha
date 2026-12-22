@@ -34,6 +34,7 @@ describe('topicRoute',()=>{
 // Dependency boundaries are tested here to keep the task's file scope unchanged.
 vi.mock('@/lib/supabase/server',()=>({getServerSupabase:vi.fn()}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:vi.fn()}));
+vi.mock('@/lib/evidence/audience',()=>({evidenceAllowed:async()=>true}));
 vi.mock('./db',()=>({supabaseTopicsDb:vi.fn()}));
 import {getServerSupabase} from '@/lib/supabase/server';
 import {getAdminSupabase} from '@/lib/supabase/admin';

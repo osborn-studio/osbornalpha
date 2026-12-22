@@ -4,7 +4,7 @@ import {useTranslations} from 'next-intl';
 import {F3_DRAWER_FLAG} from '@/lib/company/client';
 import type {BindingResult} from '@/lib/documents/by-filing';
 import {SourceDrawer} from '@/components/research-ui';
-import {f3DrawerInput,pageLink,type F3Detail} from './f3-drawer-adapter';
+import {f3DrawerInput,type F3Detail} from './f3-drawer-adapter';
 import {useCompanyFetch} from './useCompanyFetch';
 import {citationCurrency,readSignedFile,selectCitation,validDetail,verifyPage} from './source-drawer-state';
 import type {HashState} from './source-drawer-state';
@@ -49,10 +49,9 @@ export function SourceDrawerAdapter({filingId,ticker,onClose,originalUrl,factId,
  const chars=pageData?Array.from(pageData.text):[];
  const validCitation=!!(citationData&&citationRef&&pageData&&pageHashOk&&citationData.documentId===doc?.documentId&&citationData.extractionId===pageData.extractionId&&citationData.pageNo===pageData.pageNo);
  const missing=binding.state.status==='ok'&&binding.state.data.reason==='not_found'||binding.state.status==='error'&&binding.state.code==='filing_not_found';
- const restricted=binding.state.status==='ok'&&binding.state.data.reason==='restricted'||detail.state.status==='error'&&detail.state.httpStatus===404;
+ const restricted=binding.state.status==='ok'&&binding.state.data.reason==='restricted'||detail.state.status==='error'&&(detail.state.httpStatus===404||detail.state.httpStatus===403);
  const corrupt=!!(doc&&((detail.state.status==='ok'&&!verifiedDetail)||(citation.state.status==='ok'&&citationRef&&!citationData)||(pageData&&hashStatus==='failed')||(pageData&&(pageData.documentId!==doc.documentId||pageData.extractionId!==citationData?.extractionId&&!!factId||pageData.extractionId!==extraction&&!factId))));
  const unavailable=!!(doc&&(detail.state.status==='error'||linked.state.status==='error'||citationChoice?.status==='ambiguous'||citation.state.status==='error'||page.state.status==='error'||corrupt));
- const fallback=(missing||restricted)&&originalUrl?pageLink(originalUrl,pageNo):null;
  const download=async()=>{
   if(!verifiedDetail)return;
   try{const r=await fetch(`/api/documents/doc/${verifiedDetail.document.documentId}/file`,{cache:'no-store'});const result=await readSignedFile(r,Date.now());if(result.status==='login'){setDownloadState('login');return;}if(result.status==='failed')throw new Error('download');window.open(result.url,'_blank','noopener,noreferrer');}
@@ -74,7 +73,7 @@ export function SourceDrawerAdapter({filingId,ticker,onClose,originalUrl,factId,
   failed={failed&&!restricted?['source','times','transform']:[]} failedText={failureText}
   slots={{
    // Restricted drawers expose only identity; this action carries no document metadata.
-   identity:restricted&&fallback?<div className="mt-3"><a href={fallback} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-accent underline">{t('external')}</a></div>:!restricted&&input.variant==='ok'&&!input.extras?.links?.length?<div className="sm:hidden">{downloadAction}</div>:undefined,
+   identity:!restricted&&input.variant==='ok'&&!input.extras?.links?.length?<div className="sm:hidden">{downloadAction}</div>:undefined,
    source:verifiedDetail&&!unavailable?<>
     {pageData&&pageHashOk&&(!factId||validCitation)&&<div className="rounded-lg border border-border bg-bg-card p-3">
      <h3 className="mb-2 text-xs font-semibold">{t('page',{n:pageNo})}</h3>

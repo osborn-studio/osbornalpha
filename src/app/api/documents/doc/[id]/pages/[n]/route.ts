@@ -1,3 +1,5 @@
+import {mayServe} from '@/lib/sources/audience';
+import {sourceRestricted} from '@/lib/sources/route';
 // src/app/api/documents/doc/[id]/pages/[n]/route.ts
 // One page of one extraction (spec §9): `extraction` (default: the document's current extraction;
 // must belong to the document), `layout=1` adds lines and tables from pages.json (read from the
@@ -5,7 +7,7 @@
 // a licensed/private document through the audited owner branch (spec §8.2, private, no-store).
 import {NextResponse} from 'next/server';
 import {QueryError,UUID_RE,errorResponse,failureResponse,flagParam,paramErrorResponse} from '@/lib/facts/public-route';
-import {strictParams,auditFailedResponse,cacheHeadersFor,notFound,ownerReadDeps,pageDetail,publicDocs,serviceStore,sessionUserId} from '@/lib/documents/read-route';
+import {strictParams,auditFailedResponse,cacheHeadersFor,notFound,ownerReadDeps,pageDetail,listedDocs,serviceStore,sessionUserId} from '@/lib/documents/read-route';
 import {OwnerAuditError,readOwnedDocument} from '@/lib/documents/upload';
 
 export const dynamic='force-dynamic';
@@ -24,11 +26,12 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string;n:stri
   layout=flagParam(p,'layout');
  }catch(e){const r=paramErrorResponse(e);if(r)return r;throw e;}
  try{
-  const {db}=publicDocs();
+  const {db,viewer}=await listedDocs();
   const row=await db.documentById(id);
+  if(row?.permission==='public'&&!mayServe(row.source,'documents',viewer))return sourceRestricted();
   if(row&&row.permission==='public'){
    const body=await pageDetail(db,serviceStore(),row,pageNo,extraction,layout);
-   return body?NextResponse.json(body,{headers:cacheHeadersFor('public',undefined,now)}):notFound();
+   return body?NextResponse.json(body,{headers:cacheHeadersFor(mayServe(row!.source,'documents','anon')?'public':'private',undefined,now)}):notFound();
   }
   const userId=await sessionUserId();
   if(userId){

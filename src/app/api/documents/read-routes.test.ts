@@ -5,11 +5,11 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {DocumentsDb,ObjectStore} from '@/lib/documents/types';
 
-const S=vi.hoisted(()=>({anon:null as unknown,db:null as unknown,store:null as unknown,user:null as string|null,resolve:vi.fn()}));
+const S=vi.hoisted(()=>({role:"admin",aal:"aal2",anon:null as unknown,db:null as unknown,store:null as unknown,user:null as string|null,resolve:vi.fn()}));
 vi.mock('@/lib/supabase/anon',()=>({getAnonSupabase:()=>({__role:'anon'})}));
 vi.mock('@/lib/supabase/admin',()=>({getAdminSupabase:()=>({__role:'service'})}));
-vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:async()=>({data:{user:S.user?{id:S.user}:null},error:null})}})}));
-vi.mock('@/lib/documents/db',async(orig)=>({...await orig<typeof import('@/lib/documents/db')>(),supabaseDocumentsDb:(c:{__role:string})=>c.__role==='anon'?S.anon:S.db}));
+vi.mock('@/lib/supabase/server',()=>({getServerSupabase:async()=>({auth:{getUser:async()=>({data:{user:S.user?{id:S.user,factors:[{status:"verified",factor_type:"totp"}]}:null},error:null}),getClaims:async()=>({data:{claims:{sub:S.user,aal:S.aal}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{role:S.role}})})})})})}));
+vi.mock('@/lib/documents/db',async(orig)=>({...await orig<typeof import('@/lib/documents/db')>(),supabaseDocumentsDb:(c:{__role:string})=>c.__role==='service'?S.db:S.anon}));
 vi.mock('@/lib/documents/object-store',async(orig)=>({...await orig<typeof import('@/lib/documents/object-store')>(),supabaseObjectStore:()=>S.store}));
 vi.mock('@/lib/entities/resolve',async(orig)=>({...await orig<typeof import('@/lib/entities/resolve')>(),resolveIssuer:S.resolve}));
 
@@ -43,31 +43,31 @@ let v1:string,v2:string,licensed:string;
 beforeEach(async()=>{
  vi.clearAllMocks();
  db=memoryDocumentsDb();store=memoryObjectStore();
- S.db=db;S.anon=rlsView(db as DocumentsDb);S.store=store;S.user=null;
+ S.db=db;S.anon=rlsView(db as DocumentsDb);S.store=store;S.user=null;S.role="admin";S.aal="aal2";
  S.resolve.mockImplementation(async(_c:unknown,q:{ticker:string})=>q.ticker==='9999.HK'?null:({issuer_id:ISSUER,status:'active',names:{zh:'金蝶',en:'Kingdee'},identifiers:{cik:null,lei:null,usci:null},
   securities:[{ticker:'00268.HK',isin:null,figi:null,share_class:null,is_primary:true,valid_from:'2005-01-01',valid_to:null}]}));
- v1=await seedPublicDocument(db,enc('%PDF-v1'),{available_at:'2026-01-10T02:00:00.000Z',available_date:'2026-01-10',published_at:'2026-01-10T02:00:00.000Z'},store);
- v2=await seedPublicDocument(db,enc('%PDF-v2'),{available_at:'2026-03-05T02:00:00.000Z',available_date:'2026-03-05',published_at:'2026-01-10T02:00:00.000Z'},store);
+ v1=await seedPublicDocument(db,enc('%PDF-v1'),{source:'edgar',available_at:'2026-01-10T02:00:00.000Z',available_date:'2026-01-10',published_at:'2026-01-10T02:00:00.000Z'},store);
+ v2=await seedPublicDocument(db,enc('%PDF-v2'),{source:'edgar',available_at:'2026-03-05T02:00:00.000Z',available_date:'2026-03-05',published_at:'2026-01-10T02:00:00.000Z'},store);
  licensed=await seedUpload(db,OWNER_A,enc('%PDF-licensed'),{issuer_id:ISSUER,available_at:'2026-02-01T00:00:00.000Z',available_date:'2026-02-01'},store);
 });
 
 describe('GET /api/documents/[ticker]',()=>{
- it('HK ticker resolves; asOf picks the version available then; a past asOf is cached long; licensed rows never appear',async()=>{
+ it('HK ticker resolves; asOf picks the version available then; past asOf uses private caching; licensed rows never appear',async()=>{
   const res=await list('0268.HK','asOf=2026-02-01');
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('public, max-age=600, s-maxage=3600');
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
   const body=await res.json();
   expect(body).toMatchObject({issuerId:ISSUER,ticker:'00268.HK',asOf:'2026-02-01',extractorVersion:EXTRACTOR_VERSION,classifierGen:CLASSIFIER_GEN,nextCursor:null});
   expect(body.documents.map((d:{documentId:string})=>d.documentId)).toEqual([v1]);
-  expect(body.documents[0]).toMatchObject({source:'hkexnews',sourceRef:'2026090300863_c',sourceVersion:1,observedReplacement:false,docClass:'annual_report',language:'zh',status:'stored',currentExtractionId:null,availableDate:'2026-01-10'});
+  expect(body.documents[0]).toMatchObject({source:'edgar',sourceRef:'2026090300863_c',sourceVersion:1,observedReplacement:false,docClass:'annual_report',language:'zh',status:'stored',currentExtractionId:null,availableDate:'2026-01-10'});
   expect(Object.keys(body.documents[0]).sort()).toEqual(['availableAt','availableDate','bytes','contentSha256','currentExtractionId','docClass','documentId','filingSourceRef','fiscalPeriod','fiscalYear','formType','language','mime','observedReplacement','periodEnd','publishedAt','publishedAtPrecision','source','sourceRef','sourceUrl','sourceVersion','status','title'].sort());
   expect(Object.keys(body).sort()).toEqual(['asOf','classifierGen','documents','extractorVersion','issuerId','nextCursor','ticker']);
   expect(JSON.stringify(body)).not.toMatch(/owner|license|permission|storage/i);
   expect(S.resolve).toHaveBeenCalledWith(expect.anything(),{ticker:'0268.HK'},{today:TODAY});
  });
- it('default asOf = today → latest version (short public cache); versions=1 → all versions; cursor pages',async()=>{
+ it('default asOf = today → latest version (private cache); versions=1 → all versions; cursor pages',async()=>{
   let res=await list('00268.HK');
-  expect(res.headers.get('cache-control')).toMatch(PUBLIC_SHORT);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
   expect((await res.json()).documents.map((d:{documentId:string;observedReplacement:boolean})=>[d.documentId,d.observedReplacement])).toEqual([[v2,true]]);
   res=await list('00268.HK','versions=1&limit=1');
   const first=await res.json();
@@ -78,7 +78,7 @@ describe('GET /api/documents/[ticker]',()=>{
   expect(second.nextCursor).toBeNull();
  });
  it('filters: source/class/from/to; an empty result is no-store',async()=>{
-  expect((await (await list('00268.HK','source=edgar')).json()).documents).toEqual([]);
+  expect((await list('00268.HK','source=hkexnews')).status).toBe(403);
   const res=await list('00268.HK','asOf=2025-12-31');
   expect((await res.json()).documents).toEqual([]);
   expect(res.headers.get('cache-control')).toBe('no-store');
@@ -254,7 +254,7 @@ describe('Task 11 review fixes',()=>{
  });
  it('file: a missing stored object is 404 not_found (not 500)',async()=>{
   S.user='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  const missing=await seedPublicDocument(db,enc('%PDF-nostore'),{source_ref:'2026090300999_c'});   // no store passed: no object
+  const missing=await seedPublicDocument(db,enc('%PDF-nostore'),{source:'edgar',source_ref:'2026090300999_c'});   // no store passed: no object
   const spy=vi.spyOn(console,'error').mockImplementation(()=>{});
   const res=await file(missing);
   spy.mockRestore();
@@ -277,4 +277,26 @@ describe('Task 11 review fixes',()=>{
   expect(r.status).toBe(400);
   expect((await r.json()).error.code).toBe('invalid_parameter:extractionsCursor');
  });
+});
+
+it.each([
+ [null,'user','aal1',403],
+ [OWNER_A,'user','aal1',403],
+ [OWNER_A,'admin','aal1',403],
+ [OWNER_A,'admin','aal2',200],
+] as const)('applies the document audience for %s %s %s',async(user,role,aal,status)=>{
+ S.user=user;S.role=role;S.aal=aal;
+ const id=await seedPublicDocument(db,enc('report'),{source:'hkexnews',source_ref:'other'},store);
+ const ext=await seedExtraction(db,id,['Revenue']);
+ const ref=await cite(db,{document_id:id,extraction_id:ext,page_no:1,char_start:0,char_end:7,created_by:'human',created_ref:OWNER_A});
+ await db.publishCitations([ref]);
+ for(const response of [await doc(id),await page(id,'1'),await citation(ref),await list('00268.HK','source=hkexnews')]){
+  expect(response.status).toBe(status);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  if(status===403)expect(await response.json()).toEqual({error:'source_restricted'});
+ }
+ expect((await file(id)).status).toBe(user?status:401);
+ expect((await doc(v1)).status).toBe(200);
+ const result=await (await list('00268.HK')).json();
+ expect(result.documents.length).toBe(status===200?2:1);
 });

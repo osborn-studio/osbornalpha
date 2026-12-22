@@ -96,7 +96,7 @@ const overviewSingle=async(ctx:RouteCtx)=>{
   latestFiling,latest:gatedLatest,recentEvents,eventsComputed:live?'live':'materialized',evidence:Object.fromEntries(Object.entries(g.evidence).filter(([id])=>visibleIds.has(id))),
   withheld:countWithheld([...(gatedLatest?[...Object.values(gatedLatest.facts),...Object.values(gatedLatest.derived)]:[]),...eventIds.map(id=>g.withheld(id))])};
  const empty=!latest&&recentEvents.length===0&&coverage.length===0;
- return {body,empty,cacheControl:!empty&&asOf===ctx.today?CURRENT_COMPANY_CACHE_CONTROL:undefined};
+ return {body,empty,cacheControl:!live?'private, no-store':!empty&&asOf===ctx.today?CURRENT_COMPANY_CACHE_CONTROL:undefined};
 };
 const overviewLineage=async(ctx:RouteCtx)=>{
  const {asOf,deps,asOfGiven:live}=ctx;

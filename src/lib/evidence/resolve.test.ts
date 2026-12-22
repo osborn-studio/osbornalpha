@@ -130,3 +130,14 @@ describe('memorySources',()=>{
   s.seed.documents.citations=[];expect(await s.documents.citation('citation')).toBeNull();
  });
 });
+
+it('preserves order and audience across projections',async()=>{
+ const visible=ref('document_citation',1),other=ref('document_citation',2);
+ const reader=createResolver([fake('document_citation',async refs=>refs.map(ok))],
+  async(r,audience)=>r.id===visible.id||audience==='admin');
+ const input=[other,visible];
+ const projection=await reader.resolve(input,ctx);
+ expect(projection.resolved[0]).toMatchObject({state:'withheld',drawer:null,display:{label:{zh:'',en:''},fact:null}});
+ expect(projection.resolved[1]).toEqual(ok(visible));
+ expect((await reader.resolve(input,{...ctx,audience:'admin'})).resolved).toEqual(input.map(ok));
+});

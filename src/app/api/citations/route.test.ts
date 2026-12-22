@@ -36,7 +36,7 @@ const cite=(id:string,page:number)=>({citation_id:id,document_id:DOC,extraction_
 const get=(qs:string)=>GET(new Request(`https://alpha.example/api/citations?${qs}`));
 
 describe('GET /api/citations?factId=',()=>{
- beforeEach(()=>{vi.clearAllMocks();mocks.anon=fakeAnon(BASE);mocks.documentById.mockResolvedValue({document_id:DOC,permission:'public'});mocks.citationsByIds.mockImplementation(async(ids:string[])=>ids.map(id=>cite(id,id==='c-v'?7:6)));});
+ beforeEach(()=>{vi.clearAllMocks();mocks.anon=fakeAnon(BASE);mocks.documentById.mockResolvedValue({document_id:DOC,permission:'public',source:'edgar'});mocks.citationsByIds.mockImplementation(async(ids:string[])=>ids.map(id=>cite(id,id==='c-v'?7:6)));});
  it('returns the fact and its evidence, one entry per fact_citations row in (role, citation_id) order (spec §12 example 3)',async()=>{
   const res=await get(`factId=${FACT}`);
   expect(res.status).toBe(200);

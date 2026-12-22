@@ -1,3 +1,6 @@
+import {viewerLevel} from '@/lib/sources/audience';
+import {evidenceAllowed} from '@/lib/evidence/audience';
+import type {EvidenceRef} from '@/lib/evidence/ref';
 // Topic public dependency wiring and service preview projection (spec §6).
 import {publicLicenceRow} from './licences';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -9,7 +12,7 @@ import {fixtureMode} from './e2e-fixture';
 import {supabaseTopicsDb} from './db';
 import type {TopicsDb} from './types';
 import type {PublicTopicRow} from './database-types';
-export interface PublicDeps{db:Pick<TopicsDb,'publicOpen'|'publicTopics'|'publicTopicBySlug'|'publicVersions'|'publicDrift'|'publicLicenceStatus'>;now():Date;preview:boolean}
+export interface PublicDeps{allowed?:(ref:EvidenceRef)=>Promise<boolean>;db:Pick<TopicsDb,'publicOpen'|'publicTopics'|'publicTopicBySlug'|'publicVersions'|'publicDrift'|'publicLicenceStatus'>;now():Date;preview:boolean}
 export function serviceDeps(){
  const admin=getAdminSupabase();
  return {tables:supabaseTableClient(admin),db:supabaseTopicsDb({admin}),resolver:productionResolver(),now:()=>new Date()};
@@ -24,7 +27,9 @@ export async function publicDeps():Promise<PublicDeps>{
   const {fixtureDeps}=await import('./fixtures/deps');
   return fixture=fixtureDeps();
  }
- return {db:supabaseTopicsDb({session:await getServerSupabase() as unknown as SupabaseClient}),now:()=>new Date(),preview:false};
+ const viewer=await viewerLevel();
+ let tables:ReturnType<typeof supabaseTableClient>|undefined;
+ return {allowed:ref=>evidenceAllowed(tables??=supabaseTableClient(getAdminSupabase()),ref,viewer),db:supabaseTopicsDb({session:await getServerSupabase() as unknown as SupabaseClient}),now:()=>new Date(),preview:false};
 }
 export function previewDeps():PublicDeps{
  if(fixtureMode())return fixture??={preview:false,now:()=>new Date('2026-11-15T00:00:00Z'),db:{
@@ -47,7 +52,8 @@ export function previewDeps():PublicDeps{
     evidence_counts:v?.snapshot.counts??null,drift_checked_at:settings.drift_checked_at};
   }));
  };
- return {preview:true,now:()=>new Date(),db:{
+ const tables=supabaseTableClient(getAdminSupabase());
+ return {allowed:ref=>evidenceAllowed(tables,ref,'admin'),preview:true,now:()=>new Date(),db:{
   publicLicenceStatus:async ids=>(await db.licences()).filter(l=>ids.includes(l.licence_id)).map(publicLicenceRow),
   publicOpen:async()=>true,publicTopics,
   publicTopicBySlug:async slug=>(await publicTopics()).find(t=>t.topic_slug===slug)??null,

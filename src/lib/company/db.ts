@@ -182,10 +182,16 @@ interface RpcResult{data:unknown;error:PgErrorLike|null;count?:number|null}
 // The query builder is left untyped on purpose (same as src/lib/facts/db.ts).
 interface NarrowClient{rpc:(fn:string,args:Record<string,unknown>)=>PromiseLike<RpcResult>;from:(table:string)=>any}
 
-export function supabaseCompanyDb(client:SupabaseClient):CompanyDb{
+export function supabaseCompanyDb(client:SupabaseClient,eventSources?:()=>Promise<string[]>):CompanyDb{
  const c=client as unknown as NarrowClient;
  const call=async<T>(fn:string,args:Record<string,unknown>):Promise<T>=>{const {data,error}=await c.rpc(fn,args);if(error)throw toCompanyDbError(error);return data as T;};
  const rows=async(q:PromiseLike<RpcResult>,fk?:Code):Promise<Record<string,unknown>[]>=>{const {data,error}=await q;if(error)throw toCompanyDbError(error,fk);return (data??[]) as Record<string,unknown>[];};
+ let allowed:Promise<string[]>|undefined;
+ const visibleEvents=async()=>{
+  const sources=await (allowed??=eventSources?.());
+  const query=c.from('issuer_events');
+  return {query:sources?query.select('*,filings!inner(source)').in('filings.source',sources):query.select('*')};
+ };
  const watch=(userId:string,issuerId:string)=>c.from('company_watches').select('*').eq('user_id',userId).eq('issuer_id',issuerId).limit(1);
  return {
   async digestDue(now,limit,market){return dueFromJson(await call('company_digest_due',{p_now:now.toISOString(),p_limit:limit,p_market:market??null}));},
@@ -207,7 +213,7 @@ export function supabaseCompanyDb(client:SupabaseClient):CompanyDb{
   async eventsOfIssuer(issuer,market,o){
    checkEventsQuery(o);
    const cur=o.cursor?decodeIssuerCursor(o.cursor):null;
-   let q=c.from('issuer_events').select('*').eq('issuer_id',issuer).eq('market',market).is('retired_at',null);
+   let q=(await visibleEvents()).query.eq('issuer_id',issuer).eq('market',market).is('retired_at',null);
    if(o.since!==undefined)q=q.gte('occurred_on',o.since);
    if(o.until!==undefined)q=q.lte('occurred_on',o.until);
    if(o.kinds?.length)q=q.in('kind',o.kinds);
@@ -221,7 +227,7 @@ export function supabaseCompanyDb(client:SupabaseClient):CompanyDb{
    if(!ids.length)return {rows:[],nextCursor:null};
    const got:RawEvent[]=[];
    for(const part of chunkOf(ids)){
-    let q=c.from('issuer_events').select('*').in('issuer_id',part).is('retired_at',null);
+    let q=(await visibleEvents()).query.in('issuer_id',part).is('retired_at',null);
     if(o.kinds?.length)q=q.in('kind',o.kinds);
     if(cur)q=q.or(`first_seen_at.lt."${cur[0]}",and(first_seen_at.eq."${cur[0]}",event_id.lt.${cur[1]})`);
     for(const r of await rows(q.order('first_seen_at',{ascending:false}).order('event_id',{ascending:false}).limit(o.limit+1)))got.push({row:eventFromRow(r),seen:str(r.first_seen_at)});
