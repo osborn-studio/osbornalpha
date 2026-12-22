@@ -36,7 +36,7 @@ export function missing(ref:EvidenceRef,reason:string,label:{zh:string;en:string
 export function digestOf(fact:NonNullable<Resolved['display']['fact']>,identity:{id:string;label:string}):string{
  return sha256Hex(canonicalJson({fact,identity}));
 }
-export function createResolver(registry:readonly EvidenceResolver[]):Resolver{
+export function createResolver(registry:readonly EvidenceResolver[],allowed?:(ref:EvidenceRef,audience:ResolveCtx['audience'])=>Promise<boolean>):Resolver{
  const byKind=new Map(registry.map(r=>[r.kind,r]));
  return {
   async resolve(refs,ctx){
@@ -47,9 +47,16 @@ export function createResolver(registry:readonly EvidenceResolver[]):Resolver{
     const resolver=byKind.get(kind);
     if(!resolver){for(const i of indexes)resolved[i]={...missing(refs[i],'no_resolver'),state:'unsupported'};continue;}
     try{
-     const answers=await resolver.resolve(indexes.map(i=>refs[i]),ctx);
-     if(answers.length!==indexes.length)throw new Error('resolver_length_mismatch');
-     indexes.forEach((i,j)=>{resolved[i]=answers[j];});
+     const checks=allowed?await Promise.all(indexes.map(i=>allowed(refs[i],ctx.audience))):null;
+     const visible=indexes.filter((i,n)=>{
+      if(!checks||checks[n])return true;
+      resolved[i]={...missing(refs[i],'source_restricted'),state:'withheld'};
+      return false;
+     });
+     if(!visible.length)continue;
+     const answers=await resolver.resolve(visible.map(i=>refs[i]),ctx);
+     if(answers.length!==visible.length)throw new Error('resolver_length_mismatch');
+     visible.forEach((i,j)=>{resolved[i]=answers[j];});
     }catch(error){
      const message=error instanceof Error?error.message:String(error);
      for(const index of indexes){resolved[index]=missing(refs[index],'resolver_error');receipt.errors.push({index,kind,message});}
@@ -58,7 +65,9 @@ export function createResolver(registry:readonly EvidenceResolver[]):Resolver{
    receipt.errors.sort((a,b)=>a.index-b.index);
    return {resolved,receipt};
   },
-  async latestIdentity(ref){return byKind.get(ref.kind)?.latestIdentity(ref)??null;},
+  async latestIdentity(ref){
+   if(allowed&&!await allowed(ref,'public'))return {state:'withheld',reason:'source_restricted',value:null,object_id:null,newer_period:null};
+   return byKind.get(ref.kind)?.latestIdentity(ref)??null;},
   versions(){return Object.fromEntries([...byKind].map(([kind,resolver])=>[kind,resolver.code_version]));},
  };
 }

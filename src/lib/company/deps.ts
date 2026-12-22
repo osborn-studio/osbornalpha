@@ -1,3 +1,7 @@
+import {filterAllowedSources,viewerLevel} from '../sources/audience';
+export async function eventSources(){
+ return filterAllowedSources(['edgar','tushare'],'filings',await viewerLevel());
+}
 // src/lib/company/deps.ts
 // Production wiring (plan Task 8). Digest: every dependency service_role (company_digest_state,
 // issuer_events, company_fact_evidence and fact_sync_scope are not readable by anon, §0 #64).
@@ -64,7 +68,7 @@ function readDeps(anon:SupabaseClient):ReadDeps{
  return {
   tables,facts:db,stateRev,lineageFilings:(lineage,market,opts)=>lineageFilings(db,lineage,market,opts),
   snapshot:(issuer,market,opts)=>readSnapshot(anon,issuer,market,opts),
-  get company(){return service??=supabaseCompanyDb(adminClient());},
+  get company(){return service??=supabaseCompanyDb(adminClient(),eventSources);},
   publicCompany:supabaseCompanyDb(anon),
   pdf:emptyPdfLocatorSource,
   metricsComputedAt:(issuer,market,v)=>metricsComputedAt(anon,issuer,market,v),

@@ -57,7 +57,11 @@ async function selected(d:PublicDeps,slug:string,o:{asOf?:string;version?:number
  if(v.unpublished_at!==null)throw new TopicError('version_unpublished',{version_no:v.version_no,reason:v.unpublish_reason});
  if(!v.snapshot)throw new TopicError('not_found');
  const drift=new Map((await d.db.publicDrift(v.version_id)).map(row=>[row.ordinal,row]));
- return {t,v,versions,now,view,snapshot:v.snapshot,masked:maskSnapshot(v.snapshot,drift,view)};
+ const restricted=new Set<number>();
+ await Promise.all(v.snapshot.evidence.map(async e=>{
+  if(e.resolved.reason==='source_restricted'||(d.allowed&&!await d.allowed(e.ref)))restricted.add(e.ordinal);
+ }));
+ return {t,v,versions,now,view,snapshot:v.snapshot,masked:maskSnapshot(v.snapshot,drift,view,restricted)};
 }
 export async function readTopic(d:PublicDeps,slug:string,o:{asOf?:string;version?:number}):Promise<DossierDto>{
  await open(d);

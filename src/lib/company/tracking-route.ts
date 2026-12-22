@@ -1,3 +1,4 @@
+import {eventSources} from './deps';
 // src/lib/company/tracking-route.ts
 // Conventions of the per-user tracking routes (spec §6.2, §11, §0 #64): session client + RLS for watches and
 // receipts; a SERVICE-ROLE CompanyDb only for issuer_events reads restricted to the user's watched issuers;
@@ -44,7 +45,7 @@ export async function trackingSession():Promise<TrackingSession|null>{
  return {userId:user.id,sb,db:supabaseCompanyDb(client),tables:supabaseTableClient(client)};
 }
 /** issuer_events is service_role only (§0 #64): callers pass ONLY the user's watched issuer ids. */
-export const serviceCompanyDb=():CompanyDb=>supabaseCompanyDb(getAdminSupabase());
+export const serviceCompanyDb=():CompanyDb=>supabaseCompanyDb(getAdminSupabase(),eventSources);
 
 export function trackingFailure(e:unknown,tag:string):NextResponse{
  if(e instanceof CompanyDbError&&e.code==='watch_limit')return trackingError('watch_limit',`at most ${MAX_COMPANY_WATCHES} tracked companies`,409);

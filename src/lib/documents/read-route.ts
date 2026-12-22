@@ -1,5 +1,8 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {viewerLevel} from '../sources/audience';
+import {getServerSupabase} from '../supabase/server';
 // src/lib/documents/read-route.ts
-// Conventions shared by the document read routes (spec §9, §8.1): public reads go through the ANON
+// Conventions shared by the document read routes (spec §9, §8.1): listed reads go through a scoped
 // client (RLS shows public documents, their extractions/pages/assets and visible citations only;
 // read_documents is security invoker); parameters are parsed strictly with the facts route helpers
 // (repeated parameter → 400 invalid_parameter:<name>); cursors are opaque and must decode
@@ -97,17 +100,17 @@ export async function resolveDocIssuer(tables:TableClient,rawTicker:string,today
  return null;
 }
 
-/** Anon (RLS) clients for the public branch. */
-export function publicDocs():{tables:TableClient;db:DocumentsDb}{
- const sb=getAnonSupabase();
- return {tables:supabaseTableClient(sb),db:supabaseDocumentsDb(sb)};
+/** Keep listed reads subject to the caller’s source policy. */
+export async function listedDocs(){
+ const viewer=await viewerLevel();
+ const sb=viewer==='admin'?await getServerSupabase() as unknown as SupabaseClient:getAnonSupabase();
+ return {viewer,tables:supabaseTableClient(sb),db:supabaseDocumentsDb(sb)};
 }
 /** Service-role object store: the bucket is private; only the server reads pages.json or signs URLs. */
 export const serviceStore=():ObjectStore=>supabaseObjectStore(getAdminSupabase());
 
-/** Supabase session user id, or null (no session / auth error). next/headers is imported lazily. */
+/** Supabase session user id, or null (no session / auth error). */
 export async function sessionUserId():Promise<string|null>{
- const {getServerSupabase}=await import('../supabase/server');
  const sb=await getServerSupabase();
  const {data,error}=await sb.auth.getUser();
  return error||!data.user?null:data.user.id;

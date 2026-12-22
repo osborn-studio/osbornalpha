@@ -8,11 +8,17 @@ export function maskedEntries(entries:PublicEntry[],rows:PublicLicenceStatusRow[
  return maskExcerpts(entries,new Map(rows.map(l=>[l.licence_id,l.excerpt_allowed])));
 }
 export const MASKING_DRIFTS=['retracted','now_withheld'] as const;
-export function maskSnapshot(snapshot:PublicSnapshot,drift:ReadonlyMap<number,DriftRow>,view:'current'|'version'|'replay'):
+export function maskSnapshot(snapshot:PublicSnapshot,drift:ReadonlyMap<number,DriftRow>,view:'current'|'version'|'replay',restricted:ReadonlySet<number>=new Set()):
  {evidence:PublicEvidence[];drawers:Map<number,Resolved['drawer']>;summary:(RenderedSummary&{hidden_points:number})|null}{
  const drawers=new Map<number,Resolved['drawer']>(),maskedOrdinals=new Set<number>();
  const evidence=snapshot.evidence.map((e):PublicEvidence=>{
   const r=e.resolved,d=drift.get(e.ordinal);
+  if(restricted.has(e.ordinal)){
+   maskedOrdinals.add(e.ordinal);
+   drawers.set(e.ordinal,null);
+   return {ordinal:e.ordinal,section_key:e.section_key,kind:e.ref.kind,state:'withheld',reason:'source_restricted',basis:null,
+    label:{zh:'',en:''},fact:null,period:null,available_at:null,drift:'now_withheld',masked:true,current:null};
+  }
   const masked=d?.drift==='retracted'||d?.drift==='now_withheld';
   const visibleDrift=d&&d.drift!=='unchanged'&&(masked||view!=='replay')?d.drift:null;
   const c=!masked&&visibleDrift?d?.current_identity:null;

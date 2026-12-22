@@ -309,3 +309,14 @@ describe('snapshot readers',()=>{
   expect({facts:early.rows.map(r=>r.fact_id),filings:early.filings.map(r=>r.filingId)}).toEqual({facts:[x.fact_id],filings:[f.filing_id]});
  });
 });
+
+it('applies filing sources before event pagination',async()=>{
+ const s=stub({from:()=>({data:[],error:null})});
+ const db=supabaseCompanyDb(s.client,async()=>['edgar']);
+ await db.eventsOfIssuer('i','US',{limit:1});
+ await db.eventsOfIssuers(['i'],{limit:1});
+ for(const q of s.queries){
+  expect(q.ops).toContainEqual(['select','*,filings!inner(source)']);
+  expect(q.ops).toContainEqual(['in','filings.source',['edgar']]);
+ }
+});

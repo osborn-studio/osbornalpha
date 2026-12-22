@@ -1,3 +1,4 @@
+import {viewerLevel} from '@/lib/sources/audience';
 import {productionResolver} from '@/lib/evidence';
 import {gradeOf} from '@/lib/evidence/grade';
 import {parseRef,type EvidenceRef} from '@/lib/evidence/ref';
@@ -22,7 +23,7 @@ export async function GET(req:Request){
  }
 
  const locale=params.get('locale')==='en'?'en':'zh';
- const {resolved}=await productionResolver().resolve([ref],{audience:'public',now:new Date(),locale});
+ const {resolved}=await productionResolver(await viewerLevel({session:auth.session,userId:auth.user.id})).resolve([ref],{audience:'public',now:new Date(),locale});
  const {state,reason,drawer,display}=resolved[0];
  const grade=state==='ok'&&drawer&&'source' in drawer?gradeOf(drawer):null;
  return Response.json({state,reason,grade,drawer,display},{headers});

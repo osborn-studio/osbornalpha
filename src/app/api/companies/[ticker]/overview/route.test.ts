@@ -33,11 +33,11 @@ describe('GET /api/companies/[ticker]/overview',()=>{
   fn(mocks.deps.company.eventsOfIssuer).mockResolvedValue({rows:[eventRow()],nextCursor:null});
  });
  afterEach(()=>vi.useRealTimers());
- it.each(['','asOf=2026-11-09'])('current nonempty overview uses a 60s shared cache without SWR (%s)',async(qs)=>{
+ it.each(['','asOf=2026-11-09'])('current overview caches by computation mode (%s)',async(qs)=>{
   mocks.derive.mockReturnValue([]);
   const res=await get(GET,'AAPL',qs);
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+  expect(res.headers.get('cache-control')).toBe(qs?'public, max-age=0, s-maxage=60':'private, no-store');
   expect(await res.json()).toMatchObject({asOf:'2026-11-09',coverage:cov('US'),eventsComputed:qs?'live':'materialized'});
  });
  it('prior UTC day preserves historical cache and current coverage decoration',async()=>{
@@ -54,7 +54,7 @@ describe('GET /api/companies/[ticker]/overview',()=>{
   mocks.derive.mockReturnValue([]);
   const res=await get(GET,'AAPL',qs);
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('no-store');
+  expect(res.headers.get('cache-control')).toBe(qs?'no-store':'private, no-store');
   expect(await res.json()).toMatchObject({latest:null,coverage:null,recentEvents:[]});
  });
  it.each(['','asOf=2026-11-09'])('admin current success overrides the public cache policy (%s)',async(qs)=>{
