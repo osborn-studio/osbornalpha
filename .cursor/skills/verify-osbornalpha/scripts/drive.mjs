@@ -492,6 +492,38 @@ const journeys = {
     check('POST /api/admin/mfa (#404): cross-site → 403 reset_denied, same-origin signed out → 401 reset_denied, GET → 405',
       mfaCross.status === 403 && mfaCross.body?.error === 'reset_denied' && mfaSame.status === 401 && mfaSame.body?.error === 'reset_denied' && mfaGet === 405,
       `cross=${mfaCross.status} ${JSON.stringify(mfaCross.body)} same=${mfaSame.status} ${JSON.stringify(mfaSame.body)} get=${mfaGet}`);
+    // Research read audience (#423): GET /api/documents/[ticker] now picks the listed sources the viewer may see
+    // (listedDocs() → viewerLevel(); cninfo / hkexnews documents are admin-only, edgar is public). An anonymous caller
+    // asking for ?source=cninfo|hkexnews is refused 403 {"error":"source_restricted"} + private, no-store before any DB read.
+    // Only gate mode can show it: there the dummy Supabase URL/key let listedDocs() build its anon client, while guest mode
+    // has no Supabase env, so getAnonSupabase() throws first and every document list answers 500 "documents read failed".
+    // ?source=edgar (public) and the unfiltered list go on to the DB and fail 500 in both modes; an unknown source is 400.
+    {
+      const docGet = async (u) => { const r = await fetch(BASE + u, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+        const text = await r.text(); let body; try { body = JSON.parse(text); } catch { body = text.slice(0, 300); }
+        return { status: r.status, cache: r.headers.get('cache-control'), body }; };
+      const docs = {
+        cninfo: await docGet('/api/documents/600519.SH?source=cninfo'),
+        hkexnews: await docGet('/api/documents/00700.HK?source=hkexnews'),
+        edgar: await docGet('/api/documents/AAPL?source=edgar'),
+        all: await docGet('/api/documents/600519.SH'),
+        bogus: await docGet('/api/documents/600519.SH?source=bogus'),
+      };
+      save('auth-api-documents-audience-' + MODE + '.json', docs);
+      const restricted = (d) => d.status === 403 && d.body?.error === 'source_restricted' && /private/.test(d.cache ?? '') && /no-store/.test(d.cache ?? '');
+      const failed = (d) => d.status === 500 && d.body?.error?.message === 'documents read failed';
+      const fmt = (k) => k + '=' + docs[k].status + ' ' + docs[k].cache + ' ' + JSON.stringify(docs[k].body);
+      if (MODE === 'gate') {
+        check('GET /api/documents/<ticker>?source=cninfo|hkexnews anonymous (gate) → 403 source_restricted, private no-store (#423)',
+          restricted(docs.cninfo) && restricted(docs.hkexnews), fmt('cninfo') + '; ' + fmt('hkexnews'));
+      } else {
+        check('GET /api/documents/<ticker>?source=cninfo|hkexnews (guest, no Supabase env) → 500 documents read failed before the #423 audience check',
+          failed(docs.cninfo) && failed(docs.hkexnews), fmt('cninfo') + '; ' + fmt('hkexnews'));
+      }
+      check('GET /api/documents/<ticker>?source=edgar and unfiltered list → 500 documents read failed (no DB); ?source=bogus → 400 invalid_parameter:source',
+        failed(docs.edgar) && failed(docs.all) && docs.bogus.status === 400 && docs.bogus.body?.error?.code === 'invalid_parameter:source',
+        fmt('edgar') + '; ' + fmt('all') + '; ' + fmt('bogus'));
+    }
     // First-run guide dismiss (#372/#371): same-origin POST only. Guest (no Supabase) → 503 unavailable; gate (dead Supabase)
     // → 401 unauthorized. A cross-site Origin is refused 403 forbidden_origin before anything else; other methods → 405.
     const dismiss = await fetch(BASE + '/api/onboarding/dismiss', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(60_000) });
