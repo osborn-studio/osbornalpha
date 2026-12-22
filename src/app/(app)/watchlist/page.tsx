@@ -61,7 +61,7 @@ export default function WatchlistPage() {
   const t = useTranslations('market.watchlist');
   const tt = useTranslations('tracking');
   const locale = useLocale() as AppLocale;
-  const { groups, hydrated, setGroups } = useWatchlist();
+  const { groups, hydrated, setGroups, syncIssue } = useWatchlist();
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
   // Default to the live-market table; the user's last choice is remembered.
   const VIEW_KEY = 'stock-monitor:watchlist:view';
@@ -416,6 +416,7 @@ export default function WatchlistPage() {
 
   return (
     <>
+      {syncIssue && <p role="status" className="mb-3 text-sm">{t(syncIssue)}</p>}
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-3">

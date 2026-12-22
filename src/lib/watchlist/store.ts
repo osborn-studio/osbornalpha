@@ -1,3 +1,4 @@
+import { accountKey, accountStorage } from '../account-storage';
 import { MOCK_DATA } from '@/lib/data/mock';
 
 export interface WatchlistGroup {
@@ -46,35 +47,33 @@ export function parseWatchlistGroups(raw: string | null): WatchlistGroup[] | nul
   return groups.length ? groups : null;
 }
 
-export function readLocalWatchlist(): WatchlistGroup[] | null {
+export function readLocalWatchlist(ownerId: string | null): WatchlistGroup[] | null {
   if (typeof window === 'undefined') return null;
   try {
-    return parseWatchlistGroups(window.localStorage.getItem(WATCHLIST_STORAGE_KEY));
-  } catch {
-    return null;
-  }
+    return parseWatchlistGroups(accountStorage.getItem(accountKey(WATCHLIST_STORAGE_KEY, ownerId)));
+  } catch { return null; }
 }
 
-export function resolveInitialWatchlist(): WatchlistGroup[] {
-  return readLocalWatchlist() ?? defaultWatchlistGroups();
+export function resolveInitialWatchlist(ownerId: string | null): WatchlistGroup[] {
+  return readLocalWatchlist(ownerId) ?? (ownerId ? [] : defaultWatchlistGroups());
 }
 
-export function writeLocalWatchlist(groups: WatchlistGroup[]): void {
+export function writeLocalWatchlist(groups: WatchlistGroup[], ownerId: string | null): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(groups));
-  window.dispatchEvent(new CustomEvent(WATCHLIST_CHANGED_EVENT, { detail: groups }));
+  const key = accountKey(WATCHLIST_STORAGE_KEY, ownerId);
+  accountStorage.setItem(key, JSON.stringify(groups));
+  window.dispatchEvent(new CustomEvent(WATCHLIST_CHANGED_EVENT, { detail: key }));
 }
 
-export function subscribeToWatchlist(callback: (groups: WatchlistGroup[]) => void): () => void {
+export function subscribeToWatchlist(callback: (groups: WatchlistGroup[]) => void, ownerId: string | null): () => void {
   if (typeof window === 'undefined') return () => {};
-
-  const notify = () => callback(resolveInitialWatchlist());
+  const key = accountKey(WATCHLIST_STORAGE_KEY, ownerId);
+  const notify = () => callback(resolveInitialWatchlist(ownerId));
   const onStorage = (event: StorageEvent) => {
-    if (event.key === WATCHLIST_STORAGE_KEY) notify();
+    if (event.key === key) notify();
   };
   const onCustom = (event: Event) => {
-    const detail = (event as CustomEvent<WatchlistGroup[]>).detail;
-    callback(Array.isArray(detail) ? detail : resolveInitialWatchlist());
+    if ((event as CustomEvent<string>).detail === key) notify();
   };
 
   window.addEventListener('storage', onStorage);

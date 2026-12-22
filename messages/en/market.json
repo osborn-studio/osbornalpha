@@ -1,6 +1,8 @@
 {
   "watchlist": {
     "heading": "📋 Watchlist",
+    "pending": "Watchlist changes are saved locally. Sync will retry on reconnect or when you reopen the page.",
+    "temporary": "Browser storage unavailable. Keep this page open until changes sync.",
     "hintKanban": "Drag cards between boards · drag column headers to reorder",
     "hintTable": "Live quote monitor · click headers to sort",
     "autoRefresh": "Auto-refresh every {seconds}s",

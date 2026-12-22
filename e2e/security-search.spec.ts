@@ -9,7 +9,7 @@ const identities = {
 
 async function prepare(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('stock-monitor:watchlist:v2', JSON.stringify([
+    localStorage.setItem('stock-monitor:watchlist:v2:guest', JSON.stringify([
       { id: 'test-board', name: '我的股票池', tickers: [] },
     ]));
     localStorage.setItem('stock-monitor:watchlist:view', 'kanban');

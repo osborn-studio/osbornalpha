@@ -5,6 +5,7 @@
  * Browser-only: all functions are no-ops on the server.
  */
 
+import { accountKey, accountStorage } from '../account-storage';
 import type { Market } from '../supabase/database.types';
 
 const KEY = 'stock-monitor:custom-stocks:v1';
@@ -16,47 +17,27 @@ export interface CustomStock {
   m: Market;
 }
 
-let cache: Record<string, CustomStock> | null = null;
+export function getCustomStock(ticker: string, ownerId: string | null): CustomStock | undefined {
+  return getAllCustomStocks(ownerId)[ticker];
+}
 
-function ensureLoaded(): Record<string, CustomStock> {
-  if (cache !== null) return cache;
-  if (typeof window === 'undefined') {
-    cache = {};
-    return cache;
-  }
+export function getAllCustomStocks(ownerId: string | null): Record<string, CustomStock> {
+  if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(KEY);
-    cache = raw ? JSON.parse(raw) : {};
-  } catch {
-    cache = {};
-  }
-  return cache!;
+    return JSON.parse(accountStorage.getItem(accountKey(KEY, ownerId)) ?? '{}') ?? {};
+  } catch { return {}; }
 }
 
-export function getCustomStock(ticker: string): CustomStock | undefined {
-  return ensureLoaded()[ticker];
-}
-
-export function getAllCustomStocks(): Record<string, CustomStock> {
-  return { ...ensureLoaded() };
-}
-
-export function addCustomStock(stock: CustomStock): void {
+export function addCustomStock(stock: CustomStock, ownerId: string | null): void {
   if (typeof window === 'undefined') return;
-  const all = ensureLoaded();
+  const all = getAllCustomStocks(ownerId);
   all[stock.t] = stock;
-  cache = all;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(all));
-  } catch {}
+  accountStorage.setItem(accountKey(KEY, ownerId), JSON.stringify(all));
 }
 
-export function removeCustomStock(ticker: string): void {
+export function removeCustomStock(ticker: string, ownerId: string | null): void {
   if (typeof window === 'undefined') return;
-  const all = ensureLoaded();
+  const all = getAllCustomStocks(ownerId);
   delete all[ticker];
-  cache = all;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(all));
-  } catch {}
+  accountStorage.setItem(accountKey(KEY, ownerId), JSON.stringify(all));
 }

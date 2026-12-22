@@ -16,9 +16,6 @@ test('a signed-in user adds 002463 without confirmation and the server keeps it'
   page.on('pageerror', (error) => browserErrors.push(error.message));
 
   await page.addInitScript(() => {
-    localStorage.setItem('stock-monitor:watchlist:v2', JSON.stringify([
-      { id: 'production-e2e', name: '生产验收', tickers: [] },
-    ]));
     localStorage.setItem('stock-monitor:watchlist:view', 'kanban');
   });
 
@@ -34,8 +31,10 @@ test('a signed-in user adds 002463 without confirmation and the server keeps it'
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.waitForURL('**/macro');
 
+  const { ownerId } = await (await page.request.get('/api/watchlist/sync')).json();
+  expect(ownerId).toBeTruthy();
   const seedResponse = await page.request.put('/api/watchlist/sync', {
-    data: { groups: [{ id: 'production-e2e', name: '生产验收', tickers: [] }] },
+    data: { ownerId, groups: [{ id: 'production-e2e', name: '生产验收', tickers: [] }] },
   });
   expect(seedResponse.ok()).toBeTruthy();
 
@@ -71,7 +70,7 @@ test('a signed-in user adds 002463 without confirmation and the server keeps it'
   await expect(page.getByText(/强制加入/)).toHaveCount(0);
   expect(dialogCount).toBe(0);
 
-  await page.evaluate(() => localStorage.removeItem('stock-monitor:watchlist:v2'));
+  await page.evaluate(id => localStorage.removeItem('stock-monitor:watchlist:v2:' + id), ownerId);
   await page.reload();
   await expect(page.locator('a[href="/stock/002463.SZ"]')).toContainText('沪电股份');
   await page.screenshot({ path: 'test-results/security-search-production.png', fullPage: true });

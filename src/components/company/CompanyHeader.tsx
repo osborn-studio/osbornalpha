@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { Button, Card, Tag } from '@/components/ui';
 import { buttonClasses } from '@/components/ui/variants';
 import { useToast } from '@/components/Toast';
+import { createPrimaryBoard } from '@/lib/watchlist/onboarding';
 import { useWatchlist } from '@/lib/hooks/useWatchlist';
 import { companyApi, companyHref, type CompanyFilingsResponse, type FreshnessResponse, type ViewId } from '@/lib/company/client';
 import { datasetOf, displayNames, freshnessKey, padCik, securityChips } from '@/lib/company/header-model';
@@ -20,6 +21,7 @@ import { TrackButton } from './tracking/TrackButton';
 
 function WatchlistButton({ ticker }: { ticker: string }) {
   const t = useTranslations('company.header');
+  const tw = useTranslations('market.watchlist');
   const ts = useTranslations('market.stock');
   const { show } = useToast();
   const { groups, hydrated, setGroups } = useWatchlist();
@@ -32,10 +34,11 @@ function WatchlistButton({ ticker }: { ticker: string }) {
       setInList(false); show(ts('removedToast', { ticker }));
       return;
     }
-    const targetId = groups.find((g) => g.id === 'opportunity')?.id || groups[0]?.id;
+    const boards = createPrimaryBoard(groups, tw('onboarding.defaultBoard'));
+    const targetId = boards.find((g) => g.id === 'opportunity')?.id || boards[0]?.id;
     if (!targetId) return;
-    setGroups(groups.map((g) => (g.id === targetId ? { ...g, tickers: Array.from(new Set([...g.tickers, ticker])) } : g)));
-    setInList(true); show(ts('addedToast', { group: groups.find((g) => g.id === targetId)?.name || ts('notFound.watchlist') }));
+    setGroups(boards.map((g) => (g.id === targetId ? { ...g, tickers: Array.from(new Set([...g.tickers, ticker])) } : g)));
+    setInList(true); show(ts('addedToast', { group: boards.find((g) => g.id === targetId)?.name || ts('notFound.watchlist') }));
   }
   return <Button variant="secondary" size="sm" className="min-h-11 sm:min-h-0" onClick={toggle} disabled={!hydrated}>{inList ? t('inWatchlist') : t('addWatchlist')}</Button>;
 }
