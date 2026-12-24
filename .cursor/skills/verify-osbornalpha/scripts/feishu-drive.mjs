@@ -134,6 +134,7 @@ function setup(site, {delivery = true, enabled = true, bindings = {}} = {}) {
     simulationAccount: {id: OWNER, confirmed: true}, ...bindings}), {mode: 0o600});
   if (delivery) writeFileSync(join(dir, 'feishu-report-delivery.json'), JSON.stringify({mode: 'webhook', chatId: CHAT, url: HOOK}), {mode: 0o600});
   const env = {PATH: process.env.PATH, FEISHU_DATA_DIR: dir, FEISHU_RUNTIME_DIR: dir, FEISHU_SIMULATION_ORIGIN: site.origin,
+    FEISHU_PUBLIC_SITE_URL: 'https://daoplatform.ai', FEISHU_MARKET_ORIGIN: site.origin,
     FEISHU_SIMULATION_INGEST_TOKEN: TOKEN, FEISHU_REPORT_PYTHON: PY, FEISHU_REPORT_OUT_DIR: join(dir, 'out'),
     FEISHU_REPORT_FX: 'HKD=0.85,USD=6.66', ...(enabled && {FEISHU_XLSX_REPORT_ENABLED: 'true'})};
   const messages = [];
@@ -187,10 +188,16 @@ async function drive() {
         site.log.filter(l => l.method === 'PUT').every(l => l.authed), JSON.stringify(site.log.map(l => l.method + ' ' + l.path)));
       const names = upload ? (() => { const f = join(EVIDENCE, 'feishu-export.xlsx'); writeFileSync(f, upload.body); return sheetNames(f); })() : [];
       check('workbook has summary, Trade, 建议台账 and 说明 sheets', ['summary', 'Trade', '建议台账', '说明'].every(n => names.includes(n)), JSON.stringify(names));
-      check('card to the custom bot: title, 下载 Excel + 打开正式站 buttons, download link on the formal site',
+      const destinations = card?.card.body.elements.filter(e => e.tag === 'button').map(e => e.behaviors[0].default_url);
+      check('card to the custom bot: title, 下载 Excel + 打开正式站 buttons on the public site',
         card && card.card.header.title.content.startsWith('飞书模拟组合报告') && buttonLabels(card).join() === '下载 Excel,打开正式站' &&
-        card.card.body.elements.find(e => e.tag === 'button').behaviors[0].default_url.startsWith(site.origin + '/analyst/report/files/'),
+        destinations[0] === 'https://daoplatform.ai/analyst/report/files/' + upload?.name &&
+        destinations[1] === 'https://daoplatform.ai/analyst',
         card ? JSON.stringify(buttonLabels(card)) : 'no card');
+      const market = site.log.filter(l => l.path.startsWith('/api/kline/') || l.path === '/api/search');
+      check('daily bars and security names stay on the local fixture and carry no connector token',
+        market.some(l => l.path.startsWith('/api/kline/')) && market.some(l => l.path === '/api/search') &&
+        market.every(l => !l.authed));
       const order = site.log.filter(l => /scores\/refresh|feishu\/export/.test(l.path)).map(l => l.path.split('/').pop());
       check('scores are refreshed before the formal export is read (#348)', order[0] === 'refresh' && order.includes('export'), order.join(','));
       check('the request is answered by the workbook only: no workflow reply, no proposal, nothing refused by the guard',

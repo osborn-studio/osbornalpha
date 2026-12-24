@@ -33,7 +33,7 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 分析师可直接说「模拟买入小米 200 股，成交价每股 38.50 港元」。只写拟买卖的总金额时，连接器会追问股数和每股模拟成交价。回复「仅登记建议」可跳过成交。PM 确认摘要后，已有正式接口会在一个事务里登记建议、采纳决定、成交和持仓，并返回正式回执。卖出时以正式模拟组合的可卖股数为准。
 
-修改识别或群聊流程后重启本机连接器即可。正式接口的发布和数据库迁移按仓库的 [Vercel 部署说明](../../docs/VERCEL_DATAGATEWAY_DEPLOYMENT.md) 管理。
+修改识别或群聊流程后重启本机连接器即可。Osborn Alpha 原站的接口发布和数据库迁移按仓库的 [Vercel 部署说明](../../docs/VERCEL_DATAGATEWAY_DEPLOYMENT.md) 管理。
 
 ## 在群里查正式建议、评分、模拟成交和持仓
 
@@ -43,7 +43,7 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 分析师可以问「我的仓位」，PM 可以问「仓位占比各自是多少」或点名某位分析师。持仓由能沿采纳决定追溯到该分析师建议的成交计算。净股数按买卖相抵，均价按移动加权成本，占比为该标的当前持仓成本除以同一范围、同一币种的当前总成本。全组范围限本群绑定的正式分析师。遇到卖出无法匹配本人历史买入时，受影响的数据标为待核。报表没有实时市值或汇率换算。
 
-助手也可以发送当前回执对应的正式站页面。飞书网页应用发布后可设置 `FEISHU_NAVIGATION_WEB_APP_ENABLED=true`。已有多维表格或仪表盘的分享入口可设置 `FEISHU_NAVIGATION_BASE_URL`。成员打开链接时仍需具备相应的访问权限。
+助手也可以发送当前回执对应的正式站页面。飞书网页应用发布后可设置 `FEISHU_NAVIGATION_WEB_APP_ENABLED=true`。`FEISHU_NAVIGATION_BASE_URL` 只用于飞书多维表格或仪表盘的分享链接。成员打开链接时仍需具备相应的访问权限。
 
 连接器通过正式站的 `GET /api/integrations/feishu/overview` 读取建议、已落库评分，以及「成交 → 采纳决定 → 建议」关联的模拟成交。正式站会验证连接器凭据、绑定账户和分析师。命中率仅统计已有命中判定的有效建议，平均分只统计已有分数的有效建议。5、20、60 个交易日的收益率以正式记录为准，尚缺的周期显示为「—」。这条查询流程只读，不触发审批或成交录入。
 
@@ -53,25 +53,41 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 - **应用机器人原消息回复。** 执行 `python3 integrations/feishu/configure-report-delivery.py app`。助手沿用现有消息回复 OpenAPI，回复计入相应的飞书调用额度。
 - **关闭群报告。** 执行 `python3 integrations/feishu/configure-report-delivery.py off`。
 
+## 接口、页面和行情地址
+
+正式连接器和定时报表读取同一份私有 `feishu-app.env`。在连接器与 DaoPlatform 后端位于同一台机器时，可分别配置这三个地址。
+
+```dotenv
+FEISHU_SIMULATION_ORIGIN=http://127.0.0.1:8000
+FEISHU_PUBLIC_SITE_URL=https://daoplatform.ai
+FEISHU_MARKET_ORIGIN=https://osbornalpha.com
+```
+
+- `FEISHU_SIMULATION_ORIGIN` 用于登记、查询、评分刷新、导出和上传 Excel。填写服务根地址，连接器会拼接 `/api/integrations/feishu/`。接入凭据 `FEISHU_SIMULATION_INGEST_TOKEN` 只发送给这些接口。DaoPlatform 的连接器接口仅供本机直连。
+- `FEISHU_PUBLIC_SITE_URL` 决定群内导航、登记回执、Excel 卡片及多维表格中的下载链接。仅接受 `https://daoplatform.ai`、`https://osbornalpha.com` 和 `https://www.osbornalpha.com`，可以带末尾斜杠。配置无效时不提供站点入口，也不发送报表卡片。留空时沿用原有导航和报表链接逻辑，使用本机接口时请同时配置公开站点。
+- `FEISHU_MARKET_ORIGIN` 只用于 Excel 报表的备用日线 `/api/kline/<ticker>` 和证券名称 `/api/search`，默认使用 `https://osbornalpha.com`。这两类请求均不携带接入凭据。
+
+选择 DaoPlatform 时请停用 `FEISHU_SHARED_LOGIN_URL`，成员使用各自的 DaoPlatform 账号登录。登记回执中的持仓链接会定位到 `/analyst/positions?s=00700.HK` 这样的只读页面。Osborn Alpha 沿用 `/portfolio?s=00700.HK`。
+
 ## 分析报表看板
 
-使用已绑定的正式模拟账户登录，在「分析师」页进入报表看板，或访问 `/analyst/report`。选择全组或一位分析师后，可查看登记、得分、命中样本及建议关联的成交。从成交点开来源建议可核对原始记录。点击生成报告可阅读并导出当前范围的分析。
+使用有权查看该账本的账号登录，在「分析师」页进入报表看板，或访问 `/analyst/report`。选择全组或一位分析师后，可查看登记、得分、命中样本及建议关联的成交。从成交点开来源建议可核对原始记录。点击生成报告可阅读并导出当前范围的分析。
 
 ## Excel 模拟组合报告
 
 报表按模拟组合汇总群内已绑定分析师的建议与模拟成交：summary（全组与各分析师的持仓、Exp、盈亏、命中率）、Trade（逐笔成交与正式系统同口径的移动平均成本）、建议台账与说明页。敞口由表内公式计算；生成后先缓存公式结果，再逐格独立重算，并与正式系统持仓核对，任何不一致都不发送。
 
 - **评分。** 正式站的评分只在有人刷新时计算。生成报表前，连接器先通过 `POST /api/integrations/feishu/scores/refresh` 替群里的模拟账户执行一次「刷新评分」（与页面按钮同一套计算），再读取数据；刷新失败时照常生成，说明页注明沿用上次保存的评分。建议提出后满五个交易日才有首个评分。
-- **数据。** 建议、PM 决策、成交和评分来自正式站 `/api/integrations/feishu/export`；收盘价和汇率来自本机 DataGateway（缺价时用正式站日线，缺汇率时用 `FEISHU_REPORT_FX`）；全组与各分析师的敞口均以固定名义本金 1 亿元人民币为分母（`summary!K4`）。所用来源写在说明页。
-- **发送。** 报表存到正式站，群自定义机器人发一张卡片，带「下载 Excel」和「打开正式站」两个按钮，不占用应用接口额度。设置 `FEISHU_SHARED_LOGIN_URL` 后按钮经共享登录入口打开，群成员无需登录。
-- **正式站链接一律以模拟账户打开。** 设置 `FEISHU_SHARED_LOGIN_URL` 后，助手发出的每条消息里的 osbornalpha.com 页面链接（正式站、分析建议、我的投资等）都会改写成共享登录链接：打开时浏览器若登着别的账户，会切换为模拟账户再进入原页面。再设 `FEISHU_OPEN_LINKS_IN_FEISHU=true`，链接通过飞书 AppLink 在飞书独立窗口中打开（桌面端 7.5 及以上），不影响成员自己浏览器里的个人登录；手机端行为未经官方文档说明，启用前请实测。
+- 建议、PM 决策、成交和评分来自连接器接口 `/api/integrations/feishu/export`。收盘价、证券名称和汇率优先取自本机 DataGateway。缺少价格或名称时查询 `FEISHU_MARKET_ORIGIN`，缺少汇率时使用 `FEISHU_REPORT_FX`。全组与各分析师的敞口均以固定名义本金 1 亿元人民币为分母（`summary!K4`）。所用来源写在说明页。
+- 工作簿经 `PUT /api/integrations/feishu/reports/<name>` 上传成功后，群自定义机器人发送卡片，不占用应用接口额度。卡片上的「下载 Excel」打开公开站点的 `/analyst/report/files/<name>`，「打开正式站」进入 `/analyst`。
+- **Osborn Alpha 共享登录**仅适用于原站。设置 `FEISHU_SHARED_LOGIN_URL` 后，助手会将 osbornalpha.com 的页面链接改写为共享登录链接。打开时浏览器若登着别的账户，会切换为模拟账户再进入原页面。再设 `FEISHU_OPEN_LINKS_IN_FEISHU=true`，链接通过飞书 AppLink 在飞书独立窗口中打开（桌面端 7.5 及以上），不影响成员自己浏览器里的个人登录。手机端行为未经官方文档说明，启用前请实测。
 - **多维表格。** 设置 `FEISHU_REPORT_BITABLE_URL`（云空间中的多维表格链接，`…/base/<app_token>`）后，每份核对通过的报表同时写入该多维表格：每日汇总（按日期与范围累积）、当前持仓（每次覆盖）、模拟成交与建议台账（按编号更新）。数据从已核对的 Excel 中读出；首次运行自动建表建字段，之后只写有变化的记录，卡片增加「查看多维表格」按钮。应用需开通多维表格权限并被加为该多维表格的可编辑协作者；写入失败时卡片照常发送并注明以 Excel 为准。占比类字段以百分点保存四位小数（0.0125 即 0.0125%）。
 - **触发。** 已绑定的分析师或 PM 在群里 @助手「导出报表」，或每个交易日北京时间 16:30 后自动发送一次。@助手「生成报告」「出一份全组报告」，或模型判断为索取全组报告的其他说法，也都生成 Excel 报表。手动执行 `npm run feishu:xlsx-report`。
 - **安装。** `sh integrations/feishu/xlsx-report/install.sh --schedule` 建立 Python 环境并安装定时任务。连接器环境中设置 `FEISHU_XLSX_REPORT_ENABLED=true` 后群内指令生效。
 
 `build/feishu/feishu-app.env` 中的相关设置：`FEISHU_REPORT_BITABLE_URL`、`DATAGATEWAY_TOKEN`、`FEISHU_REPORT_APPROVER_LABEL`（默认 `PM`）、`FEISHU_SHARED_LOGIN_URL`。
 
-正式站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）和 `FEISHU_SHARED_LOGIN_EXPIRES_AT`（带时区偏移或 Z 的 ISO 8601 时间，须在未来 30 天内），且绑定的模拟账户必须是专用普通账户（非管理员），否则共享登录链接不开放。更换链接时同时更新令牌和到期时间。如需让已登录的浏览器全部下线，调用 `POST /api/integrations/feishu/shared-login/revoke`。
+启用 Osborn Alpha 共享登录时，原站需设置 `FEISHU_SHARED_LOGIN_TOKEN`（至少 40 位随机字符）和 `FEISHU_SHARED_LOGIN_EXPIRES_AT`（带时区偏移或 Z 的 ISO 8601 时间，须在未来 30 天内），且绑定的模拟账户必须是专用普通账户（非管理员），否则共享登录链接不开放。更换链接时同时更新令牌和到期时间。如需让已登录的浏览器全部下线，调用 `POST /api/integrations/feishu/shared-login/revoke`。
 
 ## 本机 OStag 群务
 

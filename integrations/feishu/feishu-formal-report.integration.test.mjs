@@ -74,7 +74,8 @@ for(const mode of ['app','webhook']){
     });
     const unexpectedCall=kind=>async()=>{unexpected.push(kind);throw Error('Unexpected '+kind);};
     const open=()=>createFormalFeishuWorkflow({
-      env:{FEISHU_DATA_DIR:directory,FEISHU_SIMULATION_ORIGIN:origin,FEISHU_SIMULATION_INGEST_TOKEN:token},
+      env:{FEISHU_DATA_DIR:directory,FEISHU_SIMULATION_ORIGIN:origin,FEISHU_SIMULATION_INGEST_TOKEN:token,
+        FEISHU_PUBLIC_SITE_URL:'https://daoplatform.ai',FEISHU_MARKET_ORIGIN:'https://quotes.example'},
       sendMessage:async message=>{messages.push(message);return {messageId:'om_native_report_'+messages.length};},
       extractWithModel:unexpectedCall('proposal extraction'),respondToChat:unexpectedCall('chat'),
       searchSecurity:unexpectedCall('security search'),

@@ -12,7 +12,8 @@ const groups = [
 ];
 const ok = file => ({code: 0, result: {status: 'ok', name: '2026-11-27.xlsx', file, tradeDate: '2026-11-27', notionalCapitalRmb: 100_000_000, groups}});
 
-function harness(t, {result, env = {}, at = '2026-11-27T08:40:00Z', delivery = hook, bitableCall} = {}) {
+function harness(t, {result, env = {}, at = '2026-11-27T08:40:00Z', delivery = hook, bitableCall,
+  uploadPath = '/analyst/report/files/2026-11-27.xlsx'} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'xlsx-report-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const file = join(dir, 'report.xlsx');
@@ -25,7 +26,7 @@ function harness(t, {result, env = {}, at = '2026-11-27T08:40:00Z', delivery = h
     runPython: async args => { calls.python.push(args); return typeof result === 'function' ? result(file) : (result ?? ok(file)); },
     fetchImpl: async (url, options) => {
       calls.fetch.push({url, options, body: options.body && typeof options.body === 'string' ? JSON.parse(options.body) : options.body});
-      if (options.method === 'PUT') return new Response(JSON.stringify({name: '2026-11-27.xlsx', path: '/analyst/report/files/2026-11-27.xlsx'}), {status: 200});
+      if (options.method === 'PUT') return Response.json({name: '2026-11-27.xlsx', path: uploadPath});
       return new Response(JSON.stringify({code: 0}), {status: 200});
     },
     readDelivery: () => delivery,
@@ -83,6 +84,36 @@ test('without a shared login link the card points at the site directly', async t
   await h.reporter.run();
   const download = h.calls.fetch[1].body.card.body.elements[1].behaviors[0].default_url;
   assert.equal(download, 'https://alpha.example/analyst/report/files/2026-11-27.xlsx');
+});
+
+test('the workbook goes to the connector API, while both card buttons use DaoPlatform even with stale shared login', async t => {
+  const api = 'http://127.0.0.1:8000';
+  const h = harness(t, {env: {FEISHU_SIMULATION_ORIGIN: api + '/', FEISHU_PUBLIC_SITE_URL: 'https://daoplatform.ai/',
+    FEISHU_MARKET_ORIGIN: 'https://quotes.example', FEISHU_OPEN_LINKS_IN_FEISHU: 'true',
+    FEISHU_SHARED_LOGIN_URL: 'https://osbornalpha.com/auth/go/' + 'k'.repeat(48)}});
+  assert.equal((await h.reporter.run()).status, 'sent');
+  const [put, post] = h.calls.fetch;
+  assert.equal(put.url, api + '/api/integrations/feishu/reports/2026-11-27.xlsx');
+  assert.equal(put.options.method, 'PUT');
+  assert.equal(put.options.redirect, 'error');
+  assert.ok(put.options.headers.authorization.startsWith('Bearer '));
+  assert.equal(post.options.headers.authorization, undefined);
+  assert.deepEqual(post.body.card.body.elements.slice(1).map(b => b.behaviors[0].default_url),
+    ['https://daoplatform.ai/analyst/report/files/2026-11-27.xlsx', 'https://daoplatform.ai/analyst']);
+  assert.doesNotMatch(JSON.stringify(post.body), /127\.0\.0\.1|quotes\.example|osbornalpha\.com|auth\/go/);
+});
+
+test('an invalid public site or unexpected upload path cannot be posted to the group', async t => {
+  const bad = harness(t, {env: {FEISHU_PUBLIC_SITE_URL: 'https://daoplatform.ai.example'}});
+  assert.equal((await bad.reporter.run()).status, 'error');
+  assert.equal(bad.calls.python.length, 0);
+  assert.equal(bad.calls.fetch.length, 0);
+  for (const uploadPath of ['//other.example/report.xlsx', '/analyst/report/files/2026-11-28.xlsx',
+    '/analyst/report/files/2026-11-27.xlsx?redirect=bad']) {
+    const h = harness(t, {env: {FEISHU_PUBLIC_SITE_URL: 'https://daoplatform.ai'}, uploadPath});
+    assert.equal((await h.reporter.run()).status, 'error');
+    assert.deepEqual(h.calls.fetch.map(c => c.options.method), ['PUT']);
+  }
 });
 
 test('a workbook that fails verification is reported, never uploaded', async t => {
@@ -164,7 +195,8 @@ test('mirrors the verified rows into the 多维表格 and adds its button, Excel
     return {};
   };
   const h = harness(t, {
-    env: {FEISHU_REPORT_BITABLE_URL: 'https://osborn.feishu.cn/base/bascnAbCdEfGhIjKlMn?table=tblx'},
+    env: {FEISHU_REPORT_BITABLE_URL: 'https://osborn.feishu.cn/base/bascnAbCdEfGhIjKlMn?table=tblx',
+      FEISHU_SIMULATION_ORIGIN: 'http://127.0.0.1:8000', FEISHU_PUBLIC_SITE_URL: 'https://daoplatform.ai'},
     bitableCall: call,
     result: file => {
       const rows = join(h.dir, 'rows.json');
@@ -176,7 +208,7 @@ test('mirrors the verified rows into the 多维表格 and adds its button, Excel
   });
   assert.equal((await h.reporter.run()).status, 'sent');
   assert.deepEqual(written, [{url: '/open-apis/bitable/v1/apps/bascnAbCdEfGhIjKlMn/tables/tbl_每日汇总/records/batch_create',
-    records: [{fields: {汇总键: '2026-11-27 全组', Excel: {text: '2026-11-27.xlsx', link: 'https://alpha.example/analyst/report/files/2026-11-27.xlsx'}}}]}]);
+    records: [{fields: {汇总键: '2026-11-27 全组', Excel: {text: '2026-11-27.xlsx', link: 'https://daoplatform.ai/analyst/report/files/2026-11-27.xlsx'}}}]}]);
   const buttons = h.calls.fetch.at(-1).body.card.body.elements.slice(1);
   assert.deepEqual(buttons.map(b => b.text.content), ['下载 Excel', '查看多维表格', '打开正式站']);
   assert.equal(buttons[1].behaviors[0].default_url, 'https://osborn.feishu.cn/base/bascnAbCdEfGhIjKlMn');

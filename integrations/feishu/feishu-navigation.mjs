@@ -1,15 +1,5 @@
 import {inferCoreMarket, normalizeSecurityTicker} from '../../src/lib/securities/ticker.ts';
-
-const officialSite = 'https://osbornalpha.com';
-
-function publicSite(configured) {
-  if (!configured) return officialSite;
-  try {
-    const parsed = new URL(configured);
-    if (parsed.href === parsed.origin + '/' && [officialSite,'https://www.osbornalpha.com'].includes(parsed.origin)) return parsed.origin;
-  } catch { /* An invalid integration endpoint must never become a public link. */ }
-  return null;
-}
+import {daoPlatformSite, publicSite} from './feishu-public-site.mjs';
 
 function baseShareLink(raw) {
   if (!raw || raw.length > 2048 || /[\s\\]/u.test(raw)) return null;
@@ -35,7 +25,8 @@ function canonicalTicker(raw) {
 }
 
 export function createFeishuNavigation(env = process.env) {
-  const site = publicSite(env.FEISHU_SIMULATION_ORIGIN);
+  const site = publicSite(env);
+  const dao = site === daoPlatformSite;
   const appId = /^cli_[0-9a-f]{16}$/iu.test(env.FEISHU_APP_ID ?? '') ? env.FEISHU_APP_ID : null;
   const bot = appId && 'https://applink.feishu.cn/client/bot/open?appId=' + appId;
   const webApp = appId && env.FEISHU_NAVIGATION_WEB_APP_ENABLED === 'true' &&
@@ -51,7 +42,7 @@ export function createFeishuNavigation(env = process.env) {
     if (target === 'home') return site + '/';
     if (target === 'analyst') return site + '/analyst';
     if (target !== 'portfolio') return null;
-    const link = new URL('/portfolio',site);
+    const link = new URL(dao ? '/analyst/positions' : '/portfolio',site);
     const listing = canonicalTicker(ticker);
     if (listing) link.searchParams.set('s',listing);
     return link.href;
@@ -67,7 +58,11 @@ export function createFeishuNavigation(env = process.env) {
     if (target === 'bot') return link ? '打开 osborn分析助手单聊 ' + link : '可以在飞书内搜索「osborn分析助手」进入单聊。';
     if (target === 'web_app') return link ? '打开飞书网页应用 ' + link : '连接器尚未配置飞书网页应用入口。\n' + render('home');
     const listing = canonicalTicker(ticker);
-    const label = {home:'Osborn Alpha 正式站',analyst:'分析建议',portfolio:listing ? '我的投资 · ' + listing : '我的投资'}[target];
+    const label = {
+      home:dao ? 'DaoPlatform 正式站' : 'Osborn Alpha 正式站',
+      analyst:'分析建议',
+      portfolio:(dao ? '模拟持仓' : '我的投资') + (listing ? ' · ' + listing : ''),
+    }[target];
     return label && link ? label + ' ' + link : '当前没有可用的正式页面入口。';
   }
   return {url,render};

@@ -2,11 +2,12 @@
 
 Usage: gather.py <out.json> [--date YYYY-MM-DD] [--scheduled]
 
-Sources, all read-only:
-  records   formal site   GET  {FEISHU_SIMULATION_ORIGIN}/api/integrations/feishu/export   (connector token)
+Sources:
+  scores    connector     POST {FEISHU_SIMULATION_ORIGIN}/api/integrations/feishu/scores/refresh (connector token)
+  records   connector     GET  {FEISHU_SIMULATION_ORIGIN}/api/integrations/feishu/export  (connector token)
   prices    DataGateway   POST {DATAGATEWAY_URL}/v1/market-data/security-prices/query    (DATAGATEWAY_TOKEN)
-            fallback      GET  {FEISHU_SIMULATION_ORIGIN}/api/kline/<ticker>             (public daily bars)
-  names     DataGateway   POST .../security-master/query, fallback GET {origin}/api/search
+            fallback      GET  {FEISHU_MARKET_ORIGIN}/api/kline/<ticker>                 (public daily bars)
+  names     DataGateway   POST .../security-master/query, fallback GET {FEISHU_MARKET_ORIGIN}/api/search
   FX        DataGateway   POST .../fx/query (CNY per unit), fallback FEISHU_REPORT_FX="HKD=0.85,USD=6.66"
 Every fallback that is used is written into the workbook's 说明 sheet.
 
@@ -30,6 +31,7 @@ ACTION = {'buy': '买入', 'add': '加仓', 'trim': '减仓', 'sell': '卖出', 
 HORIZON = {'short': '短期', 'mid': '中期', 'long': '长期'}
 FX_RANGE = {'HKD': (0.5, 1.5), 'USD': (5.0, 9.0)}  # CNY per unit; anything else means a wrong quote
 REQUESTER = {'requesting_system': 'osbornalpha-feishu-report'}
+DEFAULT_MARKET_ORIGIN = 'https://osbornalpha.com'
 EXIT_NOTHING = 3
 
 
@@ -45,12 +47,13 @@ def env(name, default=None):
 def http_json(method, url, token=None, body=None, timeout=40):
     headers = {'accept': 'application/json'}
     data = None
-    if token:
-        headers['authorization'] = 'Bearer ' + token
     if body is not None:
         headers['content-type'] = 'application/json'
         data = json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    if token:
+        # A redirect to a public endpoint must not forward the original service credential.
+        request.add_unredirected_header('Authorization', 'Bearer ' + token)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.load(response)
 
@@ -79,8 +82,11 @@ def codes(ticker, market):
 class Sources:
     """The HTTP sources, each optional except the formal site."""
 
-    def __init__(self, origin, ingest_token, gateway_url=None, gateway_token=None):
+    def __init__(self, origin, ingest_token, gateway_url=None, gateway_token=None, *, market_origin=DEFAULT_MARKET_ORIGIN):
         self.origin, self.ingest_token = origin.rstrip('/'), ingest_token
+        self.market_origin = market_origin.rstrip('/')
+        self.kline_label = 'osbornalpha 日线' if self.market_origin.lower() in (
+            DEFAULT_MARKET_ORIGIN, 'https://www.osbornalpha.com') else '备用日线'
         self.gateway_url, self.gateway_token = (gateway_url or '').rstrip('/'), gateway_token
         self._kline = {}
 
@@ -114,12 +120,12 @@ class Sources:
     def kline_closes(self, ticker, market):
         if ticker not in self._kline:
             query = 'range=1y' + ('&adjust=none' if market == 'A' else '')
-            bars = http_json('GET', f'{self.origin}/api/kline/{urllib.parse.quote(ticker)}?{query}').get('bars') or []
+            bars = http_json('GET', f'{self.market_origin}/api/kline/{urllib.parse.quote(ticker)}?{query}').get('bars') or []
             self._kline[ticker] = {dt.datetime.fromtimestamp(b['time'], BJ).date(): float(b['close']) for b in bars if b.get('close')}
         return self._kline[ticker]
 
     def search_name(self, ticker):
-        rows = http_json('GET', f'{self.origin}/api/search?q={urllib.parse.quote(ticker)}&limit=5')
+        rows = http_json('GET', f'{self.market_origin}/api/search?q={urllib.parse.quote(ticker)}&limit=5')
         rows = rows.get('results', rows) if isinstance(rows, dict) else rows
         for row in rows or []:
             if str(row.get('t') or row.get('ticker', '')).upper() == ticker.upper():
@@ -169,7 +175,7 @@ def parse_fx_override(text):
     return rates
 
 
-def gather(sources, bindings, day, *, scheduled=False, approver='PM', fx_override=None):
+def gather(sources, bindings, day, *, scheduled=False, approver='PM', fx_override=None, site_name='Osborn Alpha'):
     owner = (bindings.get('simulationAccount') or {}).get('id')
     if not owner or (bindings.get('simulationAccount') or {}).get('confirmed') is not True:
         raise GatherError('正式模拟账户未绑定')
@@ -211,7 +217,7 @@ def gather(sources, bindings, day, *, scheduled=False, approver='PM', fx_overrid
             earlier = [d for d in bars if d <= day_wanted]
             if earlier:
                 last = max(earlier)
-                found[ticker] = (bars[last], last.isoformat(), 'osbornalpha 日线')
+                found[ticker] = (bars[last], last.isoformat(), sources.kline_label)
         return found
 
     today = closes_on(day)
@@ -306,8 +312,8 @@ def gather(sources, bindings, day, *, scheduled=False, approver='PM', fx_overrid
     unscored = sum(1 for r in recs if r['hit'] is None and r['score'] is None)
     if unscored:
         notes.append(('评分', f'{unscored} 条建议还没有评分（提出后满 5 个交易日才评分，或暂缺行情），收益、命中与评分显示「-」。'))
-    notes.insert(0, ('来源', '建议、PM 决策、模拟成交与评分取自正式系统（osbornalpha），只含群内已绑定的分析师；'
-                           '建议编号、成交编号为正式系统编号前 8 位。'))
+    notes.insert(0, ('来源', f'建议、PM 决策、模拟成交与评分取自正式系统（{site_name}），只含群内已绑定的分析师；'
+                            '建议编号、成交编号为正式系统编号前 8 位。'))
     return {
         'banner': f'正式系统记录：群内已绑定分析师的建议与模拟成交（截至 {day.isoformat()}）',
         'notes': [list(n) for n in notes],
@@ -332,10 +338,13 @@ def main(argv=None):
     origin, token = env('FEISHU_SIMULATION_ORIGIN'), env('FEISHU_SIMULATION_INGEST_TOKEN')
     if not origin or not token:
         raise GatherError('FEISHU_SIMULATION_ORIGIN / FEISHU_SIMULATION_INGEST_TOKEN 未配置')
-    sources = Sources(origin, token, env('DATAGATEWAY_URL', 'http://127.0.0.1:8800'), env('DATAGATEWAY_TOKEN'))
+    sources = Sources(origin, token, env('DATAGATEWAY_URL', 'http://127.0.0.1:8800'), env('DATAGATEWAY_TOKEN'),
+                      market_origin=env('FEISHU_MARKET_ORIGIN', DEFAULT_MARKET_ORIGIN))
+    public_site = env('FEISHU_PUBLIC_SITE_URL', '').lower().rstrip('/')
     day = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(BJ).date()
     data = gather(sources, bindings, day, scheduled=args.scheduled,
-                  approver=env('FEISHU_REPORT_APPROVER_LABEL', 'PM'), fx_override=env('FEISHU_REPORT_FX'))
+                  approver=env('FEISHU_REPORT_APPROVER_LABEL', 'PM'), fx_override=env('FEISHU_REPORT_FX'),
+                  site_name='DaoPlatform' if public_site == 'https://daoplatform.ai' else 'Osborn Alpha')
     if data is None:
         return EXIT_NOTHING
     Path(args.out).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
