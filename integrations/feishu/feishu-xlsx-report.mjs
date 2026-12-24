@@ -1,12 +1,13 @@
 // The Excel simulation report (飞书模拟组合报告): run the Python generator, store the workbook on the
 // formal site, and post a card through the group's custom bot. The custom bot webhook is outside the
 // app's monthly OpenAPI quota and cannot carry files, so the card links to the stored workbook
-// (through the shared login link when FEISHU_SHARED_LOGIN_URL is set).
+// (optionally through shared login on Osborn Alpha).
 import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {bitableTarget, larkBitableCall, syncBitable} from './feishu-bitable-report.mjs';
+import {daoPlatformSite, publicSite} from './feishu-public-site.mjs';
 import {readReportDelivery} from './feishu-report-delivery.mjs';
 import {createSiteLinks} from './feishu-shared-link.mjs';
 import {signWebhook, validFeishuWebhook} from './feishu-webhook.mjs';
@@ -97,7 +98,8 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
   const outDir = resolve(env.FEISHU_REPORT_OUT_DIR || join(root, 'build', 'reports', 'xlsx'));
   const ledger = join(outDir, 'sent.json');
   const python = env.FEISHU_REPORT_PYTHON || join(root, 'build', 'feishu', 'xlsx-venv', 'bin', 'python');
-  const origin = String(env.FEISHU_SIMULATION_ORIGIN || '').replace(/\/+$/u, '');
+  const apiOrigin = String(env.FEISHU_SIMULATION_ORIGIN || '').replace(/\/+$/u, '');
+  const site = env.FEISHU_PUBLIC_SITE_URL ? publicSite(env) : apiOrigin;
   let running = null, lastOnDemand = 0;
   const seenEvents = [];
 
@@ -114,18 +116,21 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
   const notify = (text, config) => postWebhook(config, {msg_type: 'text', content: {text: '正式报表：' + text}}, fetchImpl);
 
   async function upload(file, name) {
-    const response = await fetchImpl(`${origin}/api/integrations/feishu/reports/${encodeURIComponent(name)}`, {
+    const response = await fetchImpl(`${apiOrigin}/api/integrations/feishu/reports/${encodeURIComponent(name)}`, {
       method: 'PUT', body: readFileSync(file),
       headers: {authorization: 'Bearer ' + env.FEISHU_SIMULATION_INGEST_TOKEN, 'content-type': XLSX},
       redirect: 'error', signal: AbortSignal.timeout(30000)});
     const body = await response.json().catch(() => null);
-    if (!response.ok || typeof body?.path !== 'string') throw Error(`正式站未保存报表（HTTP ${response.status}）。`);
+    if (!response.ok) throw Error(`正式站未保存报表（HTTP ${response.status}）。`);
+    if (body?.path !== '/analyst/report/files/' + encodeURIComponent(name)) throw Error('正式站返回的报表路径与上传文件不符。');
     return body.path;
   }
   const siteLinks = createSiteLinks(env);
   function links(path) {
-    if (siteLinks.active) return {downloadUrl: siteLinks.link(path), siteUrl: siteLinks.link('/analyst')};
-    return {downloadUrl: origin + path, siteUrl: origin + '/analyst'};
+    if (site !== daoPlatformSite && siteLinks.active) {
+      return {downloadUrl: siteLinks.link(path), siteUrl: siteLinks.link('/analyst')};
+    }
+    return {downloadUrl: site + path, siteUrl: site + '/analyst'};
   }
 
   // The 多维表格 is a view of the same verified workbook; if it cannot be updated the card still goes out.
@@ -156,6 +161,7 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
       // launchd fires in local time; only the first run in the Beijing weekday window after the close sends.
       if (clock.weekday > 5 || clock.minutes < 16 * 60 + 30 || sent()[clock.date]) return {status: 'skipped'};
     }
+    if (!site) throw Error('请核对报表公开站点 FEISHU_PUBLIC_SITE_URL。');
     const args = ['--out-dir', outDir, ...(scheduled ? ['--scheduled'] : []), ...(date ? ['--date', date] : [])];
     const {result} = await runPython(args, {env, python});
     if (result.status === 'nothing') {
@@ -168,7 +174,8 @@ export function createXlsxReporter({directory, env = process.env, runPython = de
       return {status: result.status, error: reason};
     }
     const path = await upload(result.file, result.name);
-    const card = {...links(path), ...await mirror(result, links(path).downloadUrl)};
+    const buttons = links(path);
+    const card = {...buttons, ...await mirror(result, buttons.downloadUrl)};
     await postWebhook(config, reportCard(result, card), fetchImpl);
     if (scheduled) markSent(result.tradeDate, result.name);
     log(`飞书模拟组合报告已发送：${result.name}`);

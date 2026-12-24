@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
+import os
+import secrets
 import tempfile
 import unittest
 import urllib.error
+import urllib.request
 from unittest import mock
 from pathlib import Path
 
@@ -54,6 +58,8 @@ def export(trades=True):
 
 class FakeSources:
     """No DataGateway by default: exercises the fallbacks."""
+
+    kline_label = 'osbornalpha 日线'
 
     def __init__(self, gateway=None, fx=None, bars=None, refresh_error=None):
         self.gateway, self.fx = gateway or {}, fx or {}
@@ -116,8 +122,64 @@ class DefaultDayTest(unittest.TestCase):
 class GatherTest(unittest.TestCase):
     day = dt.date(2026, 11, 27)
 
+    def test_a_redirect_does_not_forward_the_connector_credential(self):
+        with mock.patch.object(urllib.request, 'urlopen', return_value=io.BytesIO(b'{}')) as send:
+            gather.Sources('http://127.0.0.1:8000', secrets.token_urlsafe(32)).export(OWNER)
+        request = send.call_args.args[0]
+        self.assertTrue(request.has_header('Authorization'))
+        redirected = urllib.request.HTTPRedirectHandler().redirect_request(
+            request, None, 302, 'Found', {}, 'https://quotes.example/')
+        self.assertFalse(redirected.has_header('Authorization'))
+
+    def test_local_connector_and_public_market_fallbacks_use_separate_origins_and_credentials(self):
+        api = 'http://127.0.0.1:8000'
+        token = secrets.token_urlsafe(32)
+        for override in (None, 'https://quotes.example/'):
+            market = (override or 'https://osbornalpha.com').rstrip('/')
+            requests = []
+
+            def fetch(method, url, token=None, **kwargs):
+                requests.append((method, url, token))
+                if '/scores/refresh?' in url:
+                    return {'scored': 0}
+                if '/export?' in url:
+                    return export()
+                if '/api/kline/' in url:
+                    return {'bars': [{'time': dt.datetime(2026, 11, 27, tzinfo=gather.BJ).timestamp(), 'close': 26}]}
+                if '/api/search?' in url:
+                    return {'results': [{'t': '00991.HK', 'n': '样本制造'}]}
+                self.fail('unexpected report request')
+
+            with self.subTest(market=market), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'feishu-bindings.json').write_text(json.dumps(BINDINGS), encoding='utf-8')
+                config = {'FEISHU_RUNTIME_DIR': directory, 'FEISHU_SIMULATION_ORIGIN': api + '/',
+                          'FEISHU_PUBLIC_SITE_URL': 'https://daoplatform.ai/', 'FEISHU_SIMULATION_INGEST_TOKEN': token,
+                          'FEISHU_REPORT_FX': 'HKD=0.8,USD=7.0'}
+                if override:
+                    config['FEISHU_MARKET_ORIGIN'] = override
+                dest = root / 'report.json'
+                with mock.patch.dict(os.environ, config, clear=True), mock.patch.object(gather, 'http_json', fetch):
+                    self.assertEqual(gather.main([str(dest), '--date', self.day.isoformat()]), 0)
+                data = json.loads(dest.read_text(encoding='utf-8'))
+                self.assertIn('DaoPlatform', data['notes'][0][1])
+                self.assertIn('备用日线' if override else 'osbornalpha 日线', data['priceNote'])
+                self.assertNotIn('127.0.0.1', dest.read_text(encoding='utf-8'))
+                self.assertEqual(data['securities']['991 HK']['name'], '样本制造')
+                self.assertEqual([(m, url) for m, url, _ in requests[:2]], [
+                    ('POST', f'{api}/api/integrations/feishu/scores/refresh?owner={OWNER}&afterTicker='),
+                    ('GET', f'{api}/api/integrations/feishu/export?owner={OWNER}'),
+                ])
+                self.assertTrue(all(credential == token for _, _, credential in requests[:2]))
+                self.assertTrue(all(m == 'GET' and url.startswith(market + '/api/') and credential is None
+                                    for m, url, credential in requests[2:]))
+                urls = [url for _, url, _ in requests]
+                self.assertIn(market + '/api/kline/00991.HK?range=1y', urls)
+                self.assertIn(market + '/api/search?q=00991.HK&limit=5', urls)
+
     def test_maps_formal_records_with_fallback_prices_and_manual_fx(self):
         d = gather.gather(FakeSources(), BINDINGS, self.day, fx_override='HKD=0.8,USD=7.0', approver='示例 PM（PM）')
+        self.assertIn('Osborn Alpha', d['notes'][0][1])
         self.assertEqual(d['analysts'], ['示例分析师甲（analyst-a）', '示例分析师乙（analyst-b）'])
         self.assertNotIn('nav', d)
         self.assertNotIn('navNote', d)

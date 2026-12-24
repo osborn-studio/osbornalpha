@@ -52,6 +52,8 @@ test('the formal connector persists and replays a PM-approved fill without a Dem
   const env = {
     FEISHU_DATA_DIR:directory,
     FEISHU_SIMULATION_ORIGIN:'http://127.0.0.1:' + server.address().port,
+    FEISHU_PUBLIC_SITE_URL:'https://daoplatform.ai',
+    FEISHU_MARKET_ORIGIN:'https://quotes.example',
     FEISHU_SIMULATION_INGEST_TOKEN:token,
     REPLAY_PORT:'not-a-port',
   };
@@ -132,6 +134,9 @@ test('the formal connector persists and replays a PM-approved fill without a Dem
   assert.equal(registered.tradeId,tradeId);
   assert.equal(registered.demoId,null);
   assert.ok(messages.at(-1).text.includes('#'+tradeId.slice(0,8)));
+  assert.ok(messages.at(-1).text.includes('https://daoplatform.ai/analyst\n'));
+  assert.ok(messages.at(-1).text.includes('https://daoplatform.ai/analyst/positions?s=00700.HK'));
+  assert.doesNotMatch(messages.at(-1).text,/127\.0\.0\.1|quotes\.example|osbornalpha\.com/);
   assert.ok(!messages.at(-1).text.includes(tradeId));
   assert.equal(workflow.receive(pmReply).duplicate,true);
   workflow.receive(approval(7,pending.summaryId));

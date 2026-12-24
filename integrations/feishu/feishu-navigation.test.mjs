@@ -18,6 +18,45 @@ test('formal navigation uses known public pages and canonical tickers without re
   }
 });
 
+test('DaoPlatform links use the public site, including the confirmed security and an independent Base URL',()=>{
+  const base='https://team.feishu.cn/base/Example?table=tbl1';
+  const nav=createFeishuNavigation({FEISHU_SIMULATION_ORIGIN:'http://127.0.0.1:8000',
+    FEISHU_PUBLIC_SITE_URL:'https://daoplatform.ai/',FEISHU_MARKET_ORIGIN:'https://quotes.example',
+    FEISHU_NAVIGATION_BASE_URL:base});
+  assert.equal(nav.render('home'),'DaoPlatform 正式站 https://daoplatform.ai/');
+  assert.equal(nav.url('analyst'),'https://daoplatform.ai/analyst');
+  assert.equal(nav.url('context'),'https://daoplatform.ai/');
+  assert.equal(nav.url('portfolio'),'https://daoplatform.ai/analyst/positions');
+  assert.equal(nav.render('context','991.hk'),'模拟持仓 · 00991.HK https://daoplatform.ai/analyst/positions?s=00991.HK');
+  assert.equal(nav.url('portfolio','600519.SH'),'https://daoplatform.ai/analyst/positions?s=600519.SH');
+  assert.equal(nav.url('portfolio','NVDA&redirect=bad'),'https://daoplatform.ai/analyst/positions');
+  assert.equal(nav.url('base'),base);
+  assert.doesNotMatch(nav.render('directory'),/osbornalpha\.com|127\.0\.0\.1|quotes\.example/);
+});
+
+test('both Osborn Alpha addresses keep the original routes, also when selected explicitly',()=>{
+  for (const site of ['https://osbornalpha.com','https://www.osbornalpha.com']) {
+    for (const env of [{FEISHU_SIMULATION_ORIGIN:site+'/'},
+      {FEISHU_SIMULATION_ORIGIN:'http://localhost:8000',FEISHU_PUBLIC_SITE_URL:site}]) {
+      const nav=createFeishuNavigation(env);
+      assert.equal(nav.render('home'),'Osborn Alpha 正式站 '+site+'/');
+      assert.equal(nav.render('portfolio','NVDA'),'我的投资 · NVDA '+site+'/portfolio?s=NVDA');
+    }
+  }
+});
+
+test('a bad public override never falls back to a different site or disables the Feishu links',()=>{
+  for (const value of ['http://daoplatform.ai','https://www.daoplatform.ai','https://daoplatform.ai.example',
+    'https://daoplatform.ai:8443','https://user@daoplatform.ai','https://daoplatform.ai/api/..',
+    'https://daoplatform.ai?from=api','https://daoplatform.ai/#api','http://127.0.0.1:8000','not a URL']) {
+    const nav=createFeishuNavigation({FEISHU_SIMULATION_ORIGIN:'https://osbornalpha.com',FEISHU_PUBLIC_SITE_URL:value,
+      FEISHU_APP_ID:appId});
+    for (const target of ['home','portfolio','analyst','context']) assert.equal(nav.url(target,'NVDA'),null);
+    assert.doesNotMatch(nav.render('portfolio','NVDA'),/https?:/);
+    assert.ok(nav.url('bot'));
+  }
+});
+
 test('private bot chat and enabled web application are distinct official AppLinks',()=>{
   const env={FEISHU_APP_ID:appId};
   const nav=createFeishuNavigation(env);
