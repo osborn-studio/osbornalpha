@@ -41,19 +41,33 @@ function stub({hosted,local=()=>completion('本地答复'),backup=status(503)}) 
     options:{fetchImpl,allowCloudFallback:true,formalTrades:true,onFallback:event=>events.push(event)}};
 }
 
-test('the preferred model answers chat and extraction first, without local-only context',async()=>{
-  const mock=stub({hosted:({input})=>completion(input.receivedAt ? proposal : {reply:'在，听到了。'})});
-  const kinds=[];
-  assert.equal(await createFeishuChatResponder(env,mock.options)({
-    text:'ou_example fixture@example.invalid 能听到吗？',isApprover:true,
-    history:[{role:'assistant',content:'fixture-private-report-rows'}],
-    groupContext:[{member:'群成员',said:'fixture-private-group-message',assistant:'请补充上市市场'}],
-  },kind=>kinds.push(kind)),'在，听到了。');
-  assert.deepEqual(await createFeishuLlmExtractor(env,mock.options)({text:proposalText,receivedAt,
-    conversation:[{role:'user',content:'fixture-private-turn'}]},kind=>kinds.push(kind)),proposal);
+const history=[
+  {role:'user',content:'ou_example 群里有哪些分析师，我的邮箱 fixture@example.invalid'},
+  {role:'assistant',content:'1. 示例甲\n2. 示例乙\n见 https://site-fixture.invalid/list?token=fixture-link'},
+  {role:'user',content:'密码：fixture-private-password'},
+];
+const groupContext=[{member:'示例丙',said:'联系我 13800000000',assistant:'请补充上市市场'}];
+const proposalContext={ticker:'NVDA',action:'buy',status:'awaiting_approval',execution:{direction:'buy',quantity:200,price:150,currency:'USD'}};
+const readContext={source:'formal_report',scope:'named',analyst:'示例甲',sections:['scores']};
+
+test('the preferred model answers first and sees the recent conversation without identifiers or credentials',async()=>{
+  const mock=stub({hosted:({input})=>completion(input.receivedAt ? proposal : {reply:'第二个是示例乙。'})});
+  const kinds=[],sent=[];
+  assert.equal(await createFeishuChatResponder(env,mock.options)({text:'第二个是谁',isApprover:true,history,groupContext,proposalContext,readContext,
+    onSentHistory:turns=>sent.push(turns)},kind=>kinds.push(kind)),'第二个是示例乙。');
+  assert.deepEqual(await createFeishuLlmExtractor(env,mock.options)({text:proposalText,receivedAt,isSupplement:true,
+    priorFields:{reference_price:987.65},conversation:history.slice(0,2)},kind=>kinds.push(kind)),proposal);
   assert.deepEqual(mock.urls(),[hostedUrl,hostedUrl]);
   assert.deepEqual(kinds,['priority','priority']);
   assert.deepEqual(mock.events,[]);
+  const turns=[{role:'user',content:'[飞书标识] 群里有哪些分析师，我的邮箱 [联系方式]'},
+    {role:'assistant',content:'1. 示例甲\n2. 示例乙\n见 [链接]'}];
+  const [chat,extraction]=mock.calls.map(call=>call.input);
+  assert.deepEqual(chat,{text:'第二个是谁',isAnalyst:false,isApprover:true,history:turns,proposalContext,
+    recentPublicGroupExchanges:[{member:'示例丙',said:'联系我 [联系方式]',assistant:'请补充上市市场'}],readContext});
+  assert.deepEqual(sent,[turns]);
+  assert.deepEqual(extraction.conversation,turns);
+  assert.deepEqual(extraction.knownFields,['reference_price']);
   for (const {options,body} of mock.calls) {
     assert.equal(options.headers.Authorization,'Bearer fixture-hosted-key');
     assert.equal(options.redirect,'error');
@@ -62,15 +76,27 @@ test('the preferred model answers chat and extraction first, without local-only 
     assert.deepEqual(body.response_format,{type:'json_object'});
     assert.ok(body.max_completion_tokens>4000,'hidden reasoning needs room in the output limit');
     for (const key of ['temperature','max_tokens','enable_thinking']) assert.equal(key in body,false,key);
-    assert.doesNotMatch(options.body,/ou_example|fixture@example|fixture-private|fixture-hosted-key|fixture-local-key/);
+    assert.doesNotMatch(body.messages[0].content,/本轮只带当前消息/);
+    assert.doesNotMatch(options.body,/ou_example|fixture@example|fixture-private|fixture-link|987\.65|fixture-hosted-key|fixture-local-key/);
   }
+});
+
+test('the backup model still receives only the current message',async()=>{
+  const mock=stub({hosted:status(503),local:status(503),backup:({input})=>completion(input.receivedAt ? proposal : {reply:'你指哪份名单？'})});
+  assert.equal(await createFeishuChatResponder({...backupEnv},mock.options)({text:'第二个是谁',isApprover:true,history,groupContext,proposalContext,readContext}),'你指哪份名单？');
+  await createFeishuLlmExtractor({...backupEnv},mock.options)({text:proposalText,receivedAt,conversation:history.slice(0,2)});
+  const sent=mock.calls.filter(call=>call.url===backupUrl);
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[0].input,{text:'第二个是谁',isAnalyst:false,isApprover:true,history:[],proposalContext:null,
+    readContext:{source:'formal_report',scope:'named',sections:['scores']}});
+  for (const {input} of sent) assert.doesNotMatch(JSON.stringify(input),/示例|NVDA|13800000000/);
 });
 
 test('the preferred model needs its switch, a complete configuration and explicit consent to plain HTTP',async()=>{
   const plain={FEISHU_LLM_PRIORITY_BASE_URL:'http://relay-fixture.invalid/v1'};
   for (const change of [plain,{...plain,FEISHU_LLM_PRIORITY_ALLOW_INSECURE:'1'},{FEISHU_LLM_PRIORITY_API_KEY:''},
     {FEISHU_LLM_PRIORITY_MODEL:''},{FEISHU_LLM_PRIORITY_MODEL:'model a'},{FEISHU_LLM_PRIORITY_REASONING_EFFORT:'none'},
-    {FEISHU_LLM_PRIORITY_TIMEOUT_MS:'0'},{FEISHU_LLM_PRIORITY_BASE_URL:''},
+    {FEISHU_LLM_PRIORITY_TIMEOUT_MS:'0'},{FEISHU_LLM_PRIORITY_LOCAL_AFTER_MS:'-1'},{FEISHU_LLM_PRIORITY_BASE_URL:''},
     ...['https://user@relay-fixture.invalid/v1','https://relay-fixture.invalid/v1?a=1','https://relay-fixture.invalid/','ftp://relay-fixture.invalid/v1']
       .map(FEISHU_LLM_PRIORITY_BASE_URL=>({FEISHU_LLM_PRIORITY_BASE_URL}))]) {
     const settings={...env,...change};
@@ -131,12 +157,70 @@ test('an unusable answer from the preferred model is not retried elsewhere',asyn
   }
 });
 
-test('questions about one summary and messages holding credentials start with the local model',async()=>{
+test('a message holding a credential stays with the local model',async()=>{
   const mock=stub({});
   const chat=createFeishuChatResponder(env,mock.options);
-  assert.equal(await chat({text:'这个是每股成交价吗？',proposalContext:{ticker:'NVDA',action:'buy',status:'awaiting_approval'}}),'本地答复');
   for (const text of ['帮我看下 sk_fixture0123456789','key 是 sk-fixture0123456789','fixture-hosted-key 能用吗']) await chat({text});
   assert.deepEqual(new Set(mock.urls()),new Set([localUrl]));
+});
+
+const waits=ms=>async({options})=>{await delay(ms,null,{signal:options.signal});};
+test('a slow preferred model competes with the local model and the first answer is used',async()=>{
+  const settings={...env,FEISHU_LLM_PRIORITY_LOCAL_AFTER_MS:'40'};
+  const late=(ms,answer)=>async call=>{await waits(ms)(call);return completion(answer);};
+  const localFirst=stub({hosted:late(3000,{reply:'迟到的答复。'})});
+  assert.equal(await createFeishuChatResponder({...settings},localFirst.options)({text:'在吗？'}),'本地答复');
+  assert.deepEqual(localFirst.events,[{component:'chat',success:true,reason:'MODEL_SLOW',source:'priority'}]);
+  assert.ok(localFirst.calls[0].options.signal.aborted);
+
+  const hostedFirst=stub({hosted:late(120,{reply:'赶上了。'}),local:late(3000,'本地答复'),backup:()=>completion({reply:'备用答复。'})});
+  assert.equal(await createFeishuChatResponder({...backupEnv,...settings},hostedFirst.options)({text:'在吗？'}),'赶上了。');
+  await delay(20);
+  assert.deepEqual(hostedFirst.urls(),[hostedUrl,localUrl],'the cancelled local request must not reach the backup');
+  assert.ok(hostedFirst.calls[1].options.signal.aborted);
+  assert.deepEqual(hostedFirst.events,[]);
+
+  const localDown=stub({hosted:late(150,{reply:'还是我来。'}),local:status(503)});
+  assert.equal(await createFeishuChatResponder({...settings},localDown.options)({text:'在吗？'}),'还是我来。');
+  const bothDown=stub({hosted:async call=>{await waits(80)(call);return status(503)();},local:status(503)});
+  await assert.rejects(createFeishuChatResponder({...settings},bothDown.options)({text:'在吗？'}),{code:'MODEL_HTTP'});
+  assert.deepEqual(bothDown.urls(),[hostedUrl,localUrl]);
+  assert.deepEqual(bothDown.events,[{component:'chat',success:false,reason:'MODEL_HTTP',status:503,source:'priority'}]);
+});
+
+test('only repeated slowness pauses the preferred model',async()=>{
+  const settings={...env,FEISHU_LLM_PRIORITY_LOCAL_AFTER_MS:'20'};
+  let slow=true;
+  const mock=stub({hosted:async call=>{if (slow) await waits(3000)(call);return completion({reply:'我在。'});}});
+  const chat=createFeishuChatResponder(settings,mock.options);
+  const ask=()=>chat({text:'在吗？'});
+  await ask();await ask();
+  slow=false;
+  assert.equal(await ask(),'我在。');
+  slow=true;
+  await ask();await ask();await ask();
+  slow=false;
+  assert.equal(await ask(),'本地答复');
+  assert.equal(mock.calls.filter(call=>call.url===hostedUrl).length,6);
+});
+
+test('general explanations pass, while records the preferred model never saw are withheld',async()=>{
+  let reply;
+  const chat=createFeishuChatResponder(env,stub({hosted:()=>completion({reply})}).options);
+  const ask=(text,context)=>chat({text:'我这边情况如何？',...context,...(text && {text})});
+  for (reply of ['你手头有 2 条待确认的提案','手上还压着两笔需要点头的单子','待办：3 条','你有新的待确认提案','你目前没有待办','暂无模拟成交','他的持仓为零',
+    '程舒的命中率是 62.5%','命中率为八成','平均分 78 分','他持有 200 股腾讯','成交价 38.5 港元','你的建议都已登记','报表显示表现不错']) {
+    assert.match(await ask(),/^你要核对本群待办/,reply);
+  }
+  for (reply of ['命中率一般是命中结果数÷已结算样本数。样本少时波动会很大，别只看单一百分比。','模拟成交要补两项：股数和每股价。','没有股数就不能登记模拟成交。',
+    '你可以直接发一条带标的和动作的建议。','提案要等 PM 回复「同意」才会登记。','评分会看 5、20、60 个交易日的收益率。','假设 10 条里命中 6 条，命中率就是 60%。',
+    '你没有审批权限，需要已绑定的确认人来同意。','如果有一条建议写错了，回复撤回就行。']) {
+    assert.equal(await ask(),reply);
+  }
+  reply='占比 85% 偏高，风险比较集中。';
+  assert.equal(await ask('仓位占比85%算高吗'),reply);
+  reply='程舒的命中率更高，是 62.5%。';
+  assert.equal(await ask('谁更高',{history:[{role:'user',content:'查评分'},{role:'assistant',content:'程舒：命中率 62.5%\n李四：命中率 40%'}]}),reply);
 });
 
 test('each group hears once that its messages now go to the preferred model',async t=>{
@@ -175,5 +259,5 @@ test('each group hears once that its messages now go to the preferred model',asy
   await ask(backupOnly);
   assert.equal(notices.length,2);
   assert.match(notices[0],/本地模型响应较慢时/);
-  assert.match(notices[1],/优先使用外部云端模型.*去除飞书标识和联系方式/);
+  assert.match(notices[1],/优先使用外部云端模型.*近期相关对话.*去除飞书标识、联系方式和链接.*持仓和评分/);
 });

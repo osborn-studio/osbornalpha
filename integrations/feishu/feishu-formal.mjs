@@ -16,7 +16,8 @@ export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,e
   const config = readFeishuBindings(directory);
   const syncFormal = createFormalSync(env);
   const modelOptions = {readPrompt:createPublishedPromptReader(approvedPromptPath(directory),env),allowCloudFallback:true,
-    onFallback:({component,success,reason,source,status}) => console.info(source==='priority' ? '飞书优先模型不可用，已改用本地模型' : '飞书模型备用调用',
+    onFallback:({component,success,reason,source,status}) => console.info(source!=='priority' ? '飞书模型备用调用' :
+      reason==='MODEL_SLOW' ? '飞书优先模型较慢，已采用本地模型' : '飞书优先模型不可用，已改用本地模型',
       component,reason,...(status ? [status] : []),success ? '成功' : '失败')};
   try {
     const priority = feishuPriorityModel(env);

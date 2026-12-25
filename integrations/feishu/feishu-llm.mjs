@@ -256,10 +256,11 @@ function fallbackSettings(env, primary, allowed) {
 // The preferred hosted model is tried before the local one. It has its own switch, address and credential.
 const priorityByEnv=new WeakMap();
 const priorityPauseMs=60_000;
+const prioritySlowLimit=3;
 const reasoningEfforts=new Set(['low','medium','high','xhigh','max']);
 export function feishuPriorityModel(env) {
   if (env.FEISHU_LLM_PRIORITY_ENABLED !== 'true') return null;
-  const [baseUrl,model,apiKey,timeoutSetting]=['BASE_URL','MODEL','API_KEY','TIMEOUT_MS']
+  const [baseUrl,model,apiKey,timeoutSetting,localAfterSetting]=['BASE_URL','MODEL','API_KEY','TIMEOUT_MS','LOCAL_AFTER_MS']
     .map(name=>String(env['FEISHU_LLM_PRIORITY_'+name] ?? '').trim());
   let url;
   try { url=new URL(baseUrl); } catch { throw invalidSettings(); }
@@ -268,14 +269,16 @@ export function feishuPriorityModel(env) {
     (loopbackHosts.has(url.hostname) || env.FEISHU_LLM_PRIORITY_ALLOW_INSECURE==='true'));
   const basePath=url.pathname.replace(/\/+$/,'');
   const timeoutMs=timeoutSetting ? Number(timeoutSetting) : 15_000;
+  const localAfterMs=localAfterSetting ? Number(localAfterSetting) : 6_000;
   const effort=String(env.FEISHU_LLM_PRIORITY_REASONING_EFFORT ?? '').trim() || 'medium';
   if (!permitted || url.username || url.password || url.search || url.hash || !basePath.endsWith('/v1') ||
       !model || model.length>200 || /\s/.test(model) || !/^[\x21-\x7e]{1,512}$/.test(apiKey) ||
-      !reasoningEfforts.has(effort) || !Number.isSafeInteger(timeoutMs) || timeoutMs<1 || timeoutMs>60_000) throw invalidSettings();
+      !reasoningEfforts.has(effort) ||
+      [timeoutMs,localAfterMs].some(ms=>!Number.isSafeInteger(ms) || ms<1 || ms>60_000)) throw invalidSettings();
   url.pathname=basePath+'/chat/completions';
   let health=priorityByEnv.get(env);
-  if (!health) priorityByEnv.set(env,health={pausedUntil:0});
-  return {url,bailian:false,effort,model,timeoutMs,health,
+  if (!health) priorityByEnv.set(env,health={pausedUntil:0,slow:0});
+  return {url,bailian:false,effort,model,timeoutMs,localAfterMs,health,
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey}};
 }
 
@@ -294,8 +297,22 @@ function cloudText(text,primary,...hosted) {
     if (credential && text.includes(credential)) return null;
   }
   return withoutFeishuIds(text)
+    .replace(/(模拟账户尾号\s*)[\da-z]+/giu,'$1[标识]')
     .replace(/\bcli_[\w-]+|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/giu,'[标识]')
     .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}|(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/giu,'[联系方式]');
+}
+
+// Only the preferred model receives earlier turns. A turn holding a credential is left out altogether.
+function hostedTurns(turns,keys,...models) {
+  return turns.flatMap(turn=>{
+    const safe={...turn};
+    for (const key of keys) {
+      const text=turn[key] && cloudText(turn[key],...models);
+      if (text===null) return [];
+      if (text) safe[key]=text.replace(/https?:\/\/[^\s，。；）]+/giu,'[链接]');
+    }
+    return [safe];
+  });
 }
 
 function cloudReadContext(readContext) {
@@ -305,10 +322,13 @@ function cloudReadContext(readContext) {
 }
 
 const cloudContextGuidance = '\n本轮只带当前消息和有限的结构化上下文。此前名单、报表及草稿原值保留在本地。引用之前报表查询新的栏目用 scope=context，需要原文、数值或列表才能解释时只追问缺少的部分，不猜测具体记录。';
+const cloudToolGuidance = '索取页面或问如何进入页面用 navigation，不知道引用的标的时用 target=context 并省略 ticker，本地会结合群内原回执。' +
+  '索取群报告、群报表或未指定对象的整份报告用 {"read":"group_report"}（发送本群 Excel 报表）。查询某项具体指标缺少对象时返回 scope=context 的 formal_report。';
 const cloudChatGuidance = '\n整个回答必须是单个 JSON 对象。询问待办、登记过的建议、评分、命中率、成交、仓位或名单时只返回对应的 read 工具。' +
-  '索取页面或问如何进入页面用 navigation，不知道引用的标的时用 target=context 并省略 ticker，本地会结合群内原回执。' +
-  '例如“我手头还有哪些事得我点头？”返回 {"read":"pending"}；无论有没有待办，你都没拿到记录，只有工具能给出实际结果。' +
-  '索取群报告、群报表或未指定对象的整份报告用 {"read":"group_report"}（发送本群 Excel 报表）。查询某项具体指标缺少对象时返回 scope=context 的 formal_report。普通聊天、流程说明返回 {"reply":"一句自然的答复"}。reply 里禁止报告私人业务记录、姓名、数量、分数或状态。';
+  '例如“我手头还有哪些事得我点头？”返回 {"read":"pending"}；无论有没有待办，你都没拿到记录，只有工具能给出实际结果。' + cloudToolGuidance +
+  '普通聊天、流程说明返回 {"reply":"一句自然的答复"}。reply 里禁止报告私人业务记录、姓名、数量、分数或状态。';
+const priorityChatGuidance = '\n整个回答必须是单个 JSON 对象。聊天、概念和流程说明，以及看 history、recentPublicGroupExchanges 或 proposalContext 就能回答的追问，返回 {"reply":"自然的答复"}。' +
+  '这些内容里的姓名、数值和状态可以直接引用。其中没有的业务记录不要自己写，要查新的或最新的待办、建议、评分、命中率、成交、仓位或名单时，只返回对应的 read 工具。' + cloudToolGuidance;
 
 function mayFailOver(error) {
   if (!(error instanceof ModelFailure)) return false;
@@ -322,41 +342,65 @@ function usableModels(backup) {
   return backup.models.filter(model=>!(backup.billing.spent.get(model)>now));
 }
 
-async function infer(primary, priority, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
+const unanswered = error => error instanceof ModelFailure && !['MODEL_OUTPUT','MODEL_REPLY_BLOCKED'].includes(error.code);
+
+async function infer(primary, priority, backup, fetchImpl, localRequest, makePriorityRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
   const inferLocally = settings => inferWithBackup(settings,backup,fetchImpl,localRequest,makeCloudRequest,parse,component,onFallback,onCloudRequest);
-  if (!priority || !makeCloudRequest || priority.health.pausedUntil>Date.now()) return inferLocally(primary);
+  if (!priority || !makePriorityRequest || priority.health.pausedUntil>Date.now()) return inferLocally(primary);
+  const {health} = priority;
   const deadline = performance.now() + primary.timeoutMs;
-  // At least half of the time limit stays available for the local model and its backup.
-  const timeoutMs = Math.min(priority.timeoutMs,Math.floor(primary.timeoutMs/2));
-  if (!timeoutMs) return inferLocally(primary);
-  let answer;
-  try {
-    const pending = requestCompletion({...priority,timeoutMs},fetchImpl,makeCloudRequest());
-    onCloudRequest?.('priority');
-    answer = await pending;
-  } catch (error) {
-    if (!(error instanceof ModelFailure) || error.code==='MODEL_REPLY_BLOCKED') throw error;
-    // An outage or rejected credential should not delay every following message.
-    if (['MODEL_TIMEOUT','MODEL_TRANSPORT','MODEL_HTTP'].includes(error.code)) priority.health.pausedUntil=Date.now()+priorityPauseMs;
-    let success = false;
-    try {
-      const result = await inferLocally({...primary,timeoutMs:Math.max(1,Math.floor(deadline-performance.now()))});
-      success = true;
-      return result;
-    } finally {
-      if (onFallback) try {
-        onFallback({component,success,reason:error.code,source:'priority',...(error.status && {status:error.status})});
-      } catch { /* Observing cannot retry a request. */ }
-    }
+  const hostedAbort = new AbortController(), localAbort = new AbortController();
+  const report = event => {
+    if (onFallback) try { onFallback({component,...event,source:'priority'}); } catch { /* Observing cannot retry a request. */ }
+  };
+  const pause = () => { health.pausedUntil=Date.now()+priorityPauseMs; health.slow=0; };
+  const tooSlow = () => { if (++health.slow>=prioritySlowLimit) pause(); };
+  let local;
+  const startLocal = () => local ??= inferLocally({...primary,signal:localAbort.signal,
+    timeoutMs:Math.max(1,Math.floor(deadline-performance.now()))}).then(result=>({result}),localError=>({localError}));
+
+  const hosted = requestCompletion({...priority,signal:hostedAbort.signal,timeoutMs:Math.min(priority.timeoutMs,primary.timeoutMs)},
+    fetchImpl,makePriorityRequest()).then(answer=>({answer}),error=>({error}));
+  onCloudRequest?.('priority');
+  // A slow preferred model competes with the local one. The first answer is used and the other request is cancelled.
+  let timer;
+  const headStart = new Promise(resolve => { timer=setTimeout(resolve,Math.min(priority.localAfterMs,Math.floor(primary.timeoutMs/2))); });
+  let first = await Promise.race([hosted,headStart]);
+  clearTimeout(timer);
+  first ??= await Promise.race([hosted,startLocal()]);
+  if (unanswered(first.localError)) first = await hosted;
+
+  if ('answer' in first) {
+    localAbort.abort();
+    health.slow=0;
+    // As with the other models, an answer that fails validation is never retried elsewhere.
+    return parse(first.answer,'priority');
   }
-  // As with the other models, an answer that fails validation is never retried elsewhere.
-  return parse(answer,true);
+  if (!('error' in first)) {
+    hostedAbort.abort();
+    tooSlow();
+    report({success:!first.localError,reason:'MODEL_SLOW'});
+    if (first.localError) throw first.localError;
+    return first.result;
+  }
+  const {error} = first;
+  if (!(error instanceof ModelFailure) || error.code==='MODEL_REPLY_BLOCKED') {
+    localAbort.abort();
+    throw error;
+  }
+  // An outage or rejected credential should not delay every following message.
+  if (['MODEL_TRANSPORT','MODEL_HTTP'].includes(error.code)) pause();
+  else if (error.code==='MODEL_TIMEOUT') tooSlow();
+  const {result,localError} = await startLocal();
+  report({success:!localError,reason:error.code,...(error.status && {status:error.status})});
+  if (localError) throw localError;
+  return result;
 }
 
 async function inferWithBackup(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
-  if (!backup || !makeCloudRequest || !usableModels(backup).length) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
+  if (!backup || !makeCloudRequest || !usableModels(backup).length) return parse(await requestCompletion(primary,fetchImpl,localRequest));
   const reserve = Math.min(backup.timeoutMs,Math.floor(primary.timeoutMs/2));
-  if (!reserve) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
+  if (!reserve) return parse(await requestCompletion(primary,fetchImpl,localRequest));
   const deadline = performance.now() + primary.timeoutMs;
   let answer;
   try {
@@ -373,10 +417,10 @@ async function inferWithBackup(primary, backup, fetchImpl, localRequest, makeClo
         const left=Math.floor(deadline-performance.now());
         if (left<1) break;
         try {
-          const cloudAnswer = requestCompletion({...backup,model,timeoutMs:Math.min(left,backup.timeoutMs)},
+          const cloudAnswer = requestCompletion({...backup,model,signal:primary.signal,timeoutMs:Math.min(left,backup.timeoutMs)},
             fetchImpl,makeCloudRequest());
           if (!cloudError) onCloudRequest?.();
-          const result = parse(await cloudAnswer,true);
+          const result = parse(await cloudAnswer,'backup');
           success = true;
           return result;
         } catch (failure) {
@@ -395,11 +439,11 @@ async function inferWithBackup(primary, backup, fetchImpl, localRequest, makeClo
       if (error.code!=='MODEL_TIMEOUT' || localMs<1) throw cloudError;
       answer=await requestCompletion({...primary,timeoutMs:localMs},fetchImpl,localRequest);
     } finally {
-      if (onFallback) try { onFallback({component,success,reason}); } catch { /* Observing cannot retry a request. */ }
+      if (onFallback && !primary.signal?.aborted) try { onFallback({component,success,reason}); } catch { /* Observing cannot retry a request. */ }
     }
   }
   // Validate the model answer outside the transport catch. Rejected actions and evidence are never retried elsewhere.
-  return parse(answer,false);
+  return parse(answer);
 }
 
 // Hosted reasoning models reject "none", and their hidden reasoning counts towards the output limit.
@@ -407,12 +451,19 @@ function hostedOptions(effort,{temperature:_temperature,max_tokens:maxTokens,...
   return {reasoning_effort:effort,...options,max_completion_tokens:maxTokens+8000};
 }
 
-async function requestCompletion({url,bailian,effort,model,timeoutMs,headers},fetchImpl,options) {
+async function requestCompletion({url,bailian,effort,model,timeoutMs,headers,signal:cancelled},fetchImpl,options) {
   const expiresAt = performance.now() + timeoutMs;
-  const signal = AbortSignal.timeout(timeoutMs);
+  const controller = new AbortController();
+  const {signal} = controller;
+  const stop = () => controller.abort();
+  const stopped = () => new ModelFailure(cancelled?.aborted ? 'MODEL_CANCELLED' : 'MODEL_TIMEOUT');
+  if (cancelled?.aborted) throw stopped();
+  const clock = AbortSignal.timeout(timeoutMs);
+  clock.addEventListener('abort',stop,{once:true});
+  cancelled?.addEventListener('abort',stop,{once:true});
   let onTimeout;
   const deadline = new Promise((_,reject) => {
-    onTimeout = () => reject(new ModelFailure('MODEL_TIMEOUT'));
+    onTimeout = () => reject(stopped());
     signal.addEventListener('abort',onTimeout,{once:true});
   });
   try {
@@ -434,10 +485,12 @@ async function requestCompletion({url,bailian,effort,model,timeoutMs,headers},fe
     if (performance.now() >= expiresAt) throw new ModelFailure('MODEL_TIMEOUT');
     return answer;
   } catch (error) {
-    if (signal.aborted) throw new ModelFailure('MODEL_TIMEOUT');
+    if (signal.aborted) throw stopped();
     if (error instanceof ModelFailure) throw error;
     throw new ModelFailure('MODEL_TRANSPORT');
   } finally {
+    clock.removeEventListener('abort',stop);
+    cancelled?.removeEventListener('abort',stop);
     signal.removeEventListener('abort',onTimeout);
   }
 }
@@ -472,20 +525,24 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
         ],
       };
       const safeText=cloudText(text,settings,priority,backup);
-      const makeCloudRequest=safeText && (() => {
-        const data={text:safeText,receivedAt:captured.receivedAt,isSupplement,...cloudReadContext(priorRead),
+      const hostedRequest=context => {
+        const data={text:safeText,receivedAt:captured.receivedAt,isSupplement,...(context ?? cloudReadContext(priorRead)),
           ...(pendingApproval && {pendingApproval:true})};
         if (isSupplement) {
           data.knownFields=Object.keys(captured.priorFields);
           data.pendingFields=(pendingFields ?? []).filter(key=>textFields.has(key) || numericFields.has(key));
         }
-        return {...request,messages:[{role:'system',content:instructions+(formalTrades ? formalTradePrompt : '')+cloudContextGuidance+
+        return {...request,messages:[{role:'system',content:instructions+(formalTrades ? formalTradePrompt : '')+(context ? '' : cloudContextGuidance)+
           '\nknownFields 是草稿中已有非空值的字段名，pendingFields 是仍缺的字段；只提取当前消息的补充。'},
           {role:'user',content:JSON.stringify(data)}]};
-      });
-      return await infer(settings,priority,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) =>
+      };
+      const makePriorityRequest=() => {
+        const turns=hostedTurns(recentChat,['content'],settings,priority,backup);
+        return hostedRequest({...(priorRead && {readContext:priorRead}),...(turns.length && {conversation:turns})});
+      };
+      return await infer(settings,priority,backup,fetchImpl,request,safeText && makePriorityRequest,safeText && (()=>hostedRequest()),(answer,source) =>
         readInterpretation(answer,{text,priorFields,pendingFields,isSupplement,formalTrades,allowReads,
-          onRawPacket:cloud ? undefined : onRawPacket}),'extraction',onFallback,onCloudRequest);
+          onRawPacket:source ? undefined : onRawPacket}),'extraction',onFallback,onCloudRequest);
     } catch {
       // Provider errors can echo credentials and message content.
       throw Error('飞书建议识别模型暂时不可用。');
@@ -557,10 +614,35 @@ function plainChatReply(answer, proposalContext) {
   return characters.length <= limit ? text : characters.slice(0,limit-1).join('') + '…';
 }
 
-const privateRecordWords = /待办|待[你您我他她]?确认|待处理|待审|点头|提案|审批|建议|模拟|成交|持仓|仓位|占比|命中|得分|评分|胜率|入账|登记|确认单|订单|账户|组合|股票|均价|股价|报价|分析师|投研|研究员|报表/u;
-const recordNumber = /[\d０-９%％]|[零〇一二两三四五六七八九十百千万亿半]+(?:点[零〇一二两三四五六七八九]+)?\s*(?:[条笔个项位名人成分股手单次元%％]|百分点)|百分之|[几多]笔|[多几若]条/u;
-const recordStatus = /暂无|没有|未查到|未发现|为零|无记录|无待办|空的|都(?:已|没)|(?:已|仍|尚|正在|等待|未|待|需要)(?:经)?(?:登记|提交|成交|执行|采纳|批准|审批|确认)|(?:有|剩|积压|还有)(?:一些|待办|交易|新的|待确认)|(?:记录|报表|回执)显示|(?:本群|群里|账户|组合)(?:中|里)?(?:目前|现在)?(?:有|持有|包括|都是|分别是|为)/u;
-function cloudChatReply(answer,question) {
+// A hosted model without any records in front of it can only invent the group's figures or their status.
+const recordNoun = '(?:待办|待确认|提案|建议|单子|订单|持仓|成交(?!价)|记录|确认单)';
+const recordCount = '(?:\\d+|[一二两三四五六七八九十]+|几)\\s*[条笔个项单份]';
+const recordClaims = [
+  // 命中率为八成；仓位占比 85%；持有 200 股
+  /(?:命中|胜率|占比|仓位|得分|评分|平均分|收益率|均价|成交价|现价|股价|持仓|持有)[^，。！？；\n]{0,12}?(?:\d[\d.,]*\s*(?:[%％股元块成]|分(?!钟)|[港美]元)|百分之|[一二两三四五六七八九]成)/u,
+  // 手上还压着两笔需要点头的单子；待办有 2 条
+  new RegExp(`(?:有|剩|压着|积压|共|累计|目前|现在|(?:提交|登记|确认)了)[^，。！？；\\n]{0,4}?${recordCount}[^，。！？；\\n]{0,8}(?:${recordNoun}|点头)`,'u'),
+  new RegExp(`${recordNoun}[^，。！？；\\n]{0,4}(?:有|共|是|为|剩|[:：])\\s*${recordCount}`,'u'),
+  new RegExp(`有(?:一些|新的|不少|若干)[^，。！？；\\n]{0,6}${recordNoun}`,'u'),
+  // 暂无模拟成交；你的建议都已登记；报表显示……
+  new RegExp(`(?:暂无|未查到|未发现|没有(?:任何|新的|需要|待)?|无)[^，。！？；\\n]{0,4}${recordNoun}(?!时|的话)`,'u'),
+  new RegExp(`${recordNoun}[^，。！？；\\n]{0,4}(?:暂无|没有|为零|是空的|都(?:已|没))[^，。！？；\\n]{0,4}$`,'u'),
+  /(?:记录|报表|回执|系统)(?:里)?显示/u,
+];
+const generalStatement = /例如|比如|假设|假如|举例|举个例子|打个比方|一般|通常/u;
+const conditionalClause = /如果|要是|若|只要|每[条笔个份次]|当.*时/u;
+
+function inventsRecords(reply,question) {
+  return reply.split(/[。！？\n]/u).some(sentence => !generalStatement.test(sentence) && sentence.split(/[，；]/u).some(clause => {
+    if (conditionalClause.test(clause) || !recordClaims.some(claim=>claim.test(clause))) return false;
+    // Repeating a figure from the question is not a new claim.
+    const figures=clause.match(/\d+(?:\.\d+)?/gu);
+    return !figures?.every(figure=>question.includes(figure));
+  }));
+}
+
+const showsRecords = text => new RegExp(recordNoun+'|命中|评分|占比|仓位','u').test(text) && /\d|暂无|没有/u.test(text);
+function hostedChatReply(answer,question,{history = [],recentPublicGroupExchanges = [],proposalContext = null} = {}) {
   let packet;
   try { packet=JSON.parse(answer); } catch { throw new ModelFailure('MODEL_OUTPUT'); }
   const tool=parseFeishuReadTool(packet);
@@ -568,13 +650,11 @@ function cloudChatReply(answer,question) {
   if (!isRecord(packet) || Object.keys(packet).length!==1 || typeof packet.reply!=='string') {
     throw new ModelFailure('MODEL_OUTPUT');
   }
-  const reply=plainChatReply(packet.reply,null);
+  const reply=plainChatReply(packet.reply,proposalContext);
   if (typeof reply!=='string') throw new ModelFailure('MODEL_OUTPUT');
-  // The backup never sees the underlying account records. A prose answer cannot supply their values or status.
-  if (privateRecordWords.test(question+reply) && (recordNumber.test(reply) || recordStatus.test(reply))) {
-    return '你要核对本群待办，还是某位分析师的建议、评分、模拟成交或持仓？';
-  }
-  return reply;
+  const sawRecords=proposalContext || history.some(turn=>turn.role==='assistant' && showsRecords(turn.content)) ||
+    recentPublicGroupExchanges.some(turn=>showsRecords(turn.assistant));
+  return !sawRecords && inventsRecords(reply,question) ? '你要核对本群待办，还是某位分析师的建议、评分、模拟成交或持仓？' : reply;
 }
 
 export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,promptCandidate = activePrompt,readPrompt = () => promptCandidate,
@@ -604,16 +684,24 @@ export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,
       if (cached && cached.until > Date.now()) return structuredClone(cached.query);
       const request={temperature:0.2,max_tokens:768,messages};
       const safeText=cloudText(captured.text,settings,priority,backup);
-      const makeCloudRequest=safeText && (() => ({...request,response_format:{type:'json_object'},messages:[
-        {role:'system',content:chatPrompt+cloudContextGuidance+cloudChatGuidance},
-        {role:'user',content:JSON.stringify({text:safeText,isAnalyst:captured.isAnalyst,isApprover:captured.isApprover,
-          history:[],proposalContext:null,...cloudReadContext(priorRead)})},
-      ]}));
-      // Proposal details stay local, so a question about one summary goes to the model that can see it.
-      return await infer(settings,captured.proposalContext ? null : priority,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) => {
-        if (onSentHistory) try { onSentHistory(cloud ? [] : captured.history); } catch { /* Observing must not affect the answer. */ }
-        const result=cloud ? cloudChatReply(answer,safeText) : plainChatReply(answer,captured.proposalContext);
-        if (!cloud && typeof result === 'object') {
+      const hostedRequest=(guidance,context) => ({...request,response_format:{type:'json_object'},messages:[
+        {role:'system',content:chatPrompt+guidance},
+        {role:'user',content:JSON.stringify({text:safeText,isAnalyst:captured.isAnalyst,isApprover:captured.isApprover,...context})},
+      ]});
+      let shared;
+      const makePriorityRequest=() => {
+        const groupTurns=hostedTurns(captured.recentPublicGroupExchanges ?? [],['member','said','assistant'],settings,priority,backup);
+        shared={history:hostedTurns(captured.history,['content'],settings,priority,backup),proposalContext:captured.proposalContext,
+          ...(groupTurns.length && {recentPublicGroupExchanges:groupTurns}),...(priorRead && {readContext:priorRead})};
+        return hostedRequest(priorityChatGuidance,shared);
+      };
+      const makeCloudRequest=() => hostedRequest(cloudContextGuidance+cloudChatGuidance,
+        {history:[],proposalContext:null,...cloudReadContext(priorRead)});
+      return await infer(settings,priority,backup,fetchImpl,request,safeText && makePriorityRequest,safeText && makeCloudRequest,(answer,source) => {
+        const seen=source==='priority' ? shared : source ? {} : captured;
+        if (onSentHistory) try { onSentHistory(seen.history ?? []); } catch { /* Observing must not affect the answer. */ }
+        const result=source ? hostedChatReply(answer,safeText,seen) : plainChatReply(answer,captured.proposalContext);
+        if (!source && typeof result === 'object') {
           if (readDecisions.size >= 128) readDecisions.delete(readDecisions.keys().next().value);
           readDecisions.set(key,{query:structuredClone(result),until:Date.now()+300_000});
         }
