@@ -30,7 +30,7 @@ export function SourceDrawerProvider({children}:{children:ReactNode}){
 export function SourceButton({payload,children,className,label,style}:{payload:DrawerPayload;children:ReactNode;className?:string;label?:string;style?:CSSProperties}){
   const ctx=useContext(DrawerContext);
   return (
-    <button type="button" aria-label={label} title={label} style={style} onClick={()=>ctx?.open(payload)} data-source-button=""
+    <button type="button" aria-label={label} title={label} style={style} onClick={()=>ctx?.open(payload)} data-source-button="" data-prov={payload.kind==="aggregate"||payload.kind==="valuation"||payload.kind==="vendor_derived"?"derived":"value"}
       className={`cursor-pointer rounded font-mono tabular-nums hover:outline hover:outline-1 hover:outline-[var(--border-active)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${className??''}`}>
       {children}
     </button>
@@ -41,7 +41,7 @@ export function SourceButton({payload,children,className,label,style}:{payload:D
 export function SourceDot({payload,cx,cy}:{payload:DrawerPayload;cx:number;cy:number}){
   const ctx=useContext(DrawerContext);
   return (
-    <circle cx={cx} cy={cy} r={4} tabIndex={-1} aria-hidden="true" strokeWidth={2} data-source-button=""
+    <circle cx={cx} cy={cy} r={4} tabIndex={-1} aria-hidden="true" strokeWidth={2} data-source-button="" data-prov={payload.kind==="aggregate"||payload.kind==="valuation"||payload.kind==="vendor_derived"?"derived":"value"}
       className="cursor-pointer fill-[var(--bg-elevated)] stroke-[var(--accent)]"
       onClick={()=>ctx?.open(payload)} />
   );

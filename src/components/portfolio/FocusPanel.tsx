@@ -1,5 +1,7 @@
 'use client';
 
+import {LiveRegion} from '../research-ui/provenance/LiveRegion';
+import {ProvScope} from '../research-ui/provenance/ProvScope';
 import { AudienceMarker, QuoteHint, useRights } from '@/components/DataRights';
 import { useLocale, useTranslations } from 'next-intl';
 import { Card, Metric, Tag } from '@/components/ui';
@@ -12,7 +14,8 @@ import { formatDateLocale, type AppLocale } from '@/lib/i18n/locale';
 import type { Decision, Position } from '@/lib/supabase/database.types';
 import type { LiveQuote } from '@/lib/hooks/useQuote';
 
-export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
+export function FocusPanel({ ticker, quote:rawQuote, position, decisions, onChanged, loadedAt }: {
+  loadedAt?:number|null;
   ticker: string;
   quote: LiveQuote | null;
   position: Position | null;
@@ -22,6 +25,7 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
   const access = useRights()?.quotes;
   const t = useTranslations('portfolio');
   const locale = useLocale() as AppLocale;
+  const quote=access?.allowed===false||!rawQuote||rawQuote.price<=0?null:rawQuote;
   const open = latestOpenDecision(decisions, ticker);
   const u = position ? unrealizedPnl(position, quote?.price ?? null) : null;
   const market = quote?.market ?? classifyMarket(ticker);
@@ -31,6 +35,7 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
 
   return (
     <Card className="space-y-3">
+      <LiveRegion mixed source={quote?.source} fetchedAt={quote&&loadedAt!=null?new Date(loadedAt).toISOString():quote?.fetchedAt}>
       <div className="flex items-baseline justify-between">
         <div>
           <span className="font-serif text-lg text-[var(--text)]">{quote?.name ?? ticker}</span>
@@ -55,14 +60,14 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
           primaryLabel={t('focusPanel.totalMarketValue')}
           primaryValue={marketValue != null ? formatPrice(marketValue, currencySymbol) : '—'}
           secondaryLabel={t('focusPanel.holdingQuantity')}
-          secondaryValue={position ? position.shares.toLocaleString(locale) : '—'}
+          secondaryValue={position ? <ProvScope scope="user">{position.shares.toLocaleString(locale)}</ProvScope> : '—'}
         />
         <PositionMetricCard
           label={t('focusPanel.price')}
           primaryLabel={<>{t('focusPanel.currentPrice')}<QuoteHint /></>}
           primaryValue={quote ? formatPriceFor(market, quote.price, currencySymbol) : '—'}
           secondaryLabel={t('focusPanel.averagePrice')}
-          secondaryValue={position ? formatPriceFor(market, position.avg_cost, currencySymbol) : '—'}
+          secondaryValue={position ? <ProvScope scope="user">{formatPriceFor(market, position.avg_cost, currencySymbol)}</ProvScope> : '—'}
         />
         <PositionMetricCard
           label={t('focusPanel.positionPnl')}
@@ -74,11 +79,12 @@ export function FocusPanel({ ticker, quote, position, decisions, onChanged }: {
         />
       </div>
 
-      <div data-density="data" className="grid grid-cols-2 gap-[var(--row-gap)] sm:grid-cols-3">
+      </LiveRegion>
+      <ProvScope scope="user"><div data-density="data" className="grid grid-cols-2 gap-[var(--row-gap)] sm:grid-cols-3">
         <Metric label={t('focusPanel.targetPrice')} value={open?.target_price ? formatPriceFor(market, open.target_price) : '—'} />
         <Metric label={t('focusPanel.stopLoss')} value={open?.stop_loss ? formatPriceFor(market, open.stop_loss) : '—'} />
         <Metric label={t('focusPanel.confidence')} value={open?.confidence != null ? `${open.confidence}%` : '—'} />
-      </div>
+      </div></ProvScope>
 
       <DecisionForm ticker={ticker} onDone={onChanged} />
       <TradeForm ticker={ticker} currentPrice={quote?.price ?? null} openDecision={open} onDone={onChanged} />
@@ -105,7 +111,7 @@ function PositionMetricCard({ label, primaryLabel, primaryValue, secondaryLabel,
   primaryLabel: React.ReactNode;
   primaryValue: string;
   secondaryLabel: string;
-  secondaryValue: string;
+  secondaryValue: React.ReactNode;
   change?: number;
 }) {
   const trendClass = change == null || change === 0
@@ -118,7 +124,7 @@ function PositionMetricCard({ label, primaryLabel, primaryValue, secondaryLabel,
       <div className={`num mt-0.5 text-lg font-semibold ${trendClass}`}>{primaryValue}</div>
       <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-2 text-xs">
         <span className="text-[var(--text-muted)]">{secondaryLabel}</span>
-        <span className={`num ${trendClass}`}>{secondaryValue}</span>
+        <div className={`num ${trendClass}`}>{secondaryValue}</div>
       </div>
     </div>
   );

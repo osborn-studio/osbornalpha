@@ -3,11 +3,40 @@
 // Inputs drawer (spec §9.5, canvas boards 2 and 7 "M-Drawer"): a modal dialog — right-hand drawer from 640px, bottom sheet
 // below — with two tabs: frozen inputs (+ the registered value, shown only here) and the settlement timeline. Public cards
 // load GET /api/judgments/[id] for the full settlement history and the claim; private cards use the card alone.
+import type {Input} from '@/lib/judgments/types';
+import {Num} from '../research-ui/provenance/Num';
+import {Calculation,EvidenceNumber} from '../research-ui/provenance/ResearchNumber';
+import {SourceDrawerShell} from '../research-ui/source-drawer/SourceDrawer';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { JudgmentDetailResponse } from './api-types';
 import { SettlementTimeline } from './SettlementTimeline';
 import { LINK, inputRows, minute, registeredValue, segmentClass, type AnyCard } from './view-model';
+
+export function FrozenInput({input}:{input:Input}){
+  const [open,setOpen]=useState(false);
+  if(input.kind==='financial_fact'){
+    const s=input.snapshot;
+    return <EvidenceNumber input={{handle:input.hash,label:s.concept,valueText:s.value_text,unit:s.unit,
+      ref:{v:1,kind:'financial_fact',id:input.ref.fact_id,as_of:input.available_at}}}>{s.value_text} {s.unit}</EvidenceNumber>;
+  }
+  if(input.kind==='financial_metric'){
+    const s=input.snapshot;
+    return <Calculation expr={s.metric+' · '+s.derivation.formula_version} inputs={s.derivation.rows.filter(row=>s.lineage.some(i=>i.fact_id===row.fact_id)).map(i=>({
+      handle:i.fact_id,label:i.concept,valueText:i.value_text,unit:i.unit,ref:{v:1,kind:'financial_fact',id:i.fact_id,as_of:input.available_at},
+    }))}>{s.value_text} {s.unit}</Calculation>;
+  }
+  // Judgment vintages use a composite key independent of the observation UUID.
+  if(input.kind!=='macro_observation')return null;
+  const s=input.snapshot;
+  return <>
+    <Num prov={{kind:'value',record:{kind:'frozen_input',id:input.hash}}} onOpen={()=>setOpen(true)}>{s.value} {s.unit}</Num>
+    {open&&<SourceDrawerShell title={s.series_id} mark="judgment" onClose={()=>setOpen(false)}>
+      <div className="break-all p-3 text-sm">{s.period_end} · {s.value} {s.unit} · {s.vintage_id} · {input.available_at}
+        <p>{input.origin.publisher} · {input.origin.adapter}</p><p>SHA-256 · {input.hash}</p></div>
+    </SourceDrawerShell>}
+  </>;
+}
 
 export type DrawerTab = 'inputs' | 'timeline';
 
@@ -85,10 +114,10 @@ export function InputsDrawer({ card, initialTab = 'inputs', onClose }: { card: A
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.map((r) => (
+                      {rows.map((r,index) => (
                         <tr key={r.key} className="border-t border-[var(--border)]">
                           <td className="px-2 py-1 text-[var(--text-dim)]">{t(`ui.inputKind.${r.kind}`)}</td>
-                          <td className="num break-all px-2 py-1">{r.ref}</td>
+                          <td className="num break-all px-2 py-1">{r.ref} {detail?.judgment.inputs[index]&&<FrozenInput input={detail.judgment.inputs[index]}/>}</td>
                           <td className="num px-2 py-1 text-[var(--text-dim)]">{r.date}</td>
                           <td className="px-2 py-1">{r.origin}</td>
                           <td className="px-2 py-1">{r.href ? <a className={LINK} href={r.href}>{t('ui.drawer.source')}</a> : <span className="text-[var(--text-muted)]">—</span>}</td>

@@ -1,5 +1,7 @@
 'use client';
 
+import {LiveRegion,quoteSources} from '../research-ui/provenance/LiveRegion';
+import {useRights,Unavailable} from '../DataRights';
 import { useTranslations } from 'next-intl';
 import { Panel } from '@/components/ui';
 import { portfolioMarketValueByCurrency, unrealizedPnl } from '@/lib/portfolio/pnl';
@@ -13,7 +15,8 @@ const MARKET_GROUPS = [
   { market: 'A', currency: 'CNY', symbol: '¥', flag: '🇨🇳', labelKey: 'aShareMarketValue' },
 ] as const;
 
-export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus }: {
+export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus, loadedAt }: {
+  loadedAt?:number|null;
   positions: Position[];
   quotes: Record<string, LiveQuote | null>;
   watchTickers: string[];
@@ -21,12 +24,18 @@ export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus 
   onFocus: (t: string) => void;
 }) {
   const t = useTranslations('portfolio');
+  const access=useRights()?.quotes;
   const prices = Object.fromEntries(Object.entries(quotes).map(([tk, q]) => [tk, q?.price ?? null]));
   const marketValues = portfolioMarketValueByCurrency(positions, prices);
   const open = positions.filter((p) => p.shares > 0 && !p.closed_at);
   const held = new Set(open.map((p) => p.ticker));
 
+  if(access?.allowed===false)return <div className="space-y-2">
+    <Unavailable access={access} kind="quotes"/>
+    {Array.from(new Set([...held,...watchTickers])).map(ticker=><button type="button" key={ticker} className="block text-sm" onClick={()=>onFocus(ticker)}>{ticker}</button>)}
+  </div>;
   return (
+    <LiveRegion source={quoteSources(quotes)} fetchedAt={loadedAt==null?undefined:new Date(loadedAt).toISOString()}>
     <div data-positions-rail className="space-y-3">
       <Panel title={t('positionsRail.positionsTitle', { count: open.length })}>
         <div className="space-y-3">
@@ -114,6 +123,7 @@ export function PositionsRail({ positions, quotes, watchTickers, focus, onFocus 
         </div>
       </Panel>
     </div>
+    </LiveRegion>
   );
 }
 

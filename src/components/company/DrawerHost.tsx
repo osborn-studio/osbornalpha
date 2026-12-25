@@ -59,7 +59,7 @@ export function DrawerHost({ ticker, asOf, admin, children }: { ticker: string; 
               ? <DisclosureDrawer ticker={ticker} asOf={asOf} admin={admin} target={target} onClose={() => { if (live) close(); }} />
               : target.kind === 'withheld'
                 ? <WithheldDrawer id={target.id} reason={target.reason} title={target.title} onClose={() => { if (live) close(); }} />
-                : <FormulaDrawer asOf={asOf} target={target} onClose={() => { if (live) close(); }} onOpenInput={(factId) => open({ kind: 'historyByFact', factId, scaleExp: target.scaleExp })} />}
+                : <FormulaDrawer ticker={ticker} asOf={asOf} target={target} onClose={() => { if (live) close(); }} onOpenInput={(factId) => open({ kind: 'historyByFact', factId, scaleExp: target.scaleExp })} />}
           </div>
         );
       })}

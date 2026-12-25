@@ -19,7 +19,7 @@ export type Locale='zh'|'en';
 export const pick=(b:Bilingual|null|undefined,locale:Locale):string=>b?b[locale]:'';
 // ---- overview JSON (GET /api/macro/overview; shapes owned by src/lib/macro/views.ts, Task 13) ----
 export interface SourceJson{publisher:Bilingual;via:Bilingual|null;fetch_host:string;adapter:Adapter;rights:Rights;attribution:Bilingual}
-export interface IndicatorRowJson{observation_id:string|null;series_id:string;name:Bilingual;value_text:string|null;unit:string;change:{kind:ChangeKind;value_text:string}|null;
+export interface IndicatorRowJson{previous?:IndicatorRow['previous'];observation_id:string|null;series_id:string;name:Bilingual;value_text:string|null;unit:string;change:{kind:ChangeKind;value_text:string}|null;
  period_end:string|null;available_at:string|null;timeliness:Timeliness;status:'A'|'M'|'R';reason?:Bilingual;retrieval_id:string|null;sparkline:string[]}
 export type ChangeKindJson='new_release'|'revised'|'late'|'missing';
 export interface ChangeItemJson{series_id:string;kind:ChangeKindJson;period_end:string|null}
@@ -53,11 +53,11 @@ export type MissingInput={observation_id:string;missing:true};
 export interface VersionJson extends ProvenanceJson{inputs:(ProvenanceJson|MissingInput)[]}
 export interface VersionsJson{series_id:string;read_series_id:string;period_end:string;versions:VersionJson[]}
 
-export interface IndicatorView{seriesId:string;observationId:string|null;name:string;status:SeriesStatus;reason:string|null;muted:boolean;value:string;valueText:string|null;unit:string;unitKey:string;change:TypedChange|null;
+export interface IndicatorView{previous?:IndicatorRowJson['previous'];availableAt:string|null;seriesId:string;observationId:string|null;name:string;status:SeriesStatus;reason:string|null;muted:boolean;value:string;valueText:string|null;unit:string;unitKey:string;change:TypedChange|null;
  period:string;periodEnd:string|null;available:string;timeliness:Timeliness;spark:string[];hasEvidence:boolean;source:SourceJson|null}
 export function toIndicatorView(row:IndicatorRowJson,locale:Locale,t:MacroT):IndicatorView{
  const status=STATUS[row.status];const period=seriesById(row.series_id)?.period??'month';const has=row.value_text!==null&&row.period_end!==null;
- return {seriesId:row.series_id,observationId:row.observation_id,name:pick(row.name,locale),status,reason:row.reason?pick(row.reason,locale):null,muted:status!=='active'||!has,
+ return {previous:row.previous,availableAt:row.available_at,seriesId:row.series_id,observationId:row.observation_id,name:pick(row.name,locale),status,reason:row.reason?pick(row.reason,locale):null,muted:status!=='active'||!has,
   value:row.value_text!==null?formatValueText(row.value_text):MISSING,valueText:row.value_text,unit:row.value_text!==null?unitSuffix(row.unit,t):'',unitKey:row.unit,
   change:row.change?formatChange(row.change,t):null,
   period:row.period_end?formatPeriod(row.period_end,period):MISSING,periodEnd:row.period_end,available:row.available_at?formatInstant(row.available_at):MISSING,
@@ -77,14 +77,14 @@ export function coverageOf(env:OverviewEnvelopeJson,locale:Locale):CoverageView{
   notVerified:env.indicators.filter(r=>r.status!=='A').map(r=>({seriesId:r.series_id,name:pick(r.name,locale),status:STATUS[r.status],reason:r.reason?pick(r.reason,locale):''}))};
 }
 export const changeCounts=(env:Pick<OverviewEnvelopeJson,'changes'>):Record<ChangeKindJson,number>=>({...env.changes.counts});
-export interface ChangeLine{kind:ChangeKindJson;seriesId:string;name:string;value:string;previous:string|null;period:string}
-/** Change lines name the row and show its current published value (the envelope carries no previous value text). */
+export interface ChangeLine{view?:IndicatorView;kind:ChangeKindJson;seriesId:string;name:string;value:string;previous:string|null;period:string}
+/** Change lines name the row and show its current published value (previous is a comparable period, never a previous revision). */
 export function changeLines(env:OverviewEnvelopeJson,locale:Locale,t:MacroT,limit=6):ChangeLine[]{
  const by=new Map(env.indicators.map(r=>[r.series_id,r]));
  return env.changes.items.slice(0,limit).map(c=>{
   const r=by.get(c.series_id);const u=r?unitSuffix(r.unit,t):'';const period=seriesById(c.series_id)?.period??'month';
   const shown=c.kind!=='missing'&&r?.value_text!=null&&r.period_end===c.period_end?r.value_text:null;
-  return {kind:c.kind,seriesId:c.series_id,name:r?pick(r.name,locale):c.series_id,value:shown?formatValueText(shown)+u:MISSING,previous:null,
+  return {...(shown&&r?{view:toIndicatorView(r,locale,t)}:{}),kind:c.kind,seriesId:c.series_id,name:r?pick(r.name,locale):c.series_id,value:shown?formatValueText(shown)+u:MISSING,previous:null,
    period:c.period_end?formatPeriod(c.period_end,period):MISSING};
  });
 }

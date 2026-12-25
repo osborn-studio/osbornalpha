@@ -1,8 +1,11 @@
 // src/components/company/CompanyHeader.tsx
 'use client';
 // Company header (plan 2026-11-06 Task 11; spec §5.2, §5.9, decision J; canvas Main/Overview/M-Company).
-// No quote row, no PE/PB/ROE/dividend yield. Data status = coverage of the current market + dataset
+// Historical replay excludes live quotes. Data status = coverage of the current market + dataset
 // freshness recomputed at read time; in replay the latest filing is recomputed (available_date <= asOf).
+import {useRights,Unavailable} from '../DataRights';
+import {LivePrice} from '../research-ui/provenance/LiveRegion';
+import {useQuote} from '@/lib/hooks/useQuote';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -81,6 +84,9 @@ export function CompanyHeader({ hideFacts, data, view, asOf, locale, foreignPubl
   const { state: replayFilings, retry: replayRetry } = useCompanyFetch<CompanyFilingsResponse>(asOf && data.coverage ? companyApi('filings', ticker, { asOf }) : null);
   const names = issuer ? displayNames(issuer.names, locale, ticker) : { title: data.ticker, subtitle: null };
   const chips = issuer ? securityChips(issuer.securities, ticker) : [];
+  const access=useRights()?.quotes;
+  const live=!hideFacts&&!asOf&&issuer&&access?.allowed;
+  const {data:quote}=useQuote(live?ticker:null);
   const cov = data.coverage;
   const latestFiling = asOf
     ? (replayFilings.status === 'ok' ? replayFilings.data.filings[0]?.availableDate ?? t('none') : replayFilings.status === 'loading' || replayFilings.status === 'idle' ? '…' : t('none'))
@@ -180,6 +186,8 @@ export function CompanyHeader({ hideFacts, data, view, asOf, locale, foreignPubl
         <AnalyzeMenu ticker={ticker} />
         <Link className={buttonClasses('secondary', 'sm', 'min-h-11 sm:min-h-0 no-underline')} href={`/tools/dcf?ticker=${encodeURIComponent(ticker)}`}>{t('dcf')}</Link>
         <span data-testid="company-actions-caption" className="basis-full sm:basis-auto sm:ml-auto text-[11px] text-[var(--text-dim)]">{t('quoteRemoved')}</span>
+        {live&&quote?.ticker===ticker&&<LivePrice quote={quote}/>}
+        {!asOf&&access?.allowed===false&&<Unavailable kind="quotes" access={access}/>}
       </div>
     </section>
   );

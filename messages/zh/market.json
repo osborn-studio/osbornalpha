@@ -1,4 +1,19 @@
 {
+  "pageEvidence": {
+    "threshold": "样本门槛", "hits": "成立", "rate": "命中率",
+    "open": "打开出处",
+    "live": "实时 · 未存档 · {source} · 读取于 {time}",
+    "unknown": "来源未记录",
+    "mixed": "数量和成本价是你输入的。市值和浮动盈亏按实时价格计算。",
+    "price": "最新价",
+    "cap": "市值",
+    "user": "你输入的",
+    "assumption": "假设 · 无出处",
+    "ev": "企业价值",
+    "relative": "相对现价",
+    "sample": "校准样本",
+    "defaults": "假设 · 未编辑时使用默认值"
+  },
   "watchlist": {
     "heading": "📋 股票池",
     "hintKanban": "拖拽卡片在看板间移动 · 拖拽列头重排看板",

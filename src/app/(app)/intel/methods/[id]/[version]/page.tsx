@@ -3,6 +3,7 @@
 // /intel/methods/[id]/[version] — method detail (spec §9.5, canvas board 4b): the two gates (enough samples, calibration
 // passes) and validity, reliability bins (+ optional chart), confusion matrix, holdout validation, formula document, params,
 // versions and recent settlements. Every chart has a table equivalent; brass only on the calibrated badge and selected states.
+import {CalibrationSummary} from '@/components/judgments/CalibrationEvidence';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -91,7 +92,8 @@ export default function MethodDetailPage() {
         <p className="rounded-md border border-[var(--border)] p-3 text-sm text-[var(--text-dim)]">{t('ui.method.noCalibration')}</p>
       )}
 
-      {cal && row.kind === 'probability' && <ReliabilityTable bins={cal.reliability} metrics={cal.metrics} />}
+      {cal&&<CalibrationSummary cal={cal} valid={data.calibration.valid}/>}
+      {cal && row.kind === 'probability' && <ReliabilityTable calibration={cal} bins={cal.reliability} metrics={cal.metrics} />}
 
       {confusion && (
         <section className="space-y-2">
