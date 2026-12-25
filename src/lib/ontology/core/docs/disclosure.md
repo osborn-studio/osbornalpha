@@ -72,7 +72,8 @@ Mixins / 混入 `HasProvenance`
 | --- | --- | --- | --- | --- | --- |
 | `accepted_at` | `string` | — | Time at which the submission was accepted. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 申报获接收的时刻。 |  |
 | `accession` | `string` | — | Accession reference assigned by the receiving system. | 接收系统分配的申报索引号。 |  |
-| `available_at` | `string` | — | Earliest time at which this record version became available to users. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录最早可供使用的时刻。 |  |
+| `available_at` | `string` | — | Earliest known availability of this version. First retrieval gives only an upper bound. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。 |  |
+| `available_at_basis` | `AvailabilityBasis` | — | Basis for availability. Omit if unassessed. Leave available_at empty for unknown. | 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。 |  |
 | `evidence` | `string` | — | Evidence supporting the record. Identifier of Evidence. / 引用 Evidence 的标识符。 | 支撑记录的证据。 |  |
 | `filed_at` | `string` | — | Time at which the filing was submitted. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 申报提交时刻。 |  |
 | `filer` | `string` | ✓ | Legal entity responsible for the submission. Identifier of LegalEntity. / 引用 LegalEntity 的标识符。 | 负责提交申报的法人。 |  |
@@ -81,6 +82,7 @@ Mixins / 混入 `HasProvenance`
 | `form_type` | `string` | — | Regulatory or market disclosure form designation. | 监管或市场披露的申报表类型。 |  |
 | `id` | `string` | ✓ | Opaque internal UUID of the object. | 对象的不透明内部 UUID。 |  |
 | `period_end` | `string` | — | End date of the reported period. ISO 8601 date string. / ISO 8601 日期字符串。 | 报告期间的截止日期。 |  |
+| `relayed_by_source` | `string` | — | Source that relayed this version's availability time. Omit for direct retrieval. Identifier of Source. / 引用 Source 的标识符。 | 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。 |  |
 | `source` | `string` | — | Origin of the record. Identifier of Source. / 引用 Source 的标识符。 | 记录的数据来源。 |  |
 | `supersedes` | `string` | — | Earlier filing superseded by this submission. Identifier of Filing. / 引用 Filing 的标识符。 | 被本次申报取代的早期申报。 |  |
 
@@ -96,7 +98,8 @@ Extends / 继承 `Measurement`
 
 | Property / 属性 | Type / 类型 | Required / 必填 | English | 中文 | Mapping / 映射 |
 | --- | --- | --- | --- | --- | --- |
-| `available_at` | `string` | — | Earliest time at which this record version became available to users. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录最早可供使用的时刻。 |  |
+| `available_at` | `string` | — | Earliest known availability of this version. First retrieval gives only an upper bound. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。 |  |
+| `available_at_basis` | `AvailabilityBasis` | — | Basis for availability. Omit if unassessed. Leave available_at empty for unknown. | 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。 |  |
 | `basis` | `ReportingBasis` | — | Whether the fact reflects the original or restated basis. | 该事实采用原始披露还是重述口径。 |  |
 | `concept` | `string` | ✓ | Canonical reporting concept measured by the fact. Identifier of Concept. / 引用 Concept 的标识符。 | 该事实计量的规范财务概念。 |  |
 | `consolidation` | `ConsolidationScope` | — | Consolidation scope of the reporting entity. | 报告主体的合并范围。 |  |
@@ -106,6 +109,7 @@ Extends / 继承 `Measurement`
 | `measure` | `string` | — | Code identifying the measure applied to the subject. | 作用于主体的度量编码。 |  |
 | `period_end` | `string` | — | End date of a duration or reference date of an instant measurement. ISO 8601 date string. / ISO 8601 日期字符串。 | 期间型度量的结束日期或时点型度量的基准日期。 |  |
 | `period_start` | `string` | — | Start date of a duration measurement. ISO 8601 date string. / ISO 8601 日期字符串。 | 期间型度量的起始日期。 |  |
+| `relayed_by_source` | `string` | — | Source that relayed this version's availability time. Omit for direct retrieval. Identifier of Source. / 引用 Source 的标识符。 | 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。 |  |
 | `revision` | `number` | — | Revision number within the subject, measure and period. | 同一主体、度量及期间内的修订序号。 |  |
 | `source` | `string` | — | Origin of the record. Identifier of Source. / 引用 Source 的标识符。 | 记录的数据来源。 |  |
 | `source_element` | `string` | — | Source taxonomy element from which the fact was extracted. | 提取该事实所用的源分类标准元素。 |  |

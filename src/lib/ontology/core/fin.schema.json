@@ -60,6 +60,18 @@
       "title": "AccountKind",
       "type": "string"
     },
+    "AvailabilityBasis": {
+      "description": "Basis for determining availability, defined in the availability_basis vocabulary.",
+      "enum": [
+        "published",
+        "accepted",
+        "first_seen",
+        "recorded",
+        "unknown"
+      ],
+      "title": "AvailabilityBasis",
+      "type": "string"
+    },
     "BalanceType": {
       "description": "Normal balance directions for reporting concepts.",
       "enum": [
@@ -487,12 +499,23 @@
           ]
         },
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "cash_amount": {
           "description": "Cash amount specified by the action.",
@@ -550,6 +573,13 @@
         "record_date": {
           "description": "Date on which entitlement holders are determined.",
           "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -1602,12 +1632,23 @@
           ]
         },
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "evidence": {
           "description": "Evidence supporting the record.",
@@ -1661,6 +1702,13 @@
         "period_end": {
           "description": "End date of the reported period.",
           "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -2002,15 +2050,33 @@
       "description": "Provenance and availability metadata for a record.",
       "properties": {
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
         },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
+        },
         "evidence": {
           "description": "Evidence supporting the record.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -2796,12 +2862,23 @@
       "description": "A versioned measurement of a typed subject over a period.",
       "properties": {
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "evidence": {
           "description": "Evidence supporting the record.",
@@ -2833,6 +2910,13 @@
         "period_start": {
           "description": "Start date of a duration measurement.",
           "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -3070,12 +3154,23 @@
       "description": "One vintage of a period value in a statistical series.",
       "properties": {
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "evidence": {
           "description": "Evidence supporting the record.",
@@ -3107,6 +3202,13 @@
         "period_start": {
           "description": "Start date of a duration measurement.",
           "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -3521,12 +3623,23 @@
           "description": "Corporate action adjustment convention for historical prices."
         },
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "base_currency": {
           "description": "Base currency of an exchange rate.",
@@ -3583,6 +3696,13 @@
         },
         "quote_currency": {
           "description": "Quote currency of an exchange rate.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -3862,12 +3982,23 @@
       "description": "A reported financial fact with filing context and consolidation scope.",
       "properties": {
         "available_at": {
-          "description": "Earliest time at which this record version became available to users.",
+          "description": "Earliest known availability of this version. First retrieval gives only an upper bound.",
           "format": "date-time",
           "type": [
             "string",
             "null"
           ]
+        },
+        "available_at_basis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AvailabilityBasis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Basis for availability. Omit if unassessed. Leave available_at empty for unknown."
         },
         "basis": {
           "anyOf": [
@@ -3932,6 +4063,13 @@
         "period_start": {
           "description": "Start date of a duration measurement.",
           "format": "date",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relayed_by_source": {
+          "description": "Source that relayed this version's availability time. Omit for direct retrieval.",
           "type": [
             "string",
             "null"
@@ -5173,5 +5311,5 @@
   },
   "title": "fin",
   "type": "object",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

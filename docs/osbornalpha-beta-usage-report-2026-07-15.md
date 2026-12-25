@@ -95,7 +95,7 @@ Supabase auth 全量：
 
 错误模式：
 
-`/api/quote/batch` 的 error message 主要是 `TypeError: fetch failed`，原因是上游地址 `119.3.232.150:443`、`120.79.191.232:443` connect timeout。接口仍返回 200，前端会表现为部分股票拉取失败，而不是页面崩溃。
+`/api/quote/batch` 的 error message 主要是 `TypeError: fetch failed`，原因是连接两个上游地址的 443 端口均超时。接口仍返回 200，前端会表现为部分股票拉取失败，而不是页面崩溃。
 
 ## 5. 朋友截图 bug 复盘
 

@@ -1,6 +1,6 @@
 # I1.4c: anchor runner program (2026-10-18)
 
-Composes the three merged pieces of I1b into the process the Lighthouse host will run: the I1.4a `AnchorStore` and manifest (#86), the I1.4b scoped functions and gate (#83), and the I1.5 registry client and reconciliation (#88). **Disabled state**: nothing is installed; the unit and notes under `ops/anchor-runner/` are for the owner's host, and no environment holds the runner login or registry credentials.
+Composes the three merged pieces of I1b into the process that will run on the company’s cloud host: the I1.4a `AnchorStore` and manifest (#86), the I1.4b scoped functions and gate (#83), and the I1.5 registry client and reconciliation (#88). **Disabled state**: nothing is installed; the unit and notes under `ops/anchor-runner/` are for the owner's host, and no environment holds the runner login or registry credentials.
 
 ## Program (`src/lib/research/s4/anchor-runner-program.ts`)
 
@@ -42,4 +42,4 @@ Mac arm64, Node 26, owned PostgreSQL 17.10, `LC_ALL=C`.
 
 - Quarantine after an integrity failure still requires the web role (`quarantineOwner`); the runner only reports. A scoped quarantine function is a follow-up.
 - The web role keeps `UPDATE(anchored_at, receipt_hash)` on the outbox for the local `drainOutbox`; revoking it waits for the local worker to move onto the functions.
-- No run on the Lighthouse host or against Supabase and the Shanghai instance; latency, TLS chains and semi-sync behaviour remain the owner's staging acceptance (I1.7).
+- No run on the company’s cloud host or against Supabase and the Shanghai instance; latency, TLS chains and semi-sync behaviour remain the owner's staging acceptance (I1.7).

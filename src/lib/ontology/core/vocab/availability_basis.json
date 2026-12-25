@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "code": "accepted",
+      "description_en": "Time of acceptance by the regulator.",
+      "description_zh": "监管机构受理的时间。",
+      "name_en": "Accepted",
+      "name_zh": "监管受理"
+    },
+    {
+      "code": "first_seen",
+      "description_en": "First successful retrieval of this version, an upper bound on availability. Never substitute a mutable update timestamp.",
+      "description_zh": "首次成功取得该版本的时间，只能给出可得时间的上界。不得用可覆盖的更新时间回填。",
+      "name_en": "First seen",
+      "name_zh": "首次取得"
+    },
+    {
+      "code": "published",
+      "description_en": "Time of publication stated by the publisher.",
+      "description_zh": "发布方标明的公开时间。",
+      "name_en": "Published",
+      "name_zh": "公开发布"
+    },
+    {
+      "code": "recorded",
+      "description_en": "Time the user or system first recorded the entry.",
+      "description_zh": "用户或系统最初记下该记录的时间。",
+      "name_en": "Recorded",
+      "name_zh": "首次记录"
+    },
+    {
+      "code": "unknown",
+      "description_en": "No reliable availability time is known. Leave the time empty.",
+      "description_zh": "无可靠依据确定可得时间，时间值须留空。",
+      "name_en": "Unknown",
+      "name_zh": "未知"
+    }
+  ],
+  "version": 1,
+  "vocab": "availability_basis"
+}

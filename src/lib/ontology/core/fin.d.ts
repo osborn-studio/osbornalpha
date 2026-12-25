@@ -2,6 +2,8 @@
 
 export type AccountKind = 'cash' | 'custody' | 'futures' | 'margin' | 'swap';
 
+export type AvailabilityBasis = 'accepted' | 'first_seen' | 'published' | 'recorded' | 'unknown';
+
 export type BalanceType = 'credit' | 'debit' | 'none';
 
 export type BrokerKind = 'custodian' | 'executing' | 'internal' | 'prime' | 'qd_channel';
@@ -385,11 +387,16 @@ export interface CorporateAction {
    */
   announce_date?: string;
   /**
-   * Earliest time at which this record version became available to users.
-   * 该版本记录最早可供使用的时刻。
+   * Earliest known availability of this version. First retrieval gives only an upper bound.
+   * 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。
    * ISO 8601 date-time string. / ISO 8601 日期时间字符串。
    */
   available_at?: string;
+  /**
+   * Basis for availability. Omit if unassessed. Leave available_at empty for unknown.
+   * 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。
+   */
+  available_at_basis?: AvailabilityBasis;
   /**
    * Cash amount specified by the action.
    * 公司行动规定的现金金额。
@@ -443,6 +450,12 @@ export interface CorporateAction {
    * ISO 8601 date string. / ISO 8601 日期字符串。
    */
   record_date?: string;
+  /**
+   * Source that relayed this version's availability time. Omit for direct retrieval.
+   * 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。
+   * Identifier of Source. / 引用 Source 的标识符。
+   */
+  relayed_by_source?: string;
   /**
    * Origin of the record.
    * 记录的数据来源。
@@ -968,11 +981,16 @@ export interface Filing {
    */
   accession?: string;
   /**
-   * Earliest time at which this record version became available to users.
-   * 该版本记录最早可供使用的时刻。
+   * Earliest known availability of this version. First retrieval gives only an upper bound.
+   * 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。
    * ISO 8601 date-time string. / ISO 8601 日期时间字符串。
    */
   available_at?: string;
+  /**
+   * Basis for availability. Omit if unassessed. Leave available_at empty for unknown.
+   * 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。
+   */
+  available_at_basis?: AvailabilityBasis;
   /**
    * Evidence supporting the record.
    * 支撑记录的证据。
@@ -1017,6 +1035,12 @@ export interface Filing {
    * ISO 8601 date string. / ISO 8601 日期字符串。
    */
   period_end?: string;
+  /**
+   * Source that relayed this version's availability time. Omit for direct retrieval.
+   * 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。
+   * Identifier of Source. / 引用 Source 的标识符。
+   */
+  relayed_by_source?: string;
   /**
    * Origin of the record.
    * 记录的数据来源。
@@ -1128,17 +1152,28 @@ export interface FuturesContract extends Instrument {
  */
 export interface HasProvenance {
   /**
-   * Earliest time at which this record version became available to users.
-   * 该版本记录最早可供使用的时刻。
+   * Earliest known availability of this version. First retrieval gives only an upper bound.
+   * 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。
    * ISO 8601 date-time string. / ISO 8601 日期时间字符串。
    */
   available_at?: string;
+  /**
+   * Basis for availability. Omit if unassessed. Leave available_at empty for unknown.
+   * 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。
+   */
+  available_at_basis?: AvailabilityBasis;
   /**
    * Evidence supporting the record.
    * 支撑记录的证据。
    * Identifier of Evidence. / 引用 Evidence 的标识符。
    */
   evidence?: string;
+  /**
+   * Source that relayed this version's availability time. Omit for direct retrieval.
+   * 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。
+   * Identifier of Source. / 引用 Source 的标识符。
+   */
+  relayed_by_source?: string;
   /**
    * Origin of the record.
    * 记录的数据来源。
@@ -1640,11 +1675,16 @@ export interface Listing {
  */
 export interface Measurement {
   /**
-   * Earliest time at which this record version became available to users.
-   * 该版本记录最早可供使用的时刻。
+   * Earliest known availability of this version. First retrieval gives only an upper bound.
+   * 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。
    * ISO 8601 date-time string. / ISO 8601 日期时间字符串。
    */
   available_at?: string;
+  /**
+   * Basis for availability. Omit if unassessed. Leave available_at empty for unknown.
+   * 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。
+   */
+  available_at_basis?: AvailabilityBasis;
   /**
    * Evidence supporting the record.
    * 支撑记录的证据。
@@ -1673,6 +1713,12 @@ export interface Measurement {
    * ISO 8601 date string. / ISO 8601 日期字符串。
    */
   period_start?: string;
+  /**
+   * Source that relayed this version's availability time. Omit for direct retrieval.
+   * 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。
+   * Identifier of Source. / 引用 Source 的标识符。
+   */
+  relayed_by_source?: string;
   /**
    * Revision number within the subject, measure and period.
    * 同一主体、度量及期间内的修订序号。

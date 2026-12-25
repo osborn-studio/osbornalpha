@@ -69,7 +69,8 @@ FIBO / OMG / LCC — `close` [fibo-cae-ce-act:CorporateAction](https://spec.edmc
 | --- | --- | --- | --- | --- | --- |
 | `action_type` | `CorporateActionType` | — | Category of corporate action. | 公司行动类别。 |  |
 | `announce_date` | `string` | — | Date on which the action was announced. ISO 8601 date string. / ISO 8601 日期字符串。 | 公司行动公布日期。 |  |
-| `available_at` | `string` | — | Earliest time at which this record version became available to users. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录最早可供使用的时刻。 |  |
+| `available_at` | `string` | — | Earliest known availability of this version. First retrieval gives only an upper bound. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。 |  |
+| `available_at_basis` | `AvailabilityBasis` | — | Basis for availability. Omit if unassessed. Leave available_at empty for unknown. | 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。 |  |
 | `cash_amount` | `string` | — | Cash amount specified by the action. Decimal string preserves precision. / 以十进制字符串保留精度。 | 公司行动规定的现金金额。 |  |
 | `currency` | `string` | — | Currency of the cash amount. Identifier of Currency. / 引用 Currency 的标识符。 | 现金金额所用货币。 |  |
 | `evidence` | `string` | — | Evidence supporting the record. Identifier of Evidence. / 引用 Evidence 的标识符。 | 支撑记录的证据。 |  |
@@ -79,6 +80,7 @@ FIBO / OMG / LCC — `close` [fibo-cae-ce-act:CorporateAction](https://spec.edmc
 | `pay_date` | `string` | — | Date on which the payment or distribution is due. ISO 8601 date string. / ISO 8601 日期字符串。 | 应支付或分派的日期。 |  |
 | `ratio` | `string` | — | Action ratio applicable to the affected units. Decimal string preserves precision. / 以十进制字符串保留精度。 | 适用于受影响单位的行动比例。 |  |
 | `record_date` | `string` | — | Date on which entitlement holders are determined. ISO 8601 date string. / ISO 8601 日期字符串。 | 确定权益持有人的登记日。 |  |
+| `relayed_by_source` | `string` | — | Source that relayed this version's availability time. Omit for direct retrieval. Identifier of Source. / 引用 Source 的标识符。 | 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。 |  |
 | `source` | `string` | — | Origin of the record. Identifier of Source. / 引用 Source 的标识符。 | 记录的数据来源。 |  |
 
 ## Country
@@ -404,7 +406,8 @@ Extends / 继承 `Measurement`
 | Property / 属性 | Type / 类型 | Required / 必填 | English | 中文 | Mapping / 映射 |
 | --- | --- | --- | --- | --- | --- |
 | `adjustment` | `PriceAdjustment` | — | Corporate action adjustment convention for historical prices. | 历史价格采用的公司行动复权方式。 |  |
-| `available_at` | `string` | — | Earliest time at which this record version became available to users. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录最早可供使用的时刻。 |  |
+| `available_at` | `string` | — | Earliest known availability of this version. First retrieval gives only an upper bound. ISO 8601 date-time string. / ISO 8601 日期时间字符串。 | 该版本记录已知的最早可得时刻。首次取得时间只能给出上界。 |  |
+| `available_at_basis` | `AvailabilityBasis` | — | Basis for availability. Omit if unassessed. Leave available_at empty for unknown. | 可得时间的认定依据。未认定时省略依据并保留已有时间。依据为 unknown 时可得时间须留空。 |  |
 | `base_currency` | `string` | — | Base currency of an exchange rate. Identifier of Currency. / 引用 Currency 的标识符。 | 汇率中的基础货币。 |  |
 | `evidence` | `string` | — | Evidence supporting the record. Identifier of Evidence. / 引用 Evidence 的标识符。 | 支撑记录的证据。 |  |
 | `id` | `string` | ✓ | Opaque internal UUID of the object. | 对象的不透明内部 UUID。 |  |
@@ -413,6 +416,7 @@ Extends / 继承 `Measurement`
 | `period_start` | `string` | — | Start date of a duration measurement. ISO 8601 date string. / ISO 8601 日期字符串。 | 期间型度量的起始日期。 |  |
 | `price_type` | `PriceType` | — | Kind of price or rate represented by the measurement. | 该度量所表示的价格或汇率类型。 |  |
 | `quote_currency` | `string` | — | Quote currency of an exchange rate. Identifier of Currency. / 引用 Currency 的标识符。 | 汇率中的报价货币。 |  |
+| `relayed_by_source` | `string` | — | Source that relayed this version's availability time. Omit for direct retrieval. Identifier of Source. / 引用 Source 的标识符。 | 转述该版本可得时间的来源。直接取得时留空，转述发布方标明的时间时依据仍为 published。 |  |
 | `revision` | `number` | — | Revision number within the subject, measure and period. | 同一主体、度量及期间内的修订序号。 |  |
 | `source` | `string` | — | Origin of the record. Identifier of Source. / 引用 Source 的标识符。 | 记录的数据来源。 |  |
 | `subject_id` | `string` | — | Identifier of the measured subject in its type. | 被度量主体在其类型中的标识。 |  |
