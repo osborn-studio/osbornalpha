@@ -136,6 +136,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     replaced_at TEXT NOT NULL, PRIMARY KEY(proposal_id,version)
   );
   CREATE TABLE IF NOT EXISTS feishu_cloud_notices (chat_id TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS feishu_priority_notices (chat_id TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS feishu_chat_turns (
     response_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, sender_id TEXT NOT NULL,
     session_id TEXT NOT NULL, user_text TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -199,17 +200,21 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     const receivedAt = now();
     return new Date(Number.isFinite(createdAt) && createdAt <= receivedAt + 60_000 ? createdAt : receivedAt).toISOString();
   }
-  const notified = db.prepare('SELECT 1 FROM feishu_cloud_notices WHERE chat_id=?');
-  const recordNotice = db.prepare('INSERT OR IGNORE INTO feishu_cloud_notices VALUES (?)');
+  // A group hears once about each way its messages can reach a hosted model. The preferred-model notice covers both.
+  const cloudNotices = Object.fromEntries(Object.entries({
+    backup:['feishu_cloud_notices','cloud_notice','本地模型响应较慢时，当前消息去除标识和联系方式后，可能交由已配置的云端模型服务处理。'],
+    priority:['feishu_priority_notices','priority_notice','助手现在优先使用外部云端模型。发给助手的当前消息，去除飞书标识和联系方式后，会交由该模型服务处理；它不可用时，改用本地模型或其他已配置的云端模型。'],
+  }).map(([kind,[table,id,text]])=>[kind,{id,text,
+    sent:db.prepare(`SELECT 1 FROM ${table} WHERE chat_id=?`),record:db.prepare(`INSERT OR IGNORE INTO ${table} VALUES (?)`)}]));
   const notifying = new Set();
-  async function notifyCloud(chatId) {
+  async function notifyCloud(chatId, kind = 'backup') {
+    const notice = cloudNotices[kind];
     if (notifying.has(chatId)) return;
     try {
-      if (notified.get(chatId)) return;
+      if (notice.sent.get(chatId) || cloudNotices.priority.sent.get(chatId)) return;
       notifying.add(chatId);
-      const result=await sendMessage({chatId,uuid:stableId('cloud_notice',chatId),
-        text:'本地模型响应较慢时，当前消息去除标识和联系方式后，可能交由已配置的云端模型服务处理。'});
-      if (identifier(result?.messageId)) recordNotice.run(chatId);
+      const result=await sendMessage({chatId,uuid:stableId(notice.id,chatId),text:notice.text});
+      if (identifier(result?.messageId)) notice.record.run(chatId);
     } catch { /* Notice delivery is independent of the reply. */ }
     finally { notifying.delete(chatId); }
   }
@@ -721,7 +726,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
 
   async function getInterpretation(event,trace) {
     const startedAt = now();
-    const onCloudRequest=()=>void notifyCloud(event.chat_id);
+    const onCloudRequest=kind=>void notifyCloud(event.chat_id,kind);
     async function extract(input) {
       if (!trace) return extractWithModel?.(input,onCloudRequest);
       trace.input = input;
@@ -1579,7 +1584,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
     try {
       const answer = await respondToChat({text,history,...(groupContext.length && {groupContext}),...(readContext && {readContext}),
         ...(monitor && {onSentHistory:sent => { sentHistory = sent; }}),isAnalyst:Boolean(roleFor(current,event.sender_id)),
-        isApprover:isApprover(current,event.sender_id),...(proposalContext && {proposalContext})},()=>void notifyCloud(event.chat_id));
+        isApprover:isApprover(current,event.sender_id),...(proposalContext && {proposalContext})},kind=>void notifyCloud(event.chat_id,kind));
       if (typeof answer === 'string' && answer.trim()) reply = answer.trim().slice(0,800);
       else if (answer?.read) tool=answer;
     } catch (error) {

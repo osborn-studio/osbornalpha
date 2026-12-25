@@ -1,5 +1,5 @@
 import { isUuid } from '../../src/lib/portfolio/validate.ts';
-import { createFeishuChatResponder, createFeishuLlmExtractor } from './feishu-llm.mjs';
+import { createFeishuChatResponder, createFeishuLlmExtractor, feishuPriorityModel } from './feishu-llm.mjs';
 import {createFormalReader} from './feishu-formal-read.mjs';
 import {makeReportSender, readReportDelivery} from './feishu-report-delivery.mjs';
 import { createFormalSync } from './feishu-formal-api.mjs';
@@ -16,7 +16,12 @@ export function createFormalFeishuWorkflow({sendMessage,wake,env = process.env,e
   const config = readFeishuBindings(directory);
   const syncFormal = createFormalSync(env);
   const modelOptions = {readPrompt:createPublishedPromptReader(approvedPromptPath(directory),env),allowCloudFallback:true,
-    onFallback:({component,success,reason}) => console.info('飞书模型备用调用',component,reason,success ? '成功' : '失败')};
+    onFallback:({component,success,reason,source,status}) => console.info(source==='priority' ? '飞书优先模型不可用，已改用本地模型' : '飞书模型备用调用',
+      component,reason,...(status ? [status] : []),success ? '成功' : '失败')};
+  try {
+    const priority = feishuPriorityModel(env);
+    if (priority) console.info('飞书优先模型已启用',priority.model,priority.effort);
+  } catch { console.error('飞书优先模型配置无效，继续使用本地模型。'); }
   const extractor = extractWithModel ?? createFeishuLlmExtractor(env,{...modelOptions,formalTrades:true});
   const chat = respondToChat ?? createFeishuChatResponder(env,modelOptions);
   if (!syncFormal || !extractor || !config.chatId || config.simulationAccount?.confirmed !== true ||
