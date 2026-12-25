@@ -203,7 +203,7 @@ export function openFeishuWorkflow(db, transaction, {register, sendMessage, sync
   // A group hears once about each way its messages can reach a hosted model. The preferred-model notice covers both.
   const cloudNotices = Object.fromEntries(Object.entries({
     backup:['feishu_cloud_notices','cloud_notice','本地模型响应较慢时，当前消息去除标识和联系方式后，可能交由已配置的云端模型服务处理。'],
-    priority:['feishu_priority_notices','priority_notice','助手现在优先使用外部云端模型。发给助手的当前消息，去除飞书标识和联系方式后，会交由该模型服务处理；它不可用时，改用本地模型或其他已配置的云端模型。'],
+    priority:['feishu_priority_notices','priority_notice','助手现在优先使用外部云端模型。发给助手的消息，连同近期相关对话、群内公开问答和所问提案的摘要，去除飞书标识、联系方式和链接后，会交由该模型服务处理，其中可能包含姓名、建议、持仓和评分。它较慢或不可用时，改用本地模型或其他已配置的云端模型。'],
   }).map(([kind,[table,id,text]])=>[kind,{id,text,
     sent:db.prepare(`SELECT 1 FROM ${table} WHERE chat_id=?`),record:db.prepare(`INSERT OR IGNORE INTO ${table} VALUES (?)`)}]));
   const notifying = new Set();
