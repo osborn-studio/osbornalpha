@@ -27,6 +27,25 @@ FEISHU_LLM_FALLBACK_TIMEOUT_MS=10000
 
 `FEISHU_LLM_FALLBACK_MODEL` 可以写多个模型，用英文逗号分隔，最多 8 个，按书写顺序使用，共用同一个接入地址和密钥，例如 `deepseek-v4.1-flash-1017,deepseek-v4.1-flash-1214`。在百炼控制台为这些模型开启「免费额度用完即停」后，额度用尽或过期的模型会返回 403 `AllocationQuota.FreeTierOnly`。连接器收到这个代码后，会在原调用时限内把同一请求交给列表里的下一个模型，并在六小时内跳过已用尽的模型，聊天和提取共用这一状态。其他 403 不换模型，直接结束本次请求。列表中的模型全部用尽时，处理方式与欠费相同：给超时的本地推理一次重试，之后只用本地模型，直到六小时后再试。列表里的模型都要先确认能用 `enable_thinking=false` 返回符合要求的 JSON 回答。直接 @助手发送「生成报告」或「导出报表」可跳过模型，直接生成 Excel 报表。
 
+### 优先使用外部云端模型
+
+连接器可以先调用一个兼容 OpenAI 接口的外部模型，不可用时再走上面的本机模型和百炼备用。默认关闭，将 `FEISHU_LLM_PRIORITY_ENABLED` 设为小写的 `true` 并补全以下配置，重启后生效。
+
+```dotenv
+FEISHU_LLM_PRIORITY_ENABLED=true
+FEISHU_LLM_PRIORITY_BASE_URL=https://llm.example.com/v1
+FEISHU_LLM_PRIORITY_MODEL=gpt-6.3-astra
+FEISHU_LLM_PRIORITY_API_KEY=
+FEISHU_LLM_PRIORITY_REASONING_EFFORT=medium
+FEISHU_LLM_PRIORITY_TIMEOUT_MS=15000
+```
+
+- 推理强度可选 `low`、`medium`、`high`、`xhigh`、`max`，默认 `medium`。模型需要支持 `reasoning_effort`、`max_completion_tokens` 和 JSON 输出。
+- 接口地址默认只接受 HTTPS。使用 `http://` 时，密钥和消息正文会不加密地经过公网，须另设 `FEISHU_LLM_PRIORITY_ALLOW_INSECURE=true` 才会启用。
+- 优先模型最多用掉 `FEISHU_LLM_TIMEOUT_MS` 的一半，其余时间留给本机模型和百炼。超时、断线或返回错误状态时，同一请求立即改用本机模型，之后一分钟内的消息直接走本机。回答不符合格式或被拒答时，不换模型重试。
+- 外部模型只收到去除飞书标识和联系方式的当前消息，以及必要的结构化提示。聊天历史、报表正文和提案明细不外发，所以针对某条摘要的提问，以及疑似含有密钥的消息，先由本机模型处理。
+- 每个群首次使用时，机器人会在群内提示一次。启动日志会写明优先模型是否启用，切换到本机模型时会记录原因和 HTTP 状态码。GEPA 评测只使用本地模型。
+
 审批人和提案作者可以直接回复已发出的摘要提问，例如「这个是每股成交价吗？」。机器人按该条摘要的标的、动作、模拟成交参数和记录状态回答。提问和继续追问不会触发登记。
 
 私有运行目录默认为 `build/feishu`。启动命令从该目录的 `feishu-app.env` 加载飞书、模型和正式接入凭据。群、分析师、审批人和正式模拟账号放在 `feishu-bindings.json`。`FEISHU_DATA_DIR` 可指定绑定和 SQLite 所在目录。迁移时先停止原接收进程，再通过 SQLite 备份复制 `feishu-workflow.sqlite`，保留原提案及送达记录。每个飞书应用只运行一个接收进程。`FEISHU_TEXT_RETENTION_DAYS` 可设置事件和回复正文的保留天数，取 7 至 3650 的整数，未设置或无效时默认为 90 天。连接器随聊天记录过期检查清空超期正文，未完成的任务、草稿和待确认提案仍需的内容暂时保留，事件去重、提案和送达记录不受影响。

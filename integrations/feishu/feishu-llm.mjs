@@ -253,10 +253,43 @@ function fallbackSettings(env, primary, allowed) {
   }
 }
 
-const privateCloudInput = /(?:\bsk-[\w.-]{6,}|\b(?:bearer|basic)\s+[^\s]+|(?:api[-_ ]?key|app[-_ ]?secret|access[-_ ]?token|refresh[-_ ]?token|password|密钥|验证码|密码)\s*[:：=]|-----BEGIN [^\n]*PRIVATE KEY-----|https?:\/\/[^\s]*\/open-apis\/bot\/v2\/hook\/)/iu;
-function cloudText(text,primary,backup) {
-  if (!backup || privateCloudInput.test(text)) return null;
-  for (const settings of [primary,backup]) {
+// The preferred hosted model is tried before the local one. It has its own switch, address and credential.
+const priorityByEnv=new WeakMap();
+const priorityPauseMs=60_000;
+const reasoningEfforts=new Set(['low','medium','high','xhigh','max']);
+export function feishuPriorityModel(env) {
+  if (env.FEISHU_LLM_PRIORITY_ENABLED !== 'true') return null;
+  const [baseUrl,model,apiKey,timeoutSetting]=['BASE_URL','MODEL','API_KEY','TIMEOUT_MS']
+    .map(name=>String(env['FEISHU_LLM_PRIORITY_'+name] ?? '').trim());
+  let url;
+  try { url=new URL(baseUrl); } catch { throw invalidSettings(); }
+  // Plain HTTP exposes the credential and message text to the network, so it needs its own explicit switch.
+  const permitted=url.protocol==='https:' || (url.protocol==='http:' &&
+    (loopbackHosts.has(url.hostname) || env.FEISHU_LLM_PRIORITY_ALLOW_INSECURE==='true'));
+  const basePath=url.pathname.replace(/\/+$/,'');
+  const timeoutMs=timeoutSetting ? Number(timeoutSetting) : 15_000;
+  const effort=String(env.FEISHU_LLM_PRIORITY_REASONING_EFFORT ?? '').trim() || 'medium';
+  if (!permitted || url.username || url.password || url.search || url.hash || !basePath.endsWith('/v1') ||
+      !model || model.length>200 || /\s/.test(model) || !/^[\x21-\x7e]{1,512}$/.test(apiKey) ||
+      !reasoningEfforts.has(effort) || !Number.isSafeInteger(timeoutMs) || timeoutMs<1 || timeoutMs>60_000) throw invalidSettings();
+  url.pathname=basePath+'/chat/completions';
+  let health=priorityByEnv.get(env);
+  if (!health) priorityByEnv.set(env,health={pausedUntil:0});
+  return {url,bailian:false,effort,model,timeoutMs,health,
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey}};
+}
+
+function prioritySettings(env,primary,allowed) {
+  if (allowed !== true || !primary || primary.bailian) return null;
+  // An incomplete/invalid configuration cannot prevent the local model from serving.
+  try { return feishuPriorityModel(env); } catch { return null; }
+}
+
+const privateCloudInput = /(?:\bsk[-_][\w.-]{6,}|\b(?:bearer|basic)\s+[^\s]+|(?:api[-_ ]?key|app[-_ ]?secret|access[-_ ]?token|refresh[-_ ]?token|password|密钥|验证码|密码)\s*[:：=]|-----BEGIN [^\n]*PRIVATE KEY-----|https?:\/\/[^\s]*\/open-apis\/bot\/v2\/hook\/)/iu;
+function cloudText(text,primary,...hosted) {
+  const configured=hosted.filter(Boolean);
+  if (!configured.length || privateCloudInput.test(text)) return null;
+  for (const settings of [primary,...configured]) {
     const credential = settings.headers.Authorization?.slice(7);
     if (credential && text.includes(credential)) return null;
   }
@@ -289,8 +322,39 @@ function usableModels(backup) {
   return backup.models.filter(model=>!(backup.billing.spent.get(model)>now));
 }
 
-async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
-  if (!makeCloudRequest || !usableModels(backup).length) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
+async function infer(primary, priority, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
+  const inferLocally = settings => inferWithBackup(settings,backup,fetchImpl,localRequest,makeCloudRequest,parse,component,onFallback,onCloudRequest);
+  if (!priority || !makeCloudRequest || priority.health.pausedUntil>Date.now()) return inferLocally(primary);
+  const deadline = performance.now() + primary.timeoutMs;
+  // At least half of the time limit stays available for the local model and its backup.
+  const timeoutMs = Math.min(priority.timeoutMs,Math.floor(primary.timeoutMs/2));
+  if (!timeoutMs) return inferLocally(primary);
+  let answer;
+  try {
+    const pending = requestCompletion({...priority,timeoutMs},fetchImpl,makeCloudRequest());
+    onCloudRequest?.('priority');
+    answer = await pending;
+  } catch (error) {
+    if (!(error instanceof ModelFailure) || error.code==='MODEL_REPLY_BLOCKED') throw error;
+    // An outage or rejected credential should not delay every following message.
+    if (['MODEL_TIMEOUT','MODEL_TRANSPORT','MODEL_HTTP'].includes(error.code)) priority.health.pausedUntil=Date.now()+priorityPauseMs;
+    let success = false;
+    try {
+      const result = await inferLocally({...primary,timeoutMs:Math.max(1,Math.floor(deadline-performance.now()))});
+      success = true;
+      return result;
+    } finally {
+      if (onFallback) try {
+        onFallback({component,success,reason:error.code,source:'priority',...(error.status && {status:error.status})});
+      } catch { /* Observing cannot retry a request. */ }
+    }
+  }
+  // As with the other models, an answer that fails validation is never retried elsewhere.
+  return parse(answer,true);
+}
+
+async function inferWithBackup(primary, backup, fetchImpl, localRequest, makeCloudRequest, parse, component, onFallback, onCloudRequest) {
+  if (!backup || !makeCloudRequest || !usableModels(backup).length) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
   const reserve = Math.min(backup.timeoutMs,Math.floor(primary.timeoutMs/2));
   if (!reserve) return parse(await requestCompletion(primary,fetchImpl,localRequest),false);
   const deadline = performance.now() + primary.timeoutMs;
@@ -338,7 +402,12 @@ async function infer(primary, backup, fetchImpl, localRequest, makeCloudRequest,
   return parse(answer,false);
 }
 
-async function requestCompletion({url,bailian,model,timeoutMs,headers},fetchImpl,options) {
+// Hosted reasoning models reject "none", and their hidden reasoning counts towards the output limit.
+function hostedOptions(effort,{temperature:_temperature,max_tokens:maxTokens,...options}) {
+  return {reasoning_effort:effort,...options,max_completion_tokens:maxTokens+8000};
+}
+
+async function requestCompletion({url,bailian,effort,model,timeoutMs,headers},fetchImpl,options) {
   const expiresAt = performance.now() + timeoutMs;
   const signal = AbortSignal.timeout(timeoutMs);
   let onTimeout;
@@ -350,8 +419,7 @@ async function requestCompletion({url,bailian,model,timeoutMs,headers},fetchImpl
     const completion = Promise.resolve(fetchImpl(url.href, {
       method:'POST', headers, signal, redirect:'error',
       body:JSON.stringify({model,stream:false,
-        ...(bailian ? {enable_thinking:false} : {reasoning_effort:'none'}),
-        ...options,
+        ...(effort ? hostedOptions(effort,options) : {...(bailian ? {enable_thinking:false} : {reasoning_effort:'none'}),...options}),
       }),
     })).then(response => {
       if (signal.aborted) {
@@ -380,6 +448,7 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
   if (!settings) return undefined;
   const allowReads=formalTrades && !settings.bailian;
   const backup=fallbackSettings(env,settings,allowCloudFallback);
+  const priority=prioritySettings(env,settings,allowCloudFallback);
   return async ({text, priorFields = {}, pendingFields, receivedAt, isSupplement = false, pendingApproval = false, conversation = [], readContext, onRawPacket},onCloudRequest) => {
     if (typeof text !== 'string' || !text.trim() || text.length > 12_000 || !isRecord(priorFields) ||
         typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt)) || typeof isSupplement !== 'boolean' ||
@@ -402,7 +471,7 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
           {role:'user', content:JSON.stringify(captured)},
         ],
       };
-      const safeText=cloudText(text,settings,backup);
+      const safeText=cloudText(text,settings,priority,backup);
       const makeCloudRequest=safeText && (() => {
         const data={text:safeText,receivedAt:captured.receivedAt,isSupplement,...cloudReadContext(priorRead),
           ...(pendingApproval && {pendingApproval:true})};
@@ -414,7 +483,7 @@ export function createFeishuLlmExtractor(env = process.env, {fetchImpl = fetch,f
           '\nknownFields 是草稿中已有非空值的字段名，pendingFields 是仍缺的字段；只提取当前消息的补充。'},
           {role:'user',content:JSON.stringify(data)}]};
       });
-      return await infer(settings,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) =>
+      return await infer(settings,priority,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) =>
         readInterpretation(answer,{text,priorFields,pendingFields,isSupplement,formalTrades,allowReads,
           onRawPacket:cloud ? undefined : onRawPacket}),'extraction',onFallback,onCloudRequest);
     } catch {
@@ -515,6 +584,7 @@ export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,
   catch { return undefined; }
   if (!settings || settings.bailian) return undefined;
   const backup=fallbackSettings(env,settings,allowCloudFallback);
+  const priority=prioritySettings(env,settings,allowCloudFallback);
   // Cache only the read decision. The workflow reauthorizes and retrieves fresh data on every request.
   const readDecisions=new Map();
   return async ({text,history = [],groupContext = [],isAnalyst = false,isApprover = false,proposalContext = null,readContext,onSentHistory},onCloudRequest) => {
@@ -533,13 +603,14 @@ export function createFeishuChatResponder(env = process.env, {fetchImpl = fetch,
       const cached=readDecisions.get(key);
       if (cached && cached.until > Date.now()) return structuredClone(cached.query);
       const request={temperature:0.2,max_tokens:768,messages};
-      const safeText=cloudText(captured.text,settings,backup);
+      const safeText=cloudText(captured.text,settings,priority,backup);
       const makeCloudRequest=safeText && (() => ({...request,response_format:{type:'json_object'},messages:[
         {role:'system',content:chatPrompt+cloudContextGuidance+cloudChatGuidance},
         {role:'user',content:JSON.stringify({text:safeText,isAnalyst:captured.isAnalyst,isApprover:captured.isApprover,
           history:[],proposalContext:null,...cloudReadContext(priorRead)})},
       ]}));
-      return await infer(settings,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) => {
+      // Proposal details stay local, so a question about one summary goes to the model that can see it.
+      return await infer(settings,captured.proposalContext ? null : priority,backup,fetchImpl,request,makeCloudRequest,(answer,cloud) => {
         if (onSentHistory) try { onSentHistory(cloud ? [] : captured.history); } catch { /* Observing must not affect the answer. */ }
         const result=cloud ? cloudChatReply(answer,safeText) : plainChatReply(answer,captured.proposalContext);
         if (!cloud && typeof result === 'object') {
