@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccountOwner } from '@/components/AccountScope';
+import { accountKey, accountStorage } from '@/lib/account-storage';
 import { useEffect, useRef, useState, useCallback, useMemo, useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { classifyMarket } from '@/lib/utils';
@@ -70,6 +72,7 @@ const fieldClass = 'w-full rounded-md border border-border bg-bg-card px-3 py-2 
 export function CopilotClient({
   initialTicker = '', initialQuestion = '', autoStart = true, methodId, showRecentOutputs = false, withCitations = false,
 }: CopilotClientProps) {
+  const historyKey = accountKey(HISTORY_KEY, useAccountOwner());
   const t = useTranslations('market.copilot');
   const locale = useLocale();
   const formId = useId();
@@ -115,14 +118,14 @@ export function CopilotClient({
   useEffect(() => {
     try {
       if (typeof window === 'undefined') return;
-      const raw = window.localStorage.getItem(HISTORY_KEY);
+      const raw = accountStorage.getItem(historyKey);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         setHistory(parsed.slice(0, HISTORY_MAX) as HistoryEntry[]);
       }
     } catch { /* ignore: malformed or unavailable storage */ }
-  }, []);
+  }, [historyKey]);
 
   const appendHistory = useCallback((v: Verdict, methodId: string) => {
     if (!v || !v.ticker || !v.rating) return;
@@ -137,12 +140,12 @@ export function CopilotClient({
       const next = [entry, ...prev].slice(0, HISTORY_MAX);
       try {
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+          accountStorage.setItem(historyKey, JSON.stringify(next));
         }
       } catch { /* ignore: storage quota or unavailable */ }
       return next;
     });
-  }, []);
+  }, [historyKey]);
 
   const run = useCallback(async (tk: string, q?: string) => {
     if ((!tk && !q) || running) return;

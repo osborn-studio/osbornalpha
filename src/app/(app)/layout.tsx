@@ -1,3 +1,4 @@
+import { AccountScope } from '@/components/AccountScope';
 import { RightsProvider } from '@/components/DataRights';
 import { displayRights } from '@/lib/sources/display';
 import { viewerLevel, type ViewerLevel } from '@/lib/sources/audience';
@@ -27,10 +28,12 @@ import { getServerSupabase, serverIsSupabaseConfigured } from '@/lib/supabase/se
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   let viewer: ViewerLevel = 'anon';
   let shared = false;
+  let ownerId: string | null = null;
   if (serverIsSupabaseConfigured()) {
     const sb = await getServerSupabase();
     const { data: { user } } = await sb.auth.getUser();
     if (!user) redirect('/login');
+    ownerId = user.id;
     shared = user.id.toLowerCase() === process.env.FEISHU_SIMULATION_OWNER_ID?.toLowerCase();
     viewer = await viewerLevel({ session: sb as unknown as SupabaseClient, userId: user.id, user });
   }
@@ -39,18 +42,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // TOPICS ↑
   return (
     <RightsProvider value={displayRights(viewer)}>
-      <TimezoneProvider>
-        <FirstLoginTracker />
-        {/* // FOREIGN ↓ */}
-        <TopBar shared={shared} />
-        <ResearchChain availability={availability} />
-        {/* // FOREIGN ↑ */}
-        <TrackRecordProvider enabled={trackRecordEnabled()}>
-          <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
-        </TrackRecordProvider>
-        <TabBar />
-        <CopilotFab />
-      </TimezoneProvider>
+      <AccountScope ownerId={ownerId}>
+        <TimezoneProvider>
+          <FirstLoginTracker />
+          {/* // FOREIGN ↓ */}
+          <TopBar shared={shared} />
+          <ResearchChain availability={availability} />
+          {/* // FOREIGN ↑ */}
+          <TrackRecordProvider enabled={trackRecordEnabled()}>
+            <main className="mx-auto w-full max-w-[1600px] p-3 lg:p-4">{children}</main>
+          </TrackRecordProvider>
+          <TabBar />
+          <CopilotFab />
+        </TimezoneProvider>
+      </AccountScope>
     </RightsProvider>
   );
 }

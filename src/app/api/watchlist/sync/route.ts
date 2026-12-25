@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
  * GET  → { mode: 'server', ownerId, groups } for the signed-in user;
  *        { mode: 'local', groups: null } when Supabase isn't configured
  *        (guest/localStorage mode keeps working).
- * PUT  → replace-all: body { groups: WatchlistGroup[] } becomes the user's
+ * PUT  → replace-all: body { ownerId, groups: WatchlistGroup[] } becomes the user's
  *        server state (delete absent groups, upsert the rest, rewrite items).
  *        Returns the canonical server snapshot (uuids as group ids).
  */
@@ -53,6 +53,9 @@ export async function PUT(req: Request) {
   if (!user) return NextResponse.json({ error: 'not authenticated' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
+  if (body?.ownerId !== user.id) {
+    return NextResponse.json({ error: 'snapshot_owner_mismatch' }, { status: 409 });
+  }
   if (!Array.isArray(body.groups)) {
     return NextResponse.json({ error: 'groups array required' }, { status: 400 });
   }

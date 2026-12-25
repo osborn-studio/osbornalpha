@@ -1,6 +1,8 @@
 {
   "watchlist": {
     "heading": "📋 股票池",
+    "pending": "股票池更改已保存在本机，联网或再次打开时将重试同步。",
+    "temporary": "浏览器无法保存更改。同步前请勿关闭或刷新页面。",
     "hintKanban": "拖拽卡片在看板间移动 · 拖拽列头重排看板",
     "hintTable": "真实行情监控 · 点击表头排序",
     "autoRefresh": "每 {seconds}s 自动刷新",

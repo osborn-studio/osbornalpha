@@ -1,5 +1,6 @@
 'use client';
 
+import { accountKey } from '../account-storage';
 import { sanitizeEventMetadata } from './sanitize';
 import { createAnalyticsId } from './id';
 
@@ -7,6 +8,11 @@ const SESSION_KEY = 'osbornalpha:session-id';
 const ANONYMOUS_KEY = 'osbornalpha:anonymous-id';
 
 let memorySessionId: string | null = null;
+let ownerId: string | null = null;
+export function setAnalyticsOwner(next: string | null) {
+  if (ownerId !== next) memorySessionId = null;
+  ownerId = next;
+}
 let memoryAnonymousId: string | null = null;
 
 function newId(): string {
@@ -15,10 +21,10 @@ function newId(): string {
 
 function sessionId(): string {
   try {
-    let id = window.sessionStorage.getItem(SESSION_KEY);
+    let id = window.sessionStorage.getItem(accountKey(SESSION_KEY, ownerId));
     if (!id) {
       id = newId();
-      window.sessionStorage.setItem(SESSION_KEY, id);
+      window.sessionStorage.setItem(accountKey(SESSION_KEY, ownerId), id);
     }
     return id;
   } catch {

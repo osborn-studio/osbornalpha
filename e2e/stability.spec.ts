@@ -16,7 +16,7 @@ test('a 50-stock watchlist is fetched in bounded chunks without dropping tickers
   const requestedChunks: string[][] = [];
 
   await page.addInitScript((seedTickers) => {
-    localStorage.setItem('stock-monitor:watchlist:v2', JSON.stringify([
+    localStorage.setItem('stock-monitor:watchlist:v2:guest', JSON.stringify([
       { id: 'stability-board', name: '稳定性验收', tickers: seedTickers },
     ]));
     localStorage.setItem('stock-monitor:watchlist:view', 'table');
@@ -53,35 +53,16 @@ test('a 50-stock watchlist is fetched in bounded chunks without dropping tickers
 });
 
 test('adding from a stock page survives immediate navigation and reload', async ({ page }) => {
-  const ownerId = 'test-user';
-  let serverGroups = [{ id: 'server-board', name: '我的股票池', tickers: [] as string[] }];
-  let putCount = 0;
-
+  const writes: string[] = [];
   await page.addInitScript(() => {
-    localStorage.setItem('stock-monitor:watchlist:v2', JSON.stringify([
-      { id: 'server-board', name: '我的股票池', tickers: [] },
+    const key = 'stock-monitor:watchlist:v2:guest';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([
+      { id: 'local-board', name: '我的股票池', tickers: [] },
     ]));
-    localStorage.removeItem('stock-monitor:watchlist-pending:v1:test-user');
   });
-  await page.route('**/api/watchlist/sync', async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ mode: 'server', ownerId, groups: serverGroups }),
-      });
-      return;
-    }
-
-    putCount += 1;
-    const body = route.request().postDataJSON() as { groups: typeof serverGroups };
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    serverGroups = body.groups;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ mode: 'server', ownerId, groups: serverGroups }),
-    });
+  await page.route('**/api/watchlist/sync', route => {
+    if (route.request().method() === 'PUT') writes.push(route.request().method());
+    return route.fulfill({ json: { mode: 'local', groups: null } });
   });
   await page.route('**/api/events', (route) => route.fulfill({ status: 204, body: '' }));
 
@@ -92,7 +73,7 @@ test('adding from a stock page survives immediate navigation and reload', async 
   await page.goto('/watchlist');
 
   await expect(page.locator('a[href="/stock/NVDA"]')).toHaveCount(1);
-  await expect.poll(() => putCount).toBeGreaterThan(0);
+  expect(writes).toEqual([]);
   await page.reload();
   await expect(page.locator('a[href="/stock/NVDA"]')).toHaveCount(1);
 });

@@ -27,9 +27,20 @@ describe('PUT /api/watchlist/sync', () => {
     mocks.validate.mockResolvedValue({ valid: false, canonicalTickers: [], rejected: ['MISSING'] });
     const response = await PUT(new Request('https://example.com/api/watchlist/sync', {
       method: 'PUT',
-      body: JSON.stringify({ groups: [{ id: 'one', name: 'One', tickers: ['MISSING'] }] }),
+      body: JSON.stringify({ ownerId: 'user-1', groups: [{ id: 'one', name: 'One', tickers: ['MISSING'] }] }),
     }));
     expect(response.status).toBe(422);
     expect(mocks.from).not.toHaveBeenCalled();
   });
+});
+
+it.each([undefined, 'user-2'])('requires a matching snapshot owner (%s)', async ownerId => {
+  vi.clearAllMocks();
+  mocks.auth.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+  const response = await PUT(new Request('https://example.com/api/watchlist/sync', {
+    method: 'PUT', body: JSON.stringify({ ownerId, groups: [] }),
+  }));
+  expect(response.status).toBe(409);
+  expect(mocks.validate).not.toHaveBeenCalled();
+  expect(mocks.from).not.toHaveBeenCalled();
 });

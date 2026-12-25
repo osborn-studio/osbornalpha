@@ -3,6 +3,8 @@
 // WP-A11 — 研究设置向导：阶段 0 的两项人工任务（12–15 家公司、8–12 条 thesis）的固定入口。
 // 草稿存 localStorage（仅续填便利）；权威数据在 research_entity_keys / research_theses。
 
+import { useAccountOwner } from '@/components/AccountScope';
+import { accountKey, accountStorage } from '@/lib/account-storage';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { ScopedCompany } from '@/lib/research/entity-keys/scope';
@@ -17,14 +19,15 @@ import { ThesisFlow } from './thesis-flow';
 
 const EMPTY_DRAFT: SetupDraft = { version: 1, thesis: { ...EMPTY_THESIS_DRAFT }, thesisStep: 0, companies: {}, companyStep: 0 };
 
-function readDraft(): SetupDraft {
-  try { return parseDraft(window.localStorage.getItem(DRAFT_KEY)) ?? EMPTY_DRAFT; } catch { return EMPTY_DRAFT; }
+function readDraft(key: string): SetupDraft {
+  try { return parseDraft(accountStorage.getItem(key)) ?? EMPTY_DRAFT; } catch { return EMPTY_DRAFT; }
 }
-function writeDraft(d: SetupDraft) {
-  try { window.localStorage.setItem(DRAFT_KEY, serializeDraft(d)); } catch { /* private mode: drafts are a convenience only */ }
+function writeDraft(key: string, d: SetupDraft) {
+  try { accountStorage.setItem(key, serializeDraft(d)); } catch { /* private mode: drafts are a convenience only */ }
 }
 
 export default function ResearchSetupPage() {
+  const draftKey = accountKey(DRAFT_KEY, useAccountOwner());
   const [companies, setCompanies] = useState<ScopedCompany[] | null>(null);
   const [theses, setTheses] = useState<Thesis[]>([]);
   const [disabled, setDisabled] = useState(false);
@@ -49,10 +52,10 @@ export default function ResearchSetupPage() {
     setTheses(tData.theses ?? []);
   }, []);
 
-  useEffect(() => { setDraft(readDraft()); void load(); }, [load]);
+  useEffect(() => { setDraft(readDraft(draftKey)); void load(); }, [load, draftKey]);
   // Functional updates: two callbacks in one tick (answers, then step) must not overwrite each other.
-  const update = (patch: Partial<SetupDraft>) => setDraft((prev) => { const next = { ...prev, ...patch }; writeDraft(next); return next; });
-  const reset = (fn: (prev: SetupDraft) => SetupDraft) => setDraft((prev) => { const next = fn(prev); writeDraft(next); return next; });
+  const update = (patch: Partial<SetupDraft>) => setDraft((prev) => { const next = { ...prev, ...patch }; writeDraft(draftKey, next); return next; });
+  const reset = (fn: (prev: SetupDraft) => SetupDraft) => setDraft((prev) => { const next = fn(prev); writeDraft(draftKey, next); return next; });
 
   /** Reconcile an unresolved create by its submission id: never creates, only looks up (then activates if asked). */
   async function reconcilePendingCreate() {
